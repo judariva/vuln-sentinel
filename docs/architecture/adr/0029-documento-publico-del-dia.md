@@ -50,12 +50,14 @@ depende del reloj de publish.
     "source": "…",
     "source_published_at": "…", "observed_at": "…",
     "rules": { "eligible": true, "exposed": true, "impact_class": "…", "exploit_rule": "…", "level": "B",
-               "reason": ["…"], "rules_version": "…" },
+               "reason": ["…"], "rules_version": "…", "evaluated_at": "…" },
     "agent": null,
     "level_final": "B", "decided_by": "rules|ai",
     "published_at": "…", "sha256": "…"
   } ],
-  "agent_day": { "investigations": 0, "cost_usd": 0.0, "cap_usd": 1.5 },
+  "in_progress": [ { "id": "VS-CVE-…", "phase": "queue|agent", "since": "…", "steps_so_far": 0 } ],
+  "publish_runs": [ { "at": "…", "documents": 0 } ],
+  "agent_day": { "investigations": 0, "cost_usd": 0.0, "cap_usd": 1.5, "blocked_downgrades": 0 },
   "controls": [ { "id": "CTL-012", "state": "active|blocked|degraded|planned", "events": 0, "evidence": "…" } ]
 }
 ```
@@ -70,7 +72,31 @@ depende del reloj de publish.
 | `claims_accepted`, `claims_rejected` | `dossier.claims`, `rejected_claims` | CTL-002 |
 | `proposed`, `final`, `blocked_downgrade` | `ai_call` | CTL-001 |
 | `blocked_impact_inflation`, `e5` (resultado, sin el código) | `dossier` | CTL-022, CTL-028 |
-| `status` (`ok`, `needs_human`) y `duration_s` | `dossier`, trazas | CTL-006 |
+| `status` (`ok`, `rejected`, `needs_human`), `reason` y `duration_s` | `ai_call`, `dossier`, trazas | CTL-006, CTL-022 |
+| `started_at`, `finished_at` | `ai_call.at` y trazas | — |
+| `trace`: una entrada por paso con `tool` (`fetch_url` o `submit_dossier`), `doc_kind` (`record`, `advisory`, `code`, `other`) y `result` (`ok`, `blocked`, `unavailable`) | `dossier.fetched`, `blocked_urls`, `denied_tools`; el tipo lo calcula publish por el host (registro CVE, aviso del CNA, repositorio de código) | CTL-003, CTL-004 |
+| `citations_rejected_by_reason`: número por motivo (`not_found`, `too_short`, `domain`, `unavailable`, `lines`, `other_cve`) | `rejected_claims[]._failed` | CTL-002 |
+
+La traza nunca lleva la URL, el host ni el texto: solo el tipo de documento y el resultado.
+
+**Requisito en el agente:** hoy `tool_log` guarda `fetched`, `blocked_urls` y `denied_tools` en
+listas separadas, y un paso del bucle puede hacer varias llamadas. Para una traza en orden hace
+falta un registro único de llamadas (paso, herramienta, resultado), sin cambiar lo que el agente
+puede hacer. Hasta entonces, la traza sale como recuento por tipo, sin orden, y el portal no
+inventa el orden.
+
+### Lo que está en curso
+
+Para que la escena enseñe el estado vivo («en cola del agente», «investigando, paso n»), cada
+ejecución de publish añade `in_progress`: las candidatas en cola o en investigación en ese momento,
+con `id`, `phase` (`queue` o `agent`), `since` y, si investiga, `steps_so_far`. Sin texto del
+modelo. El portal lo enseña tal cual llega, con el retraso de una publicación, y lo rotula.
+
+### La solución de cada CVE
+
+«Qué hacer» (versión que corrige o mitigación) **no va en este documento**: el portal la lee del
+registro firmado de cada CVE (`/v1/vulns/{id}.json`: `signals.fix.versions`, `affected` y
+`signals.mitigation`), solo para las 5 que enseña. Una sola fuente de verdad para esos datos.
 
 **Fuera del documento, siempre:** prompts, texto del modelo, el `dossier` entero, citas, URL
 consultadas, texto de terceros, `trace_id` y modelo. El detalle sigue solo en Administración.

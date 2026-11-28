@@ -40,7 +40,7 @@ revisa ADR-0024 (Motion y Magic UI siguen; three.js y react-three-fiber salen si
 | `adapter/` | Convierte el documento del día (ADR-0029) en un modelo tipado: CVE, recorridos, eventos de control y estado de cada control. Comprueba la forma; si no cuadra, el modelo entero es «desconocido» | Inventar valores por defecto | Vitest: contrato con fixtures; forma rota → desconocido |
 | `sim/` | Función pura `(modelo, t) → estado de la escena`: posición de cada CVE, cola del agente, qué estación está actuando. Reloj real, repetición acelerada y cámara lenta | Leer el DOM, la red o el reloj del sistema | Vitest: monotonía, conteos de la escena = conteos del modelo, sin NaN |
 | `scene/` | La escena como datos: estaciones, posiciones, caminos y rótulos en un objeto tipado y validado | Dibujar | Esquema + snapshot; cada estación referencia un `CTL-xxx` declarado |
-| `render/` | Dibuja en canvas 2D con una proyección intercambiable (la gramática de formas que elija Juan). Capa estática en un canvas aparte; la dinámica, sin reservar memoria por fotograma | Decidir estados | Playwright: barrido de todos los fotogramas sin excepciones; p95 por fotograma |
+| `render/` | Proyección isométrica. Capa estática en SVG (estaciones enfocables con teclado, rótulos como texto); capa dinámica (paquetes, haces, destellos) en canvas 2D encima, sin reservar memoria por fotograma | Decidir estados | Playwright: barrido de todos los fotogramas sin excepciones; p95 por fotograma |
 | `player/` | Bucle protegido: un fallo en un fotograma se registra y el bucle sigue; pausa fuera de pantalla y con la pestaña oculta; DPR y tamaño | Reintentar sin límite | e2e: llega al final y no se para |
 | `a11y/` | Registro de controles en texto (`aria-live="polite"`), panel de cada estación como HTML, versión estática con movimiento reducido o sin canvas | — | axe y Lighthouse sin bajar de los umbrales de ADR-0024 |
 
@@ -76,6 +76,45 @@ La escena no se explica con texto pintado en el canvas, sino con HTML accesible 
 estación (al pulsar o tabular), «sigue una CVE» (resalta su camino real), recorrido guiado corto la
 primera vez y el registro de controles en texto. Qué capas entran y en qué orden lo elige Juan sobre
 el prototipo; el motor las soporta todas porque el estado y los caminos ya están en el modelo.
+
+### Diseño elegido (Juan, 2026-11-28)
+
+Referencia visual: `web/design/hoy-referencia.html` (prototipo autocontenido con datos de ejemplo
+y productos ficticios; no entra en el build). Juan descartó el esquema 2,5D y el plano 2D: quiere
+volumen.
+
+- **Isométrico de primitivas con una sola luz** (arriba a la izquierda): losa con rejilla y canto,
+  sombra arrojada, cajas de tres caras. Paleta azul de la V6 en oscuro y su equivalente en claro;
+  los niveles A, B y C son los de `tokens.css`.
+- **Escena**: cuatro fuentes como racks con LED (en rojo y «UNKNOWN» si la fuente cae) → estación
+  de entrada (CTL-012) → nodo de reglas A·B·C, deterministas → **agente** dentro del sandbox
+  (TB-003), con su única salida de lectura, `fetch_url`, en el borde → compuertas **Citas**
+  (CTL-002) y **max(reglas, IA)** (CTL-001) → **firma** (CTL-014) → feed. Las CVE sin agente van
+  por un desvío que se une antes de la firma. El vigilante externo (CTL-023), en gris discontinuo.
+- **Cada estación** lleva rótulo con el control, la amenaza que frena («Frena: …»), una píldora de
+  estado con glifo y el ID. La pantalla de la máquina enciende un piloto del color del estado.
+- **«Lo que importa hoy»**, a la derecha: las 5 CVE con nivel, ordenadas por nivel (A, B, C) y
+  después por la más reciente. Cada una con su estado en vivo en la tubería («en cola del
+  agente», «el agente investiga · paso n/12», «firmada HH:MM · en el feed») y **la solución**:
+  versión que corrige o, si no hay parche, la mitigación. Al pulsarla: qué hacer, por qué tiene
+  ese nivel en lenguaje llano y su camino resaltado en la escena, con hora y control de cada paso.
+- **Tarjetas** (las de la V6, mejoradas): Entrada (CVE del día y barras por fuente, UNKNOWN en
+  rojo), Decisiones (A, B, C y «solo feed»), Agente investigador (CVE en curso, pasos sobre el
+  tope de 12, traza `fetch_url → tipo de documento`, coste del día sobre 1,50 USD, bajadas
+  bloqueadas) y Registro de controles (hora, CTL, qué hizo).
+- **Panel de estación**: qué hace, qué frena, estado y evidencia, último evento, prueba de CI y
+  propiedades fijas. En el agente, además, **cómo se valida lo que dice la IA, en orden**: sandbox
+  (CTL-003, CTL-004), esquema (CTL-022), citas (CTL-002), subida acotada (CTL-022, CTL-028),
+  `max(reglas, IA)` (CTL-001) y topes (CTL-006).
+- **Explicación**: recorrido de 4 pasos la primera vez (se salta y se recuerda), registro en texto
+  con `aria-live` y leyenda fija de estados. Es una aplicación, no un tutorial: nada de texto
+  explicativo permanente.
+- **Tiempo**: «repetición ×60 de las últimas 2 h», siempre rotulado; «datos de ejemplo» si lo son.
+
+**Precisión.** Los textos de cada control salen de un catálogo en `web/src/engine/` y un test
+comprueba que cada ID existe en `architecture.yaml`, que cada prueba citada existe en el repo y
+que las cifras del texto (12 pasos, 60.000 tokens, 1,5 USD) están en el nombre del control. El
+agente solo tiene dos herramientas (`fetch_url` y `submit_dossier`): la escena no pinta otras.
 
 ### Seguridad del propio motor
 
