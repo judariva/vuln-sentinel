@@ -217,7 +217,7 @@ flows:
   - {id: FLW-020, from: CMP-021, to: CMP-022, note: "nivel publicado, historial y registros del feed (solo lo que su audiencia puede recibir)"}
   - {id: FLW-021, from: CMP-022, to: CMP-023, note: "bytes exactos de cada documento → JWS detached (.jws)"}
   - {id: FLW-022, from: CMP-023, to: CMP-008, note: "operación sign de Key Vault sobre el resumen SHA-256 (F1a; hoy solo interfaz)"}
-  - {id: FLW-023, from: CMP-002, to: CMP-022, note: "la API sirve el índice «head», latest.json, los registros, el resumen diario y el JWKS de la audiencia public (solo lectura)"}
+  - {id: FLW-023, from: CMP-002, to: CMP-022, note: "la API sirve el índice «head», latest.json, los registros, el resumen diario, el documento del día (ADR-0029, tal cual lo firmó publish) y el JWKS de la audiencia public (solo lectura)"}
   - {id: FLW-024, from: CMP-002, to: CMP-007, note: "SELECT sobre metric_daily (métricas y coste frente a donaciones); nunca escribe"}
   - {id: FLW-025, from: SRC-008, to: CMP-024, crosses: [TB-003], note: "modules_metadata_base.json (solo metadatos; nunca el código del módulo)"}
   - {id: FLW-026, from: SRC-009, to: CMP-024, crosses: [TB-003], note: "files_exploits.csv (solo identificador, tipo, plataforma y fecha)"}
@@ -240,6 +240,7 @@ flows:
   - {id: FLW-043, from: SRC-015, to: CMP-035, note: "prefijos de 32 ficheros WAT por rango HTTPS anónimo; solo nombres y cuentas agregadas de la cabecera Server (local, sin IA)"}
   - {id: FLW-044, from: CMP-039, to: CMP-038, note: "la factoría instancia el módulo fijado por versión (ref de git) con las salidas del landing zone"}
   - {id: FLW-045, from: CMP-039, to: CMP-026, crosses: [TB-004], note: "vending: crea las UAMI y concede los roles de required_platform_grants; plan/apply con las identidades de CI de la plataforma (ADR-0025)"}
+  - {id: FLW-046, from: CMP-005, to: CMP-022, note: "en cada ejecución, publish genera y firma el documento público del día (/v1/today/flow.json y /v1/days/{día}/flow.json, ADR-0029): solo números, códigos e identificadores de una lista blanca; nada del dossier como texto"}
 
 threats:
   - {id: THR-001, name: inyección indirecta de prompt desde avisos, README o issues, refs: ["OWASP LLM01", "ATLAS 5.6.0 AML.T0051.001"]}

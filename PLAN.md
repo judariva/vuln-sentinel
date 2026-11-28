@@ -160,6 +160,7 @@ cliente que solo entienda OSV cruza por purl y rango sin leer la extensión.
   | `/v1/feed/alerts/changes?since=` y `/v1/feed/alerts/latest.json` | Solo A, B y C: lo que despierta a alguien |
   | `/v1/vulns/{id}.json` | Registro OSV completo; ETag igual al hash |
   | `/v1/digest/{fecha}.json` | Resumen diario |
+  | `/v1/today/flow.json` y `/v1/days/{AAAA-MM-DD}/flow.json` | Documento del día (ADR-0029): camino de cada CVE por reglas y agente, salud de las fuentes y estado de los controles. Lo genera y firma publish; hoy y ayer; `schema/today-flow-1.0.0.json` |
   | `/v1/social.atom` | Posts aprobados (ADR-017) |
 
   Volumen medido (ADR-019): 587 CVE nuevas al día de media (pico de 2.077) y 2.140 modificadas

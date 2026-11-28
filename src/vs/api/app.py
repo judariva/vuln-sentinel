@@ -10,6 +10,8 @@ Sirve lo que publica `FeedPublisher` (T5) y las métricas precalculadas en `metr
 - `/v1/vulns/{id}.json` (+ `.jws`): registro OSV completo, `ETag` igual a su hash; `304` con
   `If-None-Match`.
 - `/v1/digest/{fecha}.json` (+ `.jws`): resumen de un día cerrado, inmutable.
+- `/v1/today/flow.json` y `/v1/days/{AAAA-MM-DD}/flow.json` (+ `.jws`): documento del día
+  (ADR-0029), tal cual lo guardó y firmó publish; solo hoy y ayer. Sin documento guardado, 404.
 - `/.well-known/vuln-sentinel/keys.json`: JWKS con rotación por `kid`.
 - `/v1/metrics/daily.json` y `/v1/metrics/cost.json`: desde `metric_daily`. Con las donaciones
   desactivadas no sale ningún dato de donaciones.
@@ -46,6 +48,7 @@ from vs.feed.osv import ID_RE, canonical_bytes, sha256_hex
 from vs.feed.publish import HEAD, IMMUTABLE, JSON, KEYS_PATH, LATEST_PATH, Document, FeedPublisher
 from vs.feed.rights import Audience, audience_for
 from vs.feed.sign import Signer, SigningUnavailable
+from vs.feed.today import TODAY_PATH, day_path
 from vs.instance import Instance
 from vs.metrics.store import (
     COST_EUR,
@@ -385,6 +388,42 @@ def create_app(cfg: ApiConfig) -> FastAPI:
     @app.get("/v1/digest/{raw_day}.json.jws")
     def digest_jws(request: Request, raw_day: str):
         return maybe_signed(request, digest_doc(raw_day), jws=True)
+
+    # -- documento del día (ADR-0029) ----------------------------------------------------------
+
+    def flow_doc(path: str, day: date | None = None) -> Document | Response:
+        # Solo lo que guardó y firmó publish: aquí no se calcula nada (la API no tiene la clave).
+        if day is not None:
+            today = cfg.clock().date()
+            if day not in (today, today - timedelta(days=1)):
+                return error(404, "not_found", "solo se guardan el día en curso y el anterior")
+        doc = pub.stored_document(path)
+        if doc is None:
+            return error(404, "not_found", "documento del día aún no publicado")
+        return doc
+
+    @app.get(TODAY_PATH)
+    def today_flow(request: Request):
+        return maybe_signed(request, flow_doc(TODAY_PATH), jws=False)
+
+    @app.get(TODAY_PATH + ".jws")
+    def today_flow_jws(request: Request):
+        return maybe_signed(request, flow_doc(TODAY_PATH), jws=True)
+
+    def day_flow_doc(raw_day: str) -> Document | Response:
+        try:
+            day = _day(raw_day, "fecha")
+        except BadRequestError as exc:
+            return error(400, "bad_request", str(exc))
+        return flow_doc(day_path(day), day)
+
+    @app.get("/v1/days/{raw_day}/flow.json")
+    def day_flow(request: Request, raw_day: str):
+        return maybe_signed(request, day_flow_doc(raw_day), jws=False)
+
+    @app.get("/v1/days/{raw_day}/flow.json.jws")
+    def day_flow_jws(request: Request, raw_day: str):
+        return maybe_signed(request, day_flow_doc(raw_day), jws=True)
 
     @app.get("/.well-known/vuln-sentinel/keys.json")
     def keys(request: Request):

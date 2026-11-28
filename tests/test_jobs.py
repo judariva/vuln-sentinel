@@ -20,6 +20,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import jsonschema
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -266,7 +267,26 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     assert stored_bodies == {
         "/v1/feed/alerts/latest.json",
         "/.well-known/vuln-sentinel/keys.json",
+        # ADR-0029: el documento del día (hoy, y el cierre de ayer de la primera ejecución).
+        "/v1/today/flow.json",
+        "/v1/days/2026-11-26/flow.json",
+        "/v1/days/2026-11-25/flow.json",
     }
+    flow = json.loads((feed / "v1/today/flow.json").read_bytes())
+    jsonschema.Draft202012Validator(
+        json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(encoding="utf-8"))
+    ).validate(flow)
+    assert flow["day"] == "2026-11-26"
+    levels = {c["id"]: c["level_final"] for c in flow["cves"]}
+    assert levels[f"VS-{NEW_KEV_KNOWN}"] == "A" and levels[f"VS-{NEW_KEV_UNKNOWN}"] == "A"
+    assert all(c["agent"] is None for c in flow["cves"])  # IA apagada
+    assert {s["name"] for s in flow["sources"]} == {"cvelistv5", "cisa_kev"}
+    states = {c["id"]: c["state"] for c in flow["controls"]}
+    assert states["CTL-012"] in ("active", "blocked") and states["CTL-014"] == "active"
+    assert states["CTL-001"] == "planned" and states["CTL-023"] == "planned"
+    assert len(flow["publish_runs"]) == 3  # una por ejecución de publish del día
+    flow_jws = (feed / "v1/today/flow.json.jws").read_text()
+    assert verify_detached(flow_jws, (feed / "v1/today/flow.json").read_bytes(), keys)
 
     # Relleno: un registro sin firma guardada (p. ej. publicado antes de 0003) se firma en la
     # siguiente ejecución aunque no haya cambiado.
@@ -322,10 +342,17 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         "signer",
         lambda self, feed, required=True: UnavailableSigner(feed.key_id),
     )
-    with TestClient(build_app(settings(tmp_path, db_url))) as client:
+    # Reloj fijo: la API solo sirve hoy y ayer (ADR-0029) y el escenario es del 2026-11-26.
+    api = build_app(settings(tmp_path, db_url), clock=lambda: T3 + timedelta(minutes=2))
+    with TestClient(api) as client:
         keys_api = client.get("/.well-known/vuln-sentinel/keys.json")
         assert keys_api.status_code == 200
-        for path in (f"/v1/vulns/VS-{NEW_KEV_KNOWN}.json", "/v1/feed/alerts/latest.json"):
+        for path in (
+            f"/v1/vulns/VS-{NEW_KEV_KNOWN}.json",
+            "/v1/feed/alerts/latest.json",
+            "/v1/today/flow.json",
+            "/v1/days/2026-11-26/flow.json",
+        ):
             doc = client.get(path)
             jws_resp = client.get(path + ".jws")
             assert doc.status_code == 200 and jws_resp.status_code == 200, path

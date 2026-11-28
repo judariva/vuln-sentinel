@@ -12,27 +12,31 @@ Firma con `LocalDevSigner` (clave en `.cache/` o en `VS_SIGNING_KEY`); en Azure,
 ADR-0026: la API no tiene la clave. Este job firma, **en la misma transacción** en la que guarda el
 feed, todo lo que la API sirve firmado y deja las firmas en `feed_signature`: los registros
 cambiados (y, hasta `BACKFILL_LIMIT` por ejecución, los que aún no tienen firma de sus bytes
-actuales), las páginas selladas, los resúmenes de los días cerrados, `alerts/latest.json` y el JWKS.
-Así la API nunca ve un registro nuevo sin su firma. La cabeza del índice (`changes` sin hora) no
-se firma: cambia con cada petición; se verifica por las páginas selladas y el sha256 de cada
-registro.
+actuales), las páginas selladas, los resúmenes de los días cerrados, `alerts/latest.json`, el JWKS
+y el documento del día (ADR-0029: `/v1/today/flow.json` y `/v1/days/{AAAA-MM-DD}/flow.json`, con
+su cuerpo, porque depende del reloj del job). Así la API nunca ve un registro nuevo sin su firma.
+La cabeza del índice (`changes` sin hora) no se firma: cambia con cada petición; se verifica por
+las páginas selladas y el sha256 de cada registro.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Protocol
 
 from sqlalchemy.orm import Session
 
+from vs.agent.investigator import AgentConfig, Budget
 from vs.api.app import api_audience
 from vs.api.digest import DayNotClosedError, build_digest
 from vs.feed.changes import FEEDS, Gone
 from vs.feed.config import FeedConfig
 from vs.feed.osv import alert_id, ts
 from vs.feed.publish import (
+    HEAD,
     IMMUTABLE,
     KEYS_PATH,
     LATEST_PATH,
@@ -42,6 +46,15 @@ from vs.feed.publish import (
     StoredSignature,
 )
 from vs.feed.sign import Signer
+from vs.feed.today import (
+    DAY_PATH_RE,
+    TODAY_PATH,
+    DayInputs,
+    DocKinds,
+    build_today_flow,
+    day_bounds,
+    day_path,
+)
 from vs.jobs.settings import Settings, exit_with, log
 from vs.rules.levels import Level
 from vs.rules.lists import RuleLists
@@ -51,6 +64,7 @@ from vs.store import (
     connect,
     get_state,
     last_feed_modified,
+    load_day,
     load_feed_entries,
     load_feed_records,
     load_history,
@@ -71,6 +85,91 @@ JOB = "publish"  # nombre en el latido
 BACKFILL_LIMIT = 500
 # Lo que la API no puede reconstruir igual (depende del reloj del job o de la clave): va entero.
 STORED_BODIES = frozenset({LATEST_PATH, KEYS_PATH})
+# Ejecuciones de publish que se recuerdan en `job_state` para `publish_runs` (hoy y ayer).
+MAX_DAY_RUNS = 400
+
+
+def stores_body(path: str) -> bool:
+    """¿La API sirve este documento tal cual lo guardó publish? (ADR-0026, ADR-0029)."""
+    return path in STORED_BODIES or path == TODAY_PATH or DAY_PATH_RE.fullmatch(path) is not None
+
+
+def doc_kinds_and_budget(settings: Settings) -> tuple[DocKinds, int, Decimal]:
+    """Clasificación de hosts de la traza y topes del agente, de `config/agent.yaml`."""
+    path = settings.config_dir / "agent.yaml"
+    if not path.is_file():
+        b = Budget()
+        return DocKinds(), b.max_steps, b.max_usd_per_day
+    cfg = AgentConfig.load(path)
+    kinds = DocKinds(
+        record=cfg.record_domains,
+        advisory=cfg.official_advisory_domains,
+        code=cfg.code_hosting_domains,
+    )
+    return kinds, cfg.budget.max_steps, cfg.budget.max_usd_per_day
+
+
+def _day_runs(state: dict, today: date) -> list[tuple[datetime, int]]:
+    """Ejecuciones de publish de hoy y de ayer guardadas en `job_state`."""
+    keep = {today.isoformat(), (today - timedelta(days=1)).isoformat()}
+    out = []
+    for item in state.get("day_runs") or []:
+        try:
+            at = datetime.fromisoformat(str(item[0]).replace("Z", "+00:00"))
+            n = int(item[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if at.tzinfo is not None and at.date().isoformat() in keep:
+            out.append((at, n))
+    return sorted(out)[-MAX_DAY_RUNS:]
+
+
+def flow_documents(
+    pub: FeedPublisher,
+    session: Session,
+    settings: Settings,
+    status: FeedStatus,
+    runs: list[tuple[datetime, int]],
+    now: datetime,
+    closed: str | None,
+) -> list[tuple[Document, datetime | None]]:
+    """Documento del día (ADR-0029) de hoy y, una vez tras medianoche, el cierre de ayer.
+
+    `/v1/today/flow.json` y `/v1/days/{hoy}/flow.json` tienen los mismos bytes. El de cada día
+    caduca al final del día siguiente (retención: el día en curso y el anterior).
+    """
+    kinds, max_steps, cap = doc_kinds_and_budget(settings)
+    today = now.date()
+    days = [today]
+    yesterday = today - timedelta(days=1)
+    if closed != yesterday.isoformat():
+        days.append(yesterday)
+    out: list[tuple[Document, datetime | None]] = []
+    for day in days:
+        start, end = day_bounds(day)
+        rows = load_day(session, start, min(end, now))
+        doc = build_today_flow(
+            DayInputs(
+                day=day,
+                generated_at=now,
+                health=status.sources,
+                runs=rows.runs,
+                cves=rows.cves,
+                ai_calls=rows.ai_calls,
+                queued=rows.queued if settings.agent_enabled else (),
+                publish_runs=[r for r in runs if r[0].date() == day],
+                signed_today=rows.signed_today,
+                agent_enabled=settings.agent_enabled,
+                max_steps=max_steps,
+                cap_usd=cap,
+                doc_kinds=kinds,
+            )
+        )
+        expires = end + timedelta(days=1)
+        out.append((pub.json_document(day_path(day), doc, HEAD), expires))
+        if day == today:
+            out.append((pub.json_document(TODAY_PATH, doc, HEAD), None))
+    return out
 
 
 class FeedWriter(Protocol):
@@ -144,7 +243,7 @@ def presign(
         if already.get(doc.path) == doc.sha256:
             continue
         jws = pub.signature(doc)
-        body = doc.body if doc.path in STORED_BODIES else None
+        body = doc.body if stores_body(doc.path) else None
         jws_text = jws.body.decode("ascii")
         row = StoredSignature(doc.path, doc.sha256, jws_text, pub.signer.kid, body)
         out.append((doc, jws, row, expires))
@@ -243,10 +342,26 @@ def run(
         if keys is not None:
             rows.append((keys[1], None))
         save_signatures(session, rows, now)
+        # ADR-0029: el documento del día, después de guardar las firmas de esta ejecución (las
+        # cuenta como evidencia de CTL-014) y en la misma transacción.
+        day_runs = [*_day_runs(state, now.date()), (now, len(rows))]
+        flows = presign(
+            pub,
+            flow_documents(pub, session, settings, status, day_runs, now, state.get("flow_closed")),
+            already,
+        )
+        save_signatures(session, [(row, expires) for _d, _j, row, expires in flows], now)
+        signed += flows
         set_state(
             session,
             STATE,
-            {"run_id": max_run, "history_id": max_hist, **status.to_json()},
+            {
+                "run_id": max_run,
+                "history_id": max_hist,
+                **status.to_json(),
+                "day_runs": [[ts(at), n] for at, n in day_runs],
+                "flow_closed": (now.date() - timedelta(days=1)).isoformat(),
+            },
             now,
         )
 
