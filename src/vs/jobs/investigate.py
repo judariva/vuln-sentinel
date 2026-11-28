@@ -19,6 +19,7 @@ from vs.model.schema import Alert
 from vs.store import connect
 
 NOT_CONNECTED = 3
+JOB = "investigate"  # nombre en el latido
 
 
 def run(settings: Settings) -> int:
@@ -45,4 +46,4 @@ def main(settings: Settings) -> int:
 
 
 if __name__ == "__main__":
-    exit_with(main)
+    exit_with(main, JOB)

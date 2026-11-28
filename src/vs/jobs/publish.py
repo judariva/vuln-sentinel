@@ -58,7 +58,7 @@ from vs.feed.today import (
 from vs.jobs.settings import Settings, exit_with, log
 from vs.rules.levels import Level
 from vs.rules.lists import RuleLists
-from vs.sources.health import source_health
+from vs.sources.health import HEALTH_WINDOW, source_health
 from vs.store import (
     alerting_ids,
     connect,
@@ -81,7 +81,7 @@ from vs.store import (
 )
 
 STATE = "publish"
-HEALTH_WINDOW = timedelta(days=2)
+JOB = "publish"  # nombre en el latido
 BACKFILL_LIMIT = 500
 # Lo que la API no puede reconstruir igual (depende del reloj del job o de la clave): va entero.
 STORED_BODIES = frozenset({LATEST_PATH, KEYS_PATH})
@@ -389,4 +389,5 @@ def main(settings: Settings) -> int:
 
 
 if __name__ == "__main__":
-    exit_with(main)
+    # Latido en cada ejecución, aunque no haya nada nuevo que publicar.
+    exit_with(main, JOB)

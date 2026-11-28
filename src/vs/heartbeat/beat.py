@@ -1,10 +1,13 @@
 """Contenido del latido y envío sin tumbar el job.
 
-Las columnas son las de `VsHeartbeat_CL` en `infra/bicep-legacy/platform/modules/heartbeat.bicep`,
-esquema de referencia para la tabla que crea la plataforma (ADR-0025; un test
-comprueba que coinciden). `UnknownSources` lleva cada fuente en UNKNOWN y **desde cuándo**, para la
-regla «más de 2 h»; `AiCostUsdToday`, el coste de IA acumulado del día, para la regla «80 % del
-tope» (1,5 USD/día, PLAN §7).
+Las columnas son el contrato v1 de la tabla que crea y nombra la plataforma (ADR-0025). La copia
+del contrato está en `tests/fixtures/heartbeat/contract-v1.yaml` y un test comprueba que la fila
+coincide, columna a columna y tipo a tipo. Cambiar una columna es un cambio del contrato: PR en la
+plataforma y versión nueva del producto.
+
+`UnknownSources` lleva cada fuente en UNKNOWN y **desde cuándo**, para la regla «más de 2 h». Lo
+rellena `ingest`, que es quien ejecuta las fuentes. `AiCostUsdToday`, el coste de IA acumulado del
+día, para la regla «80 % del tope» (1,5 USD/día, PLAN §7).
 """
 
 from __future__ import annotations
@@ -66,7 +69,7 @@ class Heartbeat:
         return cls(unknown_sources=tuple(h for h in health if h.unknown), **kwargs)
 
     def to_row(self) -> dict[str, Any]:
-        """Fila de `VsHeartbeat_CL` (columnas de la DCR)."""
+        """Fila de la tabla del latido (columnas del contrato v1 y de la DCR)."""
         duration = self.finished_at - self.started_at
         return {
             "TimeGenerated": ts(self.finished_at),
@@ -84,11 +87,28 @@ class Heartbeat:
         }
 
 
+def outcome_for(
+    exit_code: int, unknown_sources: Iterable[SourceHealth], *, health_ok: bool = True
+) -> Outcome:
+    """Resultado del latido a partir del código de salida del job.
+
+    - Cualquier código distinto de 0 es `failed` (fail-closed: la regla de la plataforma no cuenta
+      un `failed` como vivo).
+    - 0 con alguna fuente en UNKNOWN, o sin poder leer la salud de las fuentes, es `partial`.
+    - 0 y todo resuelto es `ok`.
+    """
+    if exit_code != 0:
+        return Outcome.FAILED
+    if not health_ok or any(s.unknown for s in unknown_sources):
+        return Outcome.PARTIAL
+    return Outcome.OK
+
+
 def emit(client: HeartbeatClient, beat: Heartbeat) -> bool:
     """Envía el latido. Un fallo se registra y devuelve False: **no** tumba el job.
 
-    No hace falta más: si el latido no llega, la regla «sin latido en 20 min» de Sentinel salta, y
-    el vigilante externo no depende de él.
+    No hace falta más: si el latido no llega, salta la regla de la plataforma «sin latido correcto»
+    (25 min para `ingest`), y el vigilante externo no depende de él.
     """
     try:
         client.send([beat.to_row()])

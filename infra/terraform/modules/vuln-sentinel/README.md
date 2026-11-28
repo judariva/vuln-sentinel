@@ -66,7 +66,8 @@ protección de prod la da el contrato de retirada de la plataforma y lo que deci
 | `image_registry` (`acr` por defecto), `registry_server`, `acr_id`, `image_repository`, `image_digest` | Imagen por digest; `ghcr` solo para terceros |
 | `crons`, `investigate_enabled` | Programación (UTC) y agente |
 | `cloudflared`, `secret_ids` | Opcionales; secretos solo como ids de Key Vault sin versión |
-| `heartbeat`, `application_insights_id`, `application_insights_connection_string`, `foundry_account_id` | Opcionales |
+| `heartbeat` | Opcional: `{ ingestion_endpoint, dcr_id, dcr_immutable_id, stream_name }` de la DCR de la plataforma. Los cuatro obligatorios y **sin valor por defecto**: el nombre de la tabla y del stream lo da la plataforma (`Custom-<tabla>_CL`, validado) |
+| `application_insights_id`, `application_insights_connection_string`, `foundry_account_id` | Opcionales |
 | `postgres` | SKU, almacenamiento, retención y `geo_redundant_backup` (null = según el entorno) |
 
 ## Validar en local

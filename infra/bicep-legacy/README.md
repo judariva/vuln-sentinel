@@ -12,7 +12,7 @@ que despliega la factoría de la plataforma (ADR-0025).
 | `modules/keyvault.bicep` | Key Vault, clave de firma y roles | Vault del landing zone; la clave la crea el módulo; los roles, el vending |
 | `modules/identities*.bicep` | Identidades por componente | Vending de la plataforma |
 | `platform/` | Gate de plataforma: identidades, pipeline OIDC con condición (ADR-0014), latido, presupuesto | Vending de la plataforma |
-| `platform/modules/heartbeat.bicep` | DCR y tabla `VsHeartbeat_CL` | La crea la plataforma. **Sigue siendo el esquema de referencia de la tabla**: `tests/test_heartbeat.py` contrasta las columnas del latido con este fichero |
+| `platform/modules/heartbeat.bicep` | DCR y tabla del latido | La crea y la nombra la plataforma. Ya no es la referencia: `tests/test_heartbeat.py` contrasta las columnas con la copia del contrato v1 de la plataforma (`tests/fixtures/heartbeat/contract-v1.yaml`) |
 | `scripts/az-quiet.sh` | Envoltorio de `az` que solo enseña códigos de error | Sin uso; sus tests se conservan |
 | `workflows/deploy.yml` | Despliegue manual con OIDC y what-if | Retirado: despliega la factoría de la plataforma. Fuera de `.github/workflows/`, así que no se ejecuta |
 

@@ -73,10 +73,12 @@ locals {
     VS_DATABASE_NAME = azurerm_postgresql_flexible_server_database.this.name
     VS_DATABASE_AUTH = "entra"
   }
+  # Latido: los tres valores de la plataforma, sin valores por defecto (el cliente exige los tres).
   heartbeat_env = var.heartbeat == null ? {} : {
     VS_HEARTBEAT_ENDPOINT = var.heartbeat.ingestion_endpoint
     VS_HEARTBEAT_DCR_ID   = var.heartbeat.dcr_immutable_id
     VS_HEARTBEAT_STREAM   = var.heartbeat.stream_name
+    VS_VERSION            = var.image_digest
   }
   traces_env = var.application_insights_id == null ? {} : {
     APPLICATIONINSIGHTS_AUTHENTICATION_STRING = "Authorization=AAD"

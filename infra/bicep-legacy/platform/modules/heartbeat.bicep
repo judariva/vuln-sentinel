@@ -1,4 +1,8 @@
-// Latido (G-7, CMP-012, CTL-009): tabla VsHeartbeat_CL en el workspace de Sentinel de la
+// HISTÓRICO, no se despliega ni es ya la referencia (VS-OBS-1): la tabla y la DCR las crea y las
+// nombra la plataforma; la referencia de columnas es la copia de su contrato v1 en
+// tests/fixtures/heartbeat/contract-v1.yaml.
+//
+// Latido (G-7, CMP-012, CTL-009): tabla del latido en el workspace de Sentinel de la
 // plataforma, DCR de tipo Direct (con su propio endpoint de la Logs Ingestion API) y rol de
 // publicación SOBRE LA DCR para las identidades de los jobs. Se despliega en el RG del workspace,
 // por eso lo ejecuta la plataforma y no el pipeline del producto.
@@ -25,7 +29,9 @@ param publisherPrincipalIds array = []
 
 param tags object = {}
 
-var tableName = 'VsHeartbeat_CL'
+@description('Nombre de la tabla (<tabla>_CL). Lo fija la plataforma: sin valor por defecto.')
+param tableName string
+
 var streamName = 'Custom-${tableName}'
 var roleMetricsPublisher = '3913510d-42f4-4e42-8a64-420c390055eb'
 

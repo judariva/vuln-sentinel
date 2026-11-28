@@ -16,6 +16,9 @@ API de subida y el tamaño máximo por llamada. Se comprueban en la F1a con el p
 
 La autenticación real es la identidad gestionada del job (`ManagedIdentityTokenProvider`, que usa
 `vs.azure_identity`): el endpoint local de identidad de Container Apps, sin ningún SDK.
+
+La tabla, la DCR y el stream los crea y los nombra la plataforma. El código no lleva ningún nombre:
+el stream llega por configuración (`VS_HEARTBEAT_STREAM`) y solo se valida su forma (`Custom-…_CL`).
 """
 
 from __future__ import annotations
@@ -37,11 +40,21 @@ MONITOR_SCOPE = "https://monitor.azure.com/.default"
 DEFAULT_TIMEOUT_S = 10.0
 MAX_BODY_BYTES = 1024 * 1024  # muy por encima de una fila de latido; el límite real, SIN VERIFICAR
 DCR_ID_RE = re.compile(r"dcr-[0-9a-f]{32}")
-STREAM_RE = re.compile(r"Custom-[A-Za-z0-9_]{1,100}")
+# Stream de una tabla custom: `Custom-<tabla>`, y la tabla acaba en `_CL` (lo exige Azure).
+STREAM_RE = re.compile(r"Custom-[A-Za-z][A-Za-z0-9_]{0,96}_CL")
+
+ENV_ENDPOINT = "VS_HEARTBEAT_ENDPOINT"
+ENV_DCR_ID = "VS_HEARTBEAT_DCR_ID"
+ENV_STREAM = "VS_HEARTBEAT_STREAM"
+ENV_CLIENT_ID = "AZURE_CLIENT_ID"
 
 
 class HeartbeatError(RuntimeError):
     """El latido no se ha podido enviar."""
+
+
+class HeartbeatConfigError(ValueError):
+    """Configuración del latido incompleta o no válida. El mensaje nunca lleva los valores."""
 
 
 class HeartbeatClient(ABC):
@@ -121,11 +134,11 @@ class UrllibPostTransport:
 
 
 class LogsIngestionClient(HeartbeatClient):
-    """Envío a la Logs Ingestion API (DCR `Direct`, tabla `VsHeartbeat_CL`).
+    """Envío a la Logs Ingestion API (DCR `Direct` y tabla de la plataforma).
 
     Los tres valores salen de la DCR que crea la plataforma y llegan por la variable `heartbeat` del
     módulo Terraform (`VS_HEARTBEAT_ENDPOINT`, `VS_HEARTBEAT_DCR_ID` y `VS_HEARTBEAT_STREAM`), nunca
-    del código.
+    del código. Ninguno tiene valor por defecto.
     """
 
     def __init__(
@@ -145,7 +158,7 @@ class LogsIngestionClient(HeartbeatClient):
         if not DCR_ID_RE.fullmatch(dcr_immutable_id):
             raise ValueError("dcr_immutable_id no válido")
         if not STREAM_RE.fullmatch(stream_name):
-            raise ValueError("stream_name no válido")
+            raise ValueError("stream_name no válido: tiene que ser Custom-<tabla>_CL")
         self.endpoint = endpoint.rstrip("/")
         self.dcr_immutable_id = dcr_immutable_id
         self.stream_name = stream_name
@@ -183,3 +196,36 @@ class LogsIngestionClient(HeartbeatClient):
             ) from exc
         if not 200 <= status < 300:
             raise HeartbeatError(f"la Logs Ingestion API respondió HTTP {status}")
+
+
+def client_from_env(
+    env: Mapping[str, str],
+    *,
+    tokens: TokenProvider | None = None,
+    transport: PostTransport | None = None,
+) -> LogsIngestionClient | None:
+    """Cliente del latido desde el entorno del job.
+
+    - Sin ninguna de las tres variables: None (sin latido, como en local).
+    - Con alguna pero no todas, o con un valor que no vale: `HeartbeatConfigError`. Una
+      configuración a medias no se completa con un valor por defecto: el nombre es de la plataforma.
+    - El token es el de la identidad del job (`AZURE_CLIENT_ID`), salvo que se inyecte otro.
+    """
+    names = (ENV_ENDPOINT, ENV_DCR_ID, ENV_STREAM)
+    values = {n: env.get(n, "").strip() for n in names}
+    if not any(values.values()):
+        return None
+    missing = [n for n in names if not values[n]]
+    if missing:
+        raise HeartbeatConfigError(f"latido a medias: faltan {', '.join(missing)}")
+    if tokens is None:
+        client_id = env.get(ENV_CLIENT_ID, "").strip()
+        if not client_id:
+            raise HeartbeatConfigError(f"latido sin identidad: falta {ENV_CLIENT_ID}")
+        tokens = ManagedIdentityTokenProvider(client_id, env=env)
+    try:
+        return LogsIngestionClient(
+            values[ENV_ENDPOINT], values[ENV_DCR_ID], values[ENV_STREAM], tokens, transport
+        )
+    except ValueError as exc:
+        raise HeartbeatConfigError(str(exc)) from None

@@ -11,11 +11,15 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from vs.feed.osv import ts
 from vs.sources.run import RunStatus, SourceRunResult
+
+# Ejecuciones que se leen para calcular la racha (`vs.store.recent_runs` añade la última de cada
+# fuente aunque sea anterior). Muy por encima de la regla de 2 h.
+HEALTH_WINDOW = timedelta(days=2)
 
 
 @dataclass(frozen=True)
@@ -63,4 +67,4 @@ def unknown_sources(health: Iterable[SourceHealth]) -> list[SourceHealth]:
     return [h for h in health if h.unknown]
 
 
-__all__ = ["SourceHealth", "source_health", "unknown_sources"]
+__all__ = ["HEALTH_WINDOW", "SourceHealth", "source_health", "unknown_sources"]

@@ -1,0 +1,17 @@
+# Copia del contrato de columnas v1 de la tabla del latido. El original lo mantiene la plataforma,
+# que crea la tabla y la DCR y les pone nombre (ADR-0025). Aquí solo van las columnas y sus tipos:
+# ningún nombre de tabla, stream, DCR, workspace ni recurso.
+#
+# Cambiar una columna es un cambio del contrato: PR en la plataforma, versión nueva de esta copia y
+# versión nueva del producto. tests/test_heartbeat.py compara la fila del latido con esta lista.
+version: 1
+columns:
+  - {name: TimeGenerated, type: datetime}
+  - {name: Job, type: string}
+  - {name: RunId, type: string}
+  - {name: Outcome, type: string}         # ok | partial | failed
+  - {name: StartedAt, type: datetime}
+  - {name: DurationMs, type: long}
+  - {name: UnknownSources, type: dynamic} # [{source, since}]
+  - {name: AiCostUsdToday, type: real}
+  - {name: Version, type: string}

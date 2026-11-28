@@ -7,7 +7,10 @@ La clave de firma se genera en cada test y no se guarda. El índice de fixture e
 from __future__ import annotations
 
 import json
+import threading
+import time
 from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -298,11 +301,17 @@ def test_workflow_shape():
     assert "workflow_dispatch" in triggers
     assert wf["permissions"] == {"contents": "read"}
     (job,) = wf["jobs"].values()
-    # Sin la URL, el job sale «saltado», no en verde.
-    assert job["if"] == "vars.VS_FEED_BASE_URL != ''"
+    # Público sin la URL: «saltado», no en verde. Privado: corre siempre (y sin URL, rojo).
+    assert job["if"] == "vars.VS_WATCHDOG_MODE == 'private' || vars.VS_FEED_BASE_URL != ''"
     steps = job["steps"]
     check = next(s for s in steps if "vs.watchdog" in s.get("run", ""))
-    assert check["env"]["VS_FEED_BASE_URL"] == "${{ vars.VS_FEED_BASE_URL }}"
+    assert check["env"]["VS_WATCHDOG_MODE"] == "${{ vars.VS_WATCHDOG_MODE }}"
+    assert (
+        check["env"]["VS_FEED_BASE_URL"]
+        == "${{ secrets.VS_FEED_BASE_URL || vars.VS_FEED_BASE_URL }}"
+    )
+    # El host del login es postura: solo como secreto (enmascarado en el log).
+    assert check["env"]["VS_WATCHDOG_LOGIN_HOST"] == "${{ secrets.VS_WATCHDOG_LOGIN_HOST }}"
     notify = steps[-1]
     assert notify["if"] == "failure()"
     assert notify["env"]["NTFY_TOPIC"] == "${{ secrets.VS_NTFY_TOPIC }}"
@@ -312,6 +321,182 @@ def test_workflow_shape():
     for s in steps:
         if "uses" in s:
             assert len(s["uses"].split("@", 1)[1]) == 40
+
+
+# -- modo privado (W-1): servidor local, sin red ---------------------------------------------------
+
+LOGIN = "login.example.invalid"
+LOGIN_URL = f"https://{LOGIN}/auth?redirect_url=x"
+
+
+class _Origin(BaseHTTPRequestHandler):
+    """Origen simulado. `server.reply` decide la respuesta; guarda cada petición."""
+
+    def do_GET(self):  # noqa: N802 - nombre de http.server
+        self.server.seen.append({"path": self.path, "cookie": self.headers.get("Cookie")})
+        status, location, delay = self.server.reply
+        if delay:
+            time.sleep(delay)
+        self.send_response(status)
+        if location:
+            self.send_header("Location", location)
+        # Una cookie de sesión: el vigilante no la tiene que devolver nunca.
+        self.send_header("Set-Cookie", "session=abc; Path=/")
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+    def log_message(self, *_args):
+        pass
+
+
+@pytest.fixture
+def origin():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Origin)
+    server.seen = []
+    server.reply = (302, LOGIN_URL, 0.0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _base(server) -> str:
+    host, port = server.server_address[:2]
+    return f"http://{host}:{port}"
+
+
+def _private(server, **kw):
+    transport = watchdog.NoRedirectTransport(kw.pop("timeout", 2.0), allow_http=True)
+    return watchdog.run_private(
+        _base(server), transport, kw.pop("login", LOGIN), sleep=lambda _s: None, **kw
+    )
+
+
+def test_private_302_to_login_passes(origin):
+    assert _private(origin) == []
+    # Una sola petición (no sigue la redirección), a la ruta del índice y sin cookies.
+    assert origin.seen == [{"path": watchdog.HEAD_PATH, "cookie": None}]
+
+
+def test_private_login_wildcard(origin):
+    origin.reply = (302, "https://team.login.example.invalid/x", 0.0)
+    assert _private(origin, login="*.login.example.invalid") == []
+    assert codes(_private(origin, login="*.other.example.invalid")) == ["redirect_other"]
+    # `*.dominio` no casa con el dominio a secas ni con un sufijo que no es subdominio.
+    origin.reply = (302, "https://evillogin.example.invalid/", 0.0)
+    assert codes(_private(origin, login="*.login.example.invalid")) == ["redirect_other"]
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ((302, "https://evil.example.invalid/login", 0.0), "redirect_other"),
+        ((302, f"https://{LOGIN}@evil.example.invalid/", 0.0), "redirect_other"),  # userinfo
+        ((302, f"http://{LOGIN}/auth", 0.0), "redirect_other"),  # sin TLS
+        ((302, "/cdn-cgi/login", 0.0), "redirect_other"),  # relativo: mismo origen
+        ((302, None, 0.0), "redirect_other"),
+        ((200, None, 0.0), "unauthenticated"),  # el feed estaría abierto
+        ((301, f"https://{LOGIN}/auth", 0.0), "unexpected_status"),
+        ((403, None, 0.0), "unexpected_status"),
+        ((502, None, 0.0), "origin_error"),
+        ((503, None, 0.0), "origin_error"),
+    ],
+)
+def test_private_failures(origin, reply, expected):
+    origin.reply = reply
+    assert codes(_private(origin)) == [expected]
+
+
+def test_private_5xx_is_retried_then_red(origin):
+    origin.reply = (500, None, 0.0)
+    assert codes(_private(origin)) == ["origin_error"]
+    assert len(origin.seen) == watchdog.ATTEMPTS
+
+
+def test_private_timeout(origin):
+    origin.reply = (302, LOGIN_URL, 1.0)
+    assert codes(_private(origin, timeout=0.2, attempts=1)) == ["timeout"]
+
+
+def test_private_connection_refused():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Origin)
+    base = _base(server)
+    server.server_close()  # puerto libre: nadie escucha
+    transport = watchdog.NoRedirectTransport(1.0, allow_http=True)
+    findings = watchdog.run_private(base, transport, LOGIN, attempts=1)
+    assert codes(findings) == ["fetch"]
+
+
+def test_no_redirect_transport_refuses_http_by_default():
+    with pytest.raises(OSError):
+        watchdog.NoRedirectTransport().probe("http://127.0.0.1:1/x")
+
+
+class FakeProbe:
+    def __init__(self, probe: watchdog.Probe) -> None:
+        self.result = probe
+        self.urls: list[str] = []
+
+    def probe(self, url: str) -> watchdog.Probe:
+        self.urls.append(url)
+        return self.result
+
+
+PRIVATE_ENV = {
+    watchdog.ENV_MODE: "private",
+    watchdog.ENV_BASE_URL: BASE,
+    watchdog.ENV_LOGIN_HOST: LOGIN,
+}
+
+
+def test_main_private_exit_codes(capsys):
+    ok = FakeProbe(watchdog.Probe(302, LOGIN_URL))
+    assert watchdog.main([], env=PRIVATE_ENV, probe=ok, sleep=lambda _s: None) == 0
+    assert ok.urls == [BASE + watchdog.HEAD_PATH]
+
+    open_feed = FakeProbe(watchdog.Probe(200))
+    assert watchdog.main([], env=PRIVATE_ENV, probe=open_feed, sleep=lambda _s: None) == 1
+    out = capsys.readouterr().out
+    assert "[unauthenticated]" in out
+    # Ni la URL del origen ni el destino del login salen en el log.
+    assert "example.invalid" not in out
+
+    other = FakeProbe(watchdog.Probe(302, "https://evil.example.invalid/"))
+    assert watchdog.main([], env=PRIVATE_ENV, probe=other, sleep=lambda _s: None) == 1
+    assert "example.invalid" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {k: v for k, v in PRIVATE_ENV.items() if k != watchdog.ENV_BASE_URL},  # rojo, no «saltado»
+        {k: v for k, v in PRIVATE_ENV.items() if k != watchdog.ENV_LOGIN_HOST},
+        {**PRIVATE_ENV, watchdog.ENV_LOGIN_HOST: "*"},
+        {**PRIVATE_ENV, watchdog.ENV_LOGIN_HOST: "*.invalid"},
+        {**PRIVATE_ENV, watchdog.ENV_LOGIN_HOST: "https://login.example.invalid"},
+        {**PRIVATE_ENV, watchdog.ENV_LOGIN_HOST: "login.*.invalid"},
+        {**PRIVATE_ENV, watchdog.ENV_BASE_URL: "http://feed.example.invalid"},
+        {**PRIVATE_ENV, watchdog.ENV_MODE: "otro"},
+    ],
+)
+def test_main_private_without_config_is_red(env):
+    p = FakeProbe(watchdog.Probe(302, LOGIN_URL))
+    assert watchdog.main([], env=env, probe=p) == 2
+    assert p.urls == []
+
+
+def test_public_mode_is_the_default_and_unchanged(signer):
+    env = {watchdog.ENV_BASE_URL: BASE, watchdog.ENV_JWKS: json.dumps(jwks([signer]))}
+    p = FakeProbe(watchdog.Probe(302, LOGIN_URL))
+    t = FakeTransport(routes(signer, keys=False))
+    assert watchdog.main([], env=env, transport=t, clock=lambda: NOW, probe=p) == 0
+    public = {**env, watchdog.ENV_MODE: "public"}
+    assert watchdog.main([], env=public, transport=t, clock=lambda: NOW, probe=p) == 0
+    assert p.urls == []  # el modo público no usa la sonda
 
 
 # -- el publicador emite lo que el vigilante lee --------------------------------------------------

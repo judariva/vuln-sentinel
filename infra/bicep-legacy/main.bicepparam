@@ -36,6 +36,7 @@ param r2TokenSecretName = readEnvironmentVariable('VS_KV_SECRET_R2', '')
 // Latido (G-7): salidas del despliegue de plataforma. Vacío = sin latido.
 param heartbeatIngestionEndpoint = readEnvironmentVariable('VS_HEARTBEAT_ENDPOINT', '')
 param heartbeatDcrImmutableId = readEnvironmentVariable('VS_HEARTBEAT_DCR_ID', '')
+param heartbeatStreamName = readEnvironmentVariable('VS_HEARTBEAT_STREAM', '')
 
 // Foundry (G-6). Vacío hasta que exista.
 param foundryAccountName = readEnvironmentVariable('VS_FOUNDRY_ACCOUNT', '')

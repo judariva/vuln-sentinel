@@ -84,7 +84,8 @@ param heartbeatIngestionEndpoint string = ''
 @description('immutableId de la DCR del latido.')
 param heartbeatDcrImmutableId string = ''
 
-param heartbeatStreamName string = 'Custom-VsHeartbeat_CL'
+@description('Stream de la DCR del latido (Custom-<tabla>_CL). Lo nombra la plataforma: sin valor por defecto.')
+param heartbeatStreamName string = ''
 
 // --- IA (ADR-0009, condicionado a G-6) ---
 @description('Nombre de la cuenta de Foundry (AI Services) en este RG. Vacío = aún no existe (G-6).')
@@ -240,7 +241,7 @@ var commonEnv = concat(
     { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: monitoring.outputs.appInsightsConnectionString }
     { name: 'APPLICATIONINSIGHTS_AUTHENTICATION_STRING', value: 'Authorization=AAD' }
   ],
-  empty(heartbeatIngestionEndpoint)
+  empty(heartbeatIngestionEndpoint) || empty(heartbeatStreamName)
     ? []
     : [
         { name: 'VS_HEARTBEAT_ENDPOINT', value: heartbeatIngestionEndpoint }

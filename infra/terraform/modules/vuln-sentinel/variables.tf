@@ -324,10 +324,22 @@ variable "heartbeat" {
     ingestion_endpoint = string
     dcr_id             = string
     dcr_immutable_id   = string
-    stream_name        = optional(string, "Custom-VsHeartbeat_CL")
+    stream_name        = string
   })
-  description = "Latido (G-7): DCR de la plataforma. null = sin latido."
+  description = "Latido (G-7): DCR, tabla y stream de la plataforma, que es quien los nombra (Custom-<tabla>_CL, sin valor por defecto). null = sin latido."
   default     = null
+  validation {
+    condition     = var.heartbeat == null || can(regex("^Custom-[A-Za-z][A-Za-z0-9_]{0,96}_CL$", var.heartbeat.stream_name))
+    error_message = "heartbeat.stream_name: Custom-<tabla>_CL, con el nombre que da la plataforma."
+  }
+  validation {
+    condition     = var.heartbeat == null || can(regex("^dcr-[0-9a-f]{32}$", var.heartbeat.dcr_immutable_id))
+    error_message = "heartbeat.dcr_immutable_id: dcr-<32 hex> (immutableId de la DCR)."
+  }
+  validation {
+    condition     = var.heartbeat == null || can(regex("^https://[^/?#]+/?$", var.heartbeat.ingestion_endpoint))
+    error_message = "heartbeat.ingestion_endpoint: URL https sin ruta ni query (endpoint de la DCR)."
+  }
 }
 
 variable "application_insights_id" {

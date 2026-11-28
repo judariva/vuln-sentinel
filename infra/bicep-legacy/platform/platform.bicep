@@ -25,6 +25,9 @@ param sentinelResourceGroupName string
 @description('Nombre del workspace de Sentinel.')
 param sentinelWorkspaceName string
 
+@description('Tabla del latido (<tabla>_CL). La nombra la plataforma: sin valor por defecto.')
+param heartbeatTableName string
+
 param githubRepository string
 param githubEnvironment string = 'prod'
 
@@ -85,6 +88,7 @@ module heartbeat 'modules/heartbeat.bicep' = {
     location: location
     namePrefix: namePrefix
     workspaceName: sentinelWorkspaceName
+    tableName: heartbeatTableName
     publisherPrincipalIds: map(
       filter(productIds.outputs.identities, x => contains(heartbeatPublishers, x.component)),
       x => x.principalId
