@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
+import { isMain } from "./is-main.mjs";
 
 const KB = 1024;
 export const BUDGETS = { initialKb: 250, sceneKb: 400 };
@@ -73,4 +74,4 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();
