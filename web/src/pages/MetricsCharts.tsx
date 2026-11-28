@@ -22,12 +22,14 @@ const levelsConfig = {
   B: { label: "B", color: levelColor.B },
   C: { label: "C", color: levelColor.C },
 } satisfies ChartConfig;
-const funnelConfig = { value: { label: "CVE", color: chartColor[0] } } satisfies ChartConfig;
+// Las series son una rampa de un solo tono (tokens.css): una serie usa el paso central; p50 y p95,
+// que son la misma medida, dos pasos separados (claro y oscuro).
+const funnelConfig = { value: { label: "CVE", color: chartColor[2] } } satisfies ChartConfig;
 const detectionConfig = {
   p50: { label: "p50 (min)", color: chartColor[1] },
   p95: { label: "p95 (min)", color: chartColor[3] },
 } satisfies ChartConfig;
-const kevConfig = { hours: { label: "Horas antes de KEV", color: chartColor[1] } } satisfies ChartConfig;
+const kevConfig = { hours: { label: "Horas antes de KEV", color: chartColor[2] } } satisfies ChartConfig;
 const typesConfig = { value: { label: "Cambios", color: chartColor[2] } } satisfies ChartConfig;
 
 export type ChartSpec =

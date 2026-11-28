@@ -1,11 +1,14 @@
 ---
 adr: "0005"
 titulo: Front en Workers static assets
-estado: aceptado
+estado: sustituido en parte por ADR-0027 (2026-11-28) en dónde se sirve el front
 fecha: 2026-11-25
 afecta: [CMP-001]
 sustituye: null
 ---
+
+> **Sustituido en parte (2026-11-28).** El front ya no se sirve con Workers static assets: lo sirve
+> la propia imagen, en el mismo origen que la API (ADR-0027, P-17). React con Vite sigue en vigor.
 
 ## Contexto
 

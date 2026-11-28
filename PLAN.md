@@ -1,6 +1,6 @@
 ---
-estado: aprobado con cambios (revisión del 2026-11-25); revisión 2 aplicada
-fecha: 2026-11-25
+estado: aprobado con cambios (revisión del 2026-11-25); revisión 2 aplicada; puesta al día del 2026-11-28 (P-16…P-18)
+fecha: 2026-11-28
 precedencia: CLAUDE.md > PLAN.md > KICKOFF.md (local/DECISIONS.md es histórico privado)
 ---
 
@@ -15,7 +15,8 @@ Convenciones:
 - **UNKNOWN**: no se pudo leer.
 - **INFERENCIA**: se deduce, no se ha observado.
 
-Toda cifra lleva fecha 2026-11-25 y fuente. Este fichero es público: no lleva IDs, nombres de
+Toda cifra lleva fecha 2026-11-25 y fuente, salvo las marcadas con otra fecha. El estado de cada
+fase está en §15 y en `STATE.md` (2026-11-28). Este fichero es público: no lleva IDs, nombres de
 recursos internos, IP, correos ni la postura de seguridad de la plataforma (regla 8). La postura
 está en `local/`, que no se versiona.
 
@@ -46,6 +47,11 @@ tenant) está en `local/ACCESS.md`.
 
 ## 2. Arquitectura (D9)
 
+> **2026-11-28.** El diagrama es el diseño de D9. Dos cambios: el front ya no está en Workers
+> static assets, lo sirve la imagen de la API en el mismo origen (ADR-0027, P-17); y lo despliega
+> la plataforma por digest, no un pipeline de este repo (ADR-0025, P-18). El despliegue actual es
+> privado, con acceso autenticado (P-16).
+
 ```
           Internet                                Cloudflare (borde)
   clientes / portal ──► vuln.<dominio> ── Worker static assets (front)
@@ -71,7 +77,8 @@ tenant) está en `local/ACCESS.md`.
 | ADR-002 | **Container Apps Jobs con cron**, sin Service Bus; la cola es la BD (`FOR UPDATE SKIP LOCKED`) | Volumen bajo; una pieza y un coste menos |
 | ADR-003 | **PostgreSQL Flexible B1ms**, acceso privado | Relacional, con agregados diarios; ~17 €/mes. Azure SQL serverless no se pausa con ingesta cada 5 min ([free offer](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-offer)) |
 | ADR-004 | Origen **sin IP pública**: `cloudflared` como app interna | Ni el WAF ni Access se pueden saltar |
-| ADR-005 | Front **React (SPA estática con Vite)** en **Workers static assets** (P-12) | Gratis en estáticos ([doc](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)); es un consumidor de la API (D10) |
+| ADR-005 | Front **React (SPA estática con Vite)** en ~~Workers static assets~~ (P-12). **Sustituido en parte por ADR-027** en dónde se sirve | Es un consumidor de la API (D10) |
+| ADR-027 | El front lo sirve **la propia imagen**, en el mismo origen que la API (P-17, 2026-11-28) | Ya es así desde v0.1.4; sin token de Cloudflare en el pipeline (P-18); un digest para API y portal |
 | ADR-006 | **Python 3.13** | Rangos de versión (`univers`, purl), OSV y CSAF |
 | ADR-007 | Feed **OSV 1.9.x extendido** | Cruce directo por purl ([spec 1.9.2](https://ossf.github.io/osv-schema/)). CSAF VEX como exportación posterior (CSAF 2.1 aún es CS01) |
 | ADR-008 | Firma **ES256 (JWS detached)** con clave no exportable en Key Vault | La clave no sale de KV. Ed25519 en KV Standard: **SIN VERIFICAR** |
@@ -158,6 +165,10 @@ cliente que solo entienda OSV cruza por purl y rango sin leer la extensión.
   Volumen medido (ADR-019): 587 CVE nuevas al día de media (pico de 2.077) y 2.140 modificadas
   (pico de 6.426). El índice ocupa ~0,4 MB al día y ~12 MB en 30 días. Cada documento lleva su
   `.jws`.
+
+  **2026-11-28.** `/v1/social.atom` no existe todavía (F4). Las páginas selladas y el snapshot en
+  R2 dependen de un token de R2 (G-15) que la plataforma no provee: **bloqueado, a rediseñar**
+  (P-18). Hoy no hay código que escriba en R2.
 - Clave pública: `/.well-known/vuln-sentinel/keys.json` (JWKS con `kid` y rotación).
 - Versión del contrato: cabecera `X-VS-Schema: 1.0.0` y `schema/feed-1.0.0.json` en el repo. Un
   cambio incompatible sube la versión mayor y la anterior se sirve 90 días más.
@@ -439,17 +450,22 @@ Se calculan sobre la BD y se precalculan cada día en `metric_daily`. Las consul
 
 ## 10. Portal (D10)
 
-| Pantalla | Acceso | Contenido |
-|---|---|---|
-| Hoy | Público | Alertas del día por nivel, con los cambios |
-| Detalle de alerta | Público | Productos y rangos, señales, línea de tiempo con las dos marcas de tiempo, fuentes, expediente de IA |
-| Métricas | Público | Catálogo de la sección 9 |
-| **Coste del proyecto** | Público | Coste mensual real frente a lo recibido (§9); con las donaciones desactivadas, solo el coste |
-| Apoya el proyecto | Público, solo con `donations.enabled` | Cómo donar (Lightning y on-chain con una dirección nueva por donación) y reconocimiento a quien dona y lo pide. Nunca da datos antes ni mejores |
-| Fuentes | Access | Salud, ejecuciones y UNKNOWN |
-| Administración | Access | Cola de aprobación, veredicto, coste de IA y trazas |
+> **Acceso público: diferido (decisión 2026-11-28, P-16).** De momento el despliegue es privado:
+> todo el portal y la API están detrás de acceso autenticado, para probar. Las pantallas
+> «Público» de esta tabla son el objetivo futuro y no se quitan del plan; abrirlas es una decisión
+> de Juan más adelante. El portal lo sirve la imagen de la API en el mismo origen (ADR-0027).
 
-La API valida además el JWT de Access (`Cf-Access-Jwt-Assertion`).
+| Pantalla | Acceso (objetivo) | Hoy (2026-11-28) | Contenido |
+|---|---|---|---|
+| Hoy | Público: **diferido** | Autenticado. `web/src/pages/Today.tsx` | Alertas del día por nivel, con los cambios |
+| Detalle de alerta | Público: **diferido** | Autenticado. `AlertDetail.tsx` | Productos y rangos, señales, línea de tiempo con las dos marcas de tiempo, fuentes, expediente de IA |
+| Métricas | Público: **diferido** | Autenticado. `Metrics.tsx` | Catálogo de la sección 9 |
+| **Coste del proyecto** | Público: **diferido** | Sin construir | Coste mensual real frente a lo recibido (§9); con las donaciones desactivadas, solo el coste |
+| Apoya el proyecto | Público, solo con `donations.enabled`: **diferido** | Sin construir (F4b) | Cómo donar (Lightning y on-chain con una dirección nueva por donación) y reconocimiento a quien dona y lo pide. Nunca da datos antes ni mejores |
+| Fuentes | Access | Autenticado. `Sources.tsx` | Salud, ejecuciones y UNKNOWN |
+| Administración | Access | Autenticado. `Admin.tsx` | Cola de aprobación, veredicto, coste de IA y trazas |
+
+La API valida además el JWT de Access (`Cf-Access-Jwt-Assertion`) en `/admin/*` (diseño de D9).
 
 ---
 
@@ -470,6 +486,11 @@ La API valida además el JWT de Access (`Cf-Access-Jwt-Assertion`).
 
   Cubre también Cloudflare, el Tunnel y la clave. Limitación declarada: los cron de Actions pueden
   retrasarse varios minutos en momentos de carga.
+
+  **2026-11-28.** `.github/workflows/watchdog.yml` lee el feed sin credenciales. Con el despliegue
+  privado (P-16), el vigilante necesita una forma de leerlo con acceso autenticado que la
+  plataforma provea, o un endpoint de salud que la plataforma deje fuera. **Abierto**: lo resuelve
+  la verificación en vivo de F3 y, si hace falta, una decisión de Juan.
 - **Avisos (P-9): correo y ntfy desde los dos vigilantes.**
   - Azure: el grupo de acciones (G-8) avisa por correo y por webhook al tema de ntfy.
   - GitHub Actions: el fallo del workflow avisa por correo (nativo de GitHub) y un paso
@@ -484,8 +505,14 @@ La API valida además el JWT de Access (`Cf-Access-Jwt-Assertion`).
 
 ## 12. Publicación (D8)
 
+> **Feed abierto: diferido (decisión 2026-11-28, P-16).** Hoy el feed firmado solo se lee con
+> acceso autenticado. Todo lo que en esta sección habla de «feed público», de consumidores
+> externos o de enlaces en redes es el objetivo futuro; se mantiene en el plan y no se activa hasta
+> que Juan lo decida. La purga por URL y la escritura en R2 necesitan tokens de API de Cloudflare
+> que la plataforma no provee: **bloqueadas, a rediseñar** (P-18, G-10, G-15).
+
 - **Feed firmado.** Se regenera en cada ciclo con cambios. TTL de 60 s en Cloudflare y purga por URL
-  al publicar.
+  al publicar (la purga: **bloqueada**, P-18).
 - **Resumen diario.** A las 07:00 Europe/Madrid, como `/v1/digest/{fecha}.json` y como página del
   portal. Incluye las fuentes en UNKNOWN.
 - **Enlace «apoya el proyecto»** en el resumen y en los posts, con el mismo interruptor
@@ -501,10 +528,11 @@ La API valida además el JWT de Access (`Cf-Access-Jwt-Assertion`).
 
   **Se prueba contra un receptor de webhook local** (`examples/teams-consumer/receiver/`). Valida
   el esquema de la tarjeta, el límite de 28 KB y el reintento ante un 429. El primer consumidor
-  real vive en el entorno de quien consume y lee el feed público como cualquier otro: no se
+  real vive en el entorno de quien consume y lee el feed público (**diferido**, P-16) como cualquier otro: no se
   construye ni se configura en este repo, y **aquí no se guarda ninguna URL de webhook de
   terceros**.
-- **Redes: no se integran sus API una a una (P-6, ADR-017).**
+- **Redes: no se integran sus API una a una (P-6, ADR-017).** Publicar en redes presupone el feed
+  abierto: **diferido** con él (P-16).
   1. vuln-sentinel redacta el borrador con Haiku sobre una plantilla fija. Solo A y B, como máximo
      3 al día por canal.
   2. Juan lo aprueba en Administración.
@@ -575,13 +603,32 @@ Alerta de presupuesto a 80 € (G-9).
 
 ## 15. Fases
 
+**Estado a 2026-11-28** (detalle y evidencia en `STATE.md`):
+
+| Fase | Estado | Evidencia |
+|---|---|---|
+| F0 | **Hecho** | `docs/journey/F0-arranque.md`; CI en `.github/workflows/ci.yml` |
+| Repo | **Hecho. Público** | `gh repo view` (2026-11-28). Protección de `main` con checks: según la sesión directora, SIN VERIFICAR por esta sesión |
+| F1a-0 | **Hecho** | PR #3; `config/exposed-products.yaml`, `config/trusted-exploit-authors.yaml`, `src/vs/lists/` |
+| F1a | **Hecho**, salvo el conector de nginx.org (no hay en `src/vs/sources/`) | `tests/test_nginx2root_reconstruction.py`; release v0.1.0 |
+| F1b | **Parcial** | 8 fuentes en ingesta (`src/vs/sources/__init__.py`); portal con 5 pantallas (`web/src/pages/`); desplegado en Azure por la plataforma (según la sesión directora; esta sesión no lo comprobó en vivo). Faltan NVD, nuclei, fabricantes y CERT. 72 h en vivo: SIN VERIFICAR |
+| F2 | **Parcial**: código y evaluación con modelo simulado | `src/vs/agent/`, `src/vs/jobs/investigate.py`, `eval/` en CI (`--model fake`). En vivo con el modelo real: pendiente (G-6) |
+| F3 | **Parcial**: latido y vigilante externo | `src/vs/heartbeat/`, `src/vs/watchdog.py`, `.github/workflows/watchdog.yml`. Reglas de Sentinel, `SentinelHealth` y presupuesto son de la plataforma (G-7…G-9): SIN VERIFICAR. Vigilante con despliegue privado: abierto (§11) |
+| F4 | **Parcial**: solo el resumen | `src/vs/api/digest.py`, `src/vs/jobs/daily.py`. No existen `/v1/social.atom`, `SocialPublisher` (`src/vs/publish/` vacío) ni `examples/teams-consumer/`. Cola de aprobación: solo la pantalla |
+| F4b | **Sin empezar** (solo interruptor y tablas) | `config/donations.example.yaml`; tablas `cost_daily` y `donation_received` en `src/vs/model/schema.py` |
+| F5 | **Sin empezar** | `architecture.yaml` y su test existen desde F0; el paquete completo, no |
+
+Orden acordado (2026-11-28): (1) poner al día este plan; (2) verificación en vivo de F2 y F3;
+(3) Juan prueba el portal y apunta mejoras; (4) estabilidad del borde y etiqueta v1.0.0 tras al
+menos 7 días estable; después F4, F4b y F5.
+
 | Fase | Contenido | Termina cuando |
 |---|---|---|
 | **F0 · arranque (local)** | Reglas en `CLAUDE.md`; estructura; CI; licencia y `NOTICE`; plantillas de ADR; ADR-001…020; `architecture.yaml` inicial con su test; `docs/journey/`; `STATE.md`; criterio de `trusted-exploit-authors` (R7); DDL en borrador y consultas de métricas (R5) | `uv run pytest` y `ruff` en verde en local. **Hecho** (commit inicial local) |
-| **Repo privado** | `gh repo create` privado; `CONTRIBUTING` con DCO. Todo Apache-2.0 (ADR-011). Protección de `main` (PR obligatorio y CI en verde) **bloqueada en privado con el plan gratuito de GitHub**. Sin GitHub Pro (J-8): regla 9 de `CLAUDE.md` + hook `pre-push` local; la protección de rama se aplica al hacerlo público, al cerrar la F1a (J-7) | Hecho tras la búsqueda de fugas sobre el árbol y el historial. **Hacerlo público** es otra decisión de Juan, con otra búsqueda de fugas sobre el historial |
+| **Repo** (hoy público; ver arriba) | `gh repo create` privado; `CONTRIBUTING` con DCO. Todo Apache-2.0 (ADR-011). Protección de `main` (PR obligatorio y CI en verde) **bloqueada en privado con el plan gratuito de GitHub**. Sin GitHub Pro (J-8): regla 9 de `CLAUDE.md` + hook `pre-push` local; la protección de rama se aplica al hacerlo público, al cerrar la F1a (J-7) | Hecho tras la búsqueda de fugas sobre el árbol y el historial. **Hacerlo público** es otra decisión de Juan, con otra búsqueda de fugas sobre el historial |
 | **F1a-0 · listas** | Scripts que generan `exposed-products` y `trusted-exploit-authors` con sus criterios escritos; **PR de revisión de Juan** (P-10). Desde entonces, cada cambio de las listas va por PR | PR aprobado y fusionado **antes** de cualquier fixture de nginx2root (R7). Necesita el repo (G-13) |
 | **F1a · núcleo sin desplegar** | Modelo de datos y migraciones; `config/sources.yaml` con uso comercial y aislamiento (ADR-020); reglas A/B/C con impacto y carga inicial; colectores de cvelistV5, CISA KEV, nomi-sec, búsqueda de GitHub y nginx.org; **feed completo y de alertas**, con índice paginado y páginas selladas (ADR-019); firma; API; reconstrucción de nginx2root | Pruebas de carga inicial = 0 alertas, DoS ≠ B, ruido, fallo de fuente, monotonía, **CVE fuera de listas en `all` antes de 10 min**, fuente excluida fuera del feed y reconstrucción de nginx2root (C tras la publicación y B el mismo día 18/11 UTC, §6) en verde; consultas de métricas en verde contra el esquema. **Al cerrar: búsqueda de fugas sobre todo el historial y, si Juan lo confirma, el repo pasa a público y se aplica la protección de `main`** (J-7) |
-| **F1b · resto del núcleo y en vivo** | El resto de fuentes (EPSS, GHSA, OSV, NVD, Metasploit, Exploit-DB, nuclei, fabricantes y CERT), cada una con su carga inicial; front (5 pantallas, con métricas); despliegue por OIDC (requiere el gate); 72 h en vivo | 72 h sin UNKNOWN no explicados; el portal muestra nginx2root (reconstrucción) con su línea de tiempo |
+| **F1b · resto del núcleo y en vivo** | El resto de fuentes (EPSS, GHSA, OSV, NVD, Metasploit, Exploit-DB, nuclei, fabricantes y CERT), cada una con su carga inicial; front (5 pantallas, con métricas), servido por la imagen (ADR-0027); despliegue por la plataforma por digest (ADR-0025, P-18; antes «por OIDC»); 72 h en vivo | 72 h sin UNKNOWN no explicados; el portal muestra nginx2root (reconstrucción) con su línea de tiempo |
 | **F2 · IA** | Agente, redacción, verificador de citas, topes, conjunto de evaluación en CI, expediente en el portal | Conjunto de evaluación en verde, incluidos la inyección y el DoS |
 | **F3 · vigilancia** | Latido, reglas de Sentinel, `SentinelHealth`, **vigilante externo en GitHub Actions**, alerta de presupuesto | Se para `ingest` → llega el incidente; se corta el Tunnel → falla el vigilante externo |
 | **F4 · publicación** | Resumen; consumidor de ejemplo para Teams probado contra un receptor local (P-8); cola de aprobación; `/v1/social.atom`; adaptador de la herramienta de redes (ADR-017) | Un post aprobado sale en el Atom y la herramienta lo publica en X, Bluesky y LinkedIn; el consumidor de Teams pasa contra el receptor local |
@@ -595,7 +642,8 @@ Alerta de presupuesto a 80 € (G-9).
 1. `uv run pytest` con los snapshots.
 2. Feed validado con JSON Schema y OSV; firma comprobada con `openssl`.
 3. CI: tests, evaluación, IDs de arquitectura y consultas de métricas.
-4. Despliegue por Actions con OIDC. Comprobaciones:
+4. Despliegue por la plataforma, por digest (ADR-0025, P-18; antes «por Actions con OIDC»).
+   Comprobaciones:
    - `curl` del feed a través de Cloudflare;
    - `/admin` sin sesión devuelve 302;
    - el origen directo no responde.
@@ -605,10 +653,15 @@ Alerta de presupuesto a 80 € (G-9).
 
 ## Requisitos de plataforma (gate; los ejecuta el programa de la plataforma, no esta sesión)
 
+> **2026-11-28: en todo manda la plataforma (P-18).** Un requisito de esta lista que choque con
+> las reglas de la plataforma queda sustituido por lo que la plataforma provea. La plataforma no
+> emite tokens de API de Cloudflare, y el despliegue lo hace ella por digest (ADR-0025), no la CI
+> de este repo. Marcados abajo: **BLOQUEADO / A REDISEÑAR**, **SUSTITUIDO** o **YA NO APLICA**.
+
 | # | Requisito |
 |---|---|
 | G-1 | RG propio por entorno, Sweden Central. El nombre va en las variables del pipeline (regla 8) |
-| G-2 | Identidad del pipeline con credencial federada OIDC (repo, rama `main`, entorno `prod`). **RBAC solo sobre el RG** (R9, ADR-014): Contributor + **Role Based Access Control Administrator con condición** que solo permite asignar o quitar los roles concretos que necesitan las identidades del RG (Key Vault Crypto User, Key Vault Secrets User, AcrPull si aplica, Cognitive Services User, Monitoring Metrics Publisher), y solo a principales de tipo `ServicePrincipal` |
+| G-2 | **SUSTITUIDO** por ADR-0025 (P-18): la identidad y los roles los da la plataforma; este repo no tiene pipeline de despliegue. Texto original: Identidad del pipeline con credencial federada OIDC (repo, rama `main`, entorno `prod`). **RBAC solo sobre el RG** (R9, ADR-014): Contributor + **Role Based Access Control Administrator con condición** que solo permite asignar o quitar los roles concretos que necesitan las identidades del RG (Key Vault Crypto User, Key Vault Secrets User, AcrPull si aplica, Cognitive Services User, Monitoring Metrics Publisher), y solo a principales de tipo `ServicePrincipal` |
 | G-3 | Documentar la brecha de los permisos heredados (D3) en un ADR |
 | G-4 | VNet propia (subredes de ACA, de PostgreSQL delegada y de endpoints privados) y zonas DNS privadas |
 | G-5 | Cumplir las políticas aplicables: secretos de KV **con fecha de caducidad** y rotación; ingesta del latido por DCR. Si alguna no se puede cumplir, se documenta el motivo (no se pide excepción) |
@@ -616,15 +669,15 @@ Alerta de presupuesto a 80 € (G-9).
 | G-7 | DCR y tabla `VsHeartbeat_CL` en el workspace de Sentinel; rol de publicación para la identidad de los jobs; 3 reglas programadas |
 | G-8 | `SentinelHealth` y la alerta del vigilante interno con su grupo de acciones |
 | G-9 | Alerta de presupuesto a 80 € sobre el RG. Se define sobre el coste real del RG, de modo que sigue valiendo igual tras pasar a pago por uso (ADR-015) |
-| G-10 | Token de Cloudflare de alcance mínimo para el pipeline, guardado en los secrets de GitHub |
-| G-11 | Tunnel, DNS y app de Access de `/admin` («solo Juan», con Entra) |
-| G-12 | Comprobar el plan de Workers |
-| G-13 | Repo público en el GitHub personal, con reglas de protección. R1 cerrado; lo crea Juan |
+| G-10 | **BLOQUEADO / A REDISEÑAR (P-18)**: la plataforma no provee tokens de API de Cloudflare. Texto original: Token de Cloudflare de alcance mínimo para el pipeline, guardado en los secrets de GitHub |
+| G-11 | Tunnel, DNS y app de Access de `/admin` («solo Juan», con Entra). Lo que la plataforma provea manda (P-18) |
+| G-12 | **YA NO APLICA** (ADR-0027): el front no va en Workers. Texto original: Comprobar el plan de Workers |
+| G-13 | Repo público en el GitHub personal, con reglas de protección. R1 cerrado; lo crea Juan. **Hecho**: público el 2026-11-28 (`gh repo view`); protección de `main`: SIN VERIFICAR por esta sesión |
 | G-14 | **Recordatorio en septiembre de 2027** del cambio de facturación de la suscripción (ADR-015), con margen para revisar costes. La fecha exacta y las condiciones, solo en `local/`. G-9 sigue valiendo con pago por uso |
 | G-19 | (F4, ADR-017) Clave de API de la herramienta de redes en el Key Vault del RG, con caducidad; saldo prepago de X y alerta de saldo bajo |
 | G-18 | (F4b, ADR-021) Secret en el Key Vault del RG con la lista de direcciones on-chain pregeneradas (o la xpub watch-only), con caducidad y rotación (G-5). Exclusión de logs del endpoint de donación en App Insights y Cloudflare |
-| G-17 | Lectura de costes para la transparencia (§9): rol **Cost Management Reader** sobre el RG para la identidad del job diario; token de Cloudflare con lectura de facturación de la cuenta, guardado en el Key Vault del RG |
-| G-15 | Bucket de Cloudflare R2 para las páginas selladas y el snapshot (ADR-019); token de R2 **limitado a ese bucket**, guardado en el Key Vault del RG; dominio público del bucket detrás de la misma zona y caché |
+| G-17 | Lectura de costes para la transparencia (§9): rol **Cost Management Reader** sobre el RG para la identidad del job diario; token de Cloudflare con lectura de facturación de la cuenta, guardado en el Key Vault del RG. **La parte de Cloudflare: BLOQUEADA / A REDISEÑAR (P-18)**; la de Azure sigue |
+| G-15 | Bucket de Cloudflare R2 para las páginas selladas y el snapshot (ADR-019); token de R2 **limitado a ese bucket**, guardado en el Key Vault del RG; dominio público del bucket detrás de la misma zona y caché. **El token de R2: BLOQUEADO / A REDISEÑAR (P-18)**; afecta al punto 5 de ADR-0019 (aceptado) |
 | G-16 | Tema de ntfy con control de acceso y su token en los secrets (P-9) |
 
 ## Decisiones de Juan (cerradas el 2026-11-25)
@@ -642,10 +695,22 @@ Alerta de presupuesto a 80 € (G-9).
 | P-9 | Correo y ntfy desde los dos vigilantes | §11, G-8, G-16 |
 | P-10 | Juan revisa por PR las dos listas antes de F1a; después, cada cambio va por PR. **Cambio de diseño:** feed completo + feed de alertas; las listas solo deciden la urgencia | F1a-0, ADR-019, §3 |
 | P-11 | Primero, open core con FSL-1.1-ALv2. **Después, rechazado: todo Apache-2.0**, porque el modelo es de donaciones | ADR-011 (aceptado), ADR-018 (rechazado) |
-| P-12 | Python 3.13 + FastAPI; front con **React** (SPA con Vite) en Workers static assets | ADR-005, ADR-006 (aceptados) |
+| P-12 | Python 3.13 + FastAPI; front con **React** (SPA con Vite) en ~~Workers static assets~~ (sustituido por P-17) | ADR-005 (sustituido en parte por ADR-027), ADR-006 (aceptados) |
 | P-13 | Pago por uso cuando cambie la facturación de la suscripción | ADR-015, G-14 |
 | P-14 | El hallazgo del gateway es de la plataforma; solo en `local/` | — |
 | P-15 | Ficheros privados en `local/`; resumen público en la bitácora | `docs/journey/00` |
+
+## Decisiones de Juan (cerradas el 2026-11-28)
+
+| # | Decisión | Dónde |
+|---|---|---|
+| P-16 | **De momento no es público.** El despliegue actual es privado, solo con acceso autenticado, para probar. Las pantallas «Público» (§10) y el feed abierto (§12) quedan como objetivo futuro, **diferidos**: no se borran del plan y se decidirán más adelante. No afecta a la visibilidad del repo, que es público | §10, §12, §11 |
+| P-17 | **El front vive donde vive**: lo sirve la propia imagen, en el mismo origen que la API (desde v0.1.4). Sustituye a «Workers static assets» de P-12 y ADR-0005 | ADR-0027 (aceptado), ADR-0005 (sustituido en parte), G-12 |
+| P-18 | **En todo manda la plataforma.** Los requisitos G-x que choquen con sus reglas quedan sustituidos por lo que la plataforma provea. Sin tokens de API de Cloudflare: G-10, la parte de Cloudflare de G-17 y el token de R2 de G-15 quedan **bloqueados, a rediseñar**. El despliegue no lo hace la CI de este repo sino la plataforma, por digest | ADR-0025, G-2, G-10, G-15, G-17, §3, §12, §16 |
+
+Orden de trabajo acordado el mismo día: (1) esta puesta al día; (2) verificación en vivo de F2 y
+F3; (3) Juan prueba el portal y apunta mejoras; (4) estabilidad del borde y v1.0.0 tras ≥ 7 días
+estable; después F4, F4b y F5.
 
 **Sostenibilidad: donaciones, no venta** (decisión de Juan, 2026-11-25).
 - El feed es siempre gratis e igual para todos.
@@ -662,5 +727,7 @@ Alerta de presupuesto a 80 € (G-9).
 | J-2 | **Cerrada**: ADR-017 aceptado con **Zernio** el 2026-11-25 (Buffer descartado por la 4.2(n)) | F4 |
 | J-3 | **Cerrada**: VulnCheck sigue fuera (cláusula comprobada también por la sesión directora) | ADR-020 |
 | J-6 | **Cerrada**: ADR-021 aceptado | F4b |
-| J-7 | **Repo público al cerrar la F1a**, tras una búsqueda de fugas sobre todo el historial; Juan lo confirma en ese momento | Fin de F1a |
+| J-7 | **Cerrada**: el repo es público (comprobado el 2026-11-28 con `gh repo view`) | Fin de F1a |
+| J-9 | Rediseño de lo bloqueado por P-18: escritura de páginas selladas y snapshot (ADR-0019, G-15), purga de caché (§12) y coste de Cloudflare (G-17) sin tokens de API | Antes de abrir el feed (P-16) |
+| J-10 | Cómo lee el vigilante externo un despliegue privado (§11) | Verificación en vivo de F3 |
 | J-8 | **Cerrada: sin GitHub Pro.** Regla 9 de `CLAUDE.md` (sin push a `main`; fusiona Juan) + hook `pre-push` local (`.githooks/`). Al hacerlo público se aplica la protección de rama | `CLAUDE.md`, `.githooks/` |
