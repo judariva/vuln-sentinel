@@ -251,7 +251,8 @@ function LiveView({ data }: { data: LiveData }) {
 
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card aria-label="Tubería de hoy, control a control" className="relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-x-3.5 top-3 flex flex-wrap justify-between gap-2 text-[12.5px] text-muted-foreground">
+          {/* En móvil va encima de la escena, en flujo; desde `sm`, flotando sobre ella. */}
+          <div className="flex flex-wrap justify-between gap-2 px-3.5 pt-3 text-[12.5px] text-muted-foreground sm:pointer-events-none sm:absolute sm:inset-x-3.5 sm:top-3 sm:p-0">
             <span className="inline-flex items-center gap-2 rounded-full border bg-surface-2 px-3 py-1">
               <span className="size-2 rounded-full bg-signal" aria-hidden="true" />
               <span data-testid="live-clock">{timeLabel}</span>
@@ -265,7 +266,7 @@ function LiveView({ data }: { data: LiveData }) {
               ) : null}
             </span>
           </div>
-          <div ref={box} className="overflow-x-auto pt-10">
+          <div ref={box} className="overflow-x-auto pt-2 sm:pt-10">
             <IsoScene ref={scene} model={model} plans={plans} selected={selected} follow={follow} onOpen={openStation} reduced={reduced} />
           </div>
           <Legend />
@@ -551,7 +552,9 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
   if (!model.agentDay) {
     return (
       <Bay id="bay-ag" title="Agente investigador">
-        <StatePill st={st.st} />
+        <div>
+          <StatePill st={st.st} />
+        </div>
         <p className="text-xs text-muted-foreground">{st.ev}</p>
         <p className="text-xs text-muted-foreground">Herramientas: {AGENT_TOOLS.map((x, i) => <span key={x}>{i ? " y " : ""}<code className="font-mono">{x}</code></span>)}. Topes: {AGENT_LIMITS.steps} pasos y {AGENT_LIMITS.usdDay} USD al día.</p>
       </Bay>
