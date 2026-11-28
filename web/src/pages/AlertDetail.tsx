@@ -35,7 +35,7 @@ export function AlertDetailPage() {
           <h1 id="detalle-titulo" className="font-mono text-2xl font-semibold">
             {id}
           </h1>
-          <LoadError error={state.error} />
+          <LoadError error={state.error} onRetry={state.retry} />
         </>
       )}
       {state.status === "ok" && <AlertDetailView record={state.data} />}

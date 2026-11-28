@@ -6,37 +6,111 @@
 import { config } from "@/config";
 import type { AlertsLatest, ChangeEntry, ChangesPage, MetricsDaily, VulnRecord } from "./types";
 
+/**
+ * Por qué falló una lectura. Decide el texto que ve la persona (`components/States.tsx`):
+ * - `network`: no hubo respuesta (sin red, API caída, CORS).
+ * - `session`: llegó HTML en vez de JSON. Delante del despliegue hay un proxy de identidad: cuando la
+ *   sesión caduca, responde con su página de inicio de sesión.
+ * - `server`: la API respondió 5xx.
+ * - `notfound`: 404.
+ * - `shape`: JSON válido sin la forma que espera el portal (nunca se pinta a medias).
+ * - `http`: cualquier otro estado.
+ */
+export type ApiErrorKind = "network" | "session" | "server" | "notfound" | "shape" | "http";
+
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  readonly kind: ApiErrorKind;
+  constructor(status: number, message: string, kind?: ApiErrorKind) {
     super(message);
     this.status = status;
+    this.kind = kind ?? (status === 404 ? "notfound" : status >= 500 ? "server" : "http");
   }
 }
+
+/** Comprobación mínima de la forma de un documento: lo justo para que pintar no lance. */
+type Guard<T> = (doc: unknown) => doc is T;
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+const isAlertsLatest: Guard<AlertsLatest> = (d): d is AlertsLatest =>
+  isObject(d) && Array.isArray(d.alerts) && d.alerts.every((a) => isObject(a) && typeof a.id === "string");
+
+const isChangesPage: Guard<ChangesPage> = (d): d is ChangesPage =>
+  isObject(d) && Array.isArray(d.entries) && d.entries.every((e) => isObject(e) && typeof e.id === "string");
+
+const isVulnRecord: Guard<VulnRecord> = (d): d is VulnRecord => {
+  if (!isObject(d) || typeof d.id !== "string" || !isObject(d.database_specific)) return false;
+  const vs = d.database_specific.vuln_sentinel;
+  return (
+    isObject(vs) &&
+    typeof vs.level === "string" &&
+    Array.isArray(vs.level_reason) &&
+    Array.isArray(vs.level_history) &&
+    Array.isArray(vs.sources) &&
+    Array.isArray(vs.changes) &&
+    isObject(vs.signals) &&
+    Array.isArray(vs.signals.exploits) &&
+    isObject(vs.signals.kev) &&
+    isObject(vs.signals.fix) &&
+    Array.isArray(vs.signals.fix.versions) &&
+    isObject(vs.ai)
+  );
+};
+
+const isMetricsDaily: Guard<MetricsDaily> = (d): d is MetricsDaily =>
+  isObject(d) && Array.isArray(d.rows) && d.rows.every((r) => isObject(r) && typeof r.metric === "string");
 
 /** IDs de alerta estables (PLAN.md §3): `VS-CVE-AAAA-NNNN…`. */
 export const ALERT_ID_RE = /^VS-CVE-\d{4}-\d{4,}$/;
 const MAX_PAGES = 20;
 
-export async function getJson<T>(path: string, signal?: AbortSignal, base = config.apiBaseUrl): Promise<T> {
-  const resp = await fetch(`${base}${path}`, {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    // same-origin: la cookie de sesión del proxy de identidad que proteja el despliegue (p. ej. un
-    // control de acceso delante del portal) viaja solo cuando portal y API comparten origen. Con
-    // `omit` esas peticiones salían sin sesión y el proxy las redirigía al login (bloqueado por CORS).
-    // A una API en otro origen no se envía ninguna credencial.
-    credentials: "same-origin",
-    signal,
-  });
+export async function getJson<T>(
+  path: string,
+  signal?: AbortSignal,
+  base = config.apiBaseUrl,
+  guard?: Guard<T>,
+): Promise<T> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${base}${path}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      // same-origin: la cookie de sesión del proxy de identidad que proteja el despliegue (p. ej. un
+      // control de acceso delante del portal) viaja solo cuando portal y API comparten origen. Con
+      // `omit` esas peticiones salían sin sesión y el proxy las redirigía al login (bloqueado por CORS).
+      // A una API en otro origen no se envía ninguna credencial.
+      credentials: "same-origin",
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ApiError(0, `Sin respuesta de la API en ${path}`, "network");
+  }
   if (!resp.ok) {
     throw new ApiError(resp.status, `La API respondió ${resp.status} en ${path}`);
   }
-  return (await resp.json()) as T;
+  const type = resp.headers.get("content-type") ?? "";
+  if (type.includes("text/html")) {
+    throw new ApiError(resp.status, `Llegó HTML en vez de JSON en ${path}`, "session");
+  }
+  let doc: unknown;
+  try {
+    doc = await resp.json();
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new ApiError(resp.status, `Respuesta que no es JSON en ${path}`, "shape");
+  }
+  if (guard && !guard(doc)) {
+    throw new ApiError(resp.status, `Documento con una forma inesperada en ${path}`, "shape");
+  }
+  return doc as T;
 }
 
 export function getAlertsLatest(signal?: AbortSignal) {
-  return getJson<AlertsLatest>("/v1/feed/alerts/latest.json", signal);
+  return getJson("/v1/feed/alerts/latest.json", signal, undefined, isAlertsLatest);
 }
 
 /**
@@ -53,7 +127,7 @@ export async function getAllChanges(
   let complete = false;
   for (let i = 0; i < MAX_PAGES; i++) {
     const q: string = since ? `?since=${encodeURIComponent(since)}` : "";
-    const page: ChangesPage = await getJson<ChangesPage>(`/v1/feed/${feed}/changes${q}`, signal);
+    const page: ChangesPage = await getJson(`/v1/feed/${feed}/changes${q}`, signal, undefined, isChangesPage);
     generatedAt ||= page.generated_at;
     entries.push(...page.entries);
     if (!page.has_more || !page.next) {
@@ -69,9 +143,9 @@ export function getVuln(id: string, signal?: AbortSignal) {
   if (!ALERT_ID_RE.test(id)) {
     return Promise.reject(new ApiError(404, `Identificador no válido: ${id}`));
   }
-  return getJson<VulnRecord>(`/v1/vulns/${encodeURIComponent(id)}.json`, signal);
+  return getJson(`/v1/vulns/${encodeURIComponent(id)}.json`, signal, undefined, isVulnRecord);
 }
 
 export function getMetricsDaily(signal?: AbortSignal) {
-  return getJson<MetricsDaily>("/v1/metrics/daily.json", signal);
+  return getJson("/v1/metrics/daily.json", signal, undefined, isMetricsDaily);
 }

@@ -22,7 +22,7 @@ export function MetricsPage() {
         Métricas
       </h1>
       {state.status === "loading" && <Loading />}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <MetricsView doc={state.data} />}
     </section>
   );
