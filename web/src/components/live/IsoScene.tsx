@@ -2,6 +2,7 @@ import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useM
 import type { Model, StationState } from "@/engine/adapter";
 import { STATE_TEXT, STATIONS, STATION_KEYS, type StationKey } from "@/engine/catalog";
 import type { ControlState } from "@/engine/contract";
+import { isSourceOk } from "@/engine/contract";
 import {
   FEED, FETCH, FLOOR, GATE_CITES, GATE_MAX, H, PATHS, pr, pts, RULES, SANDBOX, SRC_Y, STATION_BOX, UNTRUSTED,
   type P2, type P3,
@@ -166,13 +167,13 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
         <Pipe P={[[7, 0], [7, 6.5], [21, 6.5], [21, 0]]} />
         <Pipe P={[[37, -8], [37, -1.5]]} width={1.5} color={stateColor(model.stations.watch.st)} dash="4 4" />
         {model.sources.slice(0, 4).map((s, i) =>
-          s.status !== "OK" ? <Pipe key={`cut${i}`} P={[[-12, SRC_Y[i]], [-5, SRC_Y[i]]]} width={3} color={stateColor("degraded")} dash="5 5" /> : null,
+          !isSourceOk(s.status) ? <Pipe key={`cut${i}`} P={[[-12, SRC_Y[i]], [-5, SRC_Y[i]]]} width={3} color={stateColor("degraded")} dash="5 5" /> : null,
         )}
         {hl ? <polyline points={pts(hl.map((p) => [p[0], p[1], 0.7]))} fill="none" stroke={v("signal")} strokeWidth={3.5} strokeLinejoin="round" opacity={0.9} /> : null}
       </g>
       {SRC_Y.map((sy, i) => {
         const name = names[i];
-        const bad = name !== undefined && model.sources[i].status !== "OK";
+        const bad = name !== undefined && !isSourceOk(model.sources[i].status);
         const q = pr(-13.35, sy, 2.4 * H);
         return (
           <g key={`src${i}`}>
