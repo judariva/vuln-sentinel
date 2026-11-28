@@ -31,6 +31,7 @@ export function ThemeToggle() {
     <Button
       variant="outline"
       size="sm"
+      className="ml-auto md:ml-0"
       aria-label={next === "light" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
       onClick={() => {
         applyTheme(next);
@@ -39,7 +40,7 @@ export function ThemeToggle() {
       }}
     >
       {next === "light" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-      {next === "light" ? "Claro" : "Oscuro"}
+      <span className="hidden sm:inline">{next === "light" ? "Claro" : "Oscuro"}</span>
     </Button>
   );
 }
@@ -51,9 +52,14 @@ export function Layout({ children }: { children: ReactNode }) {
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
         Saltar al contenido
       </a>
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-4">
+      {/* Móvil: marca y tema en la primera fila; la navegación debajo, en una sola línea que se
+          desplaza si no cabe. Desde `md`, todo en una fila. */}
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:py-4">
         <p className="text-lg font-semibold tracking-tight">{config.brandName}</p>
-        <nav aria-label="Principal" className="flex flex-1 flex-wrap gap-1">
+        <nav
+          aria-label="Principal"
+          className="order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:flex-1 md:px-0"
+        >
           {NAV.map((item) => (
             <NavLink
               key={item.to}
@@ -61,7 +67,7 @@ export function Layout({ children }: { children: ReactNode }) {
               end={item.to === "/"}
               className={({ isActive }) =>
                 cn(
-                  "inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-sm",
+                  "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm whitespace-nowrap sm:px-3",
                   isActive ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground",
                 )
               }

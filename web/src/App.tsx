@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
 import { Loading } from "@/components/States";
 import { NotFoundPage } from "@/pages/NotFound";
@@ -18,44 +19,48 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  const { pathname } = useLocation();
   return (
     <Layout>
-      <Routes>
-        <Route path={PATHS.today} element={<TodayPage />} />
-        <Route
-          path={`${PATHS.detail}/:id`}
-          element={
-            <Page>
-              <AlertDetailPage />
-            </Page>
-          }
-        />
-        <Route
-          path={PATHS.metrics}
-          element={
-            <Page>
-              <MetricsPage />
-            </Page>
-          }
-        />
-        <Route
-          path={PATHS.sources}
-          element={
-            <Page>
-              <SourcesPage />
-            </Page>
-          }
-        />
-        <Route
-          path={PATHS.admin}
-          element={
-            <Page>
-              <AdminPage />
-            </Page>
-          }
-        />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      {/* Ninguna excepción al pintar deja la pantalla en negro; cambiar de pantalla la vacía. */}
+      <ErrorBoundary resetKey={pathname}>
+        <Routes>
+          <Route path={PATHS.today} element={<TodayPage />} />
+          <Route
+            path={`${PATHS.detail}/:id`}
+            element={
+              <Page>
+                <AlertDetailPage />
+              </Page>
+            }
+          />
+          <Route
+            path={PATHS.metrics}
+            element={
+              <Page>
+                <MetricsPage />
+              </Page>
+            }
+          />
+          <Route
+            path={PATHS.sources}
+            element={
+              <Page>
+                <SourcesPage />
+              </Page>
+            }
+          />
+          <Route
+            path={PATHS.admin}
+            element={
+              <Page>
+                <AdminPage />
+              </Page>
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </ErrorBoundary>
     </Layout>
   );
 }

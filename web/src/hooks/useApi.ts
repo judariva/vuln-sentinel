@@ -1,9 +1,12 @@
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 
 export type ApiState<T> =
   | { status: "loading" }
   | { status: "error"; error: Error }
   | { status: "ok"; data: T };
+
+/** El estado más `retry`, que vuelve a pedir el documento pasando por «cargando». */
+export type ApiResult<T> = ApiState<T> & { retry: () => void };
 
 interface Stored<T> {
   key: string;
@@ -17,12 +20,14 @@ interface Stored<T> {
  * Con `refreshMs`, se vuelve a pedir cada tanto sin pasar por «cargando»: los datos anteriores
  * siguen en pantalla hasta que llegan los nuevos (así se ven los cambios de nivel). Si un refresco
  * falla, se muestra el error: nunca se dejan datos viejos como si fueran actuales (fail-closed).
+ *
+ * `retry` (el botón «Reintentar» de los errores) vuelve a pedir y muestra «cargando» mientras tanto.
  */
 export function useApi<T>(
   key: string,
   load: (signal: AbortSignal) => Promise<T>,
   refreshMs?: number,
-): ApiState<T> {
+): ApiResult<T> {
   const loader = useRef(load);
   useEffect(() => {
     loader.current = load;
@@ -50,5 +55,11 @@ export function useApi<T>(
     return () => ctrl.abort();
   }, [key, tick]);
 
-  return stored && stored.key === key ? stored.state : { status: "loading" };
+  const retry = useCallback(() => {
+    setStored(null);
+    setTick((n) => n + 1);
+  }, []);
+
+  const state: ApiState<T> = stored && stored.key === key ? stored.state : { status: "loading" };
+  return { ...state, retry };
 }

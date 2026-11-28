@@ -39,7 +39,7 @@ export function TodayPage() {
         Hoy
       </h1>
       {state.status === "loading" && <Loading />}
-      {state.status === "error" && <LoadError error={state.error} />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <TodayView summary={state.data.summary} latest={state.data.latest} />}
     </section>
   );
@@ -216,7 +216,7 @@ function FunnelTile({ latest, changes }: { latest: LatestAlert[]; changes: numbe
       >
         {/* Alto fijo: lo que hay debajo (las tarjetas) no salta cuando llega el embudo. */}
         <div className="flex h-[22rem] flex-col">
-          {state.status === "error" && <LoadError error={state.error} />}
+          {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
           {data && (
             <>
               <div className="min-h-0 flex-1">
