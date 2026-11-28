@@ -4,6 +4,8 @@
  */
 
 import { config } from "@/config";
+import type { FlowInput } from "@/engine/adapter";
+import { isTodayFlow } from "@/engine/contract";
 import type { AlertsLatest, ChangeEntry, ChangesPage, MetricsDaily, VulnRecord } from "./types";
 
 /**
@@ -144,6 +146,36 @@ export function getVuln(id: string, signal?: AbortSignal) {
     return Promise.reject(new ApiError(404, `Identificador no válido: ${id}`));
   }
   return getJson(`/v1/vulns/${encodeURIComponent(id)}.json`, signal, undefined, isVulnRecord);
+}
+
+/**
+ * Cabeza del índice `changes` (primera página): `modified` y `sources` son la salud de las fuentes
+ * (CTL-012). Si la API no los trae, salen `null`: quien los pinte no puede dar «activo».
+ */
+export async function getChangesHead(signal?: AbortSignal) {
+  const page = (await getJson("/v1/feed/all/changes", signal, undefined, isChangesPage)) as ChangesPage & { modified?: unknown; sources?: unknown };
+  const ok = (s: unknown): s is { name: string; status: string; since: string } =>
+    isObject(s) && typeof s.name === "string" && typeof s.status === "string" && typeof s.since === "string";
+  return {
+    generatedAt: page.generated_at,
+    modified: typeof page.modified === "string" ? page.modified : null,
+    sources: Array.isArray(page.sources) && page.sources.every(ok) ? page.sources : null,
+  };
+}
+
+/**
+ * Documento del día (ADR-0029). `absent` si la API aún no lo publica (404); cualquier otro fallo es
+ * un error, y uno de forma lo dice (el adaptador lo trata como desconocido).
+ */
+export async function getTodayFlow(signal?: AbortSignal): Promise<FlowInput> {
+  try {
+    const doc = await getJson("/v1/today/flow.json", signal, undefined, isTodayFlow);
+    return { status: "ok", doc, example: false };
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    if (err instanceof ApiError && err.status === 404) return { status: "absent" };
+    return { status: "error", shape: err instanceof ApiError && err.kind === "shape" };
+  }
 }
 
 export function getMetricsDaily(signal?: AbortSignal) {

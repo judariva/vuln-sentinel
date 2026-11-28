@@ -130,6 +130,33 @@ agente solo tiene dos herramientas (`fetch_url` y `submit_dossier`): la escena n
 La proyección isométrica y la idea de laboratorio vivo vienen de SIMULAB (KAPRI LAB, MIT). Si se
 copia código, se conserva su licencia junto al código, como con Magic UI.
 
+### Implementación, paso 1 (2026-11-28)
+
+- **Dónde.** Pestaña nueva «En vivo» (`/en-vivo`), decisión de Juan. Hoy y su embudo 3D no se
+  tocan hasta que Juan vea la escena con datos reales. La pestaña usa el ancho de la referencia
+  (1320 px); las demás pantallas siguen en el suyo.
+- **Sin el documento del día** (la API aún no lo sirve; es otra tarea): decisión de Juan, «real +
+  previsto». Sale lo real que ya existe: la salud de las fuentes desde la cabeza del índice (CTL-012),
+  las alertas del día del feed firmado y la solución de cada una desde su registro firmado. Agente,
+  firma y vigilante salen PREVISTO, con el motivo. Si el documento existe pero falla o llega roto,
+  DESCONOCIDO, nunca PREVISTO. Sin documento no hay recorridos ni registro de controles: no se
+  inventa ninguno.
+- **Con `?ejemplo`**, el documento de ejemplo con la forma de ADR-0029 (`web/src/fixtures/todayFlow.ts`,
+  productos ficticios), rotulado «datos de ejemplo». No llama a la API.
+- **La traza del agente** llega como recuento por tipo, sin orden, como el agente real hasta que
+  tenga un registro único de llamadas (ADR-0029). La escena enseña el haz a `fetch_url` mientras
+  investiga, pero no qué leyó en cada paso, y los bloqueos de URL se registran al terminar.
+- **Desviación: la capa dinámica es SVG, no canvas 2D.** Un conjunto fijo de 60 paquetes y unos
+  pocos marcadores que `draw(t)` mueve sin crear nodos ni objetos por fotograma. Con ese volumen rinde
+  igual y no hay que alinear dos sistemas de coordenadas. Si un día hacen falta cientos de paquetes,
+  se pasa a canvas sin tocar `sim/`.
+- **Tamaño:** el bloque de «En vivo», motor incluido, pesa 18,3 KB gzip; `check-budgets.mjs` lo
+  limita a 40.
+- **Pruebas:** `engine-catalog.test.ts` (IDs, pruebas y cifras contra `architecture.yaml` y
+  `src/vs/agent/tools.py`), `engine-adapter.test.ts` (forma, sin evidencia no hay ACTIVO, con una
+  prueba de propiedades, monotonía y conteos de la simulación), `live.test.tsx` y la prueba de humo
+  (axe en los dos temas, vuelta sin errores, estaciones con teclado).
+
 ## Alternativas descartadas
 
 - **Usar SIMULAB tal cual.** Tiene los cuatro fallos medidos y está pensado para piezas didácticas

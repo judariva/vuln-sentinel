@@ -1,0 +1,125 @@
+/**
+ * Forma del documento público del día, `/v1/today/flow.json` (ADR-0029, borrador 1.0.0).
+ * Solo lo que usa la escena. La comprobación es estricta en lo que la escena pinta: si algo no
+ * cuadra, `isTodayFlow` dice que no y el adaptador trata todo el documento como desconocido.
+ */
+
+export type FlowLevel = "A" | "B" | "C" | "none";
+export type ControlState = "active" | "blocked" | "degraded" | "planned";
+
+export interface FlowAgent {
+  status: "ok" | "rejected" | "needs_human";
+  steps: number;
+  max_steps: number;
+  /** Lecturas por tipo de documento. Solo números: nunca la URL ni el host. */
+  fetched: { record: number; advisory: number; code: number };
+  blocked_urls: number;
+  denied_tools: number;
+  claims_accepted: number;
+  claims_rejected: number;
+  citations_rejected_by_reason?: Partial<Record<CitationReason, number>>;
+  proposed: FlowLevel;
+  final: FlowLevel;
+  blocked_downgrade: boolean;
+  e5?: "verified" | "not_verified" | null;
+  started_at: string;
+  finished_at: string;
+  duration_s: number;
+  cost_usd?: number;
+  /**
+   * Pasos en orden. Puede faltar: hasta que el agente tenga un registro único de llamadas, la traza
+   * llega como recuento por tipo (`fetched`) y el portal no inventa el orden (ADR-0029).
+   */
+  trace?: { tool: "fetch_url" | "submit_dossier"; doc_kind: "record" | "advisory" | "code" | "other"; result: "ok" | "blocked" | "unavailable" }[] | null;
+}
+
+export type CitationReason = "not_found" | "too_short" | "domain" | "unavailable" | "lines" | "other_cve";
+
+export interface FlowCve {
+  id: string;
+  source: string;
+  source_published_at: string | null;
+  observed_at: string;
+  rules: { eligible: boolean; level: FlowLevel; reason: string[]; evaluated_at: string };
+  agent: FlowAgent | null;
+  level_final: FlowLevel;
+  decided_by: "rules" | "ai";
+  published_at: string | null;
+}
+
+export interface FlowSource {
+  name: string;
+  status: string;
+  since: string;
+  runs: number;
+  unknown_windows: [string, string | null][];
+}
+
+export interface FlowControl {
+  id: string;
+  state: ControlState;
+  events: number;
+  evidence: string;
+}
+
+export interface TodayFlow {
+  schema_version: string;
+  kind: "today-flow";
+  day: string;
+  generated_at: string;
+  complete: boolean;
+  counts: { ingested: number; eligible: number; candidates: number; A: number; B: number; C: number; none: number };
+  sources: FlowSource[];
+  cves: FlowCve[];
+  in_progress: { id: string; phase: "queue" | "agent"; since: string; steps_so_far?: number }[];
+  publish_runs: { at: string; documents: number }[];
+  agent_day: { investigations: number; cost_usd: number; cap_usd: number; blocked_downgrades: number };
+  controls: FlowControl[];
+}
+
+// -- comprobación de forma ----------------------------------------------------------------------
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const isTime = (v: unknown): v is string => isStr(v) && !Number.isNaN(Date.parse(v));
+const LEVELS = new Set(["A", "B", "C", "none"]);
+const STATES = new Set(["active", "blocked", "degraded", "planned"]);
+const ID_RE = /^VS-CVE-\d{4}-\d{4,}$/;
+
+function isAgent(a: unknown): a is FlowAgent {
+  if (!isObj(a) || !isObj(a.fetched)) return false;
+  const f = a.fetched;
+  return (
+    ["ok", "rejected", "needs_human"].includes(a.status as string) &&
+    isNum(a.steps) && isNum(a.max_steps) && isNum(f.record) && isNum(f.advisory) && isNum(f.code) &&
+    isNum(a.blocked_urls) && isNum(a.denied_tools) && isNum(a.claims_accepted) && isNum(a.claims_rejected) &&
+    LEVELS.has(a.proposed as string) && LEVELS.has(a.final as string) && typeof a.blocked_downgrade === "boolean" &&
+    isTime(a.started_at) && isTime(a.finished_at) && isNum(a.duration_s) &&
+    (a.trace === undefined || a.trace === null || Array.isArray(a.trace))
+  );
+}
+
+function isCve(c: unknown): c is FlowCve {
+  if (!isObj(c) || !isObj(c.rules)) return false;
+  return (
+    isStr(c.id) && ID_RE.test(c.id) && isStr(c.source) && isTime(c.observed_at) &&
+    LEVELS.has(c.rules.level as string) && Array.isArray(c.rules.reason) && isTime(c.rules.evaluated_at) &&
+    (c.agent === null || isAgent(c.agent)) && LEVELS.has(c.level_final as string) &&
+    (c.published_at === null || isTime(c.published_at))
+  );
+}
+
+export function isTodayFlow(d: unknown): d is TodayFlow {
+  if (!isObj(d) || d.kind !== "today-flow" || !isStr(d.schema_version) || !d.schema_version.startsWith("1.")) return false;
+  if (!isStr(d.day) || !isTime(d.generated_at) || typeof d.complete !== "boolean") return false;
+  const c = d.counts;
+  if (!isObj(c) || !["ingested", "eligible", "candidates", "A", "B", "C", "none"].every((k) => isNum(c[k]))) return false;
+  if (!Array.isArray(d.sources) || !d.sources.every((s) => isObj(s) && isStr(s.name) && isStr(s.status) && isTime(s.since))) return false;
+  if (!Array.isArray(d.cves) || !d.cves.every(isCve)) return false;
+  if (!Array.isArray(d.in_progress) || !Array.isArray(d.publish_runs)) return false;
+  if (!d.publish_runs.every((r) => isObj(r) && isTime(r.at) && isNum(r.documents))) return false;
+  const a = d.agent_day;
+  if (!isObj(a) || !isNum(a.investigations) || !isNum(a.cost_usd) || !isNum(a.cap_usd) || !isNum(a.blocked_downgrades)) return false;
+  return Array.isArray(d.controls) && d.controls.every((k) => isObj(k) && isStr(k.id) && STATES.has(k.state as string) && isNum(k.events) && isStr(k.evidence));
+}

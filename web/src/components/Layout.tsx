@@ -11,6 +11,7 @@ import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
 const NAV: { to: string; label: string; restricted?: boolean }[] = [
   { to: PATHS.today, label: "Hoy" },
+  { to: PATHS.live, label: "En vivo" },
   { to: PATHS.metrics, label: "Métricas" },
   { to: PATHS.sources, label: "Fuentes", restricted: true },
   { to: PATHS.admin, label: "Administración", restricted: true },
@@ -85,7 +86,9 @@ export function Layout({ children }: { children: ReactNode }) {
         <ThemeToggle />
       </header>
       <Separator />
-      <main id="contenido" className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      {/* «En vivo» usa el ancho de la referencia de diseño (1320 px): la escena y el panel lateral
+          no caben legibles en el de las demás pantallas. */}
+      <main id="contenido" className={cn("mx-auto space-y-6 px-4 py-6", location.pathname === PATHS.live ? "max-w-[1320px]" : "max-w-6xl")}>
         {/*
           Transición entre pantallas: solo desplazamiento, sin opacidad (axe mediría el contraste
           de un texto a medio aparecer). Con `prefers-reduced-motion`, nada (MotionConfig).
