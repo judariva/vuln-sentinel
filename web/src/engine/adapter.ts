@@ -8,6 +8,7 @@
  * 3. Nada se inventa: sin documento del día no hay recorridos ni orden de pasos, solo recuentos.
  */
 import type { ControlState, FlowAgent, FlowCve, TodayFlow } from "@/engine/contract";
+import { isSourceOk } from "@/engine/contract";
 import { STATIONS, type StationKey } from "@/engine/catalog";
 
 export interface HeadSource {
@@ -127,9 +128,9 @@ function fromHead(head: HeadInput): StationState {
   if (!head.sources || head.sources.length === 0) {
     return { st: "degraded", ev: "El índice del feed no trae el estado de las fuentes. Sin dato no se pinta activo." };
   }
-  const down = head.sources.filter((s) => s.status !== "OK");
+  const down = head.sources.filter((s) => !isSourceOk(s.status));
   if (down.length) {
-    return { st: "degraded", ev: down.map((s) => `${s.name} en ${s.status} desde las ${hhmm(s.since)} UTC.`).join(" ") + " Lo que publique entrará al volver." };
+    return { st: "degraded", ev: down.map((s) => `${s.name} en ${s.status.toUpperCase()} desde las ${hhmm(s.since)} UTC.`).join(" ") + " Lo que publique entrará al volver." };
   }
   const when = head.modified ? ` Última publicación completa a las ${hhmm(head.modified)} UTC.` : "";
   return { st: "active", ev: `${head.sources.length} de ${head.sources.length} fuentes con estado OK en el índice del feed.${when}` };

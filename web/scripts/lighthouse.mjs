@@ -30,6 +30,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
+import { isMain } from "./is-main.mjs";
 
 const LIGHTHOUSE = "lighthouse@13.6.0";
 const PORT = Number(process.env.VS_PERF_PORT ?? 8788);
@@ -206,13 +207,17 @@ async function main() {
     summary.failed = failed;
     writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
   }
+  if (summary.results.length === 0) {
+    console.error("Lighthouse no midió ninguna pantalla: no hay verde sin medidas.");
+    process.exit(1);
+  }
   if (failed) {
     console.error("Rendimiento por debajo del umbral en al menos una pantalla (ver summary.json).");
     process.exit(1);
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);

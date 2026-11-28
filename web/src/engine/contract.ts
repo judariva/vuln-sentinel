@@ -123,3 +123,11 @@ export function isTodayFlow(d: unknown): d is TodayFlow {
   if (!isObj(a) || !isNum(a.investigations) || !isNum(a.cost_usd) || !isNum(a.cap_usd) || !isNum(a.blocked_downgrades)) return false;
   return Array.isArray(d.controls) && d.controls.every((k) => isObj(k) && isStr(k.id) && STATES.has(k.state as string) && isNum(k.events) && isStr(k.evidence));
 }
+
+/**
+ * ¿Fuente sana? El estado viene del contrato del feed (`schema/feed-1.0.0.json`: `ok` | `partial` |
+ * `unknown`, en minúsculas). Comparar con "OK" marcaba todas las fuentes reales como caídas.
+ */
+export function isSourceOk(status: string): boolean {
+  return status.toLowerCase() === "ok";
+}
