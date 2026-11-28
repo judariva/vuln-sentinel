@@ -105,6 +105,49 @@ above):». La misma página no habla de dependencias que solo se usan en los tes
   `aria-label` (axe `aria-prohibited-attr`). Las cifras van además en tablas donde importan.
 - Control nuevo: CTL-018 frente a THR-016 (enlaces del feed que no son https nunca llegan a un `href`).
 
+## Enmienda 2026-11-28: paleta azul pizarra para todo el portal
+
+**Decisión de Juan.** Aprueba la paleta de la referencia de Hoy (`web/design/hoy-referencia.html`,
+ADR-0028) y pide que sea la de **todo** el portal, no solo la de la escena: con el gris neutro de
+shadcn, Hoy parecería otra aplicación. Sigue habiendo un único fichero de valores,
+`web/src/theme/tokens.css`.
+
+Qué cambia:
+
+- Superficies, texto, bordes y foco pasan del gris neutro al azul pizarra, en claro y en oscuro.
+- Tokens nuevos: `--signal` (flujo, selección), cuatro estados de control (`--state-active`,
+  `--state-blocked`, `--state-degraded`, `--state-planned`) y los de la escena isométrica.
+- Las series de gráficas son una rampa de un solo tono (el azul de la señal), no cinco tonos sueltos.
+- Los niveles A, B y C no cambian y siguen siendo iguales en los dos temas.
+
+Correcciones sobre la referencia, a partir de la medición de contraste:
+
+| Problema en la referencia | Corrección |
+|---|---|
+| El rojo tenía dos significados: «degradado» (`#FF6B6B` / `#C62828`) y el nivel A | El rojo es solo del nivel A. «Degradado», los errores y `--destructive` usan magenta (`#E26ACE` / `#89195D`), con trazo cortado, glifo y rótulo |
+| «Bloqueó» (`#8FA8FF`) casi igual que la señal (`#7AA2FF`) | «Bloqueó» pasa a lavanda/violeta (`#DBBAFF` / `#5B199C`) |
+| En claro, B (2,38:1) y C (1,33:1) no llegan a 3:1 contra la tarjeta | Los niveles se pintan siempre como relleno con la letra encima (`--level-foreground`, ≥ 5,2:1); nunca como texto ni línea fina. Se quita el trazo de color de nivel del embudo estático |
+| En claro, «activo» `#138A57` (4,37:1) no llega a 4,5:1 como texto | `#225C13` (8,05:1) |
+| «Previsto» gris azulado, cerca de la señal en oscuro (ΔE 13,7) | Gris neutro `#838383` (4,54:1) |
+
+Validación con el validador de la skill dataviz (`validate_palette.js`, Machado 2009, ΔE OKLab ×100)
+y con contraste WCAG, el 2026-11-28. Señal y estados con color, todos los pares:
+
+| Tema (tarjeta) | Separación normal (peor par) | Separación CVD (peor par) | Contraste sobre la tarjeta |
+|---|---|---|---|
+| Oscuro (`#111B2E`) | 15,0 bloqueó↔señal: pasa (≥ 15) | 8,0 degradado↔señal (deutan): pasa (≥ 8) | todos ≥ 4,5:1 |
+| Claro (`#FFFFFF`) | 15,0 degradado↔bloqueó: pasa | 8,9 degradado↔activo (deutan): pasa | todos ≥ 4,5:1 |
+
+- Con el gris de «previsto» y los niveles A/B/C en la matriz: en oscuro pasan todos los pares; en claro
+  queda **un aviso**, activo↔A (protan 7,2, en la banda 6–8). Es legal solo con codificación
+  secundaria, y la tiene: el estado lleva glifo y rótulo, y el nivel, su letra.
+- El validador marca «Lightness band» en los dos temas. Esa banda es para rellenos de gráfica; estos
+  colores son de texto y tienen que pasar 4,5:1, lo que los saca de la banda a propósito. No aplica.
+- Las rampas de gráficas pasan las cuatro comprobaciones ordinales en los dos temas.
+- `web/src/test/tokens.test.ts` comprueba sobre el propio `tokens.css` los contrastes, que A, B y C no
+  cambian entre temas, que el rojo de A no se usa en ningún otro token y que `--destructive` es el
+  color de degradado.
+
 ## Evidencia
 
 - Registro npm, `npm view <paquete> version license` y `peerDependencies`, 2026-11-26.

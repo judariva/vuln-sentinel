@@ -10,7 +10,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { useApi } from "@/hooks/useApi";
 import { utc } from "@/lib/format";
 import { buildTimeline, describeEvents } from "@/lib/timeline";
-import { levelColor, asLevel } from "@/theme/tokens";
+import { levelClass, asLevel } from "@/theme/tokens";
 
 export function AlertDetailPage() {
   const { id = "" } = useParams();
@@ -35,7 +35,7 @@ export function AlertDetailPage() {
           <h1 id="detalle-titulo" className="font-mono text-2xl font-semibold">
             {id}
           </h1>
-          <LoadError error={state.error} />
+          <LoadError error={state.error} onRetry={state.retry} />
         </>
       )}
       {state.status === "ok" && <AlertDetailView record={state.data} />}
@@ -193,11 +193,13 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
                   <TableCell className="whitespace-normal">
                     <span className="inline-flex items-center gap-2">
                       {e.level ? (
+                        // Relleno con la letra, nunca un punto de color: B y C no se ven sobre blanco.
                         <span
                           aria-hidden="true"
-                          className="inline-block size-2.5 rounded-full"
-                          style={{ background: levelColor[asLevel(e.level)] }}
-                        />
+                          className={`inline-grid min-w-4 place-items-center rounded px-1 font-mono text-[11px] font-bold ${levelClass[asLevel(e.level)]}`}
+                        >
+                          {asLevel(e.level) === "none" ? "—" : asLevel(e.level)}
+                        </span>
                       ) : null}
                       {e.url ? <ExternalLink href={e.url}>{e.what}</ExternalLink> : e.what}
                     </span>

@@ -1,0 +1,614 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
+import { getAlertsLatest, getAllChanges, getChangesHead, getTodayFlow, getVuln } from "@/api/client";
+import type { ChangeEntry, VulnRecord } from "@/api/types";
+import { GLYPH, IsoScene, stateColor, type IsoSceneHandle } from "@/components/live/IsoScene";
+import { LoadError, Loading } from "@/components/States";
+import { Button } from "@/components/ui/button";
+import { buildModel, type FlowInput, type HeadInput, type LogEvent, type Model } from "@/engine/adapter";
+import { AGENT_LIMITS, AGENT_TOOLS, STATE_LONG, STATE_TEXT, STATIONS, type StationKey } from "@/engine/catalog";
+import type { ControlState, TodayFlow } from "@/engine/contract";
+import { useReplay } from "@/engine/player";
+import { phaseAt, plan, type Plan } from "@/engine/sim";
+import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
+import { useApi } from "@/hooks/useApi";
+import { liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
+import { summarizeToday, type TodaySummary } from "@/lib/today";
+import { cn } from "@/lib/utils";
+import { PATHS } from "@/routes";
+import { levelClass } from "@/theme/tokens";
+
+/**
+ * «En vivo» (ADR-0028/0029): la tubería de hoy, control a control. Convive con Hoy y su embudo 3D
+ * hasta que Juan valide la escena con datos reales.
+ *
+ * Datos: el documento del día si existe; si no (la API aún no lo publica), lo real que ya hay:
+ * salud de las fuentes (cabeza del índice, CTL-012), alertas del día del feed firmado y la solución
+ * de cada una desde su registro firmado. El resto de estaciones sale «previsto», nunca «activo».
+ * Con `?ejemplo`, el documento de ejemplo del contrato, rotulado.
+ */
+
+const REFRESH_MS = 5 * 60_000;
+const TOUR_KEY = "vs-hoy-recorrido-v1";
+
+interface LiveData {
+  flow: FlowInput;
+  flowDoc: TodayFlow | null;
+  head: HeadInput;
+  summary: TodaySummary | null;
+  /** Nivel actual de cada CVE con cambios hoy en el feed completo (para los recuentos sin documento). */
+  dayLevels: { counts: Record<"A" | "B" | "C" | "none", number>; total: number; complete: boolean } | null;
+  example: Record<string, ExampleSolution> | null;
+}
+
+function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean): LiveData["dayLevels"] {
+  const day = generatedAt.slice(0, 10);
+  const last = new Map<string, ChangeEntry>();
+  for (const e of entries) if (e.modified.startsWith(day) && (last.get(e.id)?.modified ?? "") <= e.modified) last.set(e.id, e);
+  const counts = { A: 0, B: 0, C: 0, none: 0 };
+  for (const e of last.values()) counts[e.level === "A" || e.level === "B" || e.level === "C" ? e.level : "none"]++;
+  return { counts, total: last.size, complete };
+}
+
+async function loadReal(signal: AbortSignal): Promise<LiveData> {
+  const [flow, head, alerts, all] = await Promise.all([
+    getTodayFlow(signal),
+    getChangesHead(signal).then((h): HeadInput => ({ status: "ok", ...h })).catch((): HeadInput => ({ status: "error" })),
+    Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)])
+      .then(([c, l]) => summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts))
+      .catch(() => null),
+    getAllChanges("all", signal).then((r) => dayLevels(r.generatedAt, r.entries, r.complete)).catch(() => null),
+  ]);
+  if (signal.aborted) throw new DOMException("abortado", "AbortError");
+  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts, dayLevels: all, example: null };
+}
+
+function loadExample(): Promise<LiveData> {
+  const { doc, solutions } = exampleFlow();
+  return Promise.resolve({
+    flow: { status: "ok", doc, example: true },
+    flowDoc: doc,
+    head: { status: "ok", generatedAt: doc.generated_at, modified: doc.generated_at, sources: doc.sources },
+    summary: null,
+    dayLevels: null,
+    example: solutions,
+  });
+}
+
+export function LivePage() {
+  const { search } = useLocation();
+  const example = new URLSearchParams(search).has("ejemplo");
+  const state = useApi(example ? "live-example" : "live", example ? loadExample : loadReal, example ? undefined : REFRESH_MS);
+  return (
+    <section aria-labelledby="vivo-titulo" className="space-y-4">
+      {state.status === "loading" && <Loading />}
+      {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
+      {state.status === "ok" && <LiveView data={state.data} />}
+    </section>
+  );
+}
+
+// -- piezas pequeñas ----------------------------------------------------------------------------
+
+const Card = ({ className, children, ...rest }: React.HTMLAttributes<HTMLElement>) => (
+  <section className={cn("min-w-0 rounded-xl border bg-card text-card-foreground", className)} {...rest}>
+    {children}
+  </section>
+);
+
+function Glyph({ st }: { st: ControlState }) {
+  return (
+    <svg viewBox="0 0 14 14" aria-hidden="true" className="size-3">
+      <path d={GLYPH[st]} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function StatePill({ st, n }: { st: ControlState; n?: number }) {
+  return (
+    <span
+      data-state={st}
+      className={cn("inline-flex items-center gap-1 rounded-full border-[1.5px] px-2 py-px text-xs font-semibold whitespace-nowrap", (st === "degraded" || st === "planned") && "border-dashed")}
+      style={{ color: stateColor(st), borderColor: "currentColor" }}
+    >
+      <Glyph st={st} />
+      {STATE_TEXT[st]}
+      {n ? ` ${n}` : ""}
+    </span>
+  );
+}
+
+function Lv({ lv, className }: { lv: string; className?: string }) {
+  const l = lv === "A" || lv === "B" || lv === "C" ? lv : "none";
+  return (
+    <span aria-label={l === "none" ? "sin nivel" : `nivel ${l}`} className={cn("inline-grid min-w-[18px] place-items-center rounded px-1 text-[11.5px] font-extrabold", levelClass[l], className)}>
+      {l === "none" ? "—" : l}
+    </span>
+  );
+}
+
+const toneColor: Record<Tone, string> = { signal: "var(--signal)", muted: "var(--muted-foreground)", active: "var(--state-active)" };
+const hhmm = (iso: string) => iso.slice(11, 16);
+const clockOf = (model: Model, t: number) => hhmm(new Date(model.windowStart + t * 60_000).toISOString());
+const fmtUsd = (n: number) => n.toFixed(2).replace(".", ",");
+
+function SolutionLine({ sol, short }: { sol: Solution | "error" | undefined; short?: boolean }) {
+  if (sol === undefined) return <span className="text-muted-foreground">Buscando la solución en su registro…</span>;
+  if (sol === "error") return <span className="text-muted-foreground">No se pudo leer su registro: abre la ficha.</span>;
+  if (sol.fix) {
+    return short ? (
+      <span>
+        Actualiza{sol.product ? <> <b>{sol.product}</b></> : null} a <b>{sol.fix}</b>
+      </span>
+    ) : (
+      <span>
+        Actualiza {sol.product ? <b>{sol.product}</b> : "el producto"} a la versión <b>{sol.fix}</b> o posterior.
+      </span>
+    );
+  }
+  if (sol.mitigation) return short ? <span>Sin parche: <b>mitiga</b></span> : <span>Sin parche todavía. Mitigación: {sol.mitigation}</span>;
+  return <span className="text-muted-foreground">El registro no trae versión que corrige ni mitigación.</span>;
+}
+
+// -- vista --------------------------------------------------------------------------------------
+
+function LiveView({ data }: { data: LiveData }) {
+  const model = useMemo(() => buildModel(data.flow, data.head), [data.flow, data.head]);
+  const plans = useMemo(() => plan(model.tracks), [model]);
+  const planById = useMemo(() => new Map(plans.map((p) => [p.track.id, p])), [plans]);
+  const ranked = useMemo(() => topItems(model, data.summary, data.flowDoc?.cves), [model, data.summary, data.flowDoc]);
+  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const animated = model.tracks.length > 0;
+
+  const [selected, setSelected] = useState<StationKey | null>(null);
+  const [follow, setFollow] = useState<string | null>(null);
+  const [tour, setTour] = useState<number>(() => {
+    try {
+      return window.localStorage.getItem(TOUR_KEY) === "1" ? -1 : 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  const scene = useRef<IsoSceneHandle>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const onFrame = useCallback((t: number) => scene.current?.draw(t), []);
+  const replay = useReplay({
+    enabled: animated && !reduced,
+    windowMin: model.windowMin,
+    startPaused: reduced,
+    startAt: animated ? (reduced ? model.windowMin : 0) : model.windowMin,
+    target: box,
+    onFrame,
+  });
+  const t = replay.t;
+  const top = useMemo(() => visibleTop(ranked, planById, t), [ranked, planById, t]);
+
+  // Soluciones: del registro firmado de cada una (ADR-0029); en el ejemplo, del fixture.
+  const ids = top.map((x) => x.id).join(",");
+  const records = useApi<Record<string, VulnRecord | "error">>(
+    `live-records:${data.example ? "ej" : ids}`,
+    async (signal) => {
+      if (data.example || !ids) return {};
+      const got = await Promise.allSettled(top.map((x) => getVuln(x.id, signal)));
+      return Object.fromEntries(top.map((x, i) => [x.id, got[i].status === "fulfilled" ? (got[i] as PromiseFulfilledResult<VulnRecord>).value : "error"]));
+    },
+  );
+  const solutionOf = (id: string): Solution | "error" | undefined => {
+    if (data.example) {
+      const s = data.example[id];
+      return s ? { product: s.product, fix: s.fix, mitigation: s.mitigation } : "error";
+    }
+    if (records.status !== "ok") return records.status === "error" ? "error" : undefined;
+    const r = records.data[id];
+    return r === undefined ? undefined : r === "error" ? "error" : solutionFromRecord(r);
+  };
+
+  const openStation = (k: StationKey) => {
+    setSelected((s) => (s === k ? null : k));
+    setFollow(null);
+    setTour(-1);
+  };
+  const endTour = () => {
+    setTour(-1);
+    try {
+      window.localStorage.setItem(TOUR_KEY, "1");
+    } catch {
+      /* sin almacenamiento: se volverá a ofrecer */
+    }
+  };
+
+  const timeLabel = animated
+    ? `repetición ×60 de las últimas 2 h · ${clockOf(model, t)} UTC`
+    : model.asOf
+      ? `datos de las ${hhmm(model.asOf)} UTC · sin documento del día no hay recorrido que repetir`
+      : "sin datos de hora";
+
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
+        <div>
+          <h1 id="vivo-titulo" className="text-2xl font-semibold tracking-tight">
+            Hoy en vivo
+          </h1>
+          <p className="max-w-[70ch] text-muted-foreground">
+            Las CVE del día cruzan la tubería. Cada estación es un control de seguridad, con su estado sacado de los datos. A la derecha, las que más importan y qué hacer con ellas.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => { setSelected(null); setFollow(null); setTour(0); }}>
+            Recorrido (4 pasos)
+          </Button>
+          {data.example ? null : (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`${PATHS.live}?ejemplo`}>Ver con datos de ejemplo</Link>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {data.flow.status !== "ok" ? <FlowNotice flow={data.flow} /> : null}
+
+      <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Card aria-label="Tubería de hoy, control a control" className="relative overflow-hidden">
+          {/* En móvil va encima de la escena, en flujo; desde `sm`, flotando sobre ella. */}
+          <div className="flex flex-wrap justify-between gap-2 px-3.5 pt-3 text-[12.5px] text-muted-foreground sm:pointer-events-none sm:absolute sm:inset-x-3.5 sm:top-3 sm:p-0">
+            <span className="inline-flex items-center gap-2 rounded-full border bg-surface-2 px-3 py-1">
+              <span className="size-2 rounded-full bg-signal" aria-hidden="true" />
+              <span data-testid="live-clock">{timeLabel}</span>
+            </span>
+            <span className="pointer-events-auto flex items-center gap-1.5">
+              {data.example ? <span className="rounded-full border border-dashed border-muted-foreground px-2" data-testid="example-tag">datos de ejemplo</span> : null}
+              {animated && !reduced ? (
+                <Button variant="outline" size="sm" aria-pressed={replay.paused} onClick={replay.toggle}>
+                  {replay.paused ? "Seguir" : "Pausar"}
+                </Button>
+              ) : null}
+            </span>
+          </div>
+          <div ref={box} className="overflow-x-auto pt-2 sm:pt-10">
+            <IsoScene ref={scene} model={model} plans={plans} selected={selected} follow={follow} onOpen={openStation} reduced={reduced} />
+          </div>
+          <Legend />
+        </Card>
+
+        <Card aria-labelledby="top-h" className={cn("grid gap-2.5 px-4 py-3.5", tour >= 0 && "border-signal")} data-testid="top-panel">
+          <h2 id="top-h" className="flex items-center justify-between gap-2 text-sm font-semibold">
+            Lo que importa hoy <span className="text-xs font-normal text-muted-foreground">nivel A → C, y lo más reciente</span>
+          </h2>
+          <TopList model={model} items={top} planById={planById} t={t} follow={follow} summaryOk={data.flow.status === "ok" || data.summary !== null} anyToday={ranked.length > 0}
+            solutionOf={solutionOf}
+            onPick={(id) => { setFollow((f) => (f === id ? null : id)); setSelected(null); setTour(-1); }} />
+          <div className="grid gap-2 border-t pt-2.5 text-[13px]" aria-live="polite" data-testid="detail">
+            {tour >= 0 ? (
+              <Tour step={tour} onNext={() => (tour >= 3 ? endTour() : setTour(tour + 1))} onSkip={endTour} />
+            ) : selected ? (
+              <StationPanel k={selected} model={model} t={t} onClose={() => setSelected(null)} />
+            ) : follow ? (
+              <CveDetail item={top.find((x) => x.id === follow)} plan={planById.get(follow)} model={model} t={t} sol={solutionOf(follow)} record={records.status === "ok" ? records.data[follow] : undefined} />
+            ) : (
+              <p className="text-xs text-muted-foreground">Pulsa una CVE para ver su camino y qué hacer, o una estación para ver qué control es y su prueba.</p>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1.5fr]">
+        <InputBay model={model} data={data} />
+        <DecisionsBay model={model} data={data} />
+        <AgentBay model={model} plans={plans} t={t} />
+        <LogBay model={model} t={t} />
+      </div>
+      <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span>
+          {data.example ? "Datos de ejemplo con la forma de " : "Fuente: "}
+          <code className="font-mono">/v1/today/flow.json</code> (ADR-0029){data.example ? "" : ", cabeza del índice del feed y registros firmados"}
+        </span>
+        <span>Controles e IDs: <code className="font-mono">docs/architecture/architecture.yaml</code> · proyección isométrica inspirada en SIMULAB (KAPRI LAB, MIT)</span>
+      </p>
+    </>
+  );
+}
+
+function FlowNotice({ flow }: { flow: FlowInput }) {
+  const text =
+    flow.status === "absent"
+      ? "La API todavía no publica el documento del día (ADR-0029). Aquí solo sale lo real que ya existe: la salud de las fuentes, las alertas del día y su solución. Agente, citas, max(reglas, IA) y firma salen «previsto»."
+      : "No se pudo leer el documento del día: lo que depende de él sale «desconocido», nunca como un día tranquilo.";
+  return (
+    <p role="note" className="rounded-lg border border-dashed px-3 py-2 text-[13px] text-muted-foreground" data-testid="flow-notice" data-flow={flow.status}>
+      {text}
+    </p>
+  );
+}
+
+function Legend() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 px-3.5 pb-3 text-[12.5px] text-muted-foreground">
+      <span>Estado de cada control:</span>
+      {(["active", "blocked", "degraded", "planned"] as const).map((s) => (
+        <span key={s} className="inline-flex items-center gap-1.5">
+          <StatePill st={s} /> {STATE_LONG[s]}
+        </span>
+      ))}
+      <span>· sin dato no hay «activo»</span>
+    </div>
+  );
+}
+
+function TopList({ model, items, planById, t, follow, onPick, solutionOf, summaryOk, anyToday }: {
+  model: Model; items: TopItem[]; planById: Map<string, Plan>; t: number; follow: string | null; onPick: (id: string) => void;
+  solutionOf: (id: string) => Solution | "error" | undefined; summaryOk: boolean; anyToday: boolean;
+}) {
+  if (!summaryOk) return <p className="text-xs text-muted-foreground">No se pudo leer el feed de alertas: no se sabe qué importa hoy.</p>;
+  if (!items.length) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {anyToday ? "Aún nada con nivel en este momento de la repetición." : "Hoy no hay ninguna CVE con nivel A, B o C."}
+      </p>
+    );
+  }
+  return (
+    <ol className="grid content-start gap-2" data-testid="top-list">
+      {items.map((it) => {
+        const [lt, tone] = liveText(model, planById.get(it.id), t, it);
+        return (
+          <li key={it.id}>
+            <button
+              type="button"
+              aria-pressed={follow === it.id}
+              onClick={() => onPick(it.id)}
+              className={cn("grid w-full grid-cols-[30px_minmax(0,1fr)] gap-x-2.5 gap-y-1 rounded-[10px] border bg-surface-2 px-2.5 py-2 text-left text-[13px] hover:border-signal", follow === it.id && "border-signal shadow-[inset_3px_0_0_var(--signal)]")}
+            >
+              <Lv lv={it.level} className="row-span-3 size-[26px] text-[13px]" />
+              <span className="font-mono text-[12.5px] font-semibold">{it.id}</span>
+              <span className="text-[12.5px]" style={{ color: toneColor[tone] }}>{lt}</span>
+              <SolutionLine sol={solutionOf(it.id)} short />
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan?: Plan; model: Model; t: number; sol: Solution | "error" | undefined; record?: VulnRecord | "error" }) {
+  if (!item) return null;
+  const steps: [string, ReactNode, boolean][] = [];
+  if (plan) {
+    const c = plan.track, a = c.agent, at = (x: number) => clockOf(model, x);
+    steps.push([at(c.tObs), <>Entra por {c.source}{c.late ? " (atrasada: la fuente estuvo en UNKNOWN)" : ""}</>, c.tObs > t]);
+    steps.push([at(plan.tRules), <>Reglas: nivel <Lv lv={c.rulesLevel} /> · <code className="font-mono text-[11.5px]">{c.reason[0]}</code></>, plan.tRules > t]);
+    if (a && c.tStart !== null && c.tEnd !== null) {
+      steps.push([at(c.tStart), <>El agente lee con <code className="font-mono text-[11.5px]">fetch_url</code>: {a.fetched.record} registro, {a.fetched.advisory} aviso, {a.fetched.code} código{a.blocked_urls ? `; ${a.blocked_urls} host fuera de la lista, bloqueado (CTL-004)` : ""}. {a.steps} de {a.max_steps} pasos</>, c.tStart > t]);
+      if (c.outcome !== "humano") {
+        steps.push([at(c.tEnd), <>Expediente con esquema válido (CTL-022); {a.claims_accepted} de {a.claims_accepted + a.claims_rejected} citas verificadas (CTL-002)</>, c.tEnd > t]);
+      }
+      steps.push([at(c.tEnd), c.outcome === "bloqueada" ? <>Propone {a.proposed} · max = <Lv lv={c.final} /> (CTL-001)</> : c.outcome === "sube" ? <>E5 verificado · max = <Lv lv={c.final} /></> : c.outcome === "humano" ? <>Tope de pasos: revisión humana (CTL-006)</> : <>Confirma <Lv lv={c.final} /></>, c.tEnd > t]);
+    }
+    if (plan.pub !== null) steps.push([at(plan.pub), <>Firmada en la publicación de las {at(plan.pub)} (CTL-014)</>, plan.pub > t]);
+  } else if (record && record !== "error") {
+    // Sin documento del día: su historial de nivel, del registro firmado (hechos con hora).
+    for (const h of record.database_specific.vuln_sentinel.level_history) {
+      steps.push([hhmm(h.at), <>Nivel {h.from} → <Lv lv={h.level} /> · <code className="font-mono text-[11.5px]">{h.reason[0]}</code>{h.decided_by ? ` · ${h.decided_by}` : ""}</>, false]);
+    }
+  }
+  return (
+    <>
+      <h3 className="text-xs font-semibold text-muted-foreground">{item.id}</h3>
+      <p><b>Qué hacer.</b> <SolutionLine sol={sol} /></p>
+      <p><b>Por qué es {item.level}.</b> {whyText(item.level, plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
+      {steps.length ? (
+        <>
+          <h3 className="text-xs font-semibold text-muted-foreground">{plan ? "Su camino hoy" : "Su historial de nivel"}</h3>
+          <ol className="grid gap-1.5">
+            {steps.map(([tm, tx, future], i) => (
+              <li key={i} className={cn("grid grid-cols-[42px_minmax(0,1fr)] gap-2", future && "opacity-40")}>
+                <time className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{tm}</time>
+                <span>{tx}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+      {model.example ? null : (
+        <p>
+          <Link className="underline underline-offset-4" to={`${PATHS.detail}/${encodeURIComponent(item.id)}`}>Ficha completa: productos, rangos y fuentes</Link>
+        </p>
+      )}
+    </>
+  );
+}
+
+function StationPanel({ k, model, t, onClose }: { k: StationKey; model: Model; t: number; onClose: () => void }) {
+  const info = STATIONS[k], s = model.stations[k];
+  const last = [...model.events].reverse().find((e) => e.t <= t && info.ctl.includes(e.ctl));
+  return (
+    <>
+      <h3 className="text-xs font-semibold text-muted-foreground">{info.ctl.join(" · ")} · frena {info.thr.join(" · ")}</h3>
+      <p className="text-[15px] font-semibold">{info.title}</p>
+      <div><StatePill st={s.st} n={s.n} /></div>
+      <p className="text-xs text-muted-foreground">{s.ev}</p>
+      <p><b>Qué hace.</b> {info.does}</p>
+      <p><b>Qué frena.</b> {info.threat}.</p>
+      <p><b>Último evento.</b> {last ? `${clockOf(model, last.t)} · ${last.txt}` : "Ninguno en esta ventana."}</p>
+      <p><b>Prueba.</b> {info.proof.map((p, i) => <span key={p}>{i ? ", " : ""}<code className="font-mono text-[11.5px]">{p}</code></span>)}</p>
+      {info.validation ? (
+        <>
+          <h3 className="text-xs font-semibold text-muted-foreground">Cómo se valida lo que dice la IA, en orden</h3>
+          <ol className="grid gap-1.5">
+            {info.validation.map(([h, tx, id], i) => (
+              <li key={h} className="grid grid-cols-[22px_minmax(0,1fr)] gap-2">
+                <span className="font-mono text-[11.5px] text-muted-foreground">{i + 1}</span>
+                <span><b>{h}.</b> {tx} <code className="font-mono text-[11.5px]">{id}</code></span>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+      {info.statics.map(([id, tx]) => (
+        <p key={id}><code className="font-mono text-[11.5px]">{id}</code> {tx} <span className="text-xs text-muted-foreground">(propiedad fija, sin estado)</span></p>
+      ))}
+      <div><Button variant="outline" size="sm" onClick={onClose}>Cerrar</Button></div>
+    </>
+  );
+}
+
+const TOUR: [string, string][] = [
+  ["Entrada", "Las CVE llegan de fuentes públicas. Si una fuente no responde, sale UNKNOWN y nunca se toma por un día tranquilo."],
+  ["Agente acotado", "Solo investiga candidatas B y C. Lee, no ejecuta. Cada cita se verifica y la IA nunca baja el nivel de las reglas."],
+  ["Firma", "Todo lo publicado se firma con una clave que la API no tiene. Cualquiera puede comprobarlo."],
+  ["Lo previsto se ve como previsto", "Lo que no opera hoy o no tiene dato sale en gris discontinuo o como desconocido: nunca activo."],
+];
+
+function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
+  const [h, tx] = TOUR[step];
+  const next = useRef<HTMLButtonElement>(null);
+  useEffect(() => next.current?.focus({ preventScroll: true }), [step]);
+  return (
+    <>
+      <h3 className="text-xs font-semibold text-muted-foreground">Recorrido · {step + 1} de {TOUR.length}</h3>
+      <p className="text-[15px] font-semibold">{h}</p>
+      <p>{tx}</p>
+      <div className="flex gap-2">
+        <Button ref={next} variant="outline" size="sm" onClick={onNext}>{step === TOUR.length - 1 ? "Terminar" : "Siguiente"}</Button>
+        <Button variant="ghost" size="sm" onClick={onSkip}>Saltar</Button>
+      </div>
+    </>
+  );
+}
+
+// -- tarjetas -----------------------------------------------------------------------------------
+
+function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; children: ReactNode; id: string }) {
+  return (
+    <Card aria-labelledby={id} className="grid content-start gap-2.5 px-4 py-3.5">
+      <h2 id={id} className="flex items-center justify-between gap-2 text-sm font-semibold">
+        {title} {chip ? <span className="rounded-md border px-1.5 text-[11.5px] font-normal whitespace-nowrap text-muted-foreground tabular-nums">{chip}</span> : null}
+      </h2>
+      {children}
+    </Card>
+  );
+}
+
+function InputBay({ model, data }: { model: Model; data: LiveData }) {
+  const total = model.counts ? model.counts.ingested : data.dayLevels?.total ?? null;
+  const complete = model.counts ? model.countsComplete : data.dayLevels?.complete ?? false;
+  const per = data.flowDoc ? model.sources.map((s) => data.flowDoc!.cves.filter((c) => c.source === s.name).length) : null;
+  const mx = per ? Math.max(1, ...per) : 1;
+  return (
+    <Bay id="bay-in" title="Entrada" chip={model.asOf ? `${hhmm(model.asOf)} UTC` : undefined}>
+      <div className="text-[34px] leading-none font-semibold tabular-nums" data-testid="bay-ingested">
+        {total === null ? "—" : `${complete ? "" : "al menos "}${total}`}
+        <small className="ml-1 text-sm font-normal text-muted-foreground">CVE hoy</small>
+      </div>
+      {model.sources.length ? (
+        <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_34px] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
+          {model.sources.map((s, i) => {
+            const down = s.status !== "OK";
+            return (
+              <span key={s.name} className="contents">
+                <span className={cn("truncate", down && "font-semibold")} style={down ? { color: stateColor("degraded") } : undefined}>{s.name}</span>
+                <span className="h-1.5 overflow-hidden rounded bg-surface-2">
+                  {per ? <i className="block h-full rounded" style={{ width: `${((per[i] / mx) * 100).toFixed(0)}%`, background: down ? stateColor("degraded") : "var(--signal)" }} /> : null}
+                </span>
+                <span className="text-right tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? s.status.slice(0, 3) : per ? per[i] : "OK"}</span>
+              </span>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-xs" style={{ color: stateColor("degraded") }}>Estado de las fuentes desconocido.</p>
+      )}
+      {per ? null : <p className="text-xs text-muted-foreground">Sin documento del día no hay recuento por fuente: solo su estado.</p>}
+    </Bay>
+  );
+}
+
+function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
+  const lv = model.counts ?? data.dayLevels?.counts ?? null;
+  return (
+    <Bay id="bay-dec" title="Decisiones" chip={lv ? `${lv.A + lv.B + lv.C} alertas` : undefined}>
+      {lv ? (
+        <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels">
+          {(["A", "B", "C", "none"] as const).map((l) => (
+            <div key={l} className="grid justify-items-center gap-1 rounded-lg bg-surface-2 px-1 py-2 text-center">
+              <Lv lv={l} />
+              <b className="text-2xl leading-none tabular-nums">{lv[l]}</b>
+              {l === "none" ? <span className="text-[11px] leading-tight text-muted-foreground">solo feed</span> : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">No se pudieron leer los niveles del día.</p>
+      )}
+      <p className="text-xs text-muted-foreground">Toda CVE entra en el feed; solo A, B y C avisan.</p>
+    </Bay>
+  );
+}
+
+function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number }) {
+  const st = model.stations.agent;
+  if (!model.agentDay) {
+    return (
+      <Bay id="bay-ag" title="Agente investigador">
+        <div>
+          <StatePill st={st.st} />
+        </div>
+        <p className="text-xs text-muted-foreground">{st.ev}</p>
+        <p className="text-xs text-muted-foreground">Herramientas: {AGENT_TOOLS.map((x, i) => <span key={x}>{i ? " y " : ""}<code className="font-mono">{x}</code></span>)}. Topes: {AGENT_LIMITS.steps} pasos y {AGENT_LIMITS.usdDay} USD al día.</p>
+      </Bay>
+    );
+  }
+  const busy = plans.find((p) => phaseAt(p, t) === "agent");
+  const queue = plans.filter((p) => phaseAt(p, t) === "queue").length;
+  const a = busy?.track.agent;
+  const d = model.agentDay;
+  return (
+    <Bay id="bay-ag" title="Agente investigador" chip={busy ? "investiga" : queue ? `${queue} en cola` : "en espera"}>
+      {busy && a ? (
+        <>
+          <div className="font-mono text-[12.5px] font-semibold">{busy.track.id} <Lv lv={busy.track.rulesLevel} /></div>
+          <div>
+            <div className="mb-1 text-xs text-muted-foreground">{a.steps} pasos de {a.max_steps} (tope)</div>
+            <div className="grid grid-cols-12 gap-[3px]" aria-hidden="true">
+              {Array.from({ length: a.max_steps }, (_, i) => <i key={i} className={cn("h-1.5 rounded-sm border", i < a.steps ? "border-signal bg-signal" : "bg-surface-2")} />)}
+            </div>
+          </div>
+          {/* Sin registro único de llamadas no hay orden de pasos: recuento por tipo (ADR-0029). */}
+          <p className="text-[12.5px]"><code className="font-mono">fetch_url</code> → {a.fetched.record} registro, {a.fetched.advisory} aviso, {a.fetched.code} código (se lee, no se ejecuta){a.blocked_urls ? `; ${a.blocked_urls} bloqueada (CTL-004)` : ""}</p>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">Sin investigación en curso en este momento de la repetición.{queue ? ` ${queue} en cola.` : ""}</p>
+      )}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-0.5 text-[12.5px]">
+        <dt className="text-muted-foreground">Investigaciones hoy</dt><dd className="text-right tabular-nums">{d.investigations}</dd>
+        <dt className="text-muted-foreground">Coste hoy</dt><dd className="text-right tabular-nums">{fmtUsd(d.cost_usd)} de {fmtUsd(d.cap_usd)} USD</dd>
+        <dt className="text-muted-foreground">Bajadas bloqueadas</dt><dd className="text-right tabular-nums">{d.blocked_downgrades}</dd>
+      </dl>
+    </Bay>
+  );
+}
+
+function LogBay({ model, t }: { model: Model; t: number }) {
+  const shown: LogEvent[] = model.events.filter((e) => e.t <= t).slice(-9).reverse();
+  return (
+    <Bay id="bay-log" title="Registro de controles" chip="hora · control · qué hizo">
+      {shown.length ? (
+        <ol className="grid gap-1 text-[12.5px]" aria-live="polite" aria-relevant="additions" data-testid="control-log">
+          {shown.map((e, i) => (
+            <li key={`${e.t}-${e.ctl}-${i}`} className="grid grid-cols-[40px_62px_minmax(0,1fr)] gap-1.5">
+              <time className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{clockOf(model, e.t)}</time>
+              <span className="font-mono text-[11.5px] font-semibold" style={{ color: stateColor(e.st) }}>{e.ctl}</span>
+              <span>{e.txt}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {model.flow === "ok" ? "Ningún evento todavía en esta ventana." : "Sin documento del día no hay registro de controles: solo se publican hechos con dato."}
+        </p>
+      )}
+    </Bay>
+  );
+}

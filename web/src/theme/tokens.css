@@ -2,9 +2,18 @@
  * Sistema visual del portal: ÚNICO fichero con valores de color, radio y tipografía.
  * Ningún componente escribe un color a mano: usan estas variables (vía Tailwind o `var(--…)`).
  *
+ * Paleta azul pizarra (ADR-0023, enmienda 2026-11-28), la de la referencia de Hoy
+ * (`web/design/hoy-referencia.html`), para TODO el portal. Validada con el validador de la skill
+ * dataviz y con el contraste WCAG; las cifras están en el ADR.
+ *
  * - Tema oscuro por defecto (`<html class="dark">`); el claro se activa quitando la clase.
- * - Los colores de nivel (A, B, C, none) son los MISMOS en los dos temas y en todo el portal.
- *   El texto sobre ellos es siempre `--level-foreground` (contraste >= 4,5:1 en los cuatro).
+ * - Niveles A, B y C: los MISMOS en los dos temas y en todo el portal. Se pintan siempre como
+ *   RELLENO con la letra encima en `--level-foreground` (>= 5,2:1). Nunca como texto ni línea fina
+ *   sobre el fondo claro: B y C no llegan a 3:1 contra el blanco.
+ * - El rojo es solo del nivel A. Los errores y lo «desconocido/degradado» usan `--state-degraded`
+ *   (magenta), y `--destructive` apunta a él.
+ * - Estados de control (activo, bloqueó, degradado, previsto): color + glifo + rótulo, nunca solo
+ *   color. «Bloqueó» (lavanda/violeta) se separa de la señal (azul).
  * - Una sola familia tipográfica (`--font-family`), del sistema: nada se descarga de terceros.
  */
 
@@ -14,73 +23,121 @@
   --font-family:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --radius: 0.625rem;
 
-  /* Niveles (iguales en los dos temas). */
-  --level-a: oklch(0.637 0.237 25.331);
-  --level-b: oklch(0.75 0.183 55.934);
-  --level-c: oklch(0.905 0.182 98.111);
-  --level-none: oklch(0.708 0 0);
-  --level-foreground: oklch(0.145 0 0);
+  /* Niveles (iguales en los dos temas; solo como relleno con la letra encima). */
+  --level-a: #fb2c36;
+  --level-b: #ff8904;
+  --level-c: #ffdf20;
+  --level-foreground: #0a0a0a;
 
   /* Tema claro. */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.48 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.646 0.222 41.116);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --restricted: oklch(0.488 0.243 264.376);
-  --restricted-foreground: oklch(0.985 0 0);
+  --level-none: #8a95a8;
+  --background: #f4f6fa;
+  --foreground: #121a2b;
+  --card: #ffffff;
+  --card-foreground: #121a2b;
+  --popover: #ffffff;
+  --popover-foreground: #121a2b;
+  --primary: #2f5bd3;
+  --primary-foreground: #ffffff;
+  --secondary: #eaeff7;
+  --secondary-foreground: #121a2b;
+  --muted: #eaeff7;
+  --muted-foreground: #55637d;
+  --accent: #eaeff7;
+  --accent-foreground: #121a2b;
+  --destructive: #89195d;
+  --border: #d7deea;
+  --input: #7d8aa3;
+  --ring: #2f5bd3;
+  /* Series de gráficas: una rampa del azul de la señal, de claro a oscuro (validada como ordinal). */
+  --chart-1: #78a5ff;
+  --chart-2: #5b85f2;
+  --chart-3: #456cd7;
+  --chart-4: #3053bc;
+  --chart-5: #1c3aa1;
+  --restricted: #2f5bd3;
+  --restricted-foreground: #ffffff;
+
+  /* Señal (flujo, selección, foco) y estados de control. Texto >= 4,5:1 sobre la tarjeta. */
+  --signal: #2f5bd3;
+  --state-active: #225c13;
+  --state-blocked: #5b199c;
+  --state-degraded: #89195d;
+  --state-planned: #5f6b80;
+
+  /* Escena isométrica de Hoy. */
+  --surface-2: #f7f9fc;
+  --grid: rgb(47 91 211 / 7%);
+  --face-top: #ffffff;
+  --face-mid: #e3e9f4;
+  --face-dark: #c9d3e6;
+  --edge: #5c6f95;
+  --pipe: #cbd5e7;
+  --pipe-hi: #e8eef8;
+  --floor: #eaeff7;
+  --floor-side: #d3dbea;
+  --shadow: rgb(30 45 80 / 14%);
+  --screen: #1b2740;
+  --screen-line: #6f8bbe;
+  --icon: #c9d6ee;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.75 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --restricted: oklch(0.809 0.105 251.813);
-  --restricted-foreground: oklch(0.145 0 0);
+  --level-none: #6b7a96;
+  --background: #0a111e;
+  --foreground: #e6edf7;
+  --card: #111b2e;
+  --card-foreground: #e6edf7;
+  --popover: #111b2e;
+  --popover-foreground: #e6edf7;
+  --primary: #7aa2ff;
+  --primary-foreground: #0a111e;
+  --secondary: #1a2740;
+  --secondary-foreground: #e6edf7;
+  --muted: #1a2740;
+  --muted-foreground: #93a4c3;
+  --accent: #1a2740;
+  --accent-foreground: #e6edf7;
+  --destructive: #e26ace;
+  --border: #22314d;
+  --input: #5b6f96;
+  --ring: #9db8ff;
+  --chart-1: #a9cfff;
+  --chart-2: #90b5ff;
+  --chart-3: #789bef;
+  --chart-4: #6182d4;
+  --chart-5: #4b6aba;
+  --restricted: #7aa2ff;
+  --restricted-foreground: #0a111e;
+
+  --signal: #7aa2ff;
+  --state-active: #3dd68c;
+  --state-blocked: #dbbaff;
+  --state-degraded: #e26ace;
+  --state-planned: #838383;
+
+  --surface-2: #0d1626;
+  --grid: rgb(122 162 255 / 6%);
+  --face-top: #3a5079;
+  --face-mid: #2c3f61;
+  --face-dark: #1f2e4a;
+  --edge: #6f8bbe;
+  --pipe: #24344f;
+  --pipe-hi: #3f5d92;
+  --floor: #142036;
+  --floor-side: #0b1322;
+  --shadow: rgb(0 0 0 / 38%);
+  --screen: #0b1322;
+  --screen-line: #6f8bbe;
+  --icon: #c9d6ee;
 }
 
 @theme inline {
   --font-sans: var(--font-family);
+  --font-mono: var(--font-mono);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -115,6 +172,12 @@
   --color-level-foreground: var(--level-foreground);
   --color-restricted: var(--restricted);
   --color-restricted-foreground: var(--restricted-foreground);
+  --color-signal: var(--signal);
+  --color-state-active: var(--state-active);
+  --color-state-blocked: var(--state-blocked);
+  --color-state-degraded: var(--state-degraded);
+  --color-state-planned: var(--state-planned);
+  --color-surface-2: var(--surface-2);
 }
 
 @layer base {
