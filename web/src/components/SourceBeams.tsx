@@ -12,8 +12,10 @@ import { cn } from "@/lib/utils";
 
 const BEAM: Record<RunStatus, { animated: boolean; dashed: boolean; color: string; label: string }> = {
   ok: { animated: true, dashed: false, color: "var(--muted-foreground)", label: "OK" },
-  partial: { animated: true, dashed: false, color: "var(--level-b)", label: "parcial" },
-  unknown: { animated: false, dashed: true, color: "var(--destructive)", label: "UNKNOWN" },
+  // Parcial y UNKNOWN son estados, no niveles: color de degradado (nunca el de B ni el rojo de A),
+  // y se distinguen además por el trazo (continuo o discontinuo) y por el rótulo.
+  partial: { animated: true, dashed: false, color: "var(--state-degraded)", label: "parcial" },
+  unknown: { animated: false, dashed: true, color: "var(--state-degraded)", label: "UNKNOWN" },
 };
 
 export function SourceBeams({ sources }: { sources: SourceHealth[] }) {
@@ -49,7 +51,7 @@ export function SourceBeams({ sources }: { sources: SourceHealth[] }) {
                 className={cn(
                   "size-2 rounded-full",
                   s.status === "ok" && "bg-muted-foreground",
-                  s.status === "partial" && "bg-level-b",
+                  s.status === "partial" && "border border-state-degraded bg-transparent",
                   s.status === "unknown" && "bg-destructive",
                 )}
               />
