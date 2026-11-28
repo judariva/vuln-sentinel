@@ -23,6 +23,13 @@ const SCREENS = [
   { name: "Métricas", path: "/metricas", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
   { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
   { name: "Administración", path: "/gestion", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
+  { name: "En vivo", h1: "Hoy en vivo", path: "/en-vivo", ready: (p: Page) => expect(p.getByTestId("flow-notice")).toBeVisible() },
+  {
+    name: "En vivo (ejemplo)",
+    h1: "Hoy en vivo",
+    path: "/en-vivo?ejemplo",
+    ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible(),
+  },
 ];
 
 const GRAVE = new Set(["serious", "critical"]);
@@ -53,7 +60,7 @@ for (const theme of ["dark", "light"] as const) {
       await page.goto(s.path);
       await s.ready(page);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-        s.name === "Detalle de alerta" ? /VS-CVE-2099-1001/ : s.name,
+        s.name === "Detalle de alerta" ? /VS-CVE-2099-1001/ : ((s as { h1?: string }).h1 ?? s.name),
       );
       const dark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
       expect(dark).toBe(theme === "dark");
@@ -235,6 +242,36 @@ test("con WebGL, la escena 3D se carga aparte y enseña la CVE al pasar el rató
     }
   }
   expect(seen).toBe("VS-CVE-2099-1001 · Nivel A · explotación activa");
+});
+
+test("En vivo sin documento del día: ninguna estación que dependa de él sale activa", async ({ page }) => {
+  await page.goto("/en-vivo");
+  await expect(page.getByTestId("flow-notice")).toHaveAttribute("data-flow", "absent");
+  for (const k of ["agent", "sign", "watch"]) {
+    await expect(page.locator(`[data-station="${k}"]`)).toHaveAttribute("data-state", "planned");
+  }
+  // Lo que importa hoy sale del feed de alertas real, con la solución de su registro firmado.
+  const top = page.getByTestId("top-list");
+  await expect(top.getByText("VS-CVE-2099-1001")).toBeVisible();
+  await expect(top.getByText("1.4.2, 1.5.3").first()).toBeVisible();
+});
+
+test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren con el teclado", async ({ page }) => {
+  const seen = watch(page);
+  await page.addInitScript(() => window.localStorage.setItem("vs-hoy-recorrido-v1", "1"));
+  await page.goto("/en-vivo?ejemplo");
+  await expect(page.getByTestId("example-tag")).toBeVisible();
+  // ×60: 6 s son 6 min de datos; la escena tiene que seguir moviéndose y sin errores.
+  const c1 = await page.getByTestId("live-clock").textContent();
+  await page.waitForTimeout(6000);
+  expect(await page.getByTestId("live-clock").textContent()).not.toBe(c1);
+  expect(await page.locator('[data-testid="live-scene"] circle[visibility="visible"]').count()).toBeGreaterThan(0);
+  const station = page.locator('[data-station="agent"]');
+  await station.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("detail")).toContainText("Cómo se valida lo que dice la IA, en orden");
+  expect(seen.errors).toEqual([]);
+  expect(seen.foreign).toEqual([]);
 });
 
 test("la API con fixtures no sirve datos restringidos al portal", async ({ request }) => {

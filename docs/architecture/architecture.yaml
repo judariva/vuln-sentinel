@@ -16,7 +16,7 @@ id_prefixes:
 components:
   - id: CMP-001
     name: front
-    service: Cloudflare Workers static assets. SPA en web/ (Vite + React + shadcn/ui, ADR-0023; movimiento con Motion y Magic UI, escena 3D en un bloque aparte, ADR-0024); consume la API pública como cualquier cliente
+    service: Servido por la imagen de la API en el mismo origen (VS_WEB_DIST, ADR-0027; sustituye a Workers static assets de ADR-0005). SPA en web/ (Vite + React + shadcn/ui, ADR-0023; movimiento con Motion y Magic UI, escena 3D en un bloque aparte, ADR-0024); consume la API como cualquier cliente
     status: planned
   - id: CMP-002
     name: api
@@ -224,7 +224,7 @@ flows:
   - {id: FLW-027, from: SRC-011, to: CMP-024, crosses: [TB-003], note: "commits de la API y JSON por CVE en su versión del commit"}
   - {id: FLW-028, from: SRC-012, to: CMP-024, crosses: [TB-003], note: "búsqueda de repositorios solo para candidatos B/C, 30/min con token; metadatos, árbol, releases y contenidos de texto pequeños"}
   - {id: FLW-029, from: CMP-024, to: CMP-021, note: "señales exploit (E1, E2, poc_unverified, poc_suspicious) por el ejecutor de fuentes"}
-  - {id: FLW-030, from: CMP-001, to: CMP-002, note: "el portal lee la API pública con GET y sin credenciales (feed de alertas, registros y metric_daily); URL base de VITE_API_BASE_URL (ADR-0016, ADR-0023)"}
+  - {id: FLW-030, from: CMP-001, to: CMP-002, note: "el portal lee la API con GET en el mismo origen (feed de alertas, registros y metric_daily); credentials same-origin para la sesión del acceso autenticado; VITE_API_BASE_URL solo fuera de la imagen (ADR-0016, ADR-0023, ADR-0027)"}
   - {id: FLW-031, from: CMP-028, to: CMP-029, note: "push de la imagen con el GITHUB_TOKEN del workflow (packages: write solo en images.yml)"}
   - {id: FLW-032, from: CMP-028, to: CMP-026, crosses: [TB-004], status: retired, note: "deploy.yml: OIDC → identidad del pipeline; Contributor y RBAC Administrator con condición sobre el RG (ADR-0014). Retirado por ADR-0025: lo sustituyen FLW-044 y FLW-045"}
   - {id: FLW-033, from: CMP-029, to: CMP-002, note: "ACA descarga la imagen por digest (también para los jobs y migrate)"}

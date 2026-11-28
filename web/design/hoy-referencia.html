@@ -1,0 +1,599 @@
+<title>Hoy en vivo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Composición: aplicación, no tutorial. Escena isométrica a lo ancho con las 5 CVE que más importan
+   a la derecha (estado en vivo y solución); debajo, las tarjetas de la V6 (entrada, decisiones,
+   agente, registro de controles). Paleta de la V6 en oscuro; niveles A/B/C del portal en los dos temas.
+   Los estados de control llevan color, trazo y glifo: nunca solo color. */
+:root {
+  --bg: #0A111E; --card: #111B2E; --card-2: #0D1626; --border: #22314D; --fg: #E6EDF7; --muted: #93A4C3;
+  --signal: #7AA2FF; --grid: rgb(122 162 255 / 6%);
+  --face-top: #3A5079; --face-mid: #2C3F61; --face-dark: #1F2E4A; --edge: #6F8BBE;
+  --pipe: #24344F; --pipe-hi: #3F5D92; --floor: #142036; --floor-side: #0B1322; --shadow: rgb(0 0 0 / 38%); --screen: #0B1322;
+  --lv-a: oklch(0.637 0.237 25.331); --lv-b: oklch(0.75 0.183 55.934); --lv-c: oklch(0.905 0.182 98.111); --lv-none: #6B7A96; --lv-fg: oklch(0.145 0 0);
+  --st-active: #3DD68C; --st-blocked: #8FA8FF; --st-degraded: #FF6B6B; --st-planned: #7D8AA3;
+  --focus: #9DB8FF;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
+  --bg: #F4F6FA; --card: #FFFFFF; --card-2: #F7F9FC; --border: #D7DEEA; --fg: #121A2B; --muted: #55637D; --signal: #2F5BD3; --grid: rgb(47 91 211 / 7%);
+  --face-top: #FFFFFF; --face-mid: #E3E9F4; --face-dark: #C9D3E6; --edge: #5C6F95; --pipe: #CBD5E7; --pipe-hi: #E8EEF8;
+  --floor: #EAEFF7; --floor-side: #D3DBEA; --shadow: rgb(30 45 80 / 14%); --screen: #1B2740; --lv-none: #8A95A8;
+  --st-active: #138A57; --st-blocked: #3552C9; --st-degraded: #C62828; --st-planned: #6B778C; --focus: #2F5BD3; color-scheme: light; } }
+:root[data-theme="light"] {
+  --bg: #F4F6FA; --card: #FFFFFF; --card-2: #F7F9FC; --border: #D7DEEA; --fg: #121A2B; --muted: #55637D; --signal: #2F5BD3; --grid: rgb(47 91 211 / 7%);
+  --face-top: #FFFFFF; --face-mid: #E3E9F4; --face-dark: #C9D3E6; --edge: #5C6F95; --pipe: #CBD5E7; --pipe-hi: #E8EEF8;
+  --floor: #EAEFF7; --floor-side: #D3DBEA; --shadow: rgb(30 45 80 / 14%); --screen: #1B2740; --lv-none: #8A95A8;
+  --st-active: #138A57; --st-blocked: #3552C9; --st-degraded: #C62828; --st-planned: #6B778C; --focus: #2F5BD3; color-scheme: light; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font); margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 18px 40px; }
+.wrap { max-width: 1320px; margin: 0 auto; display: grid; gap: 14px; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px 20px; }
+h1 { font-size: 21px; margin: 0; font-weight: 650; }
+.lede { color: var(--muted); margin: 2px 0 0; max-width: 70ch; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+button { font: inherit; font-size: 13px; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--signal); }
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+@media (max-width: 980px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.scene { position: relative; overflow: hidden; }
+.scene-head { position: absolute; inset: 12px 14px auto 14px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); pointer-events: none; }
+.scene-head > * { pointer-events: auto; }
+.clock { display: inline-flex; gap: 8px; align-items: center; background: var(--card-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; }
+.clock strong { color: var(--fg); font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+.tag { border: 1px dashed var(--muted); border-radius: 999px; padding: 0 8px; }
+.scroll { overflow-x: auto; }
+svg#sc { display: block; width: 100%; min-width: 620px; height: auto; }
+svg text { font-family: var(--font); fill: var(--fg); }
+svg .mono { font-family: var(--mono); }
+svg .sub { fill: var(--muted); }
+.station { cursor: pointer; }
+.station:focus { outline: none; }
+.station:focus-visible .focusring, .station.sel .focusring { stroke: var(--focus); stroke-width: 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 14px 12px; font-size: 12.5px; color: var(--muted); align-items: center; }
+.pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 1px 8px 1px 5px; font-size: 12px; font-weight: 600; border: 1.5px solid currentColor; white-space: nowrap; }
+.pill svg { width: 12px; height: 12px; }
+.s-active { color: var(--st-active); } .s-blocked { color: var(--st-blocked); }
+.s-degraded { color: var(--st-degraded); border-style: dashed; } .s-planned { color: var(--st-planned); border-style: dashed; }
+.side { display: grid; grid-template-rows: auto 1fr; padding: 14px 16px; gap: 10px; }
+.side h2, .bay h2 { font-size: 14px; margin: 0; font-weight: 650; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+.topn { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; align-content: start; }
+.topn li button { width: 100%; text-align: left; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 10px; padding: 9px 10px; background: var(--card-2); border-radius: 10px; }
+.topn li button[aria-pressed="true"] { border-color: var(--signal); box-shadow: inset 3px 0 0 var(--signal); }
+.lv { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-weight: 800; font-size: 13px; color: var(--lv-fg); grid-row: span 3; }
+.lv.sm { width: auto; height: auto; min-width: 18px; padding: 0 4px; font-size: 11.5px; border-radius: 4px; display: inline-block; text-align: center; }
+.idl { font-family: var(--mono); font-size: 12.5px; font-weight: 600; }
+.prod { color: var(--muted); font-size: 12.5px; }
+.live { font-size: 12.5px; display: flex; gap: 6px; align-items: center; }
+.fix { font-size: 13px; }
+.fix b { font-weight: 650; }
+.detail { border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 8px; font-size: 13px; }
+.detail h3 { font-size: 12px; color: var(--muted); margin: 0; font-weight: 600; }
+.detail p { margin: 0; }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 5px; }
+.steps li { display: grid; grid-template-columns: 42px minmax(0,1fr); gap: 8px; }
+.steps time, .log time { font-family: var(--mono); font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.steps li.future { opacity: .4; }
+code { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.bays { display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr; gap: 14px; }
+@media (max-width: 1100px) { .bays { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 620px) { .bays { grid-template-columns: minmax(0, 1fr); } }
+.bay { padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
+.chip { font-size: 11.5px; border: 1px solid var(--border); border-radius: 6px; padding: 1px 7px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.big { font-size: 34px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; }
+.big small { font-size: 14px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.bars { display: grid; grid-template-columns: 70px minmax(0,1fr) 28px; gap: 5px 8px; align-items: center; font-size: 12.5px; }
+.bars .tr { height: 6px; background: var(--card-2); border-radius: 3px; overflow: hidden; }
+.bars .tr i { display: block; height: 100%; background: var(--signal); border-radius: 3px; }
+.bars .n { text-align: right; font-variant-numeric: tabular-nums; }
+.bars .down { color: var(--st-degraded); font-weight: 650; }
+.lvl4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.lvl4 div { background: var(--card-2); border-radius: 8px; padding: 8px 6px; text-align: center; border-top: 3px solid; }
+.lvl4 b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.lvl4 span { font-size: 11.5px; color: var(--muted); }
+.seg12 { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+.seg12 i { height: 6px; border-radius: 2px; background: var(--card-2); border: 1px solid var(--border); }
+.seg12 i.on { background: var(--signal); border-color: var(--signal); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12.5px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.log { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.log li { display: grid; grid-template-columns: 40px 62px minmax(0,1fr); gap: 6px; }
+.log .ctl { font-family: var(--mono); font-size: 11.5px; font-weight: 650; }
+.panel-tour { border-color: var(--signal); }
+.foot { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Hoy en vivo</h1>
+      <p class="lede">Las CVE del día cruzan la tubería. Cada estación es un control de seguridad, con su estado sacado de los datos. A la derecha, las que más importan y qué hacer con ellas.</p>
+    </div>
+    <div class="tools">
+      <button id="tourbtn" type="button">Recorrido (4 pasos)</button>
+      <label class="chk" title="Solo en el prototipo"><input type="checkbox" id="x-down"> Simular fuente caída</label>
+      <label class="chk" title="Solo en el prototipo"><input type="checkbox" id="x-noev"> Simular falta de dato de firma</label>
+    </div>
+  </div>
+
+  <div class="main">
+    <section class="card scene" aria-label="Tubería de hoy, control a control">
+      <div class="scene-head">
+        <span class="clock"><span class="dot" aria-hidden="true"></span><strong id="clock">12:00 UTC</strong><span>repetición ×60 de las últimas 2 h</span></span>
+        <span class="row" style="display:flex;gap:6px;align-items:center"><span class="tag">datos de ejemplo</span><button id="pause" type="button" aria-pressed="false">Pausar</button></span>
+      </div>
+      <div class="scroll"><svg id="sc" role="group" aria-label="Fuentes, reglas, agente acotado, firma, feed y vigilante externo"></svg></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <aside class="card side" id="side" aria-labelledby="top-h">
+      <h2 id="top-h">Lo que importa hoy <span class="hint">nivel A → C, y lo más reciente</span></h2>
+      <div style="display:grid;gap:10px;align-content:start">
+        <ol class="topn" id="topn"></ol>
+        <div class="detail" id="detail" aria-live="polite"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="bays">
+    <section class="card bay" aria-labelledby="b1"><h2 id="b1">Entrada <span class="chip" id="b1c">—</span></h2><div class="big" id="inN">0<small>CVE</small></div><div class="bars" id="bars"></div></section>
+    <section class="card bay" aria-labelledby="b2"><h2 id="b2">Decisiones <span class="chip" id="b2c">—</span></h2><div class="lvl4" id="lvl4"></div><p class="hint" style="margin:0">Toda CVE entra en el feed; solo A, B y C avisan.</p></section>
+    <section class="card bay" aria-labelledby="b3"><h2 id="b3">Agente investigador <span class="chip" id="b3c">—</span></h2><div id="agent"></div></section>
+    <section class="card bay" aria-labelledby="b4"><h2 id="b4">Registro de controles <span class="hint">hora · control · qué hizo</span></h2><ol class="log" id="log" aria-live="polite" aria-relevant="additions"></ol></section>
+  </div>
+  <div class="foot"><span>Prototipo VS-FRONT-2 · datos de ejemplo con la forma de <code>/v1/today/flow.json</code> (ADR-0029)</span><span>Controles e IDs: <code>docs/architecture/architecture.yaml</code> · proyección isométrica inspirada en SIMULAB (KAPRI LAB, MIT)</span></div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const css = (v) => `var(--${v})`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const LOOP = 130, PUBEVERY = 10, V = 7, H = 1.8, TOPN = 5;
+const clock = (t) => { const m = Math.floor(t); return `${String(12 + Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+const lvBg = (l) => css(l === "none" ? "lv-none" : "lv-" + l.toLowerCase());
+const lvBox = (l, sm) => `<span class="lv${sm ? " sm" : ""}" style="background:${lvBg(l)}">${l === "none" ? "—" : l}</span>`;
+
+// ---------- escena como datos (planta: x en el sentido del flujo, y en profundidad, z altura) ----------
+const SRC_Y = [-4.5, -1.5, 1.5, 4.5];
+const SOURCES = ["CVE.org", "GHSA", "OSV", "CISA KEV"];
+const ST = { src: { at: [0, 0], w: 4, d: 4, h: 3 }, agent: { at: [14, 0], w: 4, d: 4, h: 3 }, sign: { at: [28, 0], w: 4, d: 4, h: 3 }, watch: { at: [37, -8], w: 3, d: 3, h: 2 } };
+const RULES = [7, 0], FEED = { at: [37, 0], w: 4, d: 3, h: 1 }, SANDBOX = [10, -4.2, 18, 4.2];
+const FETCH = [15, -6.6], VER = [18.9, 0], MAXG = [20.4, 0];
+const pre = (sy) => [[-12, sy], [-5, sy], [-5, 0], [0, 0], [7, 0]];
+const PATHS = { agent: (sy) => [...pre(sy), [14, 0], [21, 0], [28, 0]], direct: (sy) => [...pre(sy), [7, 6.5], [21, 6.5], [21, 0], [28, 0]], out: [[28, 0], [37, 0]] };
+
+// Textos de cada control: casan con architecture.yaml (en el portal, un test lo comprueba).
+const CONTROLS = {
+  src: { ctl: ["CTL-012"], title: "Entrada con fail-closed", line: "Fail-closed por fuente", threat: "Una fuente caída se lee como «sin novedades»", thr: "THR-009",
+    does: "Cada fuente se lee con plazo. Un timeout, un HTTP no 2xx, un dato roto, una lectura incompleta o un dato más viejo que el umbral dan UNKNOWN y ningún registro. Al volver entra el atraso.",
+    proof: ["tests/test_sources.py"], statics: [["CTL-007", "La primera lectura de cada fuente es la referencia: 0 alertas."]] },
+  agent: { ctl: ["CTL-001", "CTL-002", "CTL-004", "CTL-006"], title: "Agente acotado", line: "max(reglas, IA) y citas", threat: "La IA baja un nivel o inventa una cita", thr: "THR-002 · THR-003",
+    does: "Solo investiga candidatos B y C. Herramientas de solo lectura, dominios permitidos y solo GET. Cada afirmación lleva cita y un verificador determinista la comprueba. Topes: 12 pasos, 60.000 tokens por candidato y 1,5 USD al día. El nivel final es el mayor entre reglas e IA.",
+    proof: ["tests/test_agent.py", "tests/test_rules.py", "eval/cases/"], statics: [["CTL-003", "El contenido externo entra como datos; el agente no tiene herramienta de publicar."]],
+    validation: [
+      ["Sandbox", "Solo dos herramientas: fetch_url (GET a dominios permitidos, sin redirecciones) y submit_dossier. Cualquier otra se deniega sin ejecutarse.", "CTL-003 · CTL-004"],
+      ["Esquema", "El expediente tiene que validar su JSON Schema y ser de esa CVE. Si no, se rechaza entero.", "CTL-022"],
+      ["Citas", "Cada afirmación lleva cita literal. El verificador la busca en la fuente leída: si no está, es corta, es de otra CVE o las líneas no son código, la afirmación se descarta.", "CTL-002"],
+      ["Subida acotada", "Lo que la IA puede subir se recorta a lo que prueban las citas: A solo con aviso oficial de esa CVE; E5 solo de C a B con líneas de código de un repositorio no sospechoso.", "CTL-022 · CTL-028"],
+      ["max(reglas, IA)", "El nivel final es el mayor de los dos. Si la IA propone bajar, se registra y no se aplica.", "CTL-001"],
+      ["Topes", "12 pasos, 60.000 tokens por candidata y 1,5 USD al día. Al superarlos, revisión humana.", "CTL-006"],
+    ] },
+  sign: { ctl: ["CTL-014"], title: "Firma del feed", line: "Feed firmado ES256", threat: "Alguien altera el feed entre el origen y tú", thr: "THR-012",
+    does: "El job de publicación firma cada documento con JWS ES256 sobre los bytes exactos, con una clave que la API no tiene (ADR-0026). Se verifica con openssl o Python.",
+    proof: ["tests/test_feed_sign.py", "tests/test_presigned.py"], statics: [["CTL-016", "La API pública solo admite GET."], ["CTL-030", "Huella de la clave publicada fuera del origen, para fijarla al verificar."]] },
+  watch: { ctl: ["CTL-023"], title: "Vigilante externo", line: "Vigilante externo", threat: "El feed se para y nadie se entera", thr: "THR-020",
+    does: "Comprueba desde fuera la firma y la frescura del feed. Falla si el feed tiene 30 min o más, si una fuente lleva más de 2 h en UNKNOWN o si la clave cambió.",
+    proof: ["tests/test_watchdog.py"], statics: [] },
+};
+const KEY_CTL = { src: "CTL-012", agent: "CTL-001", sign: "CTL-014", watch: "CTL-023" };
+
+// ---------- documento de ejemplo con la forma del ADR-0029 (productos ficticios) ----------
+const PRODUCTS = [["acme-httpd", "2.4.62"], ["orbit-gateway", "5.1.3"], ["nimbus-vpn", null], ["ledger-cms", "8.0.11"], ["quark-mail", "3.2.1"], ["vela-sso", "1.9.4"], ["delta-proxy", null], ["sirius-db", "16.4"]];
+const MITIG = "el fabricante recomienda cerrar el puerto de administración a Internet";
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function makeDoc(opts) {
+  seed = 7;
+  const cves = []; let i = 0;
+  const mk = (t0, src, lv, ag) => { const p = PRODUCTS[i % PRODUCTS.length];
+    cves.push({ id: `VS-CVE-2026-${String(41000 + i * 37).slice(-5)}`, src, t0, product: p[0], fix: p[1],
+      rules: { level: lv, eligible: lv !== "none", reason: lv === "A" ? ["A.kev"] : lv === "B" ? ["B.exploit:E2"] : lv === "C" ? ["C.rce_unauth"] : ["none.not_exposed"] }, agent: ag }); i++; };
+  for (let t = 1; t < 118; t += 2.6 + rnd() * 3.2) {
+    const src = Math.floor(rnd() * 3), r = rnd(); const lv = r < 0.7 ? "none" : r < 0.84 ? "C" : "B"; let ag = null;
+    if (lv !== "none") { const o = rnd();
+      ag = { steps: 3 + Math.floor(rnd() * 8), max_steps: 12, claims_ok: 2 + Math.floor(rnd() * 3), claims_bad: o > 0.85 ? 1 : 0, blocked_urls: o > 0.7 && o < 0.8 ? 1 : 0,
+        dur: 6 + rnd() * 6, cost: 0.04 + rnd() * 0.09, outcome: lv === "B" && o < 0.3 ? "bloqueada" : lv === "C" && o < 0.35 ? "sube" : o > 0.93 ? "humano" : "confirma" };
+      if (ag.outcome === "humano") ag.steps = 12;
+      // traza pública: por paso, solo el tipo de documento y el resultado (nunca la URL ni el texto)
+      ag.trace = Array.from({ length: ag.steps }, (_, k) => ({ kind: k === 0 ? "record" : ["advisory", "code", "record"][Math.floor(rnd() * 3)], res: "ok" }));
+      if (ag.blocked_urls) ag.trace[Math.min(2, ag.steps - 1)] = { kind: "other", res: "blocked" };
+      ag.rej = ag.claims_bad ? "not_found" : null; }
+    mk(t, src, lv, ag);
+  }
+  mk(52, 3, "A", null);
+  const forced = cves.find((c) => c.rules.level === "B" && c.agent); if (forced) forced.agent.outcome = "bloqueada";
+  const down = opts.down ? { src: 2, from: 30, to: 62 } : null;
+  if (down) { let n = 0; for (const c of cves) if (c.src === down.src && c.t0 >= down.from && c.t0 < down.to) { c.t0 = down.to + 0.6 * n++; c.late = true; } }
+  for (const c of cves) c.final = c.agent && c.agent.outcome === "sube" ? "B" : c.rules.level;
+  cves.sort((a, b) => a.t0 - b.t0);
+  return { cves, down, noSignEvidence: !!opts.noev, earlier: { investigations: 3, cost: 0.31, signed_runs: 72, ingested: 41, lv: { A: 1, B: 1, C: 1, none: 38 } } };
+}
+
+// ---------- recorridos y horario (sim pura) ----------
+function poly(P) { const L = [0]; for (let k = 1; k < P.length; k++) L.push(L[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); return { P, L, len: L[L.length - 1] }; }
+function along(pl, s) { s = Math.max(0, Math.min(pl.len, s)); let k = 1; while (k < pl.L.length - 1 && pl.L[k] < s) k++; const a = pl.P[k - 1], b = pl.P[k], u = (s - pl.L[k - 1]) / ((pl.L[k] - pl.L[k - 1]) || 1); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; }
+const OUT = poly(PATHS.out);
+function schedule(doc) {
+  let free = 0;
+  for (const c of doc.cves) {
+    const sy = SRC_Y[c.src];
+    if (c.agent) { c.pl = poly(PATHS.agent(sy)); c.sAgent = c.pl.L[5]; c.arrive = c.t0 + c.sAgent / V; c.start = Math.max(c.arrive, free); c.end = c.start + c.agent.dur; free = c.end; c.tVer = c.end + (VER[0] - 14) / V; c.tMax = c.end + (MAXG[0] - 14) / V; c.atSign = c.end + (c.pl.len - c.sAgent) / V; }
+    else { c.pl = poly(PATHS.direct(sy)); c.atSign = c.t0 + c.pl.len / V; }
+    c.tRules = c.t0 + c.pl.L[4] / V; c.pub = Math.ceil(c.atSign / PUBEVERY) * PUBEVERY + 0.01; c.gone = c.pub + OUT.len / (V * 2.2) + 0.8;
+  }
+}
+function phaseAt(c, t) {
+  if (t < c.t0) return null;
+  if (t >= c.pub) return t > c.gone ? "feed" : "out";
+  if (c.agent) { if (t < c.arrive) return "in"; if (t < c.start) return "queue"; if (t < c.end) return "agent"; if (t < c.atSign) return "post"; return "wait"; }
+  return t < c.atSign ? "in" : "wait";
+}
+function pkAt(c, t) {
+  const ph = phaseAt(c, t); if (!ph || ph === "feed") return null;
+  const top = 3 * H + 0.9;
+  if (ph === "out") { const p = along(OUT, (t - c.pub) * V * 2.2); return { p: [p[0], p[1], 0.7], ph, lv: c.final }; }
+  if (ph === "queue") return { p: [11.5, -2.8, 0.7], ph, lv: c.rules.level };
+  if (ph === "agent") return { p: [14, 0, top], ph, lv: c.rules.level };
+  if (ph === "wait") return { p: [28, 0, top], ph, lv: c.final };
+  const s = ph === "post" ? c.sAgent + (t - c.end) * V : (t - c.t0) * V;
+  return { p: [...along(c.pl, s), 0.7], ph, lv: ph === "post" ? c.final : t >= c.tRules ? c.rules.level : null };
+}
+
+// paso k de la traza del agente: los pasos ocupan el 85 % de la investigación; luego submit_dossier
+const stepTime = (c, k) => c.start + c.agent.dur * 0.85 * (k + 0.5) / c.agent.trace.length;
+function agentNow(c, t) {
+  const a = c.agent, u = (t - c.start) / a.dur;
+  if (u < 0.85) { const k = Math.min(a.trace.length - 1, Math.floor(u / 0.85 * a.trace.length)); return { k, step: a.trace[k] }; }
+  return { k: a.trace.length, submit: a.outcome !== "humano" };
+}
+const KIND = { record: "registro CVE", advisory: "aviso del fabricante", code: "código del PoC (se lee, no se ejecuta)", other: "host fuera de la lista" };
+const REJ = { not_found: "el texto citado no está en la fuente", too_short: "la cita es demasiado corta", domain: "la fuente no está permitida", unavailable: "no se pudo leer la fuente", lines: "las líneas citadas no son código", other_cve: "la cita habla de otra CVE" };
+
+// ---------- eventos y estados de control (del documento) ----------
+function events(doc) {
+  const E = [];
+  if (doc.down) { E.push({ t: doc.down.from, ctl: "CTL-012", st: "degraded", txt: `${SOURCES[doc.down.src]} no responde: UNKNOWN, nada se registra` }); E.push({ t: doc.down.to, ctl: "CTL-012", st: "active", txt: `${SOURCES[doc.down.src]} vuelve: entra el atraso` }); }
+  for (const c of doc.cves) if (c.agent) { const a = c.agent;
+    a.trace.forEach((s, k) => { if (s.res === "blocked") E.push({ t: stepTime(c, k), ctl: "CTL-004", st: "blocked", txt: `fetch_url a un host fuera de la lista: no sale · ${c.id}` }); });
+    if (a.outcome === "humano") { E.push({ t: c.end, ctl: "CTL-006", st: "blocked", txt: `Tope de 12 pasos: revisión humana · ${c.id}` }); continue; }
+    E.push({ t: c.tVer, ctl: "CTL-002", st: a.claims_bad ? "blocked" : "active", txt: `${a.claims_ok}/${a.claims_ok + a.claims_bad} citas verificadas${a.claims_bad ? `; una descartada: ${REJ[a.rej]}` : ""} · ${c.id}` });
+    if (a.outcome === "bloqueada") E.push({ t: c.tMax, ctl: "CTL-001", st: "blocked", txt: `IA propone bajar B→C: max(B, C) = B · ${c.id}` });
+    if (a.outcome === "sube") E.push({ t: c.tMax, ctl: "CTL-028", st: "active", txt: `E5 verificado en el código: C→B · ${c.id}` }); }
+  for (let r = PUBEVERY; r < LOOP; r += PUBEVERY) { const n = doc.cves.filter((c) => c.pub > r - PUBEVERY && c.pub <= r + 0.02).length;
+    if (!doc.noSignEvidence) E.push({ t: r, ctl: "CTL-014", st: "active", txt: n ? `Publicación firmada: ${n} documento${n === 1 ? "" : "s"} nuevo${n === 1 ? "" : "s"}` : "Publicación firmada: sin cambios" }); }
+  if (doc.noSignEvidence) E.push({ t: 0.2, ctl: "CTL-014", st: "degraded", txt: "El documento no trae el dato de firma" });
+  return E.sort((a, b) => a.t - b.t);
+}
+function stateAt(doc, E, t) {
+  const dn = doc.down && t >= doc.down.from && t < doc.down.to;
+  const agE = E.filter((e) => e.t <= t && ["CTL-001", "CTL-002", "CTL-004", "CTL-006"].includes(e.ctl)), blocked = agE.filter((e) => e.st === "blocked").length;
+  const inv = doc.earlier.investigations + doc.cves.filter((c) => c.agent && c.end <= t).length;
+  return {
+    src: dn ? { st: "degraded", ev: `${SOURCES[doc.down.src]} en UNKNOWN desde las ${clock(doc.down.from)}. Lo que publique entrará al volver.` } : { st: "active", ev: "4 de 4 fuentes con estado OK en la última lectura." },
+    agent: blocked ? { st: "blocked", n: blocked, ev: `${inv} investigaciones hoy; ${blocked} bloqueo${blocked === 1 ? "" : "s"} en esta ventana.` } : { st: "active", ev: `${inv} investigaciones hoy, todas con citas verificadas.` },
+    sign: doc.noSignEvidence ? { st: "degraded", ev: "El documento del día no trae el dato de firma. Sin dato no se pinta activo." } : { st: "active", ev: `${doc.earlier.signed_runs + Math.floor(t / PUBEVERY)} publicaciones firmadas hoy; la última a las ${clock(Math.floor(t / PUBEVERY) * PUBEVERY)}.` },
+    watch: { st: "planned", ev: "Implementado y probado en CI, pero sin feed al que apuntar: cada ejecución sale «saltado». No publica su estado en ningún dato del producto." },
+  };
+}
+
+// ---------- proyección isométrica y primitivas (una luz, arriba a la izquierda) ----------
+const S = 17, pr = (x, y, z = 0) => [(x - y) * 0.866 * S, ((x + y) * 0.5 - z) * S];
+const pts = (A) => A.map((p) => pr(...p).map((v) => v.toFixed(1)).join(",")).join(" ");
+const poly4 = (g, A, attrs) => el("polygon", { points: pts(A), "stroke-linejoin": "round", ...attrs }, g);
+function box(g, at, w, d, h, o = {}) {
+  const [cx, cy] = at, x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - d / 2, y1 = cy + d / 2;
+  const stroke = o.stroke || css("edge"), sw = o.planned ? { "stroke-dasharray": "5 4", fill: "none" } : {};
+  if (!o.planned) { const dx = h * 0.32, dy = -h * 0.1; poly4(g, [[x0, y1, 0], [x1 + dx, y1 + dy, 0], [x1 + dx, y0 + dy, 0], [x1, y0, 0]], { fill: css("shadow") }); }
+  poly4(g, [[x0, y1, 0], [x1, y1, 0], [x1, y1, h], [x0, y1, h]], { fill: css("face-mid"), stroke, "stroke-width": 1, ...sw });
+  poly4(g, [[x1, y0, 0], [x1, y1, 0], [x1, y1, h], [x1, y0, h]], { fill: css("face-dark"), stroke, "stroke-width": 1, ...sw });
+  poly4(g, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]], { fill: css("face-top"), stroke, "stroke-width": 1, ...sw });
+  if (o.screen) {
+    const a = x0 + w * 0.14, b = x1 - w * 0.14, z0 = h * 0.42, z1 = h * 0.86;
+    poly4(g, [[a, y1, z0], [b, y1, z0], [b, y1, z1], [a, y1, z1]], { fill: css("screen"), stroke: css("edge"), "stroke-width": 0.8 });
+    for (let k = 0; k < 3; k++) { const zz = z0 + (z1 - z0) * (0.3 + k * 0.22); el("polyline", { points: pts([[a + w * 0.1, y1, zz], [a + w * (0.28 + 0.1 * ((k * 7) % 3)), y1, zz]]), stroke: "#6F8BBE", "stroke-width": 1.2, opacity: 0.7 }, g); }
+    const q = pr(b - w * 0.12, y1, (z0 + z1) / 2); o.screen.led = el("circle", { cx: q[0], cy: q[1], r: 4.4 }, g);
+    for (const v of [0.15, 0.25]) el("polyline", { points: pts([[x1, y0 + d * 0.2, h * v], [x1, y1 - d * 0.2, h * v]]), stroke: css("floor-side"), "stroke-width": 1.2, opacity: 0.6 }, g);
+  }
+  if (o.leds) for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) { const q = pr(x0 + w * (0.3 + k * 0.4), y1, h * (0.25 + r * 0.18)); o.leds.push(el("circle", { cx: q[0], cy: q[1], r: 1.7, fill: css("st-active") }, g)); }
+}
+function pipe(g, P, o = {}) {
+  const A = P.map((p) => [p[0], p[1], 0.7]);
+  el("polyline", { points: pts(A), fill: "none", stroke: o.col || css("pipe"), "stroke-width": o.w || 7, "stroke-linejoin": "round", "stroke-linecap": "round", ...(o.attrs || {}) }, g);
+  if (!o.col) el("polyline", { points: pts(A), fill: "none", stroke: css("pipe-hi"), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round", transform: "translate(0,-1.6)" }, g);
+}
+const GLYPH = { active: "M3 7.2l2.6 2.6L11 4.4", blocked: "M7 1.6a5.4 5.4 0 1 0 0 10.8a5.4 5.4 0 1 0 0-10.8M3.2 3.2l7.6 7.6", degraded: "M7 1.6L12.6 11.8H1.4ZM7 5.4v3.2M7 10.1v.1", planned: "M7 1.6a5.4 5.4 0 1 0 0 10.8a5.4 5.4 0 1 0 0-10.8" };
+const ST_TXT = { active: "Activo", blocked: "Bloqueó", degraded: "Desconocido", planned: "Previsto" };
+const ST_LONG = { active: "actuó hoy y hay dato", blocked: "paró algo hoy", degraded: "falló o falta el dato", planned: "declarado, no operando" };
+const glyphSvg = (st) => `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="${GLYPH[st]}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const pillHtml = (s) => `<span class="pill s-${s.st}">${glyphSvg(s.st)}${ST_TXT[s.st]}${s.n ? " " + s.n : ""}</span>`;
+const ICON = { agent: "M6 4H4v16h2M18 4h2v16h-2M9 12h6M12 9v6", sign: "M12 3l7 3v5c0 4.5-3 8-7 10c-4-2-7-5.5-7-10V6zM9 12l2 2l4-4", src: "M5 6h14M5 12h14M5 18h14", watch: "M2 12s4-6 10-6s10 6 10 6s-4 6-10 6S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" };
+
+// ---------- capa estática ----------
+const svg = $("#sc"); const L = { st: {}, srcLeds: [], srcLbl: [] };
+function buildStatic() {
+  svg.replaceChildren(); const root = el("g", {}, svg), under = el("g", {}, root), mid = el("g", {}, root);
+  { const [x0, y0, x1, y1, t] = [-16.5, -11, 41, 9.5, 0.9];
+    poly4(under, [[x0, y1, 0], [x1, y1, 0], [x1, y1, -t], [x0, y1, -t]], { fill: css("floor-side") });
+    poly4(under, [[x1, y0, 0], [x1, y1, 0], [x1, y1, -t], [x1, y0, -t]], { fill: css("floor-side") });
+    poly4(under, [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], { fill: css("floor"), stroke: css("border"), "stroke-width": 1 });
+    for (let x = x0 + 3; x < x1; x += 3) el("polyline", { points: pts([[x, y0, 0], [x, y1, 0]]), stroke: css("grid"), "stroke-width": 1 }, under);
+    for (let y = y0 + 3; y < y1; y += 3) el("polyline", { points: pts([[x0, y, 0], [x1, y, 0]]), stroke: css("grid"), "stroke-width": 1 }, under); }
+  const zone = (r, txt, at) => { const [x0, y0, x1, y1] = r; poly4(under, [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], { fill: "none", stroke: css("muted"), "stroke-width": 1, "stroke-dasharray": "2 4" });
+    const q = pr(...at); el("text", { x: q[0], y: q[1], "font-size": 12.5, class: "sub", "text-anchor": "middle" }, under).textContent = txt; };
+  zone([-14.5, -6.4, -7.5, 6.4], "Contenido no confiable · TB-003", [-11, 8.6, 0]);
+  zone(SANDBOX, "Sandbox de solo lectura · TB-003", [14, 7.6, 0]);
+  for (const sy of SRC_Y) pipe(under, [[-12, sy], [-5, sy], [-5, 0]]);
+  pipe(under, [[-5, 0], [0, 0], [7, 0], [14, 0], [21, 0], [28, 0], [37, 0]]);
+  pipe(under, [[7, 0], [7, 6.5], [21, 6.5], [21, 0]]);
+  pipe(under, [[37, -8], [37, -1.5]], { w: 1.5, col: css("st-planned"), attrs: { "stroke-dasharray": "4 4" } });
+  L.hl = el("polyline", { fill: "none", stroke: css("signal"), "stroke-width": 3.5, "stroke-linejoin": "round", opacity: 0 }, under);
+  L.cut = el("g", {}, under);
+  SOURCES.forEach((n, i) => { const g = el("g", {}, mid), leds = []; box(g, [-12.4, SRC_Y[i]], 1.9, 2.3, 2.4 * H, { leds }); L.srcLeds[i] = leds;
+    const q = pr(-13.35, SRC_Y[i], 2.4 * H); const tx = el("text", { x: q[0] - 8, y: q[1] + 2, "font-size": 13, "text-anchor": "end", "font-weight": 600 }, g); tx.textContent = n; L.srcLbl[i] = tx; });
+  { const g = el("g", {}, mid), c = pr(RULES[0], RULES[1], 0.7), r = 10;
+    el("polygon", { points: `${c[0]},${c[1] - r} ${c[0] + r * 1.6},${c[1]} ${c[0]},${c[1] + r} ${c[0] - r * 1.6},${c[1]}`, fill: css("face-top"), stroke: css("edge"), "stroke-width": 1.4 }, g);
+    el("text", { x: c[0] - 22, y: c[1] + 4, "font-size": 13, "text-anchor": "end", "font-weight": 600 }, g).textContent = "Reglas A · B · C";
+    el("text", { x: c[0] - 22, y: c[1] + 19, "font-size": 11.5, "text-anchor": "end", class: "sub" }, g).textContent = "deterministas, sin IA"; }
+  { const g = el("g", {}, mid); box(g, FEED.at, FEED.w, FEED.d, FEED.h * H); const q = pr(FEED.at[0] + 2, FEED.at[1] + 1.5, 0);
+    el("text", { x: q[0] + 4, y: q[1] + 18, "font-size": 13, "font-weight": 600 }, g).textContent = "Feed";
+    el("text", { x: q[0] + 4, y: q[1] + 33, "font-size": 11.5, class: "sub" }, g).textContent = "lo consultan los clientes"; }
+  // la única salida del sandbox: fetch_url (GET, dominios permitidos) — y las compuertas de validación
+  { const g = el("g", {}, mid); box(g, FETCH, 2.2, 1.6, 1.3 * H);
+    const q = pr(FETCH[0] - 1.1, FETCH[1] - 0.8, 1.3 * H);
+    const qr = pr(FETCH[0] + 1.1, FETCH[1] - 0.8, 1.3 * H);
+    el("text", { x: qr[0] + 8, y: qr[1] + 2, "font-size": 12.5, "font-weight": 650, class: "mono" }, g).textContent = "fetch_url";
+    el("text", { x: qr[0] + 8, y: qr[1] + 16, "font-size": 11.5, class: "sub" }, g).textContent = "solo GET · dominios permitidos · CTL-004";
+    L.fetchX = pr(FETCH[0], FETCH[1], 1.3 * H + 0.4); }
+  L.gates = {};
+  for (const [k, at, t1, t2] of [["ver", VER, "Citas", "CTL-002"], ["max", MAXG, "max(reglas, IA)", "CTL-001"]]) {
+    const g = el("g", {}, mid); box(g, at, 1.2, 2.6, 1.1 * H);
+    const q = pr(at[0], at[1] + 1.3, 0);
+    el("text", { x: q[0] - 4, y: q[1] + 18 + (k === "max" ? 26 : 0), "font-size": 12, "font-weight": 650, "text-anchor": "middle" }, g).textContent = t1;
+    el("text", { x: q[0] - 4, y: q[1] + 31 + (k === "max" ? 26 : 0), "font-size": 11, "text-anchor": "middle", class: "mono sub" }, g).textContent = t2;
+    L.gates[k] = pr(at[0], at[1], 1.1 * H + 0.3);
+  }
+  for (const key of ["src", "agent", "sign", "watch"]) {
+    const s = ST[key], C = CONTROLS[key], planned = key === "watch", hh = s.h * H;
+    const g = el("g", { class: "station", tabindex: 0, role: "button", "data-k": key }, mid);
+    const [x0, x1, y0, y1] = [s.at[0] - s.w / 2 - 0.6, s.at[0] + s.w / 2 + 0.6, s.at[1] - s.d / 2 - 0.6, s.at[1] + s.d / 2 + 0.6];
+    poly4(g, [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], { fill: "none", stroke: "transparent", class: "focusring" });
+    const ring = poly4(g, [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], { fill: "none", "stroke-width": 2.2 });
+    const screen = {}; box(g, s.at, s.w, s.d, hh, { planned, stroke: planned ? css("st-planned") : undefined, screen: planned ? null : screen });
+    const c = pr(s.at[0], s.at[1], hh); el("path", { d: ICON[key], transform: `translate(${c[0] - 12},${c[1] - 12})`, fill: "none", stroke: planned ? css("st-planned") : "#C9D6EE", "stroke-width": 1.7, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    const top = pr(s.at[0] - s.w / 2, s.at[1] - s.d / 2, hh), lx = top[0] - 10, ly = top[1] - (planned ? 44 : 66);
+    el("line", { x1: top[0] + 4, y1: top[1] - 4, x2: lx + 10, y2: ly + (planned ? 30 : 52), stroke: css("muted"), "stroke-width": 1 }, g);
+    el("text", { x: lx, y: ly, "font-size": 15, "font-weight": 650 }, g).textContent = C.line;
+    if (!planned) { const words = C.threat.split(" "), half = Math.ceil(words.length / 2);
+      el("text", { x: lx, y: ly + 16, "font-size": 12.5, class: "sub" }, g).textContent = "Frena: " + words.slice(0, half).join(" ").toLowerCase();
+      el("text", { x: lx, y: ly + 30, "font-size": 12.5, class: "sub" }, g).textContent = words.slice(half).join(" "); }
+    const pill = el("g", { transform: `translate(${lx},${ly + (planned ? 9 : 38)})` }, g);
+    const prect = el("rect", { x: 0, y: 0, width: 100, height: 21, rx: 10.5, fill: css("card"), "stroke-width": 1.5 }, pill);
+    const pg = el("path", { transform: "translate(6,3.5)", fill: "none", "stroke-width": 1.7, "stroke-linecap": "round", "stroke-linejoin": "round" }, pill);
+    const ptx = el("text", { x: 24, y: 15, "font-size": 12.5, "font-weight": 650 }, pill);
+    el("text", { x: 108, y: 15, "font-size": 12, class: "mono sub" }, pill).textContent = KEY_CTL[key];
+    L.st[key] = { g, ring, prect, pg, ptx, led: screen.led };
+    g.addEventListener("click", () => openStation(key));
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openStation(key); } });
+  }
+  L.pk = el("g", { "pointer-events": "none" }, root); L.glow = []; L.pool = [];
+  for (let k = 0; k < 60; k++) L.glow.push(el("circle", { r: 12, opacity: 0.22, visibility: "hidden" }, L.pk));
+  for (let k = 0; k < 60; k++) L.pool.push(el("circle", { r: 4, visibility: "hidden", "stroke-width": 1.2 }, L.pk));
+  L.ring = el("circle", { r: 11, fill: "none", stroke: css("signal"), "stroke-width": 2.2, visibility: "hidden" }, L.pk);
+  L.tag = el("text", { "font-size": 12.5, class: "mono", "font-weight": 650, visibility: "hidden" }, L.pk);
+  L.beam = el("line", { "stroke-width": 2, "stroke-dasharray": "6 5", visibility: "hidden" }, L.pk);
+  L.gateGlow = { ver: el("circle", { r: 16, opacity: 0.3, visibility: "hidden" }, L.pk), max: el("circle", { r: 16, opacity: 0.3, visibility: "hidden" }, L.pk) };
+  L.agentRing = el("circle", { r: 14, fill: "none", stroke: css("signal"), "stroke-width": 1.6, visibility: "hidden" }, L.pk);
+  L.signFlash = el("circle", { r: 0, fill: "none", stroke: css("st-active"), "stroke-width": 2, visibility: "hidden" }, L.pk);
+  const bb = root.getBBox(); svg.setAttribute("viewBox", `${(bb.x - 20).toFixed(0)} ${(bb.y - 70).toFixed(0)} ${(bb.width + 40).toFixed(0)} ${(bb.height + 80).toFixed(0)}`);
+}
+
+// ---------- estado de la página ----------
+let doc, E, t = 0, paused = false, last = 0, sel = null, follow = null, lastKey = "", logShown = -1, tourStep = -1, lastTop = "";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function rebuildDoc() { doc = makeDoc({ down: $("#x-down").checked, noev: $("#x-noev").checked }); schedule(doc); E = events(doc); if (follow) follow = doc.cves.find((c) => c.id === follow.id) || null; logShown = -1; lastKey = ""; lastTop = ""; $("#log").replaceChildren(); drawHl(); }
+
+function applyStates(Sx) {
+  const dn = doc.down && t >= doc.down.from && t < doc.down.to;
+  const key = JSON.stringify(Object.values(Sx).map((v) => v.st + (v.n || ""))) + dn;
+  if (key === lastKey) return; lastKey = key;
+  for (const k in Sx) { const s = Sx[k], R = L.st[k], col = css("st-" + s.st), dash = s.st === "degraded" ? "7 3 1.5 3" : s.st === "planned" ? "5 4" : null;
+    R.ring.setAttribute("stroke", col); dash ? R.ring.setAttribute("stroke-dasharray", dash) : R.ring.removeAttribute("stroke-dasharray");
+    R.prect.setAttribute("stroke", col); dash ? R.prect.setAttribute("stroke-dasharray", "4 3") : R.prect.removeAttribute("stroke-dasharray");
+    R.pg.setAttribute("d", GLYPH[s.st]); R.pg.setAttribute("stroke", col); R.ptx.textContent = ST_TXT[s.st] + (s.n ? " " + s.n : ""); R.ptx.setAttribute("fill", col);
+    if (R.led) R.led.setAttribute("fill", col);
+    R.g.setAttribute("aria-label", `${CONTROLS[k].title}, ${KEY_CTL[k]}. Estado: ${ST_TXT[s.st]}${s.n ? " " + s.n : ""}. ${s.ev}`); }
+  L.cut.replaceChildren(); if (dn) { const sy = SRC_Y[doc.down.src]; pipe(L.cut, [[-12, sy], [-5, sy]], { w: 3, col: css("st-degraded"), attrs: { "stroke-dasharray": "5 5" } }); }
+  L.srcLbl.forEach((tx, i) => { const d = dn && i === doc.down.src; tx.textContent = SOURCES[i] + (d ? " · UNKNOWN" : ""); tx.setAttribute("fill", d ? css("st-degraded") : css("fg")); for (const c of L.srcLeds[i]) c.setAttribute("fill", d ? css("st-degraded") : css("st-active")); });
+  if (sel) renderDetail();
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!paused) { t += dt; if (t >= LOOP) { t = 0; logShown = -1; $("#log").replaceChildren(); } }
+  try { draw(); } catch (err) { console.error(err); }       // un fallo en un fotograma no para el bucle
+  requestAnimationFrame(frame);
+}
+function draw() {
+  $("#clock").textContent = `${clock(t)} UTC`;
+  const Sx = stateAt(doc, E, t); applyStates(Sx);
+  let n = 0, busy = null, qn = 0, wn = 0;
+  for (const c of doc.cves) {
+    const s = pkAt(c, t); if (!s) continue; let p = s.p;
+    if (s.ph === "queue") p = [11.5 - qn++ * 1.1, -2.8, 0.7];
+    if (s.ph === "agent") busy = c;
+    if (s.ph === "wait") { const k = wn++; p = [26.8 + (k % 3) * 1.2, -0.8 + Math.floor(k / 3) * 1.4, p[2]]; }
+    const q = pr(...p), C = L.pool[n], G2 = L.glow[n]; n++; if (!C) break;
+    const hot = s.lv && s.lv !== "none";
+    C.setAttribute("cx", q[0].toFixed(1)); C.setAttribute("cy", q[1].toFixed(1)); C.setAttribute("visibility", "visible");
+    C.setAttribute("fill", s.lv ? lvBg(s.lv) : "#C9D6EE"); C.setAttribute("r", hot ? 5.2 : 3.4); C.setAttribute("stroke", hot ? css("floor-side") : "none");
+    G2.setAttribute("visibility", hot ? "visible" : "hidden"); if (hot) { G2.setAttribute("cx", q[0].toFixed(1)); G2.setAttribute("cy", q[1].toFixed(1)); G2.setAttribute("fill", lvBg(s.lv)); }
+    if (follow === c) { L.ring.setAttribute("cx", q[0]); L.ring.setAttribute("cy", q[1]); L.tag.setAttribute("x", q[0] + 14); L.tag.setAttribute("y", q[1] - 12); }
+  }
+  for (let k = n; k < L.pool.length; k++) { L.pool[k].setAttribute("visibility", "hidden"); L.glow[k].setAttribute("visibility", "hidden"); }
+  const fv = follow && pkAt(follow, t); L.ring.setAttribute("visibility", fv ? "visible" : "hidden"); L.tag.setAttribute("visibility", fv ? "visible" : "hidden"); if (follow) L.tag.textContent = follow.id;
+  const now = busy && agentNow(busy, t);
+  if (now && now.step) { const a = pr(14, 0, 3 * H + 0.9), b = L.fetchX, bad = now.step.res === "blocked";
+    L.beam.setAttribute("x1", a[0]); L.beam.setAttribute("y1", a[1]); L.beam.setAttribute("x2", b[0]); L.beam.setAttribute("y2", b[1]);
+    L.beam.setAttribute("stroke", css(bad ? "st-degraded" : "signal")); L.beam.setAttribute("stroke-dashoffset", reduced ? 0 : -t * 40); L.beam.setAttribute("visibility", "visible"); }
+  else L.beam.setAttribute("visibility", "hidden");
+  for (const k of ["ver", "max"]) { const gl = L.gateGlow[k]; let col = null;
+    for (const c of doc.cves) if (c.agent && c.agent.outcome !== "humano" && Math.abs(t - (k === "ver" ? c.tVer : c.tMax)) < 0.6) col = k === "ver" ? (c.agent.claims_bad ? "st-blocked" : "st-active") : (c.agent.outcome === "bloqueada" ? "st-blocked" : "st-active");
+    if (col) { gl.setAttribute("cx", L.gates[k][0]); gl.setAttribute("cy", L.gates[k][1]); gl.setAttribute("fill", css(col)); gl.setAttribute("visibility", "visible"); } else gl.setAttribute("visibility", "hidden"); }
+  if (busy) { const q = pr(14, 0, 3 * H + 0.9); L.agentRing.setAttribute("cx", q[0]); L.agentRing.setAttribute("cy", q[1]); L.agentRing.setAttribute("r", reduced ? 14 : 13 + Math.sin(t * 6) * 2.5); L.agentRing.setAttribute("visibility", "visible"); } else L.agentRing.setAttribute("visibility", "hidden");
+  const since = t % PUBEVERY;
+  if (!doc.noSignEvidence && since < 1 && t > 1 && !reduced) { const q = pr(28, 0, 3 * H); L.signFlash.setAttribute("cx", q[0]); L.signFlash.setAttribute("cy", q[1]); L.signFlash.setAttribute("r", 12 + since * 42); L.signFlash.setAttribute("opacity", 1 - since); L.signFlash.setAttribute("visibility", "visible"); } else L.signFlash.setAttribute("visibility", "hidden");
+  renderBays(busy); renderLog(); renderTop();
+  if (follow && !sel) renderSteps();
+}
+
+// ---------- tarjetas (V6, mejoradas) ----------
+let bayKey = "";
+function renderBays(busy) {
+  const seen = doc.cves.filter((c) => c.t0 <= t), dn = doc.down && t >= doc.down.from && t < doc.down.to;
+  const decided = doc.cves.filter((c) => (c.agent ? c.end : c.tRules) <= t);
+  const lv = { ...doc.earlier.lv }; for (const c of decided) lv[c.final]++;
+  const inv = doc.cves.filter((c) => c.agent && c.end <= t), cost = doc.earlier.cost + inv.reduce((a, c) => a + c.agent.cost, 0);
+  const queue = doc.cves.filter((c) => phaseAt(c, t) === "queue").length;
+  const k = [seen.length, dn, lv.A, lv.B, lv.C, lv.none, busy && busy.id, Math.floor(t * 2), queue].join("|"); if (k === bayKey) return; bayKey = k;
+  $("#b1c").textContent = `${clock(t)} UTC`;
+  $("#inN").innerHTML = `${doc.earlier.ingested + seen.length}<small>CVE hoy</small>`;
+  const per = SOURCES.map((_, i) => seen.filter((c) => c.src === i).length + [16, 9, 12, 2][i]), mx = Math.max(...per);
+  $("#bars").innerHTML = SOURCES.map((nm, i) => { const d = dn && i === doc.down.src; return `<span class="${d ? "down" : ""}">${nm}</span><span class="tr"><i style="width:${(per[i] / mx * 100).toFixed(0)}%;${d ? "background:var(--st-degraded)" : ""}"></i></span><span class="n ${d ? "down" : ""}">${d ? "UNK" : per[i]}</span>`; }).join("");
+  $("#b2c").textContent = `${lv.A + lv.B + lv.C} alertas`;
+  $("#lvl4").innerHTML = ["A", "B", "C", "none"].map((l) => `<div style="border-top-color:${lvBg(l)}"><b>${lv[l]}</b><span>${l === "none" ? "solo feed" : "nivel " + l}</span></div>`).join("");
+  $("#b3c").textContent = busy ? "investiga" : queue ? `${queue} en cola` : "en espera";
+  let h = "";
+  if (busy) { const a = busy.agent, now = agentNow(busy, t), done = Math.min(a.trace.length, now.k + 1);
+    const rows = a.trace.slice(0, done).map((s, k) => `<li><time>${k + 1}</time><span style="${s.res === "blocked" ? "color:var(--st-degraded)" : ""}"><code>fetch_url</code> → ${KIND[s.kind]}${s.res === "blocked" ? " · bloqueado (CTL-004)" : ""}</span></li>`);
+    if (now.submit) rows.push(`<li><time>✓</time><span><code>submit_dossier</code> → se valida el esquema y luego las citas</span></li>`);
+    if (!now.submit && now.k >= a.trace.length) rows.push(`<li><time>!</time><span style="color:var(--st-blocked)">Tope de 12 pasos: revisión humana</span></li>`);
+    h = `<div class="idl">${busy.id} ${lvBox(busy.rules.level, 1)}</div><div class="hint">${esc(busy.product)} · llega como ${busy.rules.level} por reglas</div>
+      <div><div class="hint" style="margin-bottom:4px">Paso ${Math.min(done, a.trace.length)} de ${a.max_steps} (tope)</div><div class="seg12">${Array.from({ length: 12 }, (_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></div>
+      <ol class="steps">${rows.slice(-4).join("")}</ol>`;
+  } else h = `<div class="hint">Sin investigación en curso.${queue ? ` ${queue} candidata${queue === 1 ? "" : "s"} en cola.` : ""}</div>`;
+  h += `<dl class="kv"><dt>Investigaciones hoy</dt><dd>${doc.earlier.investigations + inv.length}</dd><dt>Coste hoy</dt><dd>${cost.toFixed(2).replace(".", ",")} de 1,50 USD</dd><dt>Bajadas bloqueadas</dt><dd>${inv.filter((c) => c.agent.outcome === "bloqueada").length}</dd></dl>`;
+  $("#agent").innerHTML = h;
+}
+function renderLog() {
+  const upto = E.filter((e) => e.t <= t).length; if (upto === logShown) return;
+  const ol = $("#log"); if (logShown < 0 || upto < logShown) { ol.replaceChildren(); logShown = 0; }
+  for (const e of E.slice(Math.max(logShown, upto - 9), upto)) { const li = document.createElement("li"); li.innerHTML = "<time></time><span class=ctl></span><span></span>";
+    li.children[0].textContent = clock(e.t); li.children[1].textContent = e.ctl; li.children[1].style.color = css("st-" + e.st); li.children[2].textContent = e.txt; ol.prepend(li); }
+  while (ol.children.length > 9) ol.lastChild.remove(); logShown = upto;
+}
+
+// ---------- lo que importa hoy: top N, estado en vivo y solución ----------
+const LV_RANK = { A: 0, B: 1, C: 2 };
+function liveText(c) {
+  const ph = phaseAt(c, t);
+  if (ph === "in") return ["Entrando: reglas", "signal"];
+  if (ph === "queue") return ["En cola del agente", "signal"];
+  if (ph === "agent") { const n = agentNow(c, t); return [n.k < c.agent.trace.length ? `El agente investiga · paso ${n.k + 1}/12` : "Se validan esquema y citas", "signal"]; }
+  if (ph === "post" || ph === "wait") return [`Decidida · se firma a las ${clock(c.pub)}`, "muted"];
+  return [`Firmada ${clock(c.pub)} · en el feed`, "st-active"];
+}
+function solution(c, short) {
+  if (c.fix) return short ? `Actualiza a <b>${esc(c.product)} ${esc(c.fix)}</b>` : `Actualiza <b>${esc(c.product)}</b> a la versión <b>${esc(c.fix)}</b> o posterior.`;
+  return short ? `Sin parche: <b>mitiga</b>` : `Sin parche todavía. Mitigación: ${esc(MITIG)}.`;
+}
+function why(c) {
+  const a = c.agent;
+  if (c.final === "A") return "Explotación activa confirmada (CISA KEV). No necesita al agente.";
+  if (a && a.outcome === "sube") return "Las reglas la daban C (RCE sin autenticación). El agente verificó un exploit funcional en el código del PoC (E5): sube a B.";
+  if (a && a.outcome === "bloqueada") return "Exploit público funcional con RCE en un producto expuesto. El agente propuso bajarla a C; la IA no puede bajar un nivel: max(B, C) = B.";
+  if (a && a.outcome === "humano") return "El agente llegó al tope de 12 pasos: pasa a revisión humana y se queda con el nivel de las reglas.";
+  if (c.final === "B") return "Exploit público funcional con RCE en un producto expuesto a Internet de uso masivo.";
+  return "RCE sin autenticación en un producto de uso masivo, todavía sin exploit público.";
+}
+function topList() {
+  return doc.cves.filter((c) => c.final !== "none" && c.tRules <= t).sort((a, b) => LV_RANK[a.final] - LV_RANK[b.final] || b.t0 - a.t0).slice(0, TOPN);
+}
+function renderTop() {
+  const L5 = topList(), key = L5.map((c) => c.id + liveText(c)[0]).join("|") + (follow && follow.id); if (key === lastTop) return; lastTop = key;
+  $("#topn").innerHTML = L5.length ? L5.map((c) => { const [lt, col] = liveText(c);
+    return `<li><button type="button" data-id="${c.id}" aria-pressed="${follow && follow.id === c.id}"><span class="lv" style="background:${lvBg(c.final)}">${c.final}</span>
+      <span class="idl">${c.id} <span class="prod">· ${esc(c.product)}</span></span><span class="live" style="color:${css(col)}">${esc(lt)}</span><span class="fix">${solution(c, 1)}</span></button></li>`; }).join("")
+    : `<li class="hint">Aún nada con nivel en esta ventana.</li>`;
+  for (const b of $("#topn").querySelectorAll("button")) b.onclick = () => selectCve(b.dataset.id);
+}
+function selectCve(id) { follow = follow && follow.id === id ? null : doc.cves.find((c) => c.id === id) || null; sel = null; for (const k in L.st) L.st[k].g.classList.remove("sel"); drawHl(); lastTop = ""; renderTop(); renderSteps(true); }
+function drawHl() { if (!follow || !L.hl) { L.hl && L.hl.setAttribute("opacity", 0); return; } L.hl.setAttribute("points", pts([...follow.pl.P, ...PATHS.out].map((p) => [p[0], p[1], 0.7]))); L.hl.setAttribute("opacity", 0.9); }
+let stepsHtml = "";
+function renderSteps(force) {
+  const D = $("#detail"); if (tourStep >= 0) return;
+  if (!follow) { if (force || stepsHtml !== "none") { D.innerHTML = `<p class="hint">Pulsa una CVE para ver su camino y qué hacer, o una estación para ver qué control es y su prueba.</p>`; stepsHtml = "none"; } return; }
+  const c = follow, a = c.agent;
+  const S = [[c.t0, `Entra por ${SOURCES[c.src]}${c.late ? " (atrasada: la fuente estuvo en UNKNOWN)" : ""}`], [c.tRules, `Reglas: nivel ${lvBox(c.rules.level, 1)} · <code>${c.rules.reason[0]}</code>`]];
+  if (a) { const n = (k) => a.trace.filter((s) => s.kind === k && s.res === "ok").length;
+    S.push([c.start, `El agente lee con <code>fetch_url</code>: ${n("record")} registro, ${n("advisory")} aviso, ${n("code")} código${a.blocked_urls ? "; 1 host fuera de la lista, bloqueado (CTL-004)" : ""}. ${a.steps} de 12 pasos`]);
+    if (a.outcome !== "humano") S.push([c.end, "Entrega el expediente: esquema JSON válido (CTL-022)"], [c.tVer, `${a.claims_ok} de ${a.claims_ok + a.claims_bad} citas verificadas${a.claims_bad ? `; descartada: ${REJ[a.rej]}` : ""} (CTL-002)`]);
+    S.push([a.outcome === "humano" ? c.end : c.tMax, a.outcome === "bloqueada" ? `Propone C · max(B, C) = ${lvBox("B", 1)} (CTL-001)` : a.outcome === "sube" ? `E5 verificado · max(C, B) = ${lvBox("B", 1)}` : a.outcome === "humano" ? "Tope de pasos: revisión humana (CTL-006)" : `Confirma ${lvBox(c.final, 1)}`]); }
+  S.push([c.pub, `Firmada en la publicación de las ${clock(c.pub)} (CTL-014)`]);
+  const h = `<h3>${c.id} · ${esc(c.product)}</h3><p><b>Qué hacer.</b> ${solution(c)}</p><p><b>Por qué es ${c.final}.</b> ${why(c)}</p>
+    <h3>Su camino hoy</h3><ol class="steps">${S.map(([tt, tx]) => `<li class="${tt > t ? "future" : ""}"><time>${clock(tt)}</time><span>${tx}</span></li>`).join("")}</ol>
+    <p class="hint">En el portal: enlace a la ficha completa con productos, rangos y fuentes.</p>`;
+  if (force || h !== stepsHtml) { D.innerHTML = h; stepsHtml = h; }
+}
+
+// ---------- panel de estación ----------
+function openStation(k) { sel = k; follow = null; drawHl(); lastTop = ""; for (const kk in L.st) L.st[kk].g.classList.toggle("sel", kk === k); tourStep = -1; renderDetail(); }
+function renderDetail() {
+  const C = CONTROLS[sel], s = stateAt(doc, E, t)[sel], lastEv = E.filter((e) => e.t <= t && C.ctl.includes(e.ctl)).pop();
+  $("#detail").innerHTML = `<h3>${C.ctl.join(" · ")} · frena ${C.thr}</h3><p style="font-size:15px;font-weight:650">${C.title}</p><div>${pillHtml(s)}</div><p class="hint">${esc(s.ev)}</p>
+    <p><b>Qué hace.</b> ${C.does}</p><p><b>Qué frena.</b> ${C.threat}.</p>
+    <p><b>Último evento.</b> ${lastEv ? `${clock(lastEv.t)} · ${esc(lastEv.txt)}` : "Ninguno en esta ventana."}</p>
+    <p><b>Prueba.</b> ${C.proof.map((p) => `<code>${p}</code>`).join(", ")}</p>
+    ${C.validation ? `<h3>Cómo se valida lo que dice la IA, en orden</h3><ol class="steps">${C.validation.map(([h, tx, id], i) => `<li><time>${i + 1}</time><span><b>${h}.</b> ${tx} <code>${id}</code></span></li>`).join("")}</ol>` : ""}
+    ${C.statics.map(([id, tx]) => `<p><code>${id}</code> ${tx} <span class="hint">(propiedad fija, sin estado)</span></p>`).join("")}
+    <div><button type="button" id="closep">Cerrar</button></div>`;
+  stepsHtml = ""; $("#closep").onclick = () => { sel = null; for (const kk in L.st) L.st[kk].g.classList.remove("sel"); renderSteps(true); };
+}
+
+// ---------- recorrido (4 pasos, se salta, se recuerda) ----------
+const TOUR = [["src", "Entrada", "Las CVE llegan de fuentes públicas. Si una fuente no responde, sale UNKNOWN y nunca se toma por un día tranquilo."],
+  ["agent", "Agente acotado", "Solo investiga candidatas B y C. Lee, no ejecuta. Cada cita se verifica y la IA nunca baja el nivel de las reglas."],
+  ["sign", "Firma", "Todo lo publicado se firma con una clave que la API no tiene. Cualquiera puede comprobarlo."],
+  ["watch", "Lo previsto se ve como previsto", "El vigilante externo existe en código, pero hoy no opera: gris discontinuo, nunca activo."]];
+const TOUR_KEY = "vs-hoy-recorrido-v1";
+function renderTour() {
+  const side = $("#side"), D = $("#detail");
+  if (tourStep < 0 || tourStep >= TOUR.length) { tourStep = -1; side.classList.remove("panel-tour"); for (const kk in L.st) L.st[kk].g.classList.remove("sel"); try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {} renderSteps(true); return; }
+  const [k, h, tx] = TOUR[tourStep]; for (const kk in L.st) L.st[kk].g.classList.toggle("sel", kk === k); side.classList.add("panel-tour");
+  D.innerHTML = `<h3>Recorrido · ${tourStep + 1} de ${TOUR.length}</h3><p style="font-size:15px;font-weight:650">${h}</p><p>${tx}</p><div style="display:flex;gap:8px"><button type="button" id="tnext">${tourStep === TOUR.length - 1 ? "Terminar" : "Siguiente"}</button><button type="button" id="tskip">Saltar</button></div>`;
+  $("#tnext").onclick = () => { tourStep++; renderTour(); }; $("#tskip").onclick = () => { tourStep = TOUR.length; renderTour(); }; $("#tnext").focus({ preventScroll: true });
+}
+
+$("#legend").innerHTML = `<span>Estado de cada control:</span>` + ["active", "blocked", "degraded", "planned"].map((s) => `<span style="display:inline-flex;gap:6px;align-items:center">${pillHtml({ st: s })} ${ST_LONG[s]}</span>`).join("") + `<span>· sin dato no hay «activo»</span>`;
+$("#x-down").addEventListener("change", rebuildDoc); $("#x-noev").addEventListener("change", rebuildDoc);
+$("#tourbtn").addEventListener("click", () => { sel = null; tourStep = 0; renderTour(); });
+$("#pause").addEventListener("click", (e) => { paused = !paused; e.currentTarget.textContent = paused ? "Seguir" : "Pausar"; e.currentTarget.setAttribute("aria-pressed", paused); });
+if (reduced) { paused = true; t = 64; $("#pause").textContent = "Seguir"; $("#pause").setAttribute("aria-pressed", "true"); }
+window.vsSeek = (s) => { t = s; logShown = -1; };
+rebuildDoc(); buildStatic(); renderSteps(true);
+let seen = false; try { seen = localStorage.getItem(TOUR_KEY) === "1"; } catch (e) {}
+if (!seen) { tourStep = 0; renderTour(); }
+requestAnimationFrame((n) => { last = n; requestAnimationFrame(frame); });
+})();
+</script>

@@ -1,36 +1,67 @@
 # Estado · vuln-sentinel
 
-Actualizado: 2026-11-25.
+Actualizado: 2026-11-28.
 
-## Fase actual: plan cerrado salvo J-2; siguiente, F1a-0
+## Fase actual: F1b en vivo, privado; siguiente, verificación en vivo de F2 y F3
 
-| Elemento | Estado |
-|---|---|
-| Licencia | Todo Apache-2.0 (ADR-0011). ADR-0018 (open core) rechazado. Contribuciones con DCO (`CONTRIBUTING.md`) |
-| Sostenibilidad | Donaciones, no venta. **ADR-0021 aceptado**: lista on-chain pregenerada offline (en secret) + Phoenix con totales manuales, detrás de `donations.enabled`, en la F4b |
-| Transparencia | Pantalla pública «Coste del proyecto» (§9, §10). Tablas `cost_daily` y `donation_received`, sin datos del donante; test que lo comprueba |
-| Redes | ADR-0017 propuesto: **Zernio** recomendada; Buffer descartado por su cláusula 4.2(n). Pendiente de Juan (J-2) |
-| VulnCheck KEV | Fuera (ADR-0020; J-3 cerrada) |
-| ADR | 0001–0021. Propuesto: 0017. Rechazado: 0018 |
-| Repo | **Privado** en GitHub. Pasa a público al cerrar la F1a, tras una búsqueda de fugas sobre todo el historial (J-7) |
-| `main` | Sin protección de GitHub mientras sea privado (sin GitHub Pro, J-8). **Regla 9 de `CLAUDE.md`**: ninguna sesión hace push a `main`; solo ramas y PR; fusiona Juan. Hook `pre-push` local: `bash .githooks/install.sh`. Al hacerlo público se aplica la protección de rama |
-| PR abiertos | #1 (estado de la protección de `main`) y el de esta rama, apilado sobre #1. Los fusiona Juan |
+El núcleo (F1a) está hecho y desplegado en Azure por la plataforma, por digest (ADR-0025). El
+despliegue es **privado**, con acceso autenticado, para probar (P-16). El portal lo sirve la propia
+imagen, en el mismo origen que la API (ADR-0027). Última versión: **v0.1.6** (2026-11-28).
 
-## Pendiente de Juan
+Lo que dice «según la sesión directora» lo comprobó la sesión directora el 2026-11-28; esta sesión
+solo comprobó el repo.
 
-- Fusionar los PR abiertos (primero #1).
-- J-2: aceptar o no Zernio (ADR-0017).
+## Fases
 
-## Siguiente: F1a-0 (sesión nueva)
+| Fase | Estado | Evidencia |
+|---|---|---|
+| F0 · arranque | **Hecho** | `docs/journey/F0-arranque.md`; `.github/workflows/ci.yml` |
+| Repo | **Hecho. Público** | `gh repo view` → `PUBLIC` (2026-11-28). `main` protegido con los checks test, web, infra y lighthouse: según la sesión directora (esta sesión no lo comprobó) |
+| F1a-0 · listas | **Hecho** | PR #3; `config/exposed-products.yaml`, `config/trusted-exploit-authors.yaml`, `src/vs/lists/` |
+| F1a · núcleo | **Hecho**, salvo el conector de nginx.org (no existe en `src/vs/sources/`) | `tests/test_nginx2root_reconstruction.py`, `docs/journey/nginx2root-reconstruccion.md`; v0.1.0 (2026-11-26) |
+| F1b · resto y en vivo | **Parcial** | Ingesta de 8 fuentes: cvelistV5, CISA KEV, EPSS, GHSA, OSV, Metasploit, Exploit-DB y nomi-sec (`src/vs/sources/__init__.py`; la búsqueda de GitHub solo para candidatos). Que corren en vivo: según la sesión directora. Portal con 5 pantallas (`web/src/pages/`), en la imagen desde v0.1.4. Faltan NVD, nuclei, fabricantes y CERT. 72 h sin UNKNOWN no explicados: SIN VERIFICAR |
+| F2 · IA | **Parcial**: código y evaluación con modelo simulado | `src/vs/agent/`, `src/vs/jobs/investigate.py`, `eval/cases/` (18 casos), paso de CI `vs.agent.eval --model fake`. Con el modelo real en vivo: pendiente (G-6) |
+| F3 · vigilancia | **Parcial**: latido y vigilante externo | `src/vs/heartbeat/`, `src/vs/watchdog.py`, `.github/workflows/watchdog.yml`, `tests/test_heartbeat.py`, `tests/test_watchdog.py`. Reglas de Sentinel, `SentinelHealth` y presupuesto (G-7…G-9): de la plataforma, SIN VERIFICAR |
+| F4 · publicación | **Parcial**: solo el resumen | `src/vs/api/digest.py`, `src/vs/jobs/daily.py`. **No existen** `/v1/social.atom`, `SocialPublisher` (`src/vs/publish/` solo tiene `__init__.py`) ni `examples/teams-consumer/` versionado. La cola de aprobación solo tiene la pantalla |
+| F4b · donaciones | **Sin empezar** (solo interruptor y tablas) | `config/donations.example.yaml`; `cost_daily` y `donation_received` en `src/vs/model/schema.py` |
+| F5 · arquitectura | **Sin empezar** | `docs/architecture/architecture.yaml` y `tests/test_architecture_ids.py` existen desde F0; el paquete completo, no |
 
-1. Instalar el hook (`bash .githooks/install.sh`) y crear una rama desde `main`.
-2. Scripts que generan `config/exposed-products.yaml` y `config/trusted-exploit-authors.yaml` con
-   el criterio escrito en cada fichero, a partir de datos públicos (KEV, metadatos de Metasploit,
-   `credits` de registros CVE), de forma reproducible (fecha de corte y hash de las entradas).
-3. **PR con las dos listas para que Juan las revise ANTES de cualquier fixture de nginx2root**
-   (R7). No se añade a mano ningún autor ni producto pensando en el caso de prueba.
-4. Cuando Juan fusione ese PR, empieza la F1a: modelo de datos, `config/sources.yaml` con uso
-   comercial y aislamiento, reglas, colectores (cvelistV5, CISA KEV, nomi-sec, búsqueda de GitHub,
-   nginx.org), feed completo y de alertas, firma, API y reconstrucción de nginx2root.
+## Versiones
+
+| Versión | Fecha | Qué |
+|---|---|---|
+| v0.1.0 | 2026-11-26 | Primera versión de punta a punta (PR #4) |
+| v0.1.1 | 2026-11-27 | Módulo alineado con la plataforma (PR #7) |
+| v0.1.2 | 2026-11-27 | El módulo no declara el endpoint privado de PostgreSQL (PR #8) |
+| v0.1.3 | 2026-11-27 | Runtime en Azure sin SDK (PR #10) |
+| v0.1.4 | 2026-11-27 | Portal en la imagen, mismo origen (PR #11); ingress desde CIDR privados (PR #12); API con rol de solo lectura (PR #14); ADR-0026 aceptado (PR #13) |
+| v0.1.5 | 2026-11-28 | ADR-0026 (a): firma `publish` y la API sirve lo firmado (PR #15) |
+| v0.1.6 | 2026-11-28 | Portal con `credentials: same-origin` (PR #19) |
+
+## Decisiones del 2026-11-28 (PLAN, «Decisiones de Juan»)
+
+- **P-16**: de momento no es público. Lo público de §10 y §12 queda diferido.
+- **P-17**: el front lo sirve la imagen (ADR-0027; ADR-0005 sustituido en ese punto).
+- **P-18**: en todo manda la plataforma. G-10, la parte de Cloudflare de G-17 y el token de R2 de
+  G-15, bloqueados y a rediseñar. G-2 sustituido por ADR-0025. G-12 ya no aplica.
+
+## Pendiente
+
+1. Verificación en vivo de F2 (agente con el modelo real) y F3 (latido en Sentinel, incidente
+   provocado, vigilante externo provocado). Otra sesión.
+2. J-10: el vigilante externo lee el feed sin credenciales; con el despliegue privado necesita
+   otra vía (PLAN §11).
+3. Juan prueba el portal y apunta mejoras.
+4. Estabilidad del borde y etiqueta **v1.0.0** tras al menos 7 días estable.
+5. J-9: rediseñar lo bloqueado por P-18 (páginas selladas y snapshot de ADR-0019, purga de caché,
+   coste de Cloudflare).
+6. Después: F4, F4b y F5. En F1b quedan NVD, nuclei, fabricantes y CERT; en F1a, nginx.org.
+7. ADR en estado «propuesto» que ya están en uso (0001–0003, 0007, 0008, 0010, 0012–0014, 0022,
+   0025): revisarlos y aceptarlos o no.
+8. `CLAUDE.md`, regla 9, habla todavía de un repo privado sin protección de rama.
+
+## Siguiente
+
+Verificación en vivo de F2 y F3, en una sesión nueva.
 
 La búsqueda de fugas de cada push se registra en `local/` (informe de la sesión), no aquí.

@@ -71,4 +71,14 @@ igual para todos, y todo el proyecto es Apache-2.0 (ADR-0011). Se sostiene con d
 Bitcoin, sin custodia (ADR-0021). Quien dona recibe reconocimiento, nunca datos antes ni mejores.
 Una pantalla pública muestra el coste real del proyecto frente a lo recibido.
 
+## Qué cambió el 2026-11-28
+
+Con el producto ya desplegado (v0.1.6), tres decisiones ponen el plan al día con lo que existe:
+
+| # | Qué cambió |
+|---|---|
+| P-16 | De momento el despliegue es privado, con acceso autenticado, para probar. Las pantallas públicas y el feed abierto quedan como objetivo, diferidos |
+| P-17 | El portal lo sirve la propia imagen, en el mismo origen que la API (ADR-0027). Deja de ir en Workers static assets (ADR-0005) |
+| P-18 | En todo manda la plataforma. Lo que necesitaba tokens de API de Cloudflare (purga de caché, escritura en R2, lectura de costes) queda a rediseñar, y el despliegue lo hace la plataforma, no la CI de este repo (ADR-0025) |
+
 Siguiente entrada: `F0-arranque.md`.

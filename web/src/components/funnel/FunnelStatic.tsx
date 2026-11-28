@@ -61,7 +61,7 @@ export function FunnelStatic({ data }: { data: FunnelData }) {
           <g key={lv}>
             <path
               d={`M ${cx},${THROAT_Y} Q ${cx},${PAD_Y - 20} ${x},${PAD_Y - 8}`}
-              style={{ stroke: levelColor[lv], strokeOpacity: 0.5, fill: "none" }}
+              style={{ stroke: "var(--edge)", strokeOpacity: 0.6, fill: "none" }}
               strokeDasharray="3 5"
             />
             <ellipse cx={x} cy={PAD_Y + 6} rx={56} ry={10} style={{ fill: levelColor[lv], opacity: 0.25 }} />

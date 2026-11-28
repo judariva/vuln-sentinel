@@ -1,0 +1,82 @@
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { App } from "@/App";
+import { buildModel } from "@/engine/adapter";
+import { plan } from "@/engine/sim";
+import { exampleFlow } from "@/fixtures/todayFlow";
+import { solutionFromRecord, topItems, visibleTop, whyText } from "@/lib/live";
+import { summarizeToday } from "@/lib/today";
+import { CHANGES, LATEST, RECORD, fakeFetch } from "./data";
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="*" element={<App />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("lo que importa hoy", () => {
+  it("ordena por nivel y luego por lo más reciente, y recorta a 5", () => {
+    const { doc } = exampleFlow();
+    const m = buildModel({ status: "ok", doc, example: true }, { status: "error" });
+    const all = topItems(m, null, doc.cves);
+    const rank = { A: 0, B: 1, C: 2 };
+    for (let i = 1; i < all.length; i++) {
+      const [a, b] = [all[i - 1], all[i]];
+      expect(rank[a.level] < rank[b.level] || (a.level === b.level && a.at >= b.at)).toBe(true);
+    }
+    const plans = new Map(plan(m.tracks).map((p) => [p.track.id, p]));
+    expect(visibleTop(all, plans, Infinity)).toHaveLength(5);
+    // Al empezar la repetición nada ha pasado aún por las reglas: no se adelanta ninguna.
+    expect(visibleTop(all, plans, 0)).toHaveLength(0);
+  });
+
+  it("sin documento del día, salen las alertas del día del feed firmado", () => {
+    const summary = summarizeToday(CHANGES.generated_at, CHANGES.entries, LATEST.alerts);
+    const m = buildModel({ status: "absent" }, { status: "error" });
+    expect(topItems(m, summary).map((x) => `${x.level}:${x.id}`)).toEqual(["A:VS-CVE-2099-1001", "C:VS-CVE-2099-1004"]);
+  });
+
+  it("la solución sale del registro firmado: versiones que corrigen y producto", () => {
+    expect(solutionFromRecord(RECORD)).toEqual({ product: "Exampled", fix: "1.4.2, 1.5.3", mitigation: null });
+  });
+
+  it("el porqué no inventa agente cuando no lo hubo", () => {
+    expect(whyText("A", ["A.kev_cisa"], null)).toContain("CISA KEV");
+    expect(whyText("B", [], "bloqueada")).toContain("max(reglas, IA) = B");
+    expect(whyText("C", [], null)).not.toContain("agente");
+  });
+});
+
+describe("pantalla En vivo", () => {
+  it("sin documento del día lo dice, y agente, firma y vigilante salen «previsto»", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(fakeFetch({ "/v1/feed/alerts/changes": CHANGES, "/v1/feed/all/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST, "/v1/vulns/VS-CVE-2099-1001.json": RECORD }, calls)),
+    );
+    renderAt("/en-vivo");
+    expect(await screen.findByTestId("flow-notice")).toHaveAttribute("data-flow", "absent");
+    const scene = screen.getByTestId("live-scene");
+    for (const k of ["agent", "sign", "watch"]) expect(scene.querySelector(`[data-station="${k}"]`)).toHaveAttribute("data-state", "planned");
+    // La cabeza de prueba no trae `sources`: la entrada no puede salir activa.
+    expect(scene.querySelector('[data-station="src"]')).toHaveAttribute("data-state", "degraded");
+    const top = screen.getByTestId("top-list");
+    expect(within(top).getByText("VS-CVE-2099-1001")).toBeInTheDocument();
+    expect(await within(top).findByText("1.4.2, 1.5.3")).toBeInTheDocument();
+    expect(calls).toContain("/v1/today/flow.json");
+    expect(calls.every((u) => u.startsWith("/v1/"))).toBe(true);
+  });
+
+  it("con ?ejemplo no llama a la API y lo rotula", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({}, calls)));
+    renderAt("/en-vivo?ejemplo");
+    expect(await screen.findByTestId("example-tag")).toHaveTextContent("datos de ejemplo");
+    expect(calls).toEqual([]);
+  });
+});
