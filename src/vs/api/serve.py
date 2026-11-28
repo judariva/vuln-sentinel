@@ -143,7 +143,11 @@ def mount_portal(app: FastAPI, dist: Path) -> None:
         return FileResponse(target, headers={"Cache-Control": cache})
 
 
-def build_app(settings: Settings, engine: Engine | None = None) -> FastAPI:
+def build_app(
+    settings: Settings,
+    engine: Engine | None = None,
+    clock: Callable[[], datetime] | None = None,
+) -> FastAPI:
     instance = settings.instance()
     feed_cfg = settings.feed_config()
     engine = engine or connect(settings.require_db())
@@ -162,6 +166,8 @@ def build_app(settings: Settings, engine: Engine | None = None) -> FastAPI:
         metrics=SqlMetricsReader(engine),
         donations_enabled=False,
     )
+    if clock is not None:  # tests: retención de /v1/days/{día} con días fijos
+        cfg.clock = clock
     app = create_app(cfg)
     if settings.web_dist is not None:
         mount_portal(app, settings.web_dist)

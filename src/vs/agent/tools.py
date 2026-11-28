@@ -155,14 +155,42 @@ def open_license(_url: str) -> tuple[LicenseClass, str | None]:
     return LicenseClass.OPEN, None
 
 
+CALL_OK = "ok"
+CALL_BLOCKED = "blocked"
+CALL_UNAVAILABLE = "unavailable"
+CALL_RESULTS = (CALL_OK, CALL_BLOCKED, CALL_UNAVAILABLE)
+
+
+@dataclass(frozen=True)
+class ToolCallRecord:
+    """Una llamada del modelo a una herramienta, en orden (ADR-0029).
+
+    Solo registra: no decide nada. `url` es la pedida (recortada) y solo va a `ai_call.dossier`,
+    que es de Administración; el documento público del día la convierte en un tipo de documento.
+    """
+
+    step: int
+    tool: str
+    result: str
+    url: str | None = None
+
+    def to_json(self) -> dict[str, Any]:
+        return {"step": self.step, "tool": self.tool, "result": self.result, "url": self.url}
+
+
 @dataclass
 class ToolLog:
-    """Lo que han decidido los controles de las herramientas, para `ai_call.dossier`."""
+    """Lo que han decidido los controles de las herramientas, para `ai_call.dossier`.
+
+    `calls` es el registro único y ordenado de llamadas del bucle del agente (paso, herramienta,
+    resultado). Las comprobaciones del verificador de citas no entran: no son llamadas del modelo.
+    """
 
     fetched: list[str] = field(default_factory=list)
     blocked_urls: list[str] = field(default_factory=list)
     denied_tools: list[str] = field(default_factory=list)
     fetch_errors: list[str] = field(default_factory=list)
+    calls: list[ToolCallRecord] = field(default_factory=list)
 
 
 class Fetcher:
