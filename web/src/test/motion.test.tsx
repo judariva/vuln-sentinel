@@ -223,7 +223,7 @@ describe("Hoy con el embudo", () => {
       </MemoryRouter>,
     );
     const funnel = await screen.findByTestId("funnel");
-    expect(await within(funnel).findByRole("alert")).toHaveTextContent("No se pudo leer la API");
+    expect(await within(funnel).findByRole("alert")).toHaveTextContent("el estado de las alertas es desconocido");
     expect(within(screen.getByTestId("level-A")).getByText("VS-CVE-2099-1001")).toBeInTheDocument();
     expect(within(screen.getByTestId("level-C")).getByText("VS-CVE-2099-1004")).toBeInTheDocument();
   });

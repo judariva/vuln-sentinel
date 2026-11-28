@@ -44,7 +44,7 @@ describe("Hoy", () => {
   it("si la API falla lo dice y no muestra «sin novedades» (fail-closed)", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/");
-    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo leer la API");
+    expect(await screen.findByRole("alert")).toHaveTextContent("el estado de las alertas es desconocido");
     expect(screen.queryByText("Ninguna hoy.")).not.toBeInTheDocument();
   });
 });
