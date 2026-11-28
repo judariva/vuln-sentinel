@@ -15,8 +15,8 @@ const HEAD_OK: HeadInput = {
   generatedAt: "2099-03-01T18:00:00Z",
   modified: "2099-03-01T17:55:00Z",
   sources: [
-    { name: "cisa-kev", status: "OK", since: "2099-03-01T00:00:00Z" },
-    { name: "cvelistv5", status: "OK", since: "2099-03-01T00:00:00Z" },
+    { name: "cisa-kev", status: "ok", since: "2099-03-01T00:00:00Z" },
+    { name: "cvelistv5", status: "ok", since: "2099-03-01T00:00:00Z" },
   ],
 };
 const ok = (doc: TodayFlow) => ({ status: "ok" as const, doc, example: true });
@@ -117,11 +117,16 @@ describe("estado de los controles", () => {
     }
   });
 
+  it("fuentes sanas con el valor real del contrato del feed (ok, en minúsculas) salen activas", () => {
+    const m = buildModel({ status: "absent" }, { ...HEAD_OK, sources: [{ name: "osv", status: "ok", since: "2099-03-01T00:00:00Z" }] } as HeadInput);
+    expect(m.stations.src.st).toBe("active");
+  });
+
   it("la entrada sin dato de fuentes, o con una caída, no sale activa", () => {
     expect(buildModel({ status: "absent" }, { status: "error" }).stations.src.st).toBe("degraded");
     expect(buildModel({ status: "absent" }, { ...HEAD_OK, sources: null } as HeadInput).stations.src.st).toBe("degraded");
     expect(buildModel({ status: "absent" }, { ...HEAD_OK, sources: [] } as HeadInput).stations.src.st).toBe("degraded");
-    const down = buildModel({ status: "absent" }, { ...HEAD_OK, sources: [{ name: "osv", status: "UNKNOWN", since: "2099-03-01T16:00:00Z" }] } as HeadInput);
+    const down = buildModel({ status: "absent" }, { ...HEAD_OK, sources: [{ name: "osv", status: "unknown", since: "2099-03-01T16:00:00Z" }] } as HeadInput);
     expect(down.stations.src.st).toBe("degraded");
     expect(down.stations.src.ev).toContain("osv en UNKNOWN desde las 16:00 UTC");
   });

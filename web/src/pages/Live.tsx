@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { buildModel, type FlowInput, type HeadInput, type LogEvent, type Model } from "@/engine/adapter";
 import { AGENT_LIMITS, AGENT_TOOLS, STATE_LONG, STATE_TEXT, STATIONS, type StationKey } from "@/engine/catalog";
 import type { ControlState, TodayFlow } from "@/engine/contract";
+import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
 import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
@@ -505,14 +506,14 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
       {model.sources.length ? (
         <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_34px] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
           {model.sources.map((s, i) => {
-            const down = s.status !== "OK";
+            const down = !isSourceOk(s.status);
             return (
               <span key={s.name} className="contents">
                 <span className={cn("truncate", down && "font-semibold")} style={down ? { color: stateColor("degraded") } : undefined}>{s.name}</span>
                 <span className="h-1.5 overflow-hidden rounded bg-surface-2">
                   {per ? <i className="block h-full rounded" style={{ width: `${((per[i] / mx) * 100).toFixed(0)}%`, background: down ? stateColor("degraded") : "var(--signal)" }} /> : null}
                 </span>
-                <span className="text-right tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? s.status.slice(0, 3) : per ? per[i] : "OK"}</span>
+                <span className="text-right tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? s.status.toUpperCase().slice(0, 3) : per ? per[i] : "OK"}</span>
               </span>
             );
           })}

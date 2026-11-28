@@ -154,7 +154,7 @@ export function exampleFlow(opts: ExampleOptions = {}): { doc: TodayFlow; soluti
     counts: { ingested: 41 + cves.length, eligible: 3 + inv.length + 1, candidates: inv.length + 3, A: lv.A, B: lv.B, C: lv.C, none: lv.none },
     sources: SRC_ORDER.map((name) => ({
       name,
-      status: "OK",
+      status: "ok",
       since: `${EXAMPLE_DAY}T00:00:00Z`,
       runs: 24,
       unknown_windows: down && name === down.src ? [[iso(down.from), iso(down.to)]] : [],
