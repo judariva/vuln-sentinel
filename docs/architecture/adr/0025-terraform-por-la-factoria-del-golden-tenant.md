@@ -100,8 +100,9 @@ Versión mínima y fuente en `infra/terraform/modules/vuln-sentinel/versions.tf`
   escribir el registro A en la zona privada de PostgreSQL.
 - La verificación de la procedencia de la imagen antes de aplicar (CTL-026) es un requisito del
   workflow de golden (punto 9).
-- La tabla del latido (G-7) la crea la plataforma: su esquema de referencia queda en
-  `infra/bicep-legacy/platform/modules/heartbeat.bicep` y `tests/test_heartbeat.py` lo contrasta.
+- La tabla del latido (G-7) la crea y la nombra la plataforma. El contrato de columnas es suyo; la
+  copia está en `tests/fixtures/heartbeat/contract-v1.yaml` y `tests/test_heartbeat.py` la
+  contrasta (VS-OBS-1, 2026-11-28; antes, `infra/bicep-legacy/platform/modules/heartbeat.bicep`).
 
 ## Evidencia
 

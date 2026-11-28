@@ -11,6 +11,9 @@ ejecución de cada fuente es su carga inicial y no alerta (ADR-0012).
 
 Código de salida: 0 si todas las ejecuciones se guardaron (aunque alguna fuente esté en UNKNOWN,
 que queda registrada como tal); 1 si alguna no se pudo guardar; 2 si la configuración no vale.
+
+Al terminar, en cada ejecución, emite su latido con las fuentes en UNKNOWN y desde cuándo
+(`UnknownSources`). Es el único job que lo rellena: es el que ejecuta las fuentes.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from vs.api.app import api_audience
 from vs.jobs.settings import NOT_INGEST, Settings, exit_with, log
 from vs.sources.base import Connector, Record
 from vs.sources.cvelistv5 import DEFAULT_RECORD_BASE_URL, CveListV5Connector
+from vs.sources.health import HEALTH_WINDOW, SourceHealth, source_health
 from vs.sources.http import Transport, get_json
 from vs.sources.run import RunStatus, SourceRunResult, run_source
 from vs.store import (
@@ -34,10 +38,12 @@ from vs.store import (
     connect,
     ensure_sources,
     known_cves,
+    recent_runs,
     source_state,
 )
 
 FIRST = ("cvelistv5",)
+JOB = "ingest"  # nombre en el latido
 
 
 def _utcnow() -> datetime:
@@ -158,9 +164,22 @@ def run(
     return 1 if failures else 0
 
 
+def health_now(settings: Settings, now: datetime) -> list[SourceHealth]:
+    """Salud de cada fuente tras la ejecución, para `UnknownSources` del latido (regla «> 2 h»).
+
+    La misma cuenta que lee el feed (`publish`): `source_run` de la ventana, con la racha final.
+    """
+    engine = connect(settings.require_db())
+    try:
+        with Session(engine) as session:
+            return source_health(recent_runs(session, now - HEALTH_WINDOW))
+    finally:
+        engine.dispose()
+
+
 def main(settings: Settings) -> int:
     return run(settings)
 
 
 if __name__ == "__main__":
-    exit_with(main)
+    exit_with(main, JOB, unknown=health_now)

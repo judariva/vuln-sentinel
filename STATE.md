@@ -21,7 +21,7 @@ solo comprobó el repo.
 | F1a · núcleo | **Hecho**, salvo el conector de nginx.org (no existe en `src/vs/sources/`) | `tests/test_nginx2root_reconstruction.py`, `docs/journey/nginx2root-reconstruccion.md`; v0.1.0 (2026-11-26) |
 | F1b · resto y en vivo | **Parcial** | Ingesta de 8 fuentes: cvelistV5, CISA KEV, EPSS, GHSA, OSV, Metasploit, Exploit-DB y nomi-sec (`src/vs/sources/__init__.py`; la búsqueda de GitHub solo para candidatos). Que corren en vivo: según la sesión directora. Portal con 5 pantallas (`web/src/pages/`), en la imagen desde v0.1.4. Faltan NVD, nuclei, fabricantes y CERT. 72 h sin UNKNOWN no explicados: SIN VERIFICAR |
 | F2 · IA | **Parcial**: código y evaluación con modelo simulado | `src/vs/agent/`, `src/vs/jobs/investigate.py`, `eval/cases/` (18 casos), paso de CI `vs.agent.eval --model fake`. Con el modelo real en vivo: pendiente (G-6) |
-| F3 · vigilancia | **Parcial**: latido y vigilante externo | `src/vs/heartbeat/`, `src/vs/watchdog.py`, `.github/workflows/watchdog.yml`, `tests/test_heartbeat.py`, `tests/test_watchdog.py`. Reglas de Sentinel, `SentinelHealth` y presupuesto (G-7…G-9): de la plataforma, SIN VERIFICAR |
+| F3 · vigilancia | **Parcial**: latido y vigilante externo | `src/vs/heartbeat/`, `src/vs/watchdog.py`, `.github/workflows/watchdog.yml`, `tests/test_heartbeat.py`, `tests/test_watchdog.py`. VS-OBS-1 (rama `feat/obs-latido-vigilante`, sin fusionar): latido en cada ejecución de cada job, stream sin nombre por defecto, columnas = contrato v1 de la plataforma, vigilante en modo privado (W-1). Reglas de Sentinel, `SentinelHealth` y presupuesto (G-7…G-9): de la plataforma, SIN VERIFICAR |
 | F4 · publicación | **Parcial**: solo el resumen | `src/vs/api/digest.py`, `src/vs/jobs/daily.py`. **No existen** `/v1/social.atom`, `SocialPublisher` (`src/vs/publish/` solo tiene `__init__.py`) ni `examples/teams-consumer/` versionado. La cola de aprobación solo tiene la pantalla |
 | F4b · donaciones | **Sin empezar** (solo interruptor y tablas) | `config/donations.example.yaml`; `cost_daily` y `donation_received` en `src/vs/model/schema.py` |
 | F5 · arquitectura | **Sin empezar** | `docs/architecture/architecture.yaml` y `tests/test_architecture_ids.py` existen desde F0; el paquete completo, no |
@@ -49,8 +49,9 @@ solo comprobó el repo.
 
 1. Verificación en vivo de F2 (agente con el modelo real) y F3 (latido en Sentinel, incidente
    provocado, vigilante externo provocado). Otra sesión.
-2. J-10: el vigilante externo lee el feed sin credenciales; con el despliegue privado necesita
-   otra vía (PLAN §11).
+2. J-10: el modo privado del vigilante (W-1) está en código; falta configurar en el repo
+   `VS_WATCHDOG_MODE` y los secretos `VS_FEED_BASE_URL` y `VS_WATCHDOG_LOGIN_HOST`, y pasar al
+   módulo `heartbeat` con el stream que da la plataforma (PLAN §11).
 3. Juan prueba el portal y apunta mejoras.
 4. Estabilidad del borde y etiqueta **v1.0.0** tras al menos 7 días estable.
 5. J-9: rediseñar lo bloqueado por P-18 (páginas selladas y snapshot de ADR-0019, purga de caché,

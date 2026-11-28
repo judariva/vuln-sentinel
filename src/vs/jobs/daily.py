@@ -18,6 +18,8 @@ from vs.jobs.settings import Settings, SettingsError, exit_with, log
 from vs.metrics.daily import compute_day, load_queries, save_day
 from vs.store import connect
 
+JOB = "daily"  # nombre en el latido
+
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
@@ -59,4 +61,4 @@ def main(settings: Settings) -> int:
 
 
 if __name__ == "__main__":
-    exit_with(main)
+    exit_with(main, JOB)

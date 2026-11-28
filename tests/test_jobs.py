@@ -27,6 +27,7 @@ from sqlalchemy.engine import make_url
 
 from tests.fakes import FakeTransport, fixture_bytes, ok
 from vs.feed.sign import UnavailableSigner, jwks, verify_detached
+from vs.heartbeat import FakeHeartbeatClient
 from vs.jobs import daily, ingest, investigate, publish
 from vs.jobs.settings import ROOT, Settings, run_main
 from vs.model.migrate import normalize_url, upgrade
@@ -275,6 +276,45 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         scalar(db_url, "SELECT count(*) FROM feed_signature WHERE path LIKE '/v1/vulns/%'")
         == n_records
     )
+
+    # VS-OBS-1: latido en cada ejecución. publish sin nada nuevo que publicar late igual (ok).
+    hb = FakeHeartbeatClient()
+    t4 = T3 + timedelta(minutes=2)
+    assert (
+        run_main(
+            lambda _st: publish.run(s, clock=lambda: t4),
+            publish.JOB,
+            env={"VS_DATABASE_URL": db_url},
+            heartbeat=hb,
+            clock=lambda: t4,
+        )
+        == 0
+    )
+    (row,) = hb.rows
+    assert (row["Job"], row["Outcome"], row["UnknownSources"]) == ("publish", "ok", [])
+
+    # ingest rellena UnknownSources: con CISA KEV caída (404), sale `partial` y la fuente con
+    # su `since`. La salud sale de la base de datos, igual que la del feed.
+    down = transport(2)
+    down.routes.pop(cisa_kev.DEFAULT_URL)
+    hb = FakeHeartbeatClient()
+    t5 = t4 + timedelta(minutes=5)
+    assert (
+        run_main(
+            lambda _st: ingest.run(s, transport=down, clock=lambda: t5),
+            ingest.JOB,
+            unknown=ingest.health_now,
+            env={"VS_DATABASE_URL": db_url},
+            heartbeat=hb,
+            clock=lambda: t5,
+        )
+        == 0
+    )
+    (row,) = hb.rows
+    assert (row["Job"], row["Outcome"]) == ("ingest", "partial")
+    assert [u["source"] for u in row["UnknownSources"]] == ["cisa_kev"]
+    health = {h.source: h for h in ingest.health_now(s, t5)}
+    assert health["cisa_kev"].unknown and not health["cvelistv5"].unknown
 
     # La API como en Azure: sin clave. Sirve las firmas de publish y verifican con su JWKS.
     monkeypatch.setattr(

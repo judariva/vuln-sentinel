@@ -471,12 +471,18 @@ La API valida además el JWT de Access (`Cf-Access-Jwt-Assertion`) en `/admin/*`
 
 ## 11. Vigilancia
 
-- **Latido.** Cada job, al terminar, envía `VsHeartbeat` al workspace de Sentinel por la Logs
-  Ingestion API con su identidad gestionada.
-- **Reglas en Sentinel**:
-  - sin latido de `ingest` durante 20 min;
+- **Latido.** Cada job, al terminar **cada ejecución** (aunque no haya hecho nada, y también si
+  falla, con `Outcome = failed`), envía una fila al workspace de Sentinel por la Logs Ingestion API
+  con su identidad gestionada. La tabla, la DCR y el stream los crea y **los nombra la plataforma**:
+  el módulo y el cliente los reciben por configuración, sin valor por defecto, y solo validan la
+  forma `Custom-<tabla>_CL`. Las columnas son el contrato v1 de la plataforma; la copia está en
+  `tests/fixtures/heartbeat/contract-v1.yaml` y un test la compara con la fila. `ingest` rellena
+  `UnknownSources`.
+- **Reglas** (las crea la plataforma; umbrales derivados del cron de cada job):
+  - sin latido correcto (`ok` o `partial`) de `ingest` durante 25 min; `publish` y `daily`, con su
+    propio umbral;
   - una fuente en UNKNOWN más de 2 h;
-  - coste de IA por encima del 80 % del tope.
+  - coste de IA por encima del 80 % del tope (cuando se active la IA).
 - **Vigilante del vigilante, dentro de Azure**: una alerta de Azure Monitor sobre `SentinelHealth`.
 - **Vigilante externo e independiente de Azure (R8).** Un workflow programado de GitHub Actions cada
   30 min:
@@ -487,10 +493,12 @@ La API valida además el JWT de Access (`Cf-Access-Jwt-Assertion`) en `/admin/*`
   Cubre también Cloudflare, el Tunnel y la clave. Limitación declarada: los cron de Actions pueden
   retrasarse varios minutos en momentos de carga.
 
-  **2026-11-28.** `.github/workflows/watchdog.yml` lee el feed sin credenciales. Con el despliegue
-  privado (P-16), el vigilante necesita una forma de leerlo con acceso autenticado que la
-  plataforma provea, o un endpoint de salud que la plataforma deje fuera. **Abierto**: lo resuelve
-  la verificación en vivo de F3 y, si hace falta, una decisión de Juan.
+  **2026-11-28 (W-1).** Con el despliegue privado (P-16), el vigilante tiene un modo `private`
+  (`VS_WATCHDOG_MODE`): sin credenciales, exige que el origen responda con un 302 al proveedor de
+  identidad (host en `VS_WATCHDOG_LOGIN_HOST`, secreto), sin seguir la redirección ni enviar
+  cookies. Sale en rojo con 5xx, timeout, 200 sin autenticar, un 302 a otro destino o si falta la
+  configuración. No ve el contenido: la frescura del feed la cubre el latido. El modo `public` no
+  cambia.
 - **Avisos (P-9): correo y ntfy desde los dos vigilantes.**
   - Azure: el grupo de acciones (G-8) avisa por correo y por webhook al tema de ntfy.
   - GitHub Actions: el fallo del workflow avisa por correo (nativo de GitHub) y un paso
@@ -613,7 +621,7 @@ Alerta de presupuesto a 80 € (G-9).
 | F1a | **Hecho**, salvo el conector de nginx.org (no hay en `src/vs/sources/`) | `tests/test_nginx2root_reconstruction.py`; release v0.1.0 |
 | F1b | **Parcial** | 8 fuentes en ingesta (`src/vs/sources/__init__.py`); portal con 5 pantallas (`web/src/pages/`); desplegado en Azure por la plataforma (según la sesión directora; esta sesión no lo comprobó en vivo). Faltan NVD, nuclei, fabricantes y CERT. 72 h en vivo: SIN VERIFICAR |
 | F2 | **Parcial**: código y evaluación con modelo simulado | `src/vs/agent/`, `src/vs/jobs/investigate.py`, `eval/` en CI (`--model fake`). En vivo con el modelo real: pendiente (G-6) |
-| F3 | **Parcial**: latido y vigilante externo | `src/vs/heartbeat/`, `src/vs/watchdog.py`, `.github/workflows/watchdog.yml`. Reglas de Sentinel, `SentinelHealth` y presupuesto son de la plataforma (G-7…G-9): SIN VERIFICAR. Vigilante con despliegue privado: abierto (§11) |
+| F3 | **Parcial**: latido y vigilante externo | `src/vs/heartbeat/`, `src/vs/watchdog.py`, `.github/workflows/watchdog.yml`. Reglas de Sentinel, `SentinelHealth` y presupuesto son de la plataforma (G-7…G-9): SIN VERIFICAR. Latido cableado en cada job (VS-OBS-1); vigilante en modo privado W-1 (§11). Falta verlos en vivo |
 | F4 | **Parcial**: solo el resumen | `src/vs/api/digest.py`, `src/vs/jobs/daily.py`. No existen `/v1/social.atom`, `SocialPublisher` (`src/vs/publish/` vacío) ni `examples/teams-consumer/`. Cola de aprobación: solo la pantalla |
 | F4b | **Sin empezar** (solo interruptor y tablas) | `config/donations.example.yaml`; tablas `cost_daily` y `donation_received` en `src/vs/model/schema.py` |
 | F5 | **Sin empezar** | `architecture.yaml` y su test existen desde F0; el paquete completo, no |
@@ -666,7 +674,7 @@ menos 7 días estable; después F4, F4b y F5.
 | G-4 | VNet propia (subredes de ACA, de PostgreSQL delegada y de endpoints privados) y zonas DNS privadas |
 | G-5 | Cumplir las políticas aplicables: secretos de KV **con fecha de caducidad** y rotación; ingesta del latido por DCR. Si alguna no se puede cumplir, se documenta el motivo (no se pide excepción) |
 | G-6 | Despliegue de prueba de Haiku 5.5 y Sonnet 5.5 (GlobalStandard, Sweden Central) con identidad gestionada; confirma la disponibilidad en esta suscripción |
-| G-7 | DCR y tabla `VsHeartbeat_CL` en el workspace de Sentinel; rol de publicación para la identidad de los jobs; 3 reglas programadas |
+| G-7 | DCR y tabla del latido en el workspace de Sentinel, con el nombre que fija la plataforma (contrato de columnas v1); rol de publicación sobre la DCR para la identidad de los jobs; reglas programadas |
 | G-8 | `SentinelHealth` y la alerta del vigilante interno con su grupo de acciones |
 | G-9 | Alerta de presupuesto a 80 € sobre el RG. Se define sobre el coste real del RG, de modo que sigue valiendo igual tras pasar a pago por uso (ADR-015) |
 | G-10 | **BLOQUEADO / A REDISEÑAR (P-18)**: la plataforma no provee tokens de API de Cloudflare. Texto original: Token de Cloudflare de alcance mínimo para el pipeline, guardado en los secrets de GitHub |
@@ -729,5 +737,5 @@ estable; después F4, F4b y F5.
 | J-6 | **Cerrada**: ADR-021 aceptado | F4b |
 | J-7 | **Cerrada**: el repo es público (comprobado el 2026-11-28 con `gh repo view`) | Fin de F1a |
 | J-9 | Rediseño de lo bloqueado por P-18: escritura de páginas selladas y snapshot (ADR-0019, G-15), purga de caché (§12) y coste de Cloudflare (G-17) sin tokens de API | Antes de abrir el feed (P-16) |
-| J-10 | Cómo lee el vigilante externo un despliegue privado (§11) | Verificación en vivo de F3 |
+| J-10 | **Resuelta en código (W-1, VS-OBS-1)**: modo `private`, 302 al proveedor de identidad sin credenciales (§11). Falta configurarlo en el repo y verlo en vivo | Verificación en vivo de F3 |
 | J-8 | **Cerrada: sin GitHub Pro.** Regla 9 de `CLAUDE.md` (sin push a `main`; fusiona Juan) + hook `pre-push` local (`.githooks/`). Al hacerlo público se aplica la protección de rama | `CLAUDE.md`, `.githooks/` |

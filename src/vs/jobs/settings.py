@@ -14,6 +14,10 @@
 | `VS_CONNECTORS` | (todos) | lista separada por comas para limitar los conectores |
 | `VS_AGENT_ENABLED` | `0` | `1` activa el job de investigación |
 | `VS_GITHUB_TOKEN` | (vacío) | token opcional; lo leen los conectores por su `token_env` |
+| `VS_HEARTBEAT_ENDPOINT` | (vacío = sin latido) | DCR de la plataforma (latido) |
+| `VS_HEARTBEAT_DCR_ID` | (vacío) | ídem; las tres o ninguna, sin valor por defecto |
+| `VS_HEARTBEAT_STREAM` | (vacío) | ídem; `Custom-<tabla>_CL`, el nombre lo da la plataforma |
+| `VS_VERSION` | `dev` | versión o digest de la imagen, para el latido |
 
 En Azure (hay identidad gestionada, `IDENTITY_ENDPOINT`), la firma va con `KeyVaultSigner` y la
 clave de desarrollo nunca se usa: sin `VS_SIGNING_KEY_URI`, el job que firma para con error y la
@@ -25,7 +29,8 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Mapping
+import uuid
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,9 +38,12 @@ from pathlib import Path
 from vs.azure_identity import ManagedIdentityCredential, in_azure
 from vs.feed.config import FeedConfig, load_feed_config
 from vs.feed.sign import KeyVaultSigner, LocalDevSigner, Signer, UnavailableSigner
+from vs.heartbeat.beat import MAX_VERSION_LEN, Heartbeat, emit, outcome_for
+from vs.heartbeat.client import HeartbeatClient, HeartbeatConfigError, client_from_env
 from vs.instance import Instance, load_instance
 from vs.model.migrate import database_url
 from vs.rules.lists import RuleLists, load_lists
+from vs.sources.health import SourceHealth
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -145,17 +153,116 @@ def log(event: str, **fields) -> None:
     print(json.dumps(doc, ensure_ascii=False, default=str), flush=True)
 
 
-def run_main(fn) -> int:
-    """Ejecuta un job: 0 si va bien, 2 si la configuración no vale, 1 en cualquier otro fallo."""
+UnknownFn = Callable[[Settings, datetime], Iterable[SourceHealth]]
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def _run_id(env: Mapping[str, str]) -> str:
+    # Nombre de la ejecución del job de Container Apps (SIN VERIFICAR en vivo: se comprueba con el
+    # primer latido real). Si no está, un identificador aleatorio: el latido no lo necesita único
+    # entre jobs, solo para distinguir ejecuciones.
+    name = env.get("CONTAINER_APP_JOB_EXECUTION_NAME", "").strip()
+    return name[:128] if name else uuid.uuid4().hex
+
+
+def _version(env: Mapping[str, str]) -> str:
+    raw = env.get("VS_VERSION", "").strip()
+    return raw[:MAX_VERSION_LEN] if raw else "dev"
+
+
+def send_heartbeat(
+    job: str,
+    exit_code: int,
+    started_at: datetime,
+    finished_at: datetime,
+    *,
+    settings: Settings | None,
+    unknown: UnknownFn | None,
+    env: Mapping[str, str],
+    client: HeartbeatClient | None = None,
+) -> bool:
+    """Latido de una ejecución. Nunca lanza: el latido no cambia el código de salida del job.
+
+    Sin configuración de latido (local) no envía nada. Con configuración a medias, lo registra y no
+    envía: la regla de la plataforma «sin latido correcto» salta y lo destapa.
+    """
+    if client is None:
+        try:
+            client = client_from_env(env)
+        except HeartbeatConfigError as exc:
+            log("heartbeat_config_error", job=job, error=str(exc))
+            return False
+        if client is None:
+            return False
+    sources: tuple[SourceHealth, ...] = ()
+    health_ok = True
+    if unknown is not None:
+        try:
+            if settings is None:
+                raise SettingsError("sin configuración")
+            sources = tuple(s for s in unknown(settings, finished_at) if s.unknown)
+        except Exception as exc:
+            health_ok = False
+            log("heartbeat_health_error", job=job, error=type(exc).__name__)
+    beat = Heartbeat(
+        job=job,
+        run_id=_run_id(env),
+        outcome=outcome_for(exit_code, sources, health_ok=health_ok),
+        started_at=started_at,
+        finished_at=max(finished_at, started_at),
+        unknown_sources=sources,
+        version=_version(env),
+    )
+    sent = emit(client, beat)
+    log("heartbeat", job=job, outcome=beat.outcome.value, sent=sent, unknown=len(sources))
+    return sent
+
+
+def run_main(
+    fn,
+    job: str | None = None,
+    *,
+    unknown: UnknownFn | None = None,
+    env: Mapping[str, str] | None = None,
+    heartbeat: HeartbeatClient | None = None,
+    clock: Callable[[], datetime] = _utcnow,
+) -> int:
+    """Ejecuta un job: 0 si va bien, 2 si la configuración no vale, 1 en cualquier otro fallo.
+
+    Con `job`, emite su latido al terminar, **en cada ejecución**: haya hecho algo o no, y también
+    si falla (con `Outcome = failed`). `unknown` da la salud de las fuentes (solo `ingest`).
+    """
+    env = os.environ if env is None else env
+    started = clock()
+    settings: Settings | None = None
     try:
-        return int(fn(Settings.from_env()) or 0)
+        settings = Settings.from_env(env)
+        code = int(fn(settings) or 0)
     except SettingsError as exc:
         log("config_error", error=str(exc))
-        return 2
+        code = 2
     except Exception as exc:
         log("failed", error=f"{type(exc).__name__}: {exc}"[:500])
-        return 1
+        code = 1
+    if job is not None:
+        try:
+            send_heartbeat(
+                job,
+                code,
+                started,
+                clock(),
+                settings=settings,
+                unknown=unknown,
+                env=env,
+                client=heartbeat,
+            )
+        except Exception as exc:  # el latido nunca cambia el código de salida del job
+            log("heartbeat_error", job=job, error=type(exc).__name__)
+    return code
 
 
-def exit_with(fn) -> None:
-    sys.exit(run_main(fn))
+def exit_with(fn, job: str | None = None, *, unknown: UnknownFn | None = None) -> None:
+    sys.exit(run_main(fn, job, unknown=unknown))
