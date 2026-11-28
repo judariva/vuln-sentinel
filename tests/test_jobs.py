@@ -302,7 +302,9 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         "signer",
         lambda self, feed, required=True: UnavailableSigner(feed.key_id),
     )
-    with TestClient(build_app(settings(tmp_path, db_url))) as client:
+    # Reloj fijo: la API solo sirve hoy y ayer (ADR-0029) y el escenario es del 2026-11-26.
+    api = build_app(settings(tmp_path, db_url), clock=lambda: T3 + timedelta(minutes=2))
+    with TestClient(api) as client:
         keys_api = client.get("/.well-known/vuln-sentinel/keys.json")
         assert keys_api.status_code == 200
         for path in (

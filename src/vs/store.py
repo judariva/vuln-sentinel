@@ -813,9 +813,13 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                 )
             )
         }
-        levels = dict(
-            session.execute(select(Alert.cve_id, Alert.level).where(Alert.cve_id.in_(day_cves)))
-        )
+        # Comprensión y no dict(Result): Result tiene keys() y dict() lo trataría como un mapping.
+        levels = {
+            cve: level
+            for cve, level in session.execute(
+                select(Alert.cve_id, Alert.level).where(Alert.cve_id.in_(day_cves))
+            )
+        }
         decided: dict[str, str] = {}
         rules_reason: dict[str, tuple[str, ...]] = {}
         for cve, by, reason in session.execute(
