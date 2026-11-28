@@ -5,12 +5,12 @@
 // con un validador mínimo (solo las palabras del esquema; cualquier otra hace fallar el test), sin
 // dependencias nuevas. Si el portal y el contrato divergen, este test lo dice.
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 type Schema = { [key: string]: unknown } | boolean;
 
-const here = fileURLToPath(new URL(".", import.meta.url));
+const here = path.resolve(process.cwd(), "src/test") + "/";
 const read = (rel: string) => JSON.parse(readFileSync(here + rel, "utf-8"));
 const SCHEMA = read("../../../schema/today-flow-1.0.0.json") as Record<string, unknown>;
 const FIXTURE = read("fixtures/today-flow.json") as Record<string, unknown>;
