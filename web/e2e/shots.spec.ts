@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import path from "node:path";
 
 /**
- * Capturas de las 5 pantallas en oscuro y claro, con y sin movimiento (`prefers-reduced-motion`).
+ * Capturas de las 6 pantallas (y «En vivo» con datos de ejemplo) en oscuro y claro, con y sin movimiento (`prefers-reduced-motion`).
  * `npm run shots`. No se versionan: van a `VS_SHOTS_DIR` o a `local/tmp/shots` (ignorado por git).
  */
 const DIR = process.env.VS_SHOTS_DIR ?? path.resolve(import.meta.dirname, "..", "..", "local", "tmp", "shots");
@@ -13,6 +13,9 @@ const SCREENS = [
   { slug: "metricas", path: "/metricas", ready: null },
   { slug: "fuentes", path: "/fuentes", ready: "access-notice" },
   { slug: "administracion", path: "/gestion", ready: "access-notice" },
+  // «En vivo» (ADR-0028): con los datos reales del fixture de la API y con el documento de ejemplo.
+  { slug: "en-vivo", path: "/en-vivo", ready: "live-scene" },
+  { slug: "en-vivo-ejemplo", path: "/en-vivo?ejemplo", ready: "live-scene" },
 ];
 
 for (const theme of ["dark", "light"] as const) {

@@ -13,6 +13,7 @@ const MetricsPage = lazy(() => import("@/pages/Metrics").then((m) => ({ default:
 const AlertDetailPage = lazy(() => import("@/pages/AlertDetail").then((m) => ({ default: m.AlertDetailPage })));
 const SourcesPage = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesPage })));
 const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })));
+const LivePage = lazy(() => import("@/pages/Live").then((m) => ({ default: m.LivePage })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
@@ -26,6 +27,14 @@ export function App() {
       <ErrorBoundary resetKey={pathname}>
         <Routes>
           <Route path={PATHS.today} element={<TodayPage />} />
+          <Route
+            path={PATHS.live}
+            element={
+              <Page>
+                <LivePage />
+              </Page>
+            }
+          />
           <Route
             path={`${PATHS.detail}/:id`}
             element={
