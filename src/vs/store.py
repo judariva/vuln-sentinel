@@ -34,10 +34,12 @@ from sqlalchemy.orm import Session
 from vs.feed.changes import ChangeEntry
 from vs.feed.osv import alert_id
 from vs.feed.publish import StoredSignature
+from vs.feed.today import TODAY_PATH, AiCallOfDay, CveOfDay, Queued, RunOfDay
 from vs.instance import Instance, audit
 from vs.model.migrate import create_db_engine, require_url
 from vs.model.schema import (
     AffectedProduct,
+    AiCall,
     Alert,
     AlertLevelHistory,
     FactSeen,
@@ -744,6 +746,165 @@ def save_signatures(
         n += 1
     session.execute(delete(FeedSignature).where(FeedSignature.expires_at <= now))
     return n
+
+
+# -- documento del día (ADR-0029) ----------------------------------------------------------------
+
+
+@dataclass
+class DayRows:
+    """Lo que lee `job-publish` para el documento público del día (`vs.feed.today`)."""
+
+    runs: list[RunOfDay] = field(default_factory=list)
+    cves: list[CveOfDay] = field(default_factory=list)
+    ai_calls: list[AiCallOfDay] = field(default_factory=list)
+    queued: list[Queued] = field(default_factory=list)
+    signed_today: int = 0
+
+
+def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
+    """Hechos del día `[start, end)` para el documento público. Solo clase `open` (CTL-011).
+
+    - CVE del día: las que tienen un hecho nuevo guardado ese día, sin contar las fuentes de solo
+      enriquecimiento (el EPSS diario tocaría todas las conocidas). De cada una, su última
+      evaluación de reglas del día; `eligible` es si alguna del día lo fue.
+    - `ai_call` del día, solo `open`. El `dossier` se pasa al generador, que solo saca números y
+      códigos de una lista fija.
+    - Firmas guardadas en el día, sin contar los propios documentos del día.
+    """
+    out = DayRows()
+    for source, started, status in session.execute(
+        select(SourceRun.source, SourceRun.started_at, SourceRun.status)
+        .where(SourceRun.started_at >= start, SourceRun.started_at < end)
+        .order_by(SourceRun.started_at, SourceRun.id)
+    ):
+        out.runs.append(RunOfDay(source, started, status))
+
+    day_cves = (
+        select(FactSeen.cve_id)
+        .where(
+            FactSeen.stored,
+            FactSeen.first_observed_at >= start,
+            FactSeen.first_observed_at < end,
+            FactSeen.source.notin_(sorted(ENRICHMENT_ONLY)),
+        )
+        .distinct()
+    )
+    latest: dict[str, RuleEvaluation] = {}
+    eligible: dict[str, bool] = {}
+    for ev in session.scalars(
+        select(RuleEvaluation)
+        .where(
+            RuleEvaluation.cve_id.in_(day_cves),
+            RuleEvaluation.evaluated_at >= start,
+            RuleEvaluation.evaluated_at < end,
+        )
+        .order_by(RuleEvaluation.cve_id, RuleEvaluation.evaluated_at, RuleEvaluation.id)
+    ):
+        latest[ev.cve_id] = ev
+        eligible[ev.cve_id] = eligible.get(ev.cve_id, False) or ev.eligible
+    if latest:
+        vulns = {
+            v.cve_id: v
+            for v in session.scalars(
+                select(Vulnerability).where(
+                    Vulnerability.cve_id.in_(day_cves),
+                    Vulnerability.license_class == LicenseClass.OPEN,
+                )
+            )
+        }
+        levels = dict(
+            session.execute(select(Alert.cve_id, Alert.level).where(Alert.cve_id.in_(day_cves)))
+        )
+        decided: dict[str, str] = {}
+        rules_reason: dict[str, tuple[str, ...]] = {}
+        for cve, by, reason in session.execute(
+            select(Alert.cve_id, AlertLevelHistory.decided_by, AlertLevelHistory.reason)
+            .join(Alert, Alert.alert_id == AlertLevelHistory.alert_id)
+            .where(Alert.cve_id.in_(day_cves))
+            .order_by(AlertLevelHistory.at, AlertLevelHistory.id)
+        ):
+            decided[cve] = by
+            if by == "rules":
+                rules_reason[cve] = tuple(reason or ())
+        records = {
+            cve: (modified, sha)
+            for cve, modified, sha in session.execute(
+                select(FeedRecord.cve_id, FeedRecord.modified, FeedRecord.sha256).where(
+                    FeedRecord.cve_id.in_(day_cves)
+                )
+            )
+        }
+        for cve, ev in sorted(latest.items()):
+            v = vulns.get(cve)
+            if v is None:  # sin registro `open` de la CVE: no sale
+                continue
+            modified, sha = records.get(cve, (None, None))
+            level = levels.get(cve, "none")
+            out.cves.append(
+                CveOfDay(
+                    cve_id=cve,
+                    source=v.source,
+                    source_published_at=v.source_published_at,
+                    observed_at=v.observed_at,
+                    eligible=eligible[cve],
+                    exposed=ev.exposed,
+                    impact_class=ev.impact_class,
+                    exploit_rule=ev.exploit_rule,
+                    rules_level=ev.result_level,
+                    rules_reason=rules_reason.get(cve, ()) if ev.result_level != "none" else (),
+                    rules_version=ev.rules_version,
+                    evaluated_at=ev.evaluated_at,
+                    level_final=level,
+                    decided_by=decided.get(cve, "rules"),
+                    published_at=modified,
+                    sha256=sha,
+                )
+            )
+
+    for call in session.scalars(
+        select(AiCall)
+        .where(
+            AiCall.at >= start,
+            AiCall.at < end,
+            AiCall.license_class == LicenseClass.OPEN,
+            AiCall.alert_id.is_not(None),
+        )
+        .order_by(AiCall.at, AiCall.id)
+    ):
+        out.ai_calls.append(
+            AiCallOfDay(
+                cve_id=str(call.alert_id).removeprefix("VS-"),
+                kind=call.kind,
+                proposed_level=call.proposed_level,
+                final_level=call.final_level,
+                blocked_downgrade=bool(call.blocked_downgrade),
+                cost_usd=call.cost_usd,
+                at=call.at,
+                dossier=call.dossier if isinstance(call.dossier, dict) else None,
+            )
+        )
+
+    for cve, since in session.execute(
+        select(Alert.cve_id, Alert.modified_at)
+        .where(Alert.level.in_(("B", "C")), Alert.modified_at >= start, Alert.modified_at < end)
+        .order_by(Alert.modified_at, Alert.cve_id)
+    ):
+        out.queued.append(Queued(cve, since))
+
+    # Lo firmado en el día, sin contar los propios documentos del día (no se prueban a sí mismos).
+    stmt = (
+        select(func.count())
+        .select_from(FeedSignature)
+        .where(
+            FeedSignature.signed_at >= start,
+            FeedSignature.signed_at < end,
+            FeedSignature.path != TODAY_PATH,
+            FeedSignature.path.not_like("/v1/days/%/flow.json"),
+        )
+    )
+    out.signed_today = int(session.scalar(stmt) or 0)
+    return out
 
 
 def counts(session: Session) -> dict[str, int]:

@@ -58,6 +58,16 @@ code_hosting_domains:
   - gitlab.com
   - bitbucket.org
 
+# Registros de CVE. Solo sirven para clasificar la traza pública del documento del día
+# (ADR-0029: `doc_kind = record`); no abren ni cierran nada al agente.
+record_domains:
+  - cveawg.mitre.org
+  - www.cve.org
+  - nvd.nist.gov
+  - services.nvd.nist.gov
+  - osv.dev
+  - api.osv.dev
+
 # Verificador de citas (CTL-002): longitud mínima de una cita normalizada.
 min_quote_chars: 20
 

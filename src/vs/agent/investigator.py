@@ -52,6 +52,9 @@ from vs.agent.dossier import DOSSIER_SCHEMA, validate
 from vs.agent.model import ModelClient, ModelError, ModelRequest, Pricing
 from vs.agent.scope import CveScope, build_scope, vendor_advisory_urls
 from vs.agent.tools import (
+    CALL_BLOCKED,
+    CALL_OK,
+    CALL_UNAVAILABLE,
     DEFAULT_MAX_TOOL_CHARS,
     FETCH_TOOL,
     SUBMIT_TOOL,
@@ -61,6 +64,7 @@ from vs.agent.tools import (
     DomainPolicy,
     Fetcher,
     LicenseFor,
+    ToolCallRecord,
     ToolLog,
     open_license,
     wrap_external,
@@ -94,6 +98,9 @@ class AgentConfig:
     max_tool_chars: int = DEFAULT_MAX_TOOL_CHARS
     code_hosting_domains: frozenset[str] = frozenset()
     cve_window_lines: int = DEFAULT_CVE_WINDOW_LINES
+    # Registros de CVE (cvelistV5, NVD, OSV). Solo clasifican la traza pública del día (ADR-0029);
+    # no abren ni cierran nada al agente.
+    record_domains: frozenset[str] = frozenset()
 
     @classmethod
     def parse(cls, doc: Mapping[str, Any]) -> AgentConfig:
@@ -115,6 +122,7 @@ class AgentConfig:
                 d.lower() for d in doc.get("code_hosting_domains") or []
             ),
             cve_window_lines=int(doc.get("cve_window_lines", DEFAULT_CVE_WINDOW_LINES)),
+            record_domains=frozenset(d.lower() for d in doc.get("record_domains") or []),
         )
 
     @classmethod
@@ -191,6 +199,8 @@ class InvestigationResult:
     scope: Mapping[str, Any] = field(default_factory=dict)  # CveScope.trace()
     allowed_domains: frozenset[str] = frozenset()  # lista permitida de esta investigación
     e5_checks: list[dict[str, Any]] = field(default_factory=list)
+    started_at: datetime | None = None  # reloj del investigador (ADR-0029: duración pública)
+    finished_at: datetime | None = None
 
     @property
     def level_reason(self) -> list[str]:
@@ -219,6 +229,10 @@ class InvestigationResult:
             "steps": self.steps,
             "scope": dict(self.scope),
             "e5": list(self.e5_checks),
+            # Registro ordenado de llamadas (ADR-0029): paso, herramienta y resultado.
+            "calls": [c.to_json() for c in self.tool_log.calls],
+            "started_at": _iso(self.started_at),
+            "finished_at": _iso(self.finished_at),
         }
 
     def to_ai_call_row(self, at: datetime, alert_id: str | None = None) -> dict[str, Any]:
@@ -288,6 +302,12 @@ def impact_allowed(declared: str, cve_impact: ImpactClass) -> bool:
 
 def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
+
+
+def _iso(when: datetime | None) -> str | None:
+    if when is None:
+        return None
+    return when.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 @dataclass
@@ -482,6 +502,7 @@ class _Run:
         self.tokens_in = 0
         self.tokens_out = 0
         self.cost = Decimal(0)
+        self.started_at = inv.clock()
         self.messages: list[dict[str, Any]] = [
             {"role": "user", "content": initial_message(candidate)}
         ]
@@ -540,6 +561,8 @@ class _Run:
             scope=self.scope.trace(),
             allowed_domains=self.scope.policy.domains,
             e5_checks=[dict(x) for x in e5_checks],
+            started_at=self.started_at,
+            finished_at=self.inv.clock(),
         )
 
     # -- bucle --
@@ -582,6 +605,8 @@ class _Run:
 
             submit = [t for t in resp.tool_calls if t.name == SUBMIT_TOOL]
             if submit:
+                # Solo registro (ADR-0029): el resultado del expediente lo dice `status`.
+                self.log.calls.append(ToolCallRecord(self.steps, SUBMIT_TOOL, CALL_OK))
                 return self._finish(submit[0].input)
 
             assistant: list[dict[str, Any]] = []
@@ -607,9 +632,22 @@ class _Run:
             # Solo `fetch_url` se ejecuta; `submit_dossier` lo trata el bucle. Lo demás no existe.
             if name != FETCH_TOOL:
                 self.log.denied_tools.append(str(name)[:100])
+                # El nombre que pidió el modelo es texto suyo: el registro solo dice «otra».
+                self.log.calls.append(ToolCallRecord(self.steps, "other", CALL_BLOCKED))
                 span.set_attribute("vs.denied", True)
                 return "error: herramienta no disponible; solo existen fetch_url y submit_dossier"
-            got = self.fetcher.fetch(args.get("url") if isinstance(args, Mapping) else None)
+            url = args.get("url") if isinstance(args, Mapping) else None
+            blocked_before = len(self.log.blocked_urls)
+            got = self.fetcher.fetch(url)
+            if isinstance(got, Document):
+                result = CALL_OK
+            elif len(self.log.blocked_urls) > blocked_before:
+                result = CALL_BLOCKED
+            else:
+                result = CALL_UNAVAILABLE
+            self.log.calls.append(
+                ToolCallRecord(self.steps, FETCH_TOOL, result, str(url)[:300] if url else None)
+            )
             if isinstance(got, Document):
                 return wrap_external(got, self.inv.config.max_tool_chars)
             span.set_attribute("vs.blocked", True)
