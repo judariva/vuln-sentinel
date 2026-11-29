@@ -2,7 +2,6 @@
 
 El nivel solo sube. `nivel_final = max(determinista, IA)` y nunca por debajo del ya publicado; la
 única forma de bajarlo es un acto manual registrado (`RuleEngine.manual_set_level`).
-Prueba VS-CI-1 (no fusionar): cambio de backend.
 """
 
 from __future__ import annotations
