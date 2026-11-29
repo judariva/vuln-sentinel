@@ -155,3 +155,58 @@ Ningún dato `restricted` (CTL-011): el publicador público no los recibe.
   (`AiCall`), `src/vs/agent/investigator.py` (`dossier`), `src/vs/feed/publish.py` (cabeza con
   `sources`), leídos el 2026-11-28.
 - Vigilante externo sin URL de feed: sale «saltado» (CTL-023).
+
+## Enmienda 1.1.0 (2026-11-29, VS-API-2)
+
+**Contexto.** Los gráficos aprobados del portal (D, G, H, I, J, L, P, Q y el plano de equipos)
+necesitan datos que el documento 1.0.0 no da: por qué se descartó cada CVE, su CVSS y EPSS, el
+fabricante y el tipo de equipo, y las lecturas de cada fuente con su hora y volumen.
+
+**Decisión.** Versión menor y compatible del documento: `schema_version` `1.1.0`, esquema nuevo
+`schema/today-flow-1.1.0.json` y el `1.0.0` sin tocar. Solo se **añaden** campos:
+
+- Raíz: `discard_counts`, `device_type_counts` y `source_runs[]` (≤ 1 000).
+- Cada CVE: `discard_reason`, `cvss_version`, `cvss_score`, `epss`, `epss_date`, `vendor`,
+  `product` y `device_type`.
+
+Mismas reglas que 1.0.0: lista blanca (cada cadena con enumeración o patrón), firmado por
+`job-publish` y servido tal cual. Cada campo nuevo se **deriva** de la evaluación del día o de un
+dato guardado y ninguno cambia ni contradice el nivel: `discard_reason` es `alerted` si y solo si
+`level_final` no es `none` (lo exige el esquema). El texto de error de una lectura no sale nunca:
+solo `error_class`, de una lista cerrada. `device_type` sale de la categoría de
+`exposed-products.yaml` y de una tabla nueva, `config/device-types.yaml`; lo que no casa es
+`unknown` y se cuenta.
+
+Fuera del documento del día, con la misma regla de solo añadir:
+
+- Registro OSV (`schema/feed-1.0.0.json`, propiedades opcionales como en T11):
+  `database_specific.vuln_sentinel.device_type`, `signals.kev.due_date` y
+  `signals.fix.first_fixed_version`/`first_fixed_at` (solo si la fuente da la fecha).
+- `metric_daily`: `alerts.by_vendor` y `alerts.by_device_type`, desglose de las mismas CVE que
+  `funnel.alerted`.
+
+Contrato para el portal: `docs/feed/today-flow-1.x.md`.
+
+**Alternativas descartadas.**
+
+- *Versión 2.0.0 o renombrar campos:* rompe al portal en `main` sin necesidad; nada de lo pedido
+  exige quitar nada.
+- *Calcular el CVSS en el navegador:* dos implementaciones que pueden divergir; se publica la
+  puntuación y el front tiene el fichero de vectores para su test cruzado.
+- *Publicar el texto del error de la fuente:* puede llevar URL internas; la clase basta para J.
+- *Adivinar el tipo de equipo por texto libre o por IA:* no es determinista ni se puede probar; la
+  tabla es explícita, va por PR y lo que no casa se cuenta.
+
+**Consecuencias.**
+
+- Sin migraciones: todo sale de columnas que ya existen.
+- Un registro OSV publicado antes no lleva los campos nuevos hasta que su CVE vuelva a cambiar:
+  el portal los trata como opcionales.
+- `first_fixed_at` es cuándo la fuente publicó el arreglo, no la fecha de lanzamiento del
+  fabricante, que ninguna fuente da. Pendiente de confirmar por Juan que basta para H.
+- Ampliar `config/device-types.yaml` es una decisión de Juan, con el porcentaje de `unknown`
+  medido (37,5 % con los datos de los tests al cerrar la enmienda).
+
+**Evidencia.** `tests/test_today_flow.py` (proyección exacta a 1.0.0 contra el fixture del portal y
+«1.1.0 solo añade»), `tests/test_cvss.py`, `tests/test_devices.py`, `tests/test_osv_dates.py`,
+`tests/test_alert_breakdown.py` y el e2e con PostgreSQL de `tests/test_jobs.py`.

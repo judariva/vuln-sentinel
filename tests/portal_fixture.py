@@ -27,6 +27,7 @@ import argparse
 import gzip
 import mimetypes
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -120,6 +121,16 @@ VOLUME_PRODUCTS = (
 )
 
 
+KEV_DUE_DAYS = 21  # plazo ficticio de CISA para las altas en KEV del fixture (gráfico H)
+
+
+def kev_with_due(cve: str, observed: datetime):
+    """La señal KEV del montaje con el `due_date` que guarda el conector real (dueDate)."""
+    sig = kev(cve, observed)
+    due = (observed + timedelta(days=KEV_DUE_DAYS)).date().isoformat()
+    return replace(sig, value={**sig.value, "due_date": due})
+
+
 def volume_cve(i: int) -> str:
     return f"CVE-2099-{VOLUME_FIRST + i}"
 
@@ -139,7 +150,7 @@ def volume_records(i: int, at: datetime) -> list:
     if level in ("A", "B"):
         recs.append(msf(cve, at))
     if level == "A":
-        recs.append(kev(cve, at))
+        recs.append(kev_with_due(cve, at))
     return recs
 
 
@@ -272,7 +283,7 @@ def day(volume: int = 0, flow: bool = False) -> tuple[FeedPublisher, dict | None
     for at, recs in (
         (T1, batch1),
         (T2, [msf(CVE_EXPOSED, T2), msf(CVE_B, T2)]),
-        (T3, [kev(CVE_EXPOSED, T3)]),
+        (T3, [kev_with_due(CVE_EXPOSED, T3)]),
     ):
         batches.setdefault(at, []).extend(recs)
     evals: dict[str, list[Evaluation]] = {}

@@ -162,6 +162,17 @@ def test_head_carries_modified_and_sources_like_publish():
         )  # GHSA cayó a media mañana y volvió: hoy está `ok`, sin la fuente restringida
 
 
+def test_records_carry_the_new_optional_fields():
+    client = TestClient(make_app())
+    rec = json.loads(client.get(f"/v1/vulns/{alert_id(CVE_EXPOSED)}.json").content)
+    jsonschema.Draft202012Validator(FEED_SCHEMA).validate(rec)
+    ext = rec["database_specific"]["vuln_sentinel"]
+    assert ext["device_type"] == "server"
+    assert ext["signals"]["kev"]["due_date"] == "2099-03-22"
+    assert ext["signals"]["fix"]["first_fixed_version"] == "1.4.2"
+    assert ext["signals"]["fix"]["first_fixed_at"].startswith("2099-03-01")
+
+
 def test_without_flow_the_day_document_is_absent_as_in_main():
     # La prueba de humo del portal en `main` comprueba «En vivo sin documento del día».
     client = TestClient(make_app())
