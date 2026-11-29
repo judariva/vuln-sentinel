@@ -48,12 +48,15 @@ export function measure(dist) {
   const manifest = JSON.parse(readFileSync(path.join(dist, ".vite", "manifest.json"), "utf8"));
   const entries = Object.keys(manifest).filter((k) => manifest[k].isEntry);
   if (entries.length === 0) throw new Error("el manifiesto no tiene entrada");
-  if (!manifest[SCENE_SRC]) throw new Error(`la escena 3D (${SCENE_SRC}) no es un bloque aparte`);
-  if (!manifest[SCENE_SRC].isDynamicEntry) throw new Error("la escena 3D no se carga de forma dinámica (lazy)");
-
   const initial = closure(manifest, entries);
-  if (initial.has(SCENE_SRC)) throw new Error("la escena 3D está en el JS inicial");
-  const scene = [...closure(manifest, [SCENE_SRC])].filter((k) => !initial.has(k));
+  // El embudo R3F de Hoy salió en el tramo 3 de VS-FRONT-5 (ADR-0024, enmienda): si el bloque ya no
+  // existe, se informa y no falla; si existe, sigue teniendo que ser diferido y caber.
+  let scene = null;
+  if (manifest[SCENE_SRC]) {
+    if (!manifest[SCENE_SRC].isDynamicEntry) throw new Error("la escena 3D no se carga de forma dinámica (lazy)");
+    if (initial.has(SCENE_SRC)) throw new Error("la escena 3D está en el JS inicial");
+    scene = [...closure(manifest, [SCENE_SRC])].filter((k) => !initial.has(k));
+  }
   if (!manifest[LIVE_SRC]?.isDynamicEntry) throw new Error(`«En vivo» (${LIVE_SRC}) no es un bloque aparte cargado de forma dinámica`);
   if (initial.has(LIVE_SRC)) throw new Error("«En vivo» está en el JS inicial");
   const live = [...closure(manifest, [LIVE_SRC])].filter((k) => !initial.has(k));
@@ -83,12 +86,12 @@ export function measure(dist) {
 
   return {
     initialKb: gz(initial) / KB,
-    sceneKb: gz(scene) / KB,
+    sceneKb: scene ? gz(scene) / KB : null,
     liveKb: gz(live) / KB,
     home3dKb: home3d ? gz(home3d) / KB : null,
     fontsKb: fontBytes / KB,
     initialFiles: [...initial].map((k) => manifest[k].file),
-    sceneFiles: scene.map((k) => manifest[k].file),
+    sceneFiles: scene ? scene.map((k) => manifest[k].file) : [],
     liveFiles: live.map((k) => manifest[k].file),
     home3dFiles: home3d ? home3d.map((k) => manifest[k].file) : [],
     fontFiles: fonts,
@@ -112,7 +115,7 @@ function main() {
   let ok = true;
   for (const [name, kb, max, files] of rows) {
     if (kb === null) {
-      console.log(`--  ${name}: todavía no hay bloque (máximo ${max})`);
+      console.log(`--  ${name}: no hay bloque (máximo ${max})`);
       continue;
     }
     const pass = kb <= max;

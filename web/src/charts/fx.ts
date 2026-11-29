@@ -61,6 +61,17 @@ export function unknownStroke(ctx: CanvasRenderingContext2D, color: string, dash
   ctx.setLineDash(dash as number[]);
 }
 
+/**
+ * El mismo color con opacidad (para degradados y rellenos tenues, como el `c + '44'` de la demo).
+ * Los tokens llegan como `#rrggbb`; cualquier otra cosa se devuelve tal cual (opaca).
+ */
+export function withAlpha(color: string, a: number): string {
+  const c = color.trim();
+  if (!/^#[0-9a-f]{6}$/i.test(c)) return c;
+  // Hex de 8 cifras: el token más su opacidad, como hace la demo.
+  return c + Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, "0");
+}
+
 /** Entrada de la demo: 1 − (1 − t)³, con `t` acotado a [0, 1]. */
 export const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 

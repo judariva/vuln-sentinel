@@ -64,6 +64,10 @@ describe("documento del día 1.1.0", () => {
   it("con desglose, el embudo del problema baja de lo publicado a lo que se explota, y el río suma el total", () => {
     const { doc } = exampleFlow11();
     const d = dayFromFlow(doc);
+    // El ejemplo cuadra como un documento real: si no, saldría «simulado» en `?ejemplo`.
+    expect(d.discards).not.toBeNull();
+    expect(d.devices).not.toBeNull();
+    expect(d.alerts.length).toBeLessThan(d.alerted);
     const steps = funnelSteps(d, doc.counts).map((s) => s.n);
     expect(steps[0]).toBe(d.total);
     expect(steps[3]).toBe(d.alerted);

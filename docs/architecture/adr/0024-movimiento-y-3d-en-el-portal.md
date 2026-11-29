@@ -168,3 +168,11 @@ salvo `webgl-constants` 1.1.1 (vía `detect-gpu`, de drei), que no declara `lice
 necesita. El embudo R3F de Hoy sale en el tramo 3, y con él `@react-three/fiber` y
 `@react-three/drei`. Hasta entonces sigue su presupuesto de 400 KB. Se mantienen la carga diferida,
 los 30 fps, el fotograma quieto con movimiento reducido y los umbrales de Lighthouse.
+
+**Hecho en el tramo 3 (2026-11-29).** El embudo R3F de Hoy, `@react-three/fiber` y
+`@react-three/drei` han salido del proyecto. Mientras R3F estaba, three iba entero en un bloque
+compartido y la portada 3D medía 189,9 KB. Sin R3F, three vuelve a ir con tree-shaking y mide
+139,3 KB, dentro de su presupuesto de 160. El bloque «Bloque 3D» de `check-budgets.mjs` pasa a ser
+opcional y, si existe, sigue teniendo que ser diferido. La política de carga no cambia: solo con
+GPU o con `?escena=forzar`, después de `load` y con el navegador libre. Ahora la aplican las escenas
+de la portada y las miniaturas (`home/useScenes.ts`).

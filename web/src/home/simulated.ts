@@ -10,7 +10,7 @@ import type { Day, DayAlert } from "@/lib/day";
  * total, y las alertas suman `alerted`.
  */
 
-const ALERTS: Omit<DayAlert, "source" | "observedAt">[] = [
+const ALERTS: Omit<DayAlert, "source" | "observedAt" | "publishedAt">[] = [
   { id: "simulada-1", level: "A", vendor: "fabricante 1", product: "pasarela vpn", device: "firewall_vpn", cvss: 9.8, epss: 0.94 },
   { id: "simulada-2", level: "A", vendor: "fabricante 3", product: "servidor de correo", device: "server", cvss: 9.1, epss: 0.71 },
   { id: "simulada-3", level: "B", vendor: "fabricante 2", product: "router de oficina", device: "router", cvss: 8.8, epss: 0.32 },
@@ -42,7 +42,7 @@ export function simulatedDay(today: Date = new Date()): Day {
       other: 0,
     },
     devices: { server: 388, cloud: 251, endpoint: 203, firewall_vpn: 142, router: 118, database: 78, mobile: 0, unknown: 0 },
-    alerts: ALERTS.map((a, i) => ({ ...a, source: SIMULATED_SOURCES[i % 3], observedAt: `${day}T0${2 + i}:10:00Z` })),
+    alerts: ALERTS.map((a, i) => ({ ...a, source: SIMULATED_SOURCES[i % 3], observedAt: `${day}T0${2 + i}:10:00Z`, publishedAt: null })),
     listed: [],
     sources: SIMULATED_SOURCES.map((name) => ({ name, ok: true, status: "ok", listed: 0 })),
   };

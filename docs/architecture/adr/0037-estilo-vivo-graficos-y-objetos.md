@@ -251,3 +251,44 @@ imagen con un único renderizador, como en la demo: no hay un contexto WebGL por
 
 Pruebas: `tokens.test.ts` (paleta) y `three-stage.test.tsx` (bucle, movimiento reducido, fallo
 aislado, sin WebGL, rótulos como texto y brillo que no se queda puesto).
+
+### Tramos 2 y 3 (2026-11-29): portada y Hoy desde el contrato del documento del día
+
+- **Un solo número del día.** `web/src/lib/day.ts` saca de `/v1/today/flow.json` todo lo que
+  enseñan la portada y Hoy:
+  - el total, de `counts.ingested`;
+  - «piden actuar», de `discard_counts.alerted`;
+  - los desgloses, de `discard_counts` y `device_type_counts`;
+  - las alertas, de `cves[]`.
+
+  Nunca se cuenta la lista, que puede ir recortada, y nunca se mezcla con las métricas.
+  `same-number.test.tsx` comprueba que portada, Hoy y En vivo enseñan las mismas cifras con el
+  mismo documento.
+- **Campos 1.1.0 opcionales** (contrato `docs/feed/today-flow-1.x.md`). Si un campo falta o se sale
+  del contrato, cuenta como ausente, y la pieza sale con la densidad de la demo y el rótulo
+  «simulado» que dice qué falta.
+- **Sin documento del día:**
+  - la portada es entera simulada y lo dice arriba;
+  - Hoy sigue enseñando las alertas del feed de alertas, porque son hechos firmados y no se
+    esconden, y rotula como simuladas F y L.
+- **Firma.** La portada comprueba la firma del documento del día en el navegador
+  (`lib/verify.ts`: WebCrypto, JWS separado ES256, RFC 7797) con la clave de `keys.json`. Dice al
+  lado que la comprobación fuerte es fijar la huella fuera del origen (`docs/feed/keys.md`).
+- **Piezas portadas:**
+  - **Escenas three**: el plano de equipos, la tubería, el globo (concepto) y las columnas de 30
+    días, en `home/Scenes3D.tsx`.
+  - **Objetos de trazo fino y miniaturas**: en `three/objects.ts` y `three/thumbs.ts`.
+  - **Canvas**: A, I, H y L.
+  - **HTML**: F.
+  - **Accesibilidad**: cada una lleva su tabla «Ver los datos» o su texto, `aria-hidden` en los
+    lienzos y su fotograma quieto.
+- **Salen:**
+  - de la portada: el plano SVG, el río y la nube anteriores, «N de M» y `lib/home.ts`;
+  - de Hoy: el embudo R3F, H, L, los iconos SVG de equipos y `lib/funnel.ts`.
+
+| Bloque | Máximo | Medido en el tramo 3 |
+|---|---|---|
+| JS inicial | 250 KB gzip | 158,6 |
+| Portada 3D (three incluido) | 160 KB gzip | 139,3 |
+| En vivo | 175 KB gzip | 20,0 |
+| Fuentes | 60 KB | 51,3 |

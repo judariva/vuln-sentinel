@@ -8,7 +8,13 @@ import { afterLoadIdle, sceneForced, shouldLoadScene, webglTier, type WebGLTier 
  * que three (bloque diferido) no compita con lo primero que se ve.
  */
 
+/** Se mide una vez por página: cada medida abre (y suelta) un contexto WebGL. */
 let tier: WebGLTier | null = null;
+
+/** Solo para los tests: vuelve a medir el WebGL en la siguiente consulta. */
+export function resetSceneTier() {
+  tier = null;
+}
 
 export function scenesAllowed(): boolean {
   if (typeof document === "undefined") return false;

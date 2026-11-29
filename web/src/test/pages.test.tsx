@@ -29,12 +29,12 @@ describe("Hoy", () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES, calls)));
     renderAt("/hoy");
+    // Sin documento del día (el fake responde 404), las alertas salen del feed de alertas.
     const a = await screen.findByTestId("level-A");
-    expect(within(a).getByText("VS-CVE-2099-1001")).toBeInTheDocument();
-    expect(within(a).getByText("sube de nivel")).toBeInTheDocument();
+    expect(within(a).getByRole("link", { name: "VS-CVE-2099-1001" })).toBeInTheDocument();
     expect(within(screen.getByTestId("level-B")).getByText("Ninguna hoy.")).toBeInTheDocument();
     const c = screen.getByTestId("level-C");
-    expect(within(c).getByText("VS-CVE-2099-1004")).toBeInTheDocument();
+    expect(within(c).getByRole("link", { name: "VS-CVE-2099-1004" })).toBeInTheDocument();
     // La alerta de ayer no sale en Hoy.
     expect(screen.queryByText("VS-CVE-2099-0001")).not.toBeInTheDocument();
     // Solo GET a rutas públicas de la API.

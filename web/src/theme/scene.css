@@ -503,6 +503,168 @@
     overflow-wrap: anywhere;
   }
 
+  /* -- Hoy (tramo 3) ------------------------------------------------------------------------------ */
+  /* F «estilo Radar»: cifra, rejilla de avisos y pestañas. */
+  .vs-radar {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  .vs-rpanel {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-width: 0;
+    padding: 20px;
+  }
+  .vs-rpanel + .vs-rpanel {
+    border-left: 1px solid var(--hair);
+  }
+  .vs-ratio {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .vs-ratio > b {
+    font: 500 56px/1 var(--font-family);
+    letter-spacing: -0.04em;
+  }
+  .vs-ratio > span {
+    font-size: 20px;
+    color: var(--muted-foreground);
+  }
+  .vs-dots {
+    display: grid;
+    grid-template-columns: repeat(59, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .vs-dots > i {
+    aspect-ratio: 1;
+    border-radius: 1px;
+    background: var(--line);
+    opacity: 0;
+    animation: vs-pop 0.4s ease forwards;
+    animation-delay: calc(var(--d) * 1ms);
+  }
+  .vs-dots > i.vs-l {
+    animation:
+      vs-pop 0.4s ease forwards,
+      vs-glow 2s ease-in-out infinite alternate;
+    animation-delay: calc(var(--d) * 1ms), 1.4s;
+  }
+  .vs-dots > i.vs-lv-a {
+    color: var(--lvl-a);
+    background: var(--lvl-a);
+  }
+  .vs-dots > i.vs-lv-b {
+    color: var(--lvl-b);
+    background: var(--lvl-b);
+  }
+  .vs-dots > i.vs-lv-c {
+    color: var(--lvl-c);
+    background: var(--lvl-c);
+  }
+  @keyframes vs-pop {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes vs-glow {
+    from {
+      filter: none;
+    }
+    to {
+      filter: drop-shadow(0 0 4px currentColor);
+    }
+  }
+  .vs-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .vs-tabs > button {
+    padding: 6px 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .vs-tabs > button[aria-selected="true"] {
+    border-bottom-color: var(--fg);
+    color: var(--fg);
+  }
+  .vs-bars {
+    display: grid;
+    gap: 12px;
+    margin-top: 4px;
+  }
+  .vs-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    font-size: 13.5px;
+  }
+  .vs-bar > b {
+    font: 500 13px/1.4 var(--font-mono);
+  }
+  .vs-bar .vs-t {
+    grid-column: 1 / -1;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--hair);
+  }
+  .vs-bar .vs-t > span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .vs-tone-alert {
+    background: var(--lvl-a);
+  }
+  .vs-tone-unknown {
+    background: var(--unknown);
+  }
+  .vs-tone-signal {
+    background: var(--signal);
+  }
+  /* Grupo de alertas de un nivel (Hoy). */
+  .vs-lvhead {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .vs-lback {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    z-index: 2;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--tip);
+    color: var(--fg);
+    font: 12px/1.4 var(--font-family);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 860px) {
+    .vs-radar {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .vs-rpanel + .vs-rpanel {
+      border-top: 1px solid var(--hair);
+      border-left: 0;
+    }
+  }
   @media (max-width: 520px) {
     .vs-trow {
       grid-template-columns: 48px minmax(0, 1fr) 20px;
@@ -516,8 +678,14 @@
     .vs-trow .vs-tbar > span,
     .vs-cell,
     .vs-spark .vs-l,
-    .vs-spark .vs-a {
+    .vs-spark .vs-a,
+    .vs-bar .vs-t > span {
       transition: none;
+    }
+    .vs-dots > i,
+    .vs-dots > i.vs-l {
+      animation: none;
+      opacity: 1;
     }
   }
 }

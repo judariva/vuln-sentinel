@@ -18,25 +18,16 @@ vi.hoisted(() => {
   });
 });
 
-// Si alguien intentara cargar la escena 3D con movimiento reducido, el test lo vería.
-const sceneLoaded = vi.hoisted(() => ({ value: false }));
-vi.mock("@/components/funnel/FunnelScene", () => {
-  sceneLoaded.value = true;
-  return { default: () => null };
-});
-
-const { LiveFunnel } = await import("@/components/funnel/LiveFunnel");
 const { NumberTicker } = await import("@/components/magicui/number-ticker");
-const { summarizeFunnel } = await import("@/lib/funnel");
+const { Funnel, Kpis } = await import("@/home/Blocks");
 
 describe("prefers-reduced-motion", () => {
-  it("el embudo es el SVG estático y la escena 3D no se pide", async () => {
-    const data = summarizeFunnel("2099-03-01T18:00:00Z", [], [], true);
-    render(<LiveFunnel data={data} />);
-    expect(screen.getByTestId("funnel-static")).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 400));
-    expect(screen.queryByTestId("funnel-3d")).not.toBeInTheDocument();
-    expect(sceneLoaded.value).toBe(false);
+  it("los bloques de la portada salen ya en su estado final: barras llenas y cifras quietas (VS-FRONT-5)", () => {
+    render(<Funnel steps={[{ n: 100, label: "todo" }, { n: 3, label: "alertas" }]} />);
+    expect(screen.getByTestId("funnel-steps")).toHaveClass("vs-in");
+    render(<Kpis items={[{ label: "Avisos", value: 1180, note: "", series: [1, 2], color: "--fg" }]} />);
+    expect(screen.getByTestId("kpis")).toHaveClass("vs-in");
+    expect(screen.getByText("1180")).toHaveAttribute("data-value", "1180");
   });
 
   it("los contadores pintan la cifra sin animar", () => {

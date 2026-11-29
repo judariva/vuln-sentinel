@@ -50,6 +50,8 @@ export interface DayAlert {
   level: AlertLevel;
   source: string;
   observedAt: string;
+  /** Fecha de publicación en la fuente (`source_published_at`), si la trae. */
+  publishedAt: string | null;
   vendor: string | null;
   product: string | null;
   /** `null` si el documento no lo trae (1.0.0). `unknown` es dato: no se sabe de qué equipo es. */
@@ -117,6 +119,7 @@ export function dayAlert(c: FlowCve): DayAlert | null {
     level: c.level_final,
     source: c.source,
     observedAt: c.observed_at,
+    publishedAt: c.source_published_at && !Number.isNaN(Date.parse(c.source_published_at)) ? c.source_published_at : null,
     vendor: name(c.vendor),
     product: name(c.product),
     device: device(c.device_type),

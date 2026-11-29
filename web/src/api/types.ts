@@ -66,11 +66,16 @@ export interface ExploitSignal extends Stamped {
 }
 
 export interface Signals {
-  kev: { cisa: boolean; date_added?: string | null; observed_at?: string | null };
+  /** `due_date` (VS-API-2, opcional): plazo de CISA KEV, `AAAA-MM-DD`. */
+  kev: { cisa: boolean; date_added?: string | null; observed_at?: string | null; due_date?: string | null };
   ssvc?: { exploitation?: string; automatable?: string; technical_impact?: string } & Stamped;
   epss?: { score: number | null; percentile: number | null; model?: string; date?: string; delta_7d?: number | null };
   exploits: ExploitSignal[];
-  fix: { available: boolean; versions: string[] };
+  /**
+   * `first_fixed_version` y `first_fixed_at` (VS-API-2, opcionales): primera versión corregida y la
+   * fecha del AVISO que la trae (no la del arreglo; `docs/feed/today-flow-1.x.md`).
+   */
+  fix: { available: boolean; versions: string[]; first_fixed_version?: string | null; first_fixed_at?: string | null };
   vendor_exploited?: { url: string; observed_at: string }[];
   mitigation?: { text: string; url?: string }[];
 }
@@ -112,6 +117,8 @@ export interface VulnRecord {
       level_reason: string[];
       level_history: LevelHistoryItem[];
       cwe?: string[];
+      /** VS-API-2, opcional: el mismo `device_type` que `cves[]` de flow 1.1.0. */
+      device_type?: string;
       signals: Signals;
       sources: SourceRef[];
       changes: ChangeItem[];
