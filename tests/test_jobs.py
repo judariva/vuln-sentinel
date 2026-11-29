@@ -403,6 +403,24 @@ def test_dir_writer_stays_inside(tmp_path):
         w.put(Document("/../fuera.json", b"{}", {}))
 
 
+@pytest.mark.parametrize("head_first", [False, True])
+def test_dir_writer_head_and_sealed_hour_coexist(tmp_path, head_first):
+    """La cabeza `/v1/feed/all/changes` y la hora cerrada `/v1/feed/all/changes/{hora}.json` en el
+    mismo directorio. Antes, cada ejecución en punto fallaba con IsADirectoryError (29-11, lab)."""
+    from vs.feed.publish import Document
+
+    w = publish.DirWriter(tmp_path)
+    head = Document("/v1/feed/all/changes", b'{"head":1}', {})
+    sealed = Document("/v1/feed/all/changes/2026-11-29T11.json", b'{"sealed":1}', {})
+    for doc in [head, sealed] if head_first else [sealed, head]:
+        w.put(doc)
+    w.put(Document("/v1/feed/all/changes.jws", b"jws", {}))
+    base = tmp_path / "v1" / "feed" / "all"
+    assert (base / "changes" / "index.json").read_bytes() == b'{"head":1}'
+    assert (base / "changes" / "2026-11-29T11.json").read_bytes() == b'{"sealed":1}'
+    assert (base / "changes.jws").read_bytes() == b"jws"
+
+
 def test_daily_args():
     today = date(2026, 11, 26)
     assert daily.days_from_args([], today) == [date(2026, 11, 25), today]
