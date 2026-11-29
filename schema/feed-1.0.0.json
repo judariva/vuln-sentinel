@@ -129,9 +129,16 @@
           "properties": {
             "cisa": { "type": "boolean" },
             "date_added": { "type": ["string", "null"] },
-            "observed_at": { "$ref": "#/$defs/nullable_timestamp" }
+            "observed_at": { "$ref": "#/$defs/nullable_timestamp" },
+            "due_date": {
+              "description": "Opcional (VS-API-2): plazo de CISA (dueDate del catálogo KEV). Solo si cisa es true.",
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "if": { "properties": { "cisa": { "const": false } } },
+          "then": { "not": { "required": ["due_date"] } }
         },
         "ssvc": {
           "type": "object",
@@ -190,9 +197,22 @@
           "required": ["available", "versions"],
           "properties": {
             "available": { "type": "boolean" },
-            "versions": { "type": "array", "items": { "type": "string" } }
+            "versions": { "type": "array", "items": { "type": "string" } },
+            "first_fixed_version": {
+              "description": "Opcional (VS-API-2): primera versión con fixed del primer registro de producto que lo trajo.",
+              "type": "string",
+              "minLength": 1
+            },
+            "first_fixed_at": {
+              "description": "Opcional (VS-API-2): source_published_at de ese registro (cuándo la fuente publicó el arreglo; no la fecha de lanzamiento del fabricante). Ausente si la fuente no da fecha.",
+              "$ref": "#/$defs/timestamp"
+            }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "dependentRequired": {
+            "first_fixed_at": ["first_fixed_version"],
+            "first_fixed_version": ["first_fixed_at"]
+          }
         }
       },
       "additionalProperties": false

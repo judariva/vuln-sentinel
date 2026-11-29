@@ -325,6 +325,12 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     # El registro OSV que firmó publish lleva el mismo tipo de equipo.
     record = json.loads(body)
     assert record["database_specific"]["vuln_sentinel"]["device_type"] == "server"
+    # dueDate de KEV de punta a punta: catálogo → conector → signal (JSONB) → registro firmado.
+    template_due = json.loads(fixture_bytes("cisa-kev", "kev.json"))["vulnerabilities"][0][
+        "dueDate"
+    ]
+    kev_signal = record["database_specific"]["vuln_sentinel"]["signals"]["kev"]
+    assert kev_signal["cisa"] is True and kev_signal["due_date"] == template_due
     assert all(c["agent"] is None for c in flow["cves"])  # IA apagada
     assert {s["name"] for s in flow["sources"]} == {"cvelistv5", "cisa_kev"}
     states = {c["id"]: c["state"] for c in flow["controls"]}

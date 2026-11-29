@@ -1,0 +1,122 @@
+"""Fechas del registro OSV para el gráfico H (VS-API-2): `kev.due_date` y `fix.first_fixed_at`.
+
+Las dos son opcionales: salen solo si la fuente da el dato, nunca se inventan.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from datetime import timedelta
+
+import jsonschema
+
+from tests.test_feed import (
+    CVE_EXPOSED,
+    SCHEMA,
+    T1,
+    T2,
+    cve5_affected,
+    ghsa_affected,
+    osv_affected,
+    vuln,
+)
+from tests.test_sources import NOW, kev_setup, run
+from vs.feed.osv import build_record, first_fix
+from vs.rules.levels import Level
+from vs.store import _jsonable
+
+VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
+
+
+def record(cve: str, recs: list) -> dict:
+    doc = build_record(
+        cve,
+        recs,
+        level=Level.NONE,
+        level_reason=[],
+        impact_class="other",
+        history=[],
+        changes=[{"type": "new", "at": "2099-03-01T13:05:00Z"}],
+        published=T1,
+        modified=T1,
+    )
+    VALIDATOR.validate(doc)
+    return doc["database_specific"]["vuln_sentinel"]["signals"]
+
+
+def test_kev_due_date_end_to_end_from_the_connector():
+    """dueDate del catálogo → conector → valor guardado (JSONB) → registro OSV."""
+    result = run(kev_setup().connector, now=NOW)
+    setup = kev_setup()
+    raw = json.loads(setup.transport.routes[setup.main_url].body)
+    want = {v["cveID"]: v["dueDate"] for v in raw["vulnerabilities"]}
+    assert result.records
+    for rec in result.records:
+        assert rec.value["due_date"] == want[rec.cve_id]
+        # Como lo lee `vs.store.signal_record` de JSONB.
+        stored = replace(rec, value=_jsonable(rec.value), observed_at=NOW)
+        base = replace(vuln(rec.cve_id), observed_at=NOW)
+        kev = record(rec.cve_id, [base, stored])["kev"]
+        assert kev["cisa"] is True and kev["due_date"] == want[rec.cve_id]
+
+
+def test_due_date_absent_without_kev_or_with_a_bad_value():
+    assert "due_date" not in record(CVE_EXPOSED, [vuln(CVE_EXPOSED)])["kev"]
+    result = run(kev_setup().connector, now=NOW)
+    rec = result.records[0]
+    for bad in (None, "", "next week", "2026-1-1"):
+        stored = replace(rec, value={**rec.value, "due_date": bad}, observed_at=NOW)
+        kev = record(rec.cve_id, [replace(vuln(rec.cve_id), observed_at=NOW), stored])["kev"]
+        assert "due_date" not in kev, bad
+
+
+def test_first_fix_is_the_earliest_source_that_published_a_fixed_version():
+    later_cna = replace(cve5_affected(CVE_EXPOSED), source_published_at=T2)
+    earlier_ghsa = replace(ghsa_affected(CVE_EXPOSED), source_published_at=T1)
+    fix = record(CVE_EXPOSED, [vuln(CVE_EXPOSED), later_cna, earlier_ghsa])["fix"]
+    assert fix["first_fixed_version"] == "2.3.1"  # el `<` de GHSA es el arreglo
+    assert fix["first_fixed_at"] == "2099-03-01T13:05:00Z"
+    assert fix["versions"] == ["1.4.2", "1.5.3", "2.3.1"]  # lo de antes no cambia
+
+
+def test_first_fix_absent_without_a_date_or_without_fixed():
+    no_date = replace(cve5_affected(CVE_EXPOSED), source_published_at=None)
+    fix = record(CVE_EXPOSED, [vuln(CVE_EXPOSED), no_date])["fix"]
+    assert fix["available"] is True and fix["versions"] == ["1.4.2", "1.5.3"]
+    assert "first_fixed_at" not in fix and "first_fixed_version" not in fix
+
+    unfixed = replace(
+        osv_affected(CVE_EXPOSED),
+        value={**osv_affected(CVE_EXPOSED).value, "ranges": [
+            {"type": "ECOSYSTEM", "events": [{"introduced": "0"}]}
+        ]},
+    )  # fmt: skip
+    fix = record(CVE_EXPOSED, [vuln(CVE_EXPOSED), unfixed])["fix"]
+    assert fix == {"available": False, "versions": []}
+
+
+def test_first_fix_is_deterministic_on_ties():
+    a = replace(cve5_affected(CVE_EXPOSED), source_published_at=T1)
+    b = replace(osv_affected(CVE_EXPOSED), source_published_at=T1)
+    assert first_fix([a, b]) == first_fix([b, a]) == ("1.4.2", T1)  # «cvelistv5» < «osv»
+    c = replace(osv_affected(CVE_EXPOSED), source_published_at=T1 - timedelta(minutes=1))
+    assert first_fix([a, b, c]) == ("3.1", T1 - timedelta(minutes=1))
+
+
+def test_feed_schema_keeps_both_fix_fields_together():
+    sig = record(CVE_EXPOSED, [vuln(CVE_EXPOSED), cve5_affected(CVE_EXPOSED)])
+    assert {"first_fixed_version", "first_fixed_at"} <= set(sig["fix"])
+    doc = build_record(
+        CVE_EXPOSED,
+        [vuln(CVE_EXPOSED), cve5_affected(CVE_EXPOSED)],
+        level=Level.NONE,
+        level_reason=[],
+        impact_class="other",
+        history=[],
+        changes=[{"type": "new", "at": "2099-03-01T13:05:00Z"}],
+        published=T1,
+        modified=T1,
+    )
+    del doc["database_specific"]["vuln_sentinel"]["signals"]["fix"]["first_fixed_at"]
+    assert not VALIDATOR.is_valid(doc)

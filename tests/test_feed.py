@@ -335,7 +335,15 @@ def test_record_content():
                                                    "kev_added"]  # fmt: skip
     assert ext["signals"]["kev"]["cisa"] is True
     assert ext["signals"]["exploits"][0]["rule"] == "E1"
-    assert ext["signals"]["fix"] == {"available": True, "versions": ["1.4.2", "1.5.3"]}
+    assert ext["signals"]["fix"] == {
+        "available": True,
+        "versions": ["1.4.2", "1.5.3"],
+        # VS-API-2: el primer `fixed` del rango del CNA y cuándo lo publicó (source_published_at).
+        "first_fixed_version": "1.4.2",
+        "first_fixed_at": "2099-03-01T13:05:00Z",
+    }
+    # El kev del montaje no trae `due_date`: ausente, no inventado.
+    assert "due_date" not in ext["signals"]["kev"]
     # Producto sin ecosistema OSV: sin `package`, con CPE y rangos.
     (aff,) = rec["affected"]
     assert "package" not in aff

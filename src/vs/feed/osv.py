@@ -291,6 +291,31 @@ def _fixed_versions(affected: Iterable[Mapping[str, Any]]) -> list[str]:
     return sorted(out)
 
 
+DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def first_fix(records: Iterable[Record]) -> tuple[str, datetime] | None:
+    """(versión, fecha) del primer arreglo que dio una fuente, o None (VS-API-2, gráfico H).
+
+    La fecha es la `source_published_at` del primer registro de producto (de cualquier fuente) cuyo
+    rango trae un `fixed`: cuándo la fuente publicó que había versión con el arreglo. No es la fecha
+    de lanzamiento del fabricante, que ninguna fuente da. La versión es el primer `fixed` de ese
+    registro, en el orden de la fuente. Sin fecha de la fuente, no hay dato (None).
+    """
+    best: tuple[datetime, str, int, str] | None = None
+    for i, r in enumerate(records):
+        if r.entity is not Entity.AFFECTED_PRODUCT or r.source_published_at is None:
+            continue
+        ranges, _versions, _raw = convert_ranges(r.value.get("ranges") or [])
+        fixed = [e["fixed"] for rng in ranges for e in rng["events"] if "fixed" in e]
+        if not fixed:
+            continue
+        key = (r.source_published_at, r.source, i, str(fixed[0]))
+        if best is None or key < best:
+            best = key
+    return (best[3], best[0]) if best else None
+
+
 # -- señales --------------------------------------------------------------------------------------
 
 
@@ -345,6 +370,11 @@ def _signals(signals: list[Record], lists: RuleLists) -> dict[str, Any]:
             "observed_at": ts(first_kev),
         }
     }
+    # VS-API-2 (gráfico H): plazo de CISA (dueDate del catálogo, lo guarda el conector), solo si
+    # está en KEV y la fecha tiene forma de día. Ausente si no: nunca se inventa.
+    due = kev[0].value.get("due_date") if kev else None
+    if isinstance(due, str) and DAY_RE.fullmatch(due):
+        out["kev"]["due_date"] = due
     ssvc = _latest(by_kind.get("ssvc", []))
     if ssvc is not None:
         out["ssvc"] = {
@@ -485,6 +515,10 @@ def build_record(
     fixed = _fixed_versions(affected)
     sig = _signals(signals, lists)
     sig["fix"] = {"available": bool(fixed), "versions": fixed}
+    first = first_fix(records)
+    if first is not None:  # solo si la fuente da la fecha (ver `first_fix`)
+        sig["fix"]["first_fixed_version"] = first[0]
+        sig["fix"]["first_fixed_at"] = ts(first[1])
 
     doc: dict[str, Any] = {
         "schema_version": OSV_SCHEMA_VERSION,
