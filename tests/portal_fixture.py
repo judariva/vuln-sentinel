@@ -11,6 +11,12 @@ Con `--volume N` (T8c) se suman N CVE sintéticas al día (`CVE-2099-2000…`), 
 pocas A, B y C, repartidas cada 10 minutos: el embudo y las capturas con un día realista. Los tests
 de humo siguen con el montaje base (`--volume 0`, por defecto).
 
+Como `job-publish` (VS-API-2): la cabeza del índice lleva `modified` y `sources` (salud de cada
+fuente, de sus lecturas del día). Con `--flow` sirve además el documento del día
+(`/v1/today/flow.json` y `/v1/days/{día}/flow.json`, esquema 1.1.0) firmado, construido con el mismo
+generador (`vs.feed.today`) a partir del motor de reglas en memoria. Sin `--flow` la ruta da 404,
+como hoy, porque la prueba de humo del portal en `main` comprueba ese caso; VS-FRONT-5 la activa.
+
 Sin dependencias nuevas: servidor HTTP de la biblioteca estándar que reenvía `/v1/`, `/.well-known/`
 y `/admin` al `TestClient` de la aplicación, en proceso. Solo para pruebas locales y CI.
 """
@@ -48,8 +54,17 @@ from tests.test_feed import (
 from vs.api import ApiConfig, create_app
 from vs.api.access import AccessConfig, AccessVerifier
 from vs.feed.devices import load_device_types
+from vs.feed.osv import product_names
+from vs.feed.publish import HEAD, FeedPublisher, FeedStatus
+from vs.feed.today import TODAY_PATH, CveOfDay, DayInputs, RunOfDay, build_today_flow, day_path
 from vs.instance import load_instance
+from vs.jobs.publish import presign
 from vs.metrics.store import MemoryMetricsReader, MetricRow
+from vs.rules.engine import Evaluation, RuleEngine, day_evaluation
+from vs.rules.lists import ProductRef, producto_expuesto
+from vs.sources.base import Entity
+from vs.sources.health import source_health
+from vs.sources.run import RunStatus, SourceRunResult
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTANCE = load_instance(ROOT / "config" / "instance.public.yaml")
@@ -91,6 +106,7 @@ VOLUME_STEP = timedelta(minutes=10)
 # que el plano de equipos y `device_type_counts` tengan un día verosímil (VS-API-2). Los dos últimos
 # no casan la tabla de `config/device-types.yaml`: salen `unknown`, como en un día real.
 VOLUME_PRODUCTS = (
+    "VPN Gateway",
     "Edge Router",
     "Example Database",
     "Mail Relay",
@@ -137,12 +153,102 @@ def volume_batches(volume: int) -> dict[datetime, list]:
     return batches
 
 
-def publisher(volume: int = 0):
+def publisher(volume: int = 0, flow: bool = False) -> FeedPublisher:
     """Feed del día: el de `run_day` (tests/test_feed.py) más CVE_C (C) y CVE_B (C → B).
 
     Con `volume`, además esas CVE sintéticas (ver `volume_batches`), publicadas en orden de tiempo
-    junto con las del montaje base.
+    junto con las del montaje base. Con `flow`, también el documento del día firmado.
     """
+    pub, _doc = day(volume, flow)
+    return pub
+
+
+# Una lectura de GHSA que falla a media mañana y se recupera: J (lecturas) y CTL-012 con datos. El
+# texto del error no sale nunca: solo su clase (`network`).
+GHSA_DOWN = (T1 + timedelta(minutes=20), "NetworkError: error de red en https://ghsa.invalid/x")
+GHSA_BACK = T2 + timedelta(minutes=15)
+
+
+def _runs(batches: dict[datetime, list]) -> list[SourceRunResult]:
+    """Lecturas de fuente del día: una `ok` por fuente y tanda (con su volumen), más GHSA caída."""
+    runs = []
+    for at in sorted(batches):
+        per: dict[str, int] = {}
+        for r in batches[at]:
+            if r.license_class.value == "open":  # la instancia pública no lee fuentes restringidas
+                per[r.source] = per.get(r.source, 0) + 1
+        for source, n in sorted(per.items()):
+            runs.append(SourceRunResult(source, at, at + timedelta(seconds=40), RunStatus.OK, n, n))
+    down_at, error = GHSA_DOWN
+    runs.append(
+        SourceRunResult(
+            "ghsa", down_at, down_at + timedelta(seconds=30), RunStatus.UNKNOWN, error=error
+        )  # fmt: skip
+    )
+    runs.append(SourceRunResult("ghsa", GHSA_BACK, GHSA_BACK + timedelta(seconds=35), RunStatus.OK,
+                                12, 0))  # fmt: skip
+    return sorted(runs, key=lambda r: (r.started_at, r.source))
+
+
+def _cve_of_day(
+    cve: str, engine: RuleEngine, pub: FeedPublisher, evals: list[Evaluation]
+) -> CveOfDay | None:
+    """Lo mismo que `vs.store.load_day` saca de la base de datos, desde el motor en memoria."""
+    best = day_evaluation(evals)
+    records = engine.records(cve)
+    vulns = [r for r in records if r.entity is Entity.VULNERABILITY]
+    if best is None or not vulns:
+        return None
+    v = max(vulns, key=lambda r: r.observed_at)
+    products = [r for r in records if r.entity is Entity.AFFECTED_PRODUCT]
+    history = [c for c in engine.history if c.cve_id == cve]
+    level = engine.level(cve)
+    rules_reason = next((c.reason for c in reversed(history) if c.decided_by == "rules"), ())
+    published = pub.published_records().get(f"VS-{cve}")
+    modified = None
+    if published is not None:
+        rec = pub.record(f"VS-{cve}")
+        modified = datetime.fromisoformat(rec["modified"].replace("Z", "+00:00"))
+    epss = [r for r in records if r.kind == "epss"]
+    last_epss = max(
+        epss, key=lambda r: (str(r.value.get("score_date")), r.observed_at), default=None
+    )
+    refs = [ProductRef(x.value.get("vendor"), x.value.get("product"), x.value.get("cpe"),
+                       x.value.get("purl")) for x in [v, *products]]  # fmt: skip
+    found = producto_expuesto(refs, pub.lists)
+    vendors, names, cpes = product_names([v, *products])
+    return CveOfDay(
+        cve_id=cve,
+        source=v.source,
+        source_published_at=v.source_published_at,
+        observed_at=v.observed_at,
+        eligible=best.eligible,
+        exposed=best.exposed,
+        impact_class=best.impact_class.value,
+        exploit_rule=best.exploit_rule.value if best.exploit_rule else None,
+        rules_level=best.result_level.label,
+        rules_reason=tuple(rules_reason) if best.result_level.label != "none" else (),
+        rules_version=best.rules_version,
+        evaluated_at=best.evaluated_at,
+        level_final=level.label,
+        decided_by=history[-1].decided_by if history else "rules",
+        published_at=modified,
+        sha256=published[1] if published else None,
+        cvss_vector=v.value.get("cvss_vector"),
+        epss=last_epss.value.get("epss") if last_epss else None,
+        epss_date=last_epss.value.get("score_date") if last_epss else None,
+        withdrawn=bool(v.value.get("withdrawn_at")),
+        baseline=v.baseline,
+        has_product=bool(v.value.get("vendor") or v.value.get("product") or products),
+        vendor=next((x for x in vendors if x), None),
+        product=next((x for x in names if x), None),
+        category=found.category if found else None,
+        cpes=tuple(dict.fromkeys(cpes)),
+    )
+
+
+def day(volume: int = 0, flow: bool = False) -> tuple[FeedPublisher, dict | None]:
+    """(publicador, documento del día o None). Ver `publisher`."""
     engine, pub = make(devices=DEVICES)
     batch1 = [
         vuln(CVE_EXPOSED),
@@ -168,10 +274,50 @@ def publisher(volume: int = 0):
         (T3, [kev(CVE_EXPOSED, T3)]),
     ):
         batches.setdefault(at, []).extend(recs)
+    evals: dict[str, list[Evaluation]] = {}
+    publish_runs: list[tuple[datetime, int]] = []
     for at in sorted(batches):
-        engine.ingest(batches[at], at)
-        pub.publish_from_engine(engine, at)
-    return pub
+        for ev in engine.ingest(batches[at], at).evaluations:
+            evals.setdefault(ev.cve_id, []).append(ev)
+        publish_runs.append((at, len(pub.publish_from_engine(engine, at))))
+
+    runs = _runs(batches)
+    health = tuple(source_health(runs))
+    last = max(batches)
+    pub.set_status(FeedStatus(modified=last + timedelta(minutes=1), sources=health))
+    if not flow:
+        return pub, None
+
+    cves = [c for c in (_cve_of_day(k, engine, pub, v) for k, v in sorted(evals.items())) if c]
+    doc = build_today_flow(
+        DayInputs(
+            day=NOW.date(),
+            generated_at=last + timedelta(minutes=1),
+            health=health,
+            runs=[
+                RunOfDay(
+                    r.source,
+                    r.started_at,
+                    r.status.value,
+                    r.finished_at,
+                    r.items_seen,
+                    r.items_new,
+                    r.error,
+                )  # fmt: skip
+                for r in runs
+            ],
+            cves=cves,
+            publish_runs=publish_runs,
+            signed_today=sum(n for _at, n in publish_runs),
+            devices=DEVICES,
+        )
+    )
+    docs = [
+        (pub.json_document(TODAY_PATH, doc, HEAD), None),
+        (pub.json_document(day_path(NOW.date()), doc, HEAD), None),
+    ]
+    pub.load_signatures([row for _doc, _jws, row, _exp in presign(pub, docs, {})])
+    return pub, doc
 
 
 def metric_rows() -> list[MetricRow]:
@@ -209,10 +355,10 @@ def metric_rows() -> list[MetricRow]:
     return rows
 
 
-def make_app(volume: int = 0):
+def make_app(volume: int = 0, flow: bool = False):
     cfg = ApiConfig(
         instance=INSTANCE,
-        publisher=publisher(volume),
+        publisher=publisher(volume, flow),
         metrics=MemoryMetricsReader(metric_rows()),
         access=AccessVerifier(AccessConfig()),  # sin Access configurado: /admin cierra (403)
         donations_enabled=False,
@@ -307,8 +453,13 @@ def main() -> None:
         default=0,
         help=f"CVE sintéticas extra en el día (capturas: {VOLUME_SHOTS}); 0 = montaje base",
     )
+    ap.add_argument(
+        "--flow",
+        action="store_true",
+        help="sirve también /v1/today/flow.json firmado (esquema 1.1.0); sin él, 404 como en main",
+    )
     args = ap.parse_args()
-    client = TestClient(make_app(args.volume))
+    client = TestClient(make_app(args.volume, args.flow))
     server = ThreadingHTTPServer((args.host, args.port), handler(client, args.static))
     print(f"portal fixture en http://{args.host}:{args.port}", flush=True)
     server.serve_forever()
@@ -321,7 +472,9 @@ if __name__ == "__main__":
 __all__ = [
     "NOW",
     "VOLUME_LEVELS",
+    "VOLUME_PRODUCTS",
     "VOLUME_SHOTS",
+    "day",
     "is_api",
     "make_app",
     "metric_rows",

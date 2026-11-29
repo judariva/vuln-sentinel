@@ -63,7 +63,7 @@ SCHEMA_1_0 = json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(en
 WEB_FIXTURE = ROOT / "web" / "src" / "test" / "fixtures" / "today-flow.json"
 FLOW_FIXTURE = ROOT / "tests" / "fixtures" / "today-flow" / "today-flow-1.1.0.json"
 # Lo que añade 1.1.0 (enmienda de ADR-0029). Quitarlo da un documento 1.0.0 válido.
-ADDED_1_1_TOP = ("discard_counts", "device_type_counts")
+ADDED_1_1_TOP = ("discard_counts", "device_type_counts", "source_runs")
 ADDED_1_1_CVE = (
     "discard_reason",
     "cvss_version",
@@ -401,6 +401,123 @@ def test_schema_rejects_alerted_with_level_none_and_epss_without_date():
     assert not VALIDATOR.is_valid(bad)
     bad = json.loads(json.dumps(doc))
     bad["cves"][0]["epss_date"] = None
+    assert not VALIDATOR.is_valid(bad)
+
+
+# -- 1.1.0: lecturas de fuente (source_runs) -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("status", "error", "want"),
+    [
+        ("ok", None, None),
+        ("ok", "SourceError: HTTP 503 en https://x", None),  # ok manda: sin clase
+        ("unknown", None, "other"),
+        (
+            "unknown",
+            "NetworkError: error de red en https://internal.example/x: timed out",
+            "network",
+        ),
+        ("unknown", "SourceError: timeout en https://x", "network"),
+        ("unknown", "SourceError: error de red en https://x: reset", "network"),
+        ("unknown", "SourceError: HTTP 503 en https://x", "http"),
+        ("unknown", "SourceError: HTTP 429 en https://x", "rate_limited"),
+        ("unknown", "SourceError: HTTP 403 en https://x", "rate_limited"),
+        ("unknown", "SourceError: JSON no válido en https://x: Expecting value", "parse"),
+        ("unknown", "SourceError: KEV dateReleased: fecha ausente o no válida: None", "parse"),
+        ("unknown", "SourceStale: la fuente no indica la fecha de su dato", "stale"),
+        ("unknown", "SourceIncomplete: ventana insuficiente", "incomplete"),
+        ("unknown", "LicenseError: x", "license"),
+        ("unknown", "KeyError: 'cveId'", "parse"),
+        ("unknown", "SourceError: KEV: falta la lista 'vulnerabilities'", "source"),
+        ("unknown", "RuntimeError: boom", "other"),
+        ("partial", "algo sin clase", "other"),
+    ],
+)
+def test_error_class(status, error, want):
+    assert today_mod.error_class(status, error) == want
+
+
+def test_source_runs_with_time_volume_and_class_but_never_the_error_text():
+    internal_url = "https://mirror.internal.invalid/feed?sig=abc"
+    runs = (
+        RunOfDay(
+            "ghsa",
+            at(9),
+            "unknown",
+            at(9, 1),
+            0,
+            0,
+            f"NetworkError: error de red en {internal_url}",
+        ),
+        RunOfDay("cvelistv5", at(9), "ok", at(9, 2), 120, 7, None),
+        RunOfDay("ghsa", at(9, 15), "ok", at(9, 16), 40, 3, None),
+        RunOfDay("bad host.example", at(9), "ok"),  # nombre que no es de conector: fuera
+    )
+    doc = build_today_flow(inputs(runs=runs))
+    VALIDATOR.validate(doc)
+    assert doc["source_runs"] == [
+        {
+            "source": "cvelistv5",
+            "started_at": "2099-01-15T09:00:00Z",
+            "finished_at": "2099-01-15T09:02:00Z",
+            "status": "ok",
+            "items_seen": 120,
+            "items_new": 7,
+            "error_class": None,
+        },
+        {
+            "source": "ghsa",
+            "started_at": "2099-01-15T09:00:00Z",
+            "finished_at": "2099-01-15T09:01:00Z",
+            "status": "unknown",
+            "items_seen": 0,
+            "items_new": 0,
+            "error_class": "network",
+        },
+        {
+            "source": "ghsa",
+            "started_at": "2099-01-15T09:15:00Z",
+            "finished_at": "2099-01-15T09:16:00Z",
+            "status": "ok",
+            "items_seen": 40,
+            "items_new": 3,
+            "error_class": None,
+        },
+    ]
+    text = canonical_bytes(doc).decode()
+    for leak in (
+        "mirror",
+        "sig=",
+        "internal",
+        "invalid",
+        "error de red",
+        "NetworkError",
+        "example",
+    ):
+        assert leak not in text, leak
+
+
+def test_source_runs_are_bounded_and_keep_the_latest():
+    runs = tuple(
+        RunOfDay("cvelistv5", NOW - timedelta(minutes=i), "ok", NOW, 1, 0)
+        for i in range(today_mod.MAX_SOURCE_RUNS + 10)
+    )
+    doc = build_today_flow(inputs(runs=runs))
+    VALIDATOR.validate(doc)
+    got = doc["source_runs"]
+    assert len(got) == today_mod.MAX_SOURCE_RUNS
+    assert got[-1]["started_at"] == "2099-01-15T12:00:00Z"
+
+
+def test_schema_rejects_error_class_on_ok_and_missing_on_unknown():
+    runs = (RunOfDay("ghsa", at(9), "unknown", at(9, 1), 0, 0, "SourceError: HTTP 500 en x"),)
+    doc = build_today_flow(inputs(runs=runs))
+    VALIDATOR.validate(doc)
+    bad = json.loads(json.dumps(doc))
+    bad["source_runs"][0]["error_class"] = None
+    assert not VALIDATOR.is_valid(bad)
+    bad["source_runs"][0].update(status="ok", error_class="http")
     assert not VALIDATOR.is_valid(bad)
 
 
@@ -811,9 +928,9 @@ def sample_document(config, policy) -> dict:
             ai_calls=(call_from(result),),
             queued=(Queued("CVE-2099-0103", at(11)),),
             runs=(
-                RunOfDay("cvelistv5", at(9), "ok"),
-                RunOfDay("ghsa", at(9), "unknown"),
-                RunOfDay("ghsa", at(10), "ok"),
+                RunOfDay("cvelistv5", at(9), "ok", at(9, 2), 312, 14),
+                RunOfDay("ghsa", at(9), "unknown", at(9, 1), 0, 0, "SourceError: HTTP 503 en x"),
+                RunOfDay("ghsa", at(10), "ok", at(10, 1), 58, 3),
             ),
             agent_enabled=True,
         )

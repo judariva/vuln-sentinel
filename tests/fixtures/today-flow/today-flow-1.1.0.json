@@ -272,6 +272,35 @@
     }
   ],
   "schema_version": "1.1.0",
+  "source_runs": [
+    {
+      "error_class": null,
+      "finished_at": "2099-01-15T09:02:00Z",
+      "items_new": 14,
+      "items_seen": 312,
+      "source": "cvelistv5",
+      "started_at": "2099-01-15T09:00:00Z",
+      "status": "ok"
+    },
+    {
+      "error_class": "http",
+      "finished_at": "2099-01-15T09:01:00Z",
+      "items_new": 0,
+      "items_seen": 0,
+      "source": "ghsa",
+      "started_at": "2099-01-15T09:00:00Z",
+      "status": "unknown"
+    },
+    {
+      "error_class": null,
+      "finished_at": "2099-01-15T10:01:00Z",
+      "items_new": 3,
+      "items_seen": 58,
+      "source": "ghsa",
+      "started_at": "2099-01-15T10:00:00Z",
+      "status": "ok"
+    }
+  ],
   "sources": [
     {
       "name": "cvelistv5",

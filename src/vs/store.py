@@ -833,12 +833,21 @@ def load_day(
     - Firmas guardadas en el día, sin contar los propios documentos del día.
     """
     out = DayRows()
-    for source, started, status in session.execute(
-        select(SourceRun.source, SourceRun.started_at, SourceRun.status)
+    for source, started, status, finished, seen, new, error in session.execute(
+        select(
+            SourceRun.source,
+            SourceRun.started_at,
+            SourceRun.status,
+            SourceRun.finished_at,
+            SourceRun.items_seen,
+            SourceRun.items_new,
+            SourceRun.error,
+        )
         .where(SourceRun.started_at >= start, SourceRun.started_at < end)
         .order_by(SourceRun.started_at, SourceRun.id)
     ):
-        out.runs.append(RunOfDay(source, started, status))
+        # `error` solo para su clase (`vs.feed.today.error_class`): el texto nunca se publica.
+        out.runs.append(RunOfDay(source, started, status, finished, seen or 0, new or 0, error))
 
     day_cves = (
         select(FactSeen.cve_id)

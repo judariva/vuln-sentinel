@@ -28,6 +28,8 @@ cambia ni contradice el nivel:
 - `vendor` y `product`: normalizados (`vs.feed.devices.normalize_name`); `null` si no hay.
 - `device_type`: taxonomía cerrada (`vs.feed.devices`); lo que no casa es `unknown` y se cuenta en
   `device_type_counts`.
+- `source_runs`: cada lectura de fuente del día con hora, volumen y `error_class`; nunca el texto
+  del error (puede llevar URL internas).
 """
 
 from __future__ import annotations
@@ -98,6 +100,37 @@ DISCARD_REASONS = (
     "other",  # ninguna de las anteriores (no debería darse; se cuenta, no se oculta)
 )
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+MAX_SOURCE_RUNS = 1000  # ~10 fuentes cada 15 min son 960 al día
+MAX_ITEMS = 10_000_000
+# Clase del error de una lectura de fuente (nunca el texto). Sale del nombre de la excepción que
+# guarda `vs.sources.run` («Clase: mensaje») y, para `SourceError`, del principio del mensaje que
+# ponen los ayudantes de `vs.sources.http`.
+ERROR_CLASSES = (
+    "network",  # timeout, conexión, TLS
+    "http",  # respuesta HTTP no admitida
+    "rate_limited",  # HTTP 429 o 403 (límites de uso)
+    "stale",  # el dato de la fuente es más viejo que su umbral o no dice de cuándo es
+    "incomplete",  # no se pudo leer todo lo nuevo desde el cursor
+    "parse",  # JSON, gzip, fecha o forma no válidos
+    "license",  # registro con una licencia que la instancia no admite
+    "source",  # otro error declarado por el conector
+    "other",  # cualquier otra excepción
+)
+_ERROR_CLASS_BY_TYPE = {
+    "NetworkError": "network",
+    "TimeoutError": "network",
+    "ConnectionError": "network",
+    "SourceStale": "stale",
+    "SourceIncomplete": "incomplete",
+    "LicenseError": "license",
+    "JSONDecodeError": "parse",
+    "UnicodeDecodeError": "parse",
+    "KeyError": "parse",
+    "TypeError": "parse",
+    "ValueError": "parse",
+}
+_HTTP_RE = re.compile(r"HTTP (\d{3})\b")
+_ERROR_TYPE_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]{0,63}):")
 
 SOURCE_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # nombres de conector, nunca un host
 RULES_VERSION_RE = re.compile(r"[0-9A-Za-z.-]{1,16}")
@@ -122,11 +155,19 @@ def day_bounds(day: date) -> tuple[datetime, datetime]:
 
 @dataclass(frozen=True)
 class RunOfDay:
-    """Una ejecución de una fuente (`source_run`) que empezó en el día."""
+    """Una ejecución de una fuente (`source_run`) que empezó en el día.
+
+    `error` es el texto guardado: nunca sale al documento (puede llevar URL internas). Solo se
+    publica su clase (`error_class`), de una lista cerrada.
+    """
 
     source: str
     started_at: datetime
     status: str  # ok | partial | unknown
+    finished_at: datetime | None = None
+    items_seen: int = 0
+    items_new: int = 0
+    error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -484,6 +525,50 @@ def _sources(inputs: DayInputs) -> list[dict[str, Any]]:
     return out
 
 
+def error_class(status: str, error: object) -> str | None:
+    """Clase del error de una lectura, o None si fue `ok`. El texto nunca sale de aquí."""
+    if status == "ok":
+        return None
+    if not isinstance(error, str) or not error:
+        return "other"
+    m = _ERROR_TYPE_RE.match(error)
+    kind = m.group(1) if m else ""
+    if kind in _ERROR_CLASS_BY_TYPE:
+        return _ERROR_CLASS_BY_TYPE[kind]
+    if kind != "SourceError":
+        return "other"
+    message = error[m.end() :].lstrip() if m else ""
+    http = _HTTP_RE.match(message)
+    if http:
+        return "rate_limited" if http.group(1) in ("429", "403") else "http"
+    if message.startswith(("timeout", "error de red")):
+        return "network"
+    if message.startswith(("JSON no válido", "gzip no válido")) or "fecha" in message[:80]:
+        return "parse"
+    return "source"
+
+
+def _source_runs(inputs: DayInputs) -> list[dict[str, Any]]:
+    out = []
+    for r in sorted(inputs.runs, key=lambda r: (r.started_at, r.source)):
+        if not SOURCE_RE.fullmatch(r.source):
+            continue
+        status = _enum(r.status, RUN_STATUSES, "unknown")
+        finished = r.finished_at if r.finished_at and r.finished_at >= r.started_at else None
+        out.append(
+            {
+                "source": r.source,
+                "started_at": ts(r.started_at),
+                "finished_at": ts(finished),
+                "status": status,
+                "items_seen": _int(r.items_seen, 0, MAX_ITEMS),
+                "items_new": _int(r.items_new, 0, MAX_ITEMS),
+                "error_class": error_class(status, r.error),
+            }
+        )
+    return out[-MAX_SOURCE_RUNS:]
+
+
 def _rules(c: CveOfDay) -> dict[str, Any]:
     return {
         "eligible": bool(c.eligible),
@@ -627,6 +712,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
         "discard_counts": discards,
         "device_type_counts": device_counts,
         "sources": _sources(inputs),
+        "source_runs": _source_runs(inputs),
         "cves": kept,
         "in_progress": in_progress[:MAX_IN_PROGRESS],
         "publish_runs": [{"at": ts(at), "documents": max(0, int(n))} for at, n in runs],
@@ -654,6 +740,7 @@ __all__ = [
     "build_today_flow",
     "controls",
     "discard_reason",
+    "error_class",
     "day_bounds",
     "day_path",
 ]

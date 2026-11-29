@@ -301,6 +301,15 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     assert all(c["epss"] is None and c["epss_date"] is None for c in flow["cves"])  # sin EPSS
     assert sum(flow["discard_counts"].values()) == flow["counts"]["ingested"]
     assert sum(flow["device_type_counts"].values()) == flow["counts"]["ingested"]
+    # Lecturas de fuente del día, con hora y volumen, sin el texto del error.
+    runs_of_day = flow["source_runs"]
+    assert {r["source"] for r in runs_of_day} == {"cvelistv5", "cisa_kev"}
+    assert len(runs_of_day) == scalar(db_url, "SELECT count(*) FROM source_run")
+    assert all(r["status"] == "ok" and r["error_class"] is None for r in runs_of_day)
+    assert all(r["finished_at"] and r["finished_at"] >= r["started_at"] for r in runs_of_day)
+    assert sum(r["items_seen"] for r in runs_of_day) == scalar(
+        db_url, "SELECT sum(items_seen) FROM source_run"
+    )
     # El registro OSV que firmó publish lleva el mismo tipo de equipo.
     record = json.loads(body)
     assert record["database_specific"]["vuln_sentinel"]["device_type"] == "server"
