@@ -159,7 +159,9 @@ jobs:
   lighthouse:
     needs: web
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 8 pantallas × 2 perfiles × 3 pasadas, más Hoy forzada: las pantallas vivas (Hoy, Tendencias,
+    # En vivo) tardan ~1 min por pasada y con 30 min el job se cancelaba en la medida forzada.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: web

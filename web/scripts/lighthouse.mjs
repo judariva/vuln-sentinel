@@ -124,6 +124,16 @@ function measure(url, profile, dir, slug) {
   reports.sort((a, b) => a.categories.performance.score - b.categories.performance.score);
   const report = reports[Math.floor(reports.length / 2)];
   const m = (id) => report.audits[id]?.displayValue ?? "?";
+  // Diagnóstico (VS-FRONT-6): las tareas largas, el JS que más hilo gasta y el elemento LCP, para
+  // leerlos en el log de la CI sin bajar los informes.
+  const items = (id) => report.audits[id]?.details?.items ?? [];
+  const short = (u) => String(u ?? "?").replace(/^https?:\/\/[^/]+/, "").slice(0, 60) || "?";
+  const diag = {
+    longTasks: items("long-tasks").slice(0, 6).map((t) => `${short(t.url)} ${Math.round(t.duration)}ms@${Math.round(t.startTime)}`),
+    bootup: items("bootup-time").slice(0, 4).map((t) => `${short(t.url)} ${Math.round(t.scripting ?? 0)}ms`),
+    work: items("mainthread-work-breakdown").slice(0, 4).map((t) => `${t.groupLabel ?? t.group} ${Math.round(t.duration)}ms`),
+    lcpElement: items("largest-contentful-paint-element")[0]?.items?.[0]?.node?.snippet?.slice(0, 100) ?? null,
+  };
   const scene3d = slug.startsWith("hoy") ? sceneLoaded(report) : undefined;
   return {
     profile,
@@ -142,7 +152,17 @@ function measure(url, profile, dir, slug) {
     lcp: m("largest-contentful-paint"),
     tbt: m("total-blocking-time"),
     cls: m("cumulative-layout-shift"),
+    diag,
   };
+}
+
+function diagLines(row) {
+  const d = row.diag;
+  return [
+    `     tareas largas: ${d.longTasks.join(" · ") || "ninguna"}`,
+    `     JS: ${d.bootup.join(" · ")} · hilo: ${d.work.join(" · ")}`,
+    `     LCP: ${d.lcpElement ?? "?"}`,
+  ].join("\n");
 }
 
 function line(row) {
@@ -201,6 +221,7 @@ async function main() {
         failed ||= !row.pass;
         summary.results.push(row);
         console.log(`${row.pass ? "OK " : "MAL"} ${line(row)} (mínimo ${min})`);
+        if (!row.pass || ONLY.length) console.log(diagLines(row));
       }
     }
     if (FORCED && PROFILES.includes("mobile")) {
