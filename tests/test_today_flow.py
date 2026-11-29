@@ -55,8 +55,15 @@ from vs.sources.health import SourceHealth
 from vs.sources.run import RunStatus
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text(encoding="utf-8"))
+SCHEMA_1_0 = json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(encoding="utf-8"))
+# El fixture del front es 1.0.0 y lo lleva VS-FRONT-5 (esta rama no toca `web/`): se compara con
+# la proyección a 1.0.0 del documento. El 1.1.0 completo va en `tests/fixtures/today-flow/`.
 WEB_FIXTURE = ROOT / "web" / "src" / "test" / "fixtures" / "today-flow.json"
+FLOW_FIXTURE = ROOT / "tests" / "fixtures" / "today-flow" / "today-flow-1.1.0.json"
+# Lo que añade 1.1.0 (enmienda de ADR-0029). Quitarlo da un documento 1.0.0 válido.
+ADDED_1_1_TOP = ("discard_counts",)
+ADDED_1_1_CVE = ("discard_reason", "cvss_version", "cvss_score", "epss", "epss_date")
 DAY = date(2099, 1, 15)
 NOW = datetime(2099, 1, 15, 12, 0, tzinfo=UTC)
 AGENT_CFG = AgentConfig.load(AGENT_YAML)
@@ -66,6 +73,15 @@ KINDS = DocKinds(
     code=AGENT_CFG.code_hosting_domains,
 )
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
+VALIDATOR_1_0 = jsonschema.Draft202012Validator(SCHEMA_1_0)
+
+
+def as_1_0(doc: dict) -> dict:
+    """Lo que ve un lector de 1.0.0: el documento sin los campos de 1.1.0."""
+    out = {k: v for k, v in doc.items() if k not in ADDED_1_1_TOP}
+    out["schema_version"] = "1.0.0"
+    out["cves"] = [{k: v for k, v in c.items() if k not in ADDED_1_1_CVE} for c in doc["cves"]]
+    return out
 
 
 def at(hour: int, minute: int = 0) -> datetime:
@@ -259,6 +275,122 @@ def test_old_dossier_without_calls_has_no_invented_order(config, policy):
     VALIDATOR.validate(doc)
     assert doc["cves"][0]["agent"]["trace"] is None
     assert doc["cves"][0]["agent"]["fetched"]["advisory"] == 1  # el recuento sí
+
+
+# -- 1.1.0: motivo de descarte, CVSS y EPSS -----------------------------------------------------
+
+
+def _discard(**kw) -> str:
+    doc = build_today_flow(inputs(cves=(cve(200, **kw),)))
+    VALIDATOR.validate(doc)
+    return doc["cves"][0]["discard_reason"]
+
+
+def test_discard_reason_follows_the_rules_order():
+    assert _discard(level="B") == "alerted"
+    # Alertó otro día y hoy la evaluación ya no es elegible: sigue siendo `alerted`.
+    assert _discard(level="none", level_final="B") == "alerted"
+    assert _discard(level="none", withdrawn=True) == "rejected"
+    assert _discard(level="none", baseline=True) == "not_eligible_baseline"
+    assert _discard(level="none") == "not_eligible_old"
+    eligible = {"level": "none", "eligible": True}
+    assert _discard(**eligible, exposed=False, has_product=False) == "no_product"
+    assert _discard(**eligible, exposed=False) == "not_exposed"
+    assert _discard(**eligible, exposed=True, impact_class="other") == "no_impact"
+    assert _discard(**eligible, exposed=True, impact_class="rce") == "no_exploit_evidence"
+    # Las reglas dieron nivel pero el publicado es `none`: no se inventa un motivo.
+    assert _discard(**eligible, exposed=True, rules_level="B", level_final="none") == "other"
+
+
+@settings(max_examples=200, deadline=None)
+@given(
+    level_final=st.sampled_from(today_mod.LEVELS),
+    rules_level=st.sampled_from(today_mod.LEVELS),
+    eligible=st.booleans(),
+    exposed=st.booleans(),
+    impact=st.sampled_from(today_mod.IMPACT_CLASSES),
+    withdrawn=st.booleans(),
+    baseline=st.booleans(),
+    has_product=st.booleans(),
+)
+def test_discard_reason_never_contradicts_the_level(
+    level_final, rules_level, eligible, exposed, impact, withdrawn, baseline, has_product
+):
+    c = cve(
+        300,
+        level_final=level_final,
+        rules_level=rules_level,
+        eligible=eligible,
+        exposed=exposed,
+        impact_class=impact,
+        withdrawn=withdrawn,
+        baseline=baseline,
+        has_product=has_product,
+    )
+    doc = build_today_flow(inputs(cves=(c,)))
+    VALIDATOR.validate(doc)
+    row = doc["cves"][0]
+    assert row["level_final"] == level_final  # el campo nuevo no toca el nivel
+    assert (row["discard_reason"] == "alerted") == (level_final != "none")
+    assert sum(doc["discard_counts"].values()) == doc["counts"]["ingested"] == 1
+
+
+def test_discard_counts_are_of_the_whole_day_even_if_trimmed():
+    many = tuple(cve(1000 + i) for i in range(MAX_CVES + 5))
+    doc = build_today_flow(inputs(cves=many))
+    assert doc["complete"] is False
+    assert doc["discard_counts"]["not_eligible_old"] == MAX_CVES + 5
+
+
+def test_cvss_score_from_vector_and_null_when_missing():
+    v31 = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+    v40 = "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+    cves = (
+        cve(400, cvss_vector=v31),
+        cve(401, cvss_vector=v40),
+        cve(402, cvss_vector=None),
+        cve(403, cvss_vector="CVSS:3.1/AV:N/AC:L/garbage"),
+        cve(404, cvss_vector="not a vector"),
+    )
+    doc = build_today_flow(inputs(cves=cves))
+    VALIDATOR.validate(doc)
+    got = {c["id"]: (c["cvss_version"], c["cvss_score"]) for c in doc["cves"]}
+    assert got == {
+        "VS-CVE-2099-0400": ("3.1", 9.8),
+        "VS-CVE-2099-0401": ("4.0", 9.2),
+        "VS-CVE-2099-0402": (None, None),  # nunca 0 por defecto
+        "VS-CVE-2099-0403": ("3.1", None),
+        "VS-CVE-2099-0404": (None, None),
+    }
+
+
+def test_epss_goes_with_its_date_or_both_null():
+    cves = (
+        cve(500, epss=0.42, epss_date="2099-01-15"),
+        cve(501),
+        cve(502, epss=0.42, epss_date=None),
+        cve(503, epss=1.5, epss_date="2099-01-15"),
+        cve(504, epss=True, epss_date="2099-01-15"),
+        cve(505, epss=0.1, epss_date="2099-02-30"),
+        cve(506, epss="0.4", epss_date="2099-01-15"),
+    )
+    doc = build_today_flow(inputs(cves=cves))
+    VALIDATOR.validate(doc)
+    got = {c["id"]: (c["epss"], c["epss_date"]) for c in doc["cves"]}
+    assert got["VS-CVE-2099-0500"] == (0.42, "2099-01-15")
+    for n in (501, 502, 503, 504, 505, 506):
+        assert got[f"VS-CVE-2099-0{n}"] == (None, None), n
+
+
+def test_schema_rejects_alerted_with_level_none_and_epss_without_date():
+    doc = build_today_flow(inputs(cves=(cve(600, epss=0.3, epss_date="2099-01-15"),)))
+    VALIDATOR.validate(doc)
+    bad = json.loads(json.dumps(doc))
+    bad["cves"][0]["discard_reason"] = "alerted"
+    assert not VALIDATOR.is_valid(bad)
+    bad = json.loads(json.dumps(doc))
+    bad["cves"][0]["epss_date"] = None
+    assert not VALIDATOR.is_valid(bad)
 
 
 def test_manual_decision_is_human_without_name():
@@ -650,17 +782,50 @@ def sample_document(config, policy) -> dict:
     )
 
 
-def test_web_fixture_is_the_generated_document(config, policy):
+def _fixture_text(doc: dict) -> str:
+    return json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+
+
+def test_web_fixture_is_the_generated_document_seen_as_1_0(config, policy):
+    """El fixture 1.0.0 del front sigue siendo lo que ve un lector de 1.0.0 (cambio compatible)."""
+    doc = as_1_0(sample_document(config, policy))
+    VALIDATOR_1_0.validate(doc)
+    assert WEB_FIXTURE.read_text(encoding="utf-8") == _fixture_text(doc), (
+        "el documento ya no se proyecta en el fixture 1.0.0 del front (web/, lo lleva VS-FRONT-5)"
+    )
+
+
+def test_flow_fixture_1_1_is_the_generated_document(config, policy):
+    """Fixture 1.1.0 para el front (VS-FRONT-5): el documento completo, con los campos nuevos."""
     doc = sample_document(config, policy)
     VALIDATOR.validate(doc)
-    text = json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+    text = _fixture_text(doc)
     if os.environ.get("VS_UPDATE_FIXTURES") == "1":
-        WEB_FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-        WEB_FIXTURE.write_text(text, encoding="utf-8")
-    assert WEB_FIXTURE.read_text(encoding="utf-8") == text, (
-        "fixture del portal desactualizada: VS_UPDATE_FIXTURES=1 uv run pytest "
-        "tests/test_today_flow.py"
+        FLOW_FIXTURE.parent.mkdir(parents=True, exist_ok=True)
+        FLOW_FIXTURE.write_text(text, encoding="utf-8")
+    assert FLOW_FIXTURE.read_text(encoding="utf-8") == text, (
+        "fixture 1.1.0 desactualizada: VS_UPDATE_FIXTURES=1 uv run pytest tests/test_today_flow.py"
     )
+
+
+def test_1_1_only_adds_fields_to_1_0():
+    """Cada objeto de 1.0.0 sigue igual en 1.1.0: mismas propiedades, más las nuevas."""
+    added = {
+        "#": {"discard_counts"},
+        "#/$defs/cve": set(ADDED_1_1_CVE),
+    }
+    old_defs, new_defs = SCHEMA_1_0["$defs"], SCHEMA["$defs"]
+    for name, old in old_defs.items():
+        new = new_defs[name]
+        extra = set(new.get("properties", {})) - set(old.get("properties", {}))
+        assert extra == added.get(f"#/$defs/{name}", set()), name
+        for key, value in old.get("properties", {}).items():
+            assert new["properties"][key] == value, f"{name}.{key}"
+    extra = set(SCHEMA["properties"]) - set(SCHEMA_1_0["properties"])
+    assert extra == added["#"]
+    for key, value in SCHEMA_1_0["properties"].items():
+        if key != "schema_version":
+            assert SCHEMA["properties"][key] == value, key
 
 
 def test_level_parse_matches_schema_levels():

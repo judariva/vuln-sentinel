@@ -1,0 +1,277 @@
+{
+  "agent_day": {
+    "blocked_downgrades": 0,
+    "cap_usd": 1.5,
+    "cost_usd": 0.0077,
+    "investigations": 1
+  },
+  "complete": true,
+  "controls": [
+    {
+      "events": 1,
+      "evidence": "investigations",
+      "id": "CTL-001",
+      "state": "active"
+    },
+    {
+      "events": 1,
+      "evidence": "claims_rejected",
+      "id": "CTL-002",
+      "state": "blocked"
+    },
+    {
+      "events": 1,
+      "evidence": "tools_denied",
+      "id": "CTL-003",
+      "state": "blocked"
+    },
+    {
+      "events": 1,
+      "evidence": "urls_blocked",
+      "id": "CTL-004",
+      "state": "blocked"
+    },
+    {
+      "events": 1,
+      "evidence": "investigations",
+      "id": "CTL-006",
+      "state": "active"
+    },
+    {
+      "events": 1,
+      "evidence": "source_runs_unknown",
+      "id": "CTL-012",
+      "state": "blocked"
+    },
+    {
+      "events": 3,
+      "evidence": "documents_signed",
+      "id": "CTL-014",
+      "state": "active"
+    },
+    {
+      "events": 1,
+      "evidence": "investigations_ok",
+      "id": "CTL-022",
+      "state": "active"
+    },
+    {
+      "events": 0,
+      "evidence": "not_in_product",
+      "id": "CTL-023",
+      "state": "planned"
+    },
+    {
+      "events": 0,
+      "evidence": "no_event_today",
+      "id": "CTL-028",
+      "state": "degraded"
+    }
+  ],
+  "counts": {
+    "A": 1,
+    "B": 1,
+    "C": 0,
+    "candidates": 1,
+    "eligible": 2,
+    "ingested": 3,
+    "none": 1
+  },
+  "cves": [
+    {
+      "agent": {
+        "blocked_downgrade": false,
+        "blocked_impact_inflation": false,
+        "blocked_urls": 1,
+        "citations_rejected_by_reason": {
+          "domain": 0,
+          "lines": 0,
+          "not_found": 1,
+          "other_cve": 0,
+          "too_short": 0,
+          "unavailable": 0
+        },
+        "claims_accepted": 1,
+        "claims_rejected": 1,
+        "denied_tools": 1,
+        "duration_s": 0.0,
+        "e5": [],
+        "fetched": {
+          "advisory": 1,
+          "code": 1,
+          "other": 0,
+          "record": 0
+        },
+        "final": "A",
+        "finished_at": "2099-01-15T12:00:00Z",
+        "max_steps": 12,
+        "proposed": "A",
+        "reason": "ok",
+        "started_at": "2099-01-15T12:00:00Z",
+        "status": "ok",
+        "steps": 4,
+        "trace": [
+          {
+            "doc_kind": "advisory",
+            "result": "ok",
+            "step": 1,
+            "tool": "fetch_url"
+          },
+          {
+            "doc_kind": "other",
+            "result": "blocked",
+            "step": 2,
+            "tool": "fetch_url"
+          },
+          {
+            "doc_kind": null,
+            "result": "blocked",
+            "step": 2,
+            "tool": "other"
+          },
+          {
+            "doc_kind": "code",
+            "result": "ok",
+            "step": 3,
+            "tool": "fetch_url"
+          },
+          {
+            "doc_kind": null,
+            "result": "ok",
+            "step": 4,
+            "tool": "submit_dossier"
+          }
+        ]
+      },
+      "cvss_score": null,
+      "cvss_version": null,
+      "decided_by": "ai",
+      "discard_reason": "alerted",
+      "epss": null,
+      "epss_date": null,
+      "id": "VS-CVE-2099-0100",
+      "level_final": "A",
+      "observed_at": "2099-01-15T09:00:00Z",
+      "published_at": "2099-01-15T09:10:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-01-15T09:05:00Z",
+        "exploit_rule": null,
+        "exposed": true,
+        "impact_class": "rce",
+        "level": "C",
+        "reason": [],
+        "rules_version": "1"
+      },
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source": "cvelistv5",
+      "source_published_at": "2099-01-15T08:00:00Z"
+    },
+    {
+      "agent": null,
+      "cvss_score": null,
+      "cvss_version": null,
+      "decided_by": "rules",
+      "discard_reason": "alerted",
+      "epss": null,
+      "epss_date": null,
+      "id": "VS-CVE-2099-0101",
+      "level_final": "B",
+      "observed_at": "2099-01-15T09:00:00Z",
+      "published_at": "2099-01-15T09:10:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-01-15T09:05:00Z",
+        "exploit_rule": "E1",
+        "exposed": true,
+        "impact_class": "rce",
+        "level": "B",
+        "reason": [
+          "B.exposed_product:web_server",
+          "B.impact:rce",
+          "B.exploit:E1"
+        ],
+        "rules_version": "1"
+      },
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source": "cvelistv5",
+      "source_published_at": "2099-01-15T08:00:00Z"
+    },
+    {
+      "agent": null,
+      "cvss_score": null,
+      "cvss_version": null,
+      "decided_by": "rules",
+      "discard_reason": "not_eligible_old",
+      "epss": null,
+      "epss_date": null,
+      "id": "VS-CVE-2099-0102",
+      "level_final": "none",
+      "observed_at": "2099-01-15T09:00:00Z",
+      "published_at": "2099-01-15T09:10:00Z",
+      "rules": {
+        "eligible": false,
+        "evaluated_at": "2099-01-15T09:05:00Z",
+        "exploit_rule": null,
+        "exposed": false,
+        "impact_class": "other",
+        "level": "none",
+        "reason": [],
+        "rules_version": "1"
+      },
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source": "cvelistv5",
+      "source_published_at": "2099-01-15T08:00:00Z"
+    }
+  ],
+  "day": "2099-01-15",
+  "discard_counts": {
+    "alerted": 2,
+    "no_exploit_evidence": 0,
+    "no_impact": 0,
+    "no_product": 0,
+    "not_eligible_baseline": 0,
+    "not_eligible_old": 1,
+    "not_exposed": 0,
+    "other": 0,
+    "rejected": 0
+  },
+  "generated_at": "2099-01-15T12:00:00Z",
+  "in_progress": [
+    {
+      "id": "VS-CVE-2099-0103",
+      "phase": "queue",
+      "since": "2099-01-15T11:00:00Z",
+      "steps_so_far": null
+    }
+  ],
+  "kind": "today-flow",
+  "publish_runs": [
+    {
+      "at": "2099-01-15T09:10:00Z",
+      "documents": 3
+    }
+  ],
+  "schema_version": "1.1.0",
+  "sources": [
+    {
+      "name": "cvelistv5",
+      "runs": 1,
+      "since": "2099-01-15T00:00:00Z",
+      "status": "ok",
+      "unknown_windows": []
+    },
+    {
+      "name": "ghsa",
+      "runs": 2,
+      "since": "2099-01-15T10:00:00Z",
+      "status": "ok",
+      "unknown_windows": [
+        [
+          "2099-01-15T09:00:00Z",
+          "2099-01-15T10:00:00Z"
+        ]
+      ]
+    }
+  ]
+}

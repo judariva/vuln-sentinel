@@ -274,11 +274,27 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     }
     flow = json.loads((feed / "v1/today/flow.json").read_bytes())
     jsonschema.Draft202012Validator(
-        json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(encoding="utf-8"))
+        json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text(encoding="utf-8"))
     ).validate(flow)
-    assert flow["day"] == "2026-11-26"
+    assert flow["day"] == "2026-11-26" and flow["schema_version"] == "1.1.0"
     levels = {c["id"]: c["level_final"] for c in flow["cves"]}
     assert levels[f"VS-{NEW_KEV_KNOWN}"] == "A" and levels[f"VS-{NEW_KEV_UNKNOWN}"] == "A"
+    # 1.1.0 de punta a punta desde PostgreSQL: motivo, CVSS desde el vector guardado.
+    by_id = {c["id"]: c for c in flow["cves"]}
+    for ident, c in by_id.items():
+        assert (c["discard_reason"] == "alerted") == (levels[ident] != "none"), ident
+    assert by_id[f"VS-{KNOWN_IN_KEV}"]["discard_reason"] == "not_eligible_baseline"
+    assert (
+        by_id[f"VS-{KNOWN_IN_KEV}"]["cvss_version"],
+        by_id[f"VS-{KNOWN_IN_KEV}"]["cvss_score"],
+    ) == (
+        "3.1",
+        9.8,
+    )
+    known = by_id[f"VS-{NEW_KEV_KNOWN}"]
+    assert (known["cvss_version"], known["cvss_score"]) == ("4.0", 5.1)
+    assert all(c["epss"] is None and c["epss_date"] is None for c in flow["cves"])  # sin EPSS
+    assert sum(flow["discard_counts"].values()) == flow["counts"]["ingested"]
     assert all(c["agent"] is None for c in flow["cves"])  # IA apagada
     assert {s["name"] for s in flow["sources"]} == {"cvelistv5", "cisa_kev"}
     states = {c["id"]: c["state"] for c in flow["controls"]}

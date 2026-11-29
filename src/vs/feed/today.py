@@ -17,6 +17,14 @@ host se descarta. Fuera siempre: URL, hosts, prompts, texto del modelo o de terc
 `additionalProperties: false` y un test comprueba que no tiene ninguna cadena libre.
 
 `controls`: el estado lo deciden los datos del día. Sin evidencia nunca hay `active`.
+
+Esquema 1.1.0 (enmienda de ADR-0029, contrato en `docs/feed/today-flow-1.x.md`): solo añade
+campos. Cada uno se **deriva** de lo que ya decidieron las reglas o de un dato guardado; ninguno
+cambia ni contradice el nivel:
+
+- `discard_reason`: por qué la CVE se quedó en `none` (o `alerted`), de la evaluación del día.
+- `cvss_version` y `cvss_score`: del vector guardado (`vs.feed.cvss`); `null` si falta.
+- `epss` y `epss_date`: la última señal EPSS guardada de la CVE; `null` si no hay.
 """
 
 from __future__ import annotations
@@ -29,11 +37,12 @@ from decimal import Decimal
 from typing import Any
 from urllib.parse import urlsplit
 
+from vs.feed import cvss
 from vs.feed.osv import ID_RE, alert_id, canonical_bytes, ts
 from vs.sources.base import is_cve_id
 from vs.sources.health import SourceHealth
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 KIND = "today-flow"
 TODAY_PATH = "/v1/today/flow.json"
 DAY_PATH_RE = re.compile(r"/v1/days/(\d{4}-\d{2}-\d{2})/flow\.json")
@@ -72,6 +81,19 @@ TRACE_RESULTS = ("ok", "blocked", "unavailable")
 CITATION_REASONS = ("not_found", "too_short", "domain", "unavailable", "lines", "other_cve")
 E5_VERDICTS = ("confirmed", "no", "undecided")
 CONTROL_STATES = ("active", "blocked", "degraded", "planned")
+# Por qué una CVE no alertó (PLAN §5), en el orden en que se comprueba. `alerted` si alertó.
+DISCARD_REASONS = (
+    "alerted",  # nivel publicado A, B o C
+    "rejected",  # la CVE está retirada (REJECTED en el CVE Program)
+    "not_eligible_baseline",  # §5.1: vista en la carga inicial (ADR-0012)
+    "not_eligible_old",  # §5.1: publicada hace más de N días y sin señal nueva que suba el nivel
+    "no_product",  # §5.2: la CVE no dice ningún producto (ni vendor/product, ni CPE, ni purl)
+    "not_exposed",  # §5.2: su producto no está en la lista de expuestos de uso masivo
+    "no_impact",  # §5.2 y ADR-0013: impacto `other` (p. ej. solo DoS)
+    "no_exploit_evidence",  # §5.2/§5.3: sin exploit público funcional y no es RCE sin auth
+    "other",  # ninguna de las anteriores (no debería darse; se cuenta, no se oculta)
+)
+DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 SOURCE_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # nombres de conector, nunca un host
 RULES_VERSION_RE = re.compile(r"[0-9A-Za-z.-]{1,16}")
@@ -123,6 +145,13 @@ class CveOfDay:
     decided_by: str
     published_at: datetime | None = None
     sha256: str | None = None
+    # 1.1.0: datos guardados de la CVE, para los campos derivados (ver el docstring del módulo).
+    cvss_vector: str | None = None
+    epss: float | None = None
+    epss_date: str | None = None
+    withdrawn: bool = False
+    baseline: bool = False
+    has_product: bool = True
 
 
 @dataclass(frozen=True)
@@ -459,6 +488,49 @@ def _rules(c: CveOfDay) -> dict[str, Any]:
     }
 
 
+def discard_reason(c: CveOfDay, level_final: str) -> str:
+    """Por qué la CVE no alertó, desde la evaluación del día y su nivel publicado (PLAN §5).
+
+    Solo lee lo que ya decidieron las reglas (`vs.rules`): no evalúa nada. Mismo orden que
+    `vs.rules.engine.assess` tras la elegibilidad: producto, impacto y exploit. `alerted` si y solo
+    si el nivel publicado no es `none`, así que nunca contradice el nivel.
+    """
+    if level_final != "none":
+        return "alerted"
+    if c.withdrawn:
+        return "rejected"
+    if not c.eligible:
+        return "not_eligible_baseline" if c.baseline else "not_eligible_old"
+    if _enum(c.rules_level, LEVELS, "none") != "none":
+        return "other"  # las reglas dieron nivel y el publicado es `none`: no se inventa motivo
+    if not c.exposed:
+        return "not_exposed" if c.has_product else "no_product"
+    if _enum(c.impact_class, IMPACT_CLASSES, "other") == "other":
+        return "no_impact"
+    return "no_exploit_evidence"
+
+
+def _cvss(vector: str | None) -> tuple[str | None, float | None]:
+    ver, score = cvss.base_score(vector)
+    if score is not None and not 0 <= score <= 10:
+        score = None
+    return _enum(ver, cvss.VERSIONS, None), score
+
+
+def _epss(score: object, day: object) -> tuple[float | None, str | None]:
+    """La probabilidad EPSS y su día, o los dos `null`: nunca uno sin el otro."""
+    if isinstance(score, bool) or not isinstance(score, int | float):
+        return None, None
+    value = float(score)
+    if not 0 <= value <= 1 or not isinstance(day, str) or not DAY_RE.fullmatch(day):
+        return None, None
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        return None, None
+    return round(value, 6), day
+
+
 def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
     """El documento del día. Solo campos de la lista blanca (ver el docstring del módulo)."""
     stats = _AgentStats()
@@ -473,6 +545,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
 
     rows = []
     counts = {"ingested": 0, "eligible": 0, "candidates": 0, "A": 0, "B": 0, "C": 0, "none": 0}
+    discards = dict.fromkeys(DISCARD_REASONS, 0)  # del total, aunque `cves` vaya recortado
     for c in inputs.cves:
         ident = _ident(c.cve_id)
         if ident is None:
@@ -483,6 +556,10 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
         counts["candidates"] += level in ("B", "C")
         counts[level] += 1
         agent = summaries.get(c.cve_id)
+        cvss_version, cvss_score = _cvss(c.cvss_vector)
+        epss, epss_date = _epss(c.epss, c.epss_date)
+        reason = discard_reason(c, level)
+        discards[reason] += 1
         rows.append(
             {
                 "id": ident,
@@ -497,6 +574,11 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
                 "sha256": c.sha256
                 if isinstance(c.sha256, str) and re.fullmatch(r"[0-9a-f]{64}", c.sha256)
                 else None,
+                "discard_reason": reason,
+                "cvss_version": cvss_version,
+                "cvss_score": cvss_score,
+                "epss": epss,
+                "epss_date": epss_date,
             }
         )
     order = {lv: i for i, lv in enumerate(LEVELS)}
@@ -526,6 +608,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
         "generated_at": ts(inputs.generated_at),
         "complete": complete,
         "counts": counts,
+        "discard_counts": discards,
         "sources": _sources(inputs),
         "cves": kept,
         "in_progress": in_progress[:MAX_IN_PROGRESS],
@@ -553,6 +636,7 @@ __all__ = [
     "agent_summary",
     "build_today_flow",
     "controls",
+    "discard_reason",
     "day_bounds",
     "day_path",
 ]

@@ -769,6 +769,35 @@ class DayRows:
     signed_today: int = 0
 
 
+def latest_epss(session: Session, cve_ids: Any) -> dict[str, tuple[Any, Any]]:
+    """`cve_id → (epss, score_date)` de la última señal EPSS `open` de cada CVE.
+
+    La última por `score_date` (el día de la puntuación) y, a igualdad, la última observada. Los
+    valores salen tal cual de JSONB: los valida quien los publica (`vs.feed.today`).
+    """
+    score_date = Signal.value["score_date"].astext
+    stmt = (
+        select(Signal.cve_id, Signal.value)
+        .where(
+            Signal.cve_id.in_(cve_ids),
+            Signal.kind == "epss",
+            Signal.license_class == LicenseClass.OPEN,
+        )
+        .distinct(Signal.cve_id)
+        .order_by(
+            Signal.cve_id,
+            score_date.desc().nulls_last(),
+            Signal.observed_at.desc(),
+            Signal.id.desc(),
+        )
+    )
+    out: dict[str, tuple[Any, Any]] = {}
+    for cve, value in session.execute(stmt):
+        v = value if isinstance(value, dict) else {}
+        out[cve] = (v.get("epss"), v.get("score_date"))
+    return out
+
+
 def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
     """Hechos del día `[start, end)` para el documento público. Solo clase `open` (CTL-011).
 
@@ -851,12 +880,24 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                 )
             )
         }
+        epss = latest_epss(session, day_cves)
+        with_products = set(
+            session.scalars(
+                select(AffectedProduct.cve_id)
+                .where(
+                    AffectedProduct.cve_id.in_(day_cves),
+                    AffectedProduct.license_class == LicenseClass.OPEN,
+                )
+                .distinct()
+            )
+        )
         for cve, ev in sorted(chosen.items()):
             v = vulns.get(cve)
             if v is None:  # sin registro `open` de la CVE: no sale
                 continue
             modified, sha = records.get(cve, (None, None))
             level = levels.get(cve, "none")
+            score, score_date = epss.get(cve, (None, None))
             out.cves.append(
                 CveOfDay(
                     cve_id=cve,
@@ -875,6 +916,12 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                     decided_by=decided.get(cve, "rules"),
                     published_at=modified,
                     sha256=sha,
+                    cvss_vector=v.cvss_vector,
+                    epss=score,
+                    epss_date=score_date,
+                    withdrawn=v.withdrawn_at is not None,
+                    baseline=bool(v.baseline),
+                    has_product=bool(v.vendor or v.product) or cve in with_products,
                 )
             )
 
