@@ -818,6 +818,30 @@ def _day_product(
     return vendor, product, category, cpes
 
 
+def cve_products(
+    session: Session, cve_ids: Iterable[str], lists: RuleLists = EMPTY_LISTS
+) -> dict[str, tuple[str | None, str | None, str | None, tuple[str, ...]]]:
+    """`cve_id → (fabricante, producto, categoría, CPE)` como en el documento del día (`open`)."""
+    ids = sorted(set(cve_ids))
+    if not ids:
+        return {}
+    products: dict[str, list[AffectedProduct]] = {}
+    for p in session.scalars(
+        select(AffectedProduct)
+        .where(AffectedProduct.cve_id.in_(ids), AffectedProduct.license_class == LicenseClass.OPEN)
+        .order_by(AffectedProduct.cve_id, AffectedProduct.id)
+    ):
+        products.setdefault(p.cve_id, []).append(p)
+    return {
+        v.cve_id: _day_product(v, products.get(v.cve_id, []), lists)
+        for v in session.scalars(
+            select(Vulnerability).where(
+                Vulnerability.cve_id.in_(ids), Vulnerability.license_class == LicenseClass.OPEN
+            )
+        )
+    }
+
+
 def load_day(
     session: Session, start: datetime, end: datetime, lists: RuleLists = EMPTY_LISTS
 ) -> DayRows:
@@ -1031,6 +1055,7 @@ __all__ = [
     "alert_id",
     "connect",
     "counts",
+    "cve_products",
     "ensure_sources",
     "fact_key",
     "load_records",

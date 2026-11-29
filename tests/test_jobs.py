@@ -224,6 +224,18 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         )
         == 2
     )
+    # VS-API-2: las mismas dos A, por fabricante y por tipo de equipo (gráficos Q y P).
+    breakdown = dict(
+        rows(
+            db_url,
+            "SELECT metric || '|' || dimension, value FROM metric_daily"
+            " WHERE day = '2026-11-26' AND metric LIKE 'alerts.by_%'",
+        )
+    )
+    assert breakdown == {
+        "alerts.by_vendor|A:digital agency": 2,
+        "alerts.by_device_type|A:server": 2,
+    }
 
     # Investigación: apagada por defecto.
     assert investigate.run(s) == 0

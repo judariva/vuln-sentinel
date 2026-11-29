@@ -282,6 +282,10 @@ def test_metric_queries_run_against_migrated_schema(migrated):
         "level_b": 1,
         "level_c": 0,
     }
+    # Las mismas CVE que cuenta el embudo, con su nivel (desglose de VS-API-2).
+    alerted = [(r["cve_id"], r["level"]) for r in results["alerted_cves"]]
+    assert sorted(lv for _c, lv in alerted) == ["A", "B"]
+    assert len(alerted) == funnel["level_a"] + funnel["level_b"] + funnel["level_c"]
 
     detection = {r["level"]: r for r in results["detection_time_by_level"]}
     assert set(detection) == {"C", "B"}

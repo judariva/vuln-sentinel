@@ -59,6 +59,7 @@ from vs.feed.publish import HEAD, FeedPublisher, FeedStatus
 from vs.feed.today import TODAY_PATH, CveOfDay, DayInputs, RunOfDay, build_today_flow, day_path
 from vs.instance import load_instance
 from vs.jobs.publish import presign
+from vs.metrics.daily import alert_breakdown
 from vs.metrics.store import MemoryMetricsReader, MetricRow
 from vs.rules.engine import Evaluation, RuleEngine, day_evaluation
 from vs.rules.lists import ProductRef, producto_expuesto
@@ -352,7 +353,26 @@ def metric_rows() -> list[MetricRow]:
         ]
         if i % 6 == 0:
             rows.append(MetricRow(d, "kev_lead.p50_minutes", "", 600.0 + i * 40))
+        # VS-API-2: cada alerta del embudo, con un fabricante y un tipo ficticios. Mismo cálculo que
+        # job-daily (`alert_breakdown`): cada desglose suma `funnel.alerted` de su nivel.
+        alerted = {"A": int(i % 3 == 0), "B": int(i % 4 == 0), "C": 1 + i % 2}
+        items = []
+        for n, (level, count) in enumerate(alerted.items()):
+            for k in range(count):
+                vendor, device = ALERT_VENDORS[(i + k + n) % len(ALERT_VENDORS)]
+                items.append((level, vendor, device))
+        rows += alert_breakdown(d, items)
     return rows
+
+
+# Fabricantes ficticios (y su tipo de equipo) de las alertas sintéticas de las métricas.
+ALERT_VENDORS = (
+    ("Examplesoft", "server"),
+    ("TunnelCorp", "firewall_vpn"),
+    ("Example Corp", "router"),
+    ("Example DB Inc", "database"),
+    (None, "unknown"),
+)
 
 
 def make_app(volume: int = 0, flow: bool = False):
