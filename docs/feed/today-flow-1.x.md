@@ -201,6 +201,39 @@ Se piden como cualquier métrica: `/v1/metrics/daily.json?metric=alerts.by_vendo
 - Con `--volume N` los productos de las CVE `none` son ficticios y variados (`VPN Gateway`,
   `Edge Router`, `Example Database`…; dos no casan la tabla y salen `unknown`).
 
+## Los números del día: `flow.json` frente al embudo de métricas
+
+Hay dos recuentos del día con nombres parecidos. No cuentan lo mismo y **no tienen por qué
+cuadrar**. Ninguno está mal: responden a preguntas distintas.
+
+| Número | Qué cuenta | Fuente |
+|---|---|---|
+| `flow.counts.ingested` | CVE con **algún hecho nuevo guardado hoy** (sin contar EPSS) que tienen evaluación de reglas hoy. Incluye las de **carga inicial** y las que **llegaron otro día** y hoy reciben un hecho nuevo (un producto, una señal). | `vs.store.load_day` |
+| `flow.discard_counts.alerted` | De esas, las que tienen **nivel final guardado** A, B o C (`alert.level`), aunque ese nivel se decidiera ayer. Es lo mismo que `counts.A + counts.B + counts.C`. | `vs.store.load_day`, `vs.feed.today` |
+| `funnel.ingested` (métricas) | Vulnerabilidades **observadas por primera vez hoy** (`vulnerability.observed_at`) que **no** son de carga inicial. | `docs/metrics/queries.sql`, `funnel_daily` |
+| `funnel.alerted` (métricas) | CVE cuya **evaluación de hoy** (`day_evaluation`) dio A, B o C. Una CVE que sigue en B desde ayer y hoy se evalúa a `none` no suma. | `funnel_daily`, `alerted_cves` |
+
+Por tanto:
+
+- `flow.counts.ingested` − `funnel.ingested` = CVE de carga inicial con hecho hoy + CVE de otros
+  días con hecho nuevo hoy (− CVE observadas hoy sin hecho guardado ni evaluación, si las hubiera).
+- `flow.discard_counts.alerted` − `funnel.alerted` = CVE que hoy salen con un nivel decidido otro
+  día (o subido por la IA o por Juan) y cuya evaluación de reglas de hoy no lo da.
+
+Lo fija `tests/test_db.py::test_flow_and_funnel_differ_by_baseline_and_yesterday_level`: una CVE de
+carga inicial, una con nivel B de ayer y una A nueva dan `flow` 3 ingeridas y 2 avisos, y embudo 1
+y 1.
+
+**Regla para el front: usa solo `flow.json`** para lo de hoy.
+
+- «Avisos de hoy» (total del día) = `counts.ingested`; su desglose, `discard_counts`, que suma lo
+  mismo.
+- «Piden actuar» = `discard_counts.alerted`, y la lista son las `cves[]` con `level_final` distinto
+  de `none` (las primeras de la lista, que va ordenada por nivel; si `complete` es `false`, el
+  número sigue siendo `discard_counts.alerted`, no la longitud de la lista).
+- No mezcles en la misma pantalla un número de `flow.json` con uno de `/v1/metrics/daily.json`.
+  El embudo es para las series históricas (gráficos por día), no para el día en curso.
+
 ## Lo que el front ya puede consumir
 
 Desde que se fusione este cambio y corra `job-publish`:
