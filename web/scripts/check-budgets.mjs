@@ -29,6 +29,13 @@ const SCENE_SRC = "src/components/funnel/FunnelScene.tsx";
 const LIVE_SRC = "src/pages/Live.tsx";
 /** Escenas three de la portada, cargadas con `lazy()` (VS-FRONT-5, tramo 2). */
 export const HOME3D_SRC = "src/home/Scenes3D.tsx";
+/**
+ * En vivo CON su escena 3D diferida (K, VS-FRONT-5 tramo 4): `pages/Live.tsx`, `charts/FunnelK.tsx`
+ * y lo que importan, sin lo inicial. Es la cifra que aprobó Juan (175 KB con three). Mientras R3F
+ * siga en el proyecto (embudo viejo de Hoy), three entra entero en su bloque compartido y no hay
+ * tree-shaking: la fila se informa y no falla. Sin R3F, se exige.
+ */
+export const LIVE3D_SRC = "src/charts/FunnelK.tsx";
 /** Subconjunto latino de las fuentes (el que pide una página en español). */
 const FONT_FILE = /^geist(-mono)?-latin-wght-normal-.*\.woff2$/;
 
@@ -70,6 +77,14 @@ export function measure(dist) {
     if (initial.has(HOME3D_SRC)) throw new Error("la portada 3D está en el JS inicial");
     home3d = [...closure(manifest, [HOME3D_SRC])].filter((k) => !initial.has(k));
   }
+  let live3d = null;
+  if (manifest[LIVE3D_SRC]) {
+    if (!manifest[LIVE3D_SRC].isDynamicEntry) throw new Error(`la escena 3D de En vivo (${LIVE3D_SRC}) no se carga de forma dinámica (lazy)`);
+    if (initial.has(LIVE3D_SRC)) throw new Error("la escena 3D de En vivo está en el JS inicial");
+    live3d = [...closure(manifest, [LIVE_SRC, LIVE3D_SRC])].filter((k) => !initial.has(k));
+  }
+  const pkg = JSON.parse(readFileSync(path.join(path.dirname(path.resolve(dist)), "package.json"), "utf8"));
+  const r3f = "@react-three/fiber" in (pkg.dependencies ?? {});
   // three no siempre sale en un bloque con nombre propio: se busca su firma en el código inicial.
   const threeInInitial = [...initial]
     .map((k) => manifest[k].file)
@@ -86,6 +101,9 @@ export function measure(dist) {
     sceneKb: gz(scene) / KB,
     liveKb: gz(live) / KB,
     home3dKb: home3d ? gz(home3d) / KB : null,
+    live3dKb: live3d ? gz(live3d) / KB : null,
+    live3dEnforced: !r3f,
+    live3dFiles: live3d ? live3d.map((k) => manifest[k].file) : [],
     fontsKb: fontBytes / KB,
     initialFiles: [...initial].map((k) => manifest[k].file),
     sceneFiles: scene.map((k) => manifest[k].file),
@@ -110,6 +128,13 @@ function main() {
     process.exit(1);
   }
   let ok = true;
+  if (m.live3dKb !== null) {
+    const pass = m.live3dKb <= BUDGETS.liveKb;
+    if (m.live3dEnforced) ok &&= pass;
+    const tag = pass ? "OK " : m.live3dEnforced ? "MAL" : "-- ";
+    const note = m.live3dEnforced ? "" : " · informativo: con R3F en el proyecto three entra entero; se exige cuando R3F salga";
+    console.log(`${tag} En vivo con su 3D diferido: ${m.live3dKb.toFixed(1)} KB gzip (máximo ${BUDGETS.liveKb})${note} · ${m.live3dFiles.join(", ")}`);
+  }
   for (const [name, kb, max, files] of rows) {
     if (kb === null) {
       console.log(`--  ${name}: todavía no hay bloque (máximo ${max})`);

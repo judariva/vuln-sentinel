@@ -1,0 +1,218 @@
+import type { TodayFlow } from "@/engine/contract";
+import { isSourceOk } from "@/engine/contract";
+import { discardCounts, sourceRuns } from "./flow11";
+import type { Pulse } from "./pulse";
+
+/**
+ * Datos de los gráficos de En vivo (VS-FRONT-5, tramo 4): K (embudo 3D), J (latido de las fuentes)
+ * y B (reloj de 24 h). Regla D-6: los totales del día salen SOLO de `flow.json` (`counts`,
+ * `discard_counts`); sin documento del día, del feed completo, y cada gráfico dice su vía.
+ *
+ * Lo que falta en la API sale con el comportamiento de la demo aprobada y `simulated: true`.
+ */
+
+type Lv = "A" | "B" | "C";
+
+// -- K · embudo ------------------------------------------------------------------------------------
+
+export interface FunnelStage {
+  n: number;
+  label: string;
+}
+
+export interface FunnelK {
+  via: "flow" | "feed" | "simulated";
+  /** Los cuatro anillos, de arriba abajo. */
+  stages: [FunnelStage, FunnelStage, FunnelStage, FunnelStage];
+  out: Record<Lv, number>;
+  /** Anillos cuyo recuento no da la API (sale el de la demo). */
+  simulatedStages: number[];
+  /** Fracción que sale despedida en cada anillo (1, 2 y 3), de los recuentos. */
+  drop: [number, number, number];
+  /** Reparto de los que llegan abajo entre A, B y C. */
+  split: Record<Lv, number>;
+}
+
+/** Los de la demo aprobada: 1.180 → 412 → 38 → 6, y 2 · 2 · 2. */
+const DEMO_STAGES = [1180, 412, 38, 6];
+const DEMO_OUT: Record<Lv, number> = { A: 2, B: 2, C: 2 };
+
+function dropOf(a: number, b: number): number {
+  if (a <= 0) return 1;
+  return Math.min(1, Math.max(0, 1 - b / a));
+}
+
+function finish(via: FunnelK["via"], n: number[], labels: string[], out: Record<Lv, number>, simulatedStages: number[]): FunnelK {
+  const tot = out.A + out.B + out.C;
+  return {
+    via,
+    stages: n.map((x, i) => ({ n: x, label: labels[i] })) as FunnelK["stages"],
+    out,
+    simulatedStages,
+    drop: [dropOf(n[0], n[1]), dropOf(n[1], n[2]), dropOf(n[2], n[3])],
+    split: tot ? { A: out.A / tot, B: out.B / tot, C: out.C / tot } : { A: 1 / 3, B: 1 / 3, C: 1 / 3 },
+  };
+}
+
+/**
+ * Del documento del día. Con `discard_counts` (1.1.0), los anillos de la demo: entran · traen
+ * producto y versión · afectan a algo expuesto · piden actuar. Sin ellos (1.0.0), los recuentos de
+ * cabecera: entran · elegibles · candidatas · piden actuar. Todo real en los dos casos.
+ */
+export function funnelFromFlow(doc: TodayFlow): FunnelK {
+  const c = doc.counts;
+  const out = { A: c.A, B: c.B, C: c.C };
+  const d = discardCounts(doc);
+  if (d) {
+    const ingested = doc.counts.ingested;
+    const withProduct = Math.max(0, ingested - d.rejected - d.not_eligible_baseline - d.not_eligible_old - d.no_product);
+    const exposed = Math.max(0, withProduct - d.not_exposed);
+    return finish("flow", [ingested, withProduct, exposed, d.alerted], ["avisos entran", "traen producto y versión", "afectan a algo expuesto", "piden actuar"], out, []);
+  }
+  return finish("flow", [c.ingested, c.eligible, c.candidates, c.A + c.B + c.C], ["avisos entran", "son elegibles", "candidatas a A, B o C", "piden actuar"], out, []);
+}
+
+/**
+ * Sin documento del día: el total y los niveles del feed completo (reales); los dos anillos del
+ * medio no los da esta vía y salen con la proporción de la demo, rotulados «simulado».
+ */
+export function funnelFromFeed(total: number, levels: Record<Lv, number>): FunnelK {
+  const alerted = levels.A + levels.B + levels.C;
+  const mid1 = Math.max(alerted, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
+  const mid2 = Math.max(alerted, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
+  return finish("feed", [total, mid1, mid2, alerted], ["avisos entran", "traen producto y versión", "afectan a algo expuesto", "piden actuar"], levels, [1, 2]);
+}
+
+/** Sin ningún dato: la demo entera, rotulada «simulado». */
+export function funnelSimulated(): FunnelK {
+  return finish("simulated", DEMO_STAGES, ["avisos entran", "traen producto y versión", "afectan a algo expuesto", "piden actuar"], DEMO_OUT, [0, 1, 2, 3]);
+}
+
+// -- J · latido de las fuentes ---------------------------------------------------------------------
+
+export interface BeatRow {
+  name: string;
+  /** Estado actual, de la API. */
+  ok: boolean;
+  status: string;
+  /** Lecturas reales en el bucle (fracción 0–1 del tramo y altura 0–1). `null`: ritmo simulado. */
+  runs: { at: number; a: number }[] | null;
+  /** Tramos sin respuesta, en fracción del tramo [desde, hasta]. */
+  down: [number, number][];
+  /** Desde cuándo está sin respuesta, si lo está ahora (ISO). */
+  downSince: string | null;
+}
+
+export interface BeatData {
+  via: "flow" | "head";
+  /** Inicio del tramo que repite el bucle (ms) y su duración (min). */
+  startMs: number;
+  spanMin: number;
+  rows: BeatRow[];
+  /** Las lecturas (hora y volumen) no vienen de la API: ritmo de la demo. */
+  simulatedRuns: boolean;
+}
+
+const MIN = 60_000;
+
+function frac(ms: number, start: number, span: number) {
+  return Math.min(1, Math.max(0, (ms - start) / (span * MIN)));
+}
+
+/**
+ * Del documento del día. El bucle repite el tramo con actividad (de la primera lectura o CVE del día
+ * hasta `generated_at`, como poco una hora). Con `source_runs` (1.1.0), cada latido es una lectura
+ * real y su altura, los registros que trajo; sin ellos, el ritmo es el de la demo («simulado»). Los
+ * tramos sin respuesta son reales: `unknown_windows` y las lecturas que no salieron `ok`.
+ */
+export function beatsFromFlow(doc: TodayFlow): BeatData {
+  const end = Date.parse(doc.generated_at);
+  const runs = sourceRuns(doc);
+  const first = Math.min(
+    ...(runs?.map((r) => Date.parse(r.started_at)) ?? []),
+    ...doc.cves.map((c) => Date.parse(c.observed_at)),
+    ...doc.sources.flatMap((s) => (s.unknown_windows ?? []).map(([a]) => Date.parse(a))),
+    end - 60 * MIN,
+  );
+  const startMs = Math.floor(first / (10 * MIN)) * 10 * MIN;
+  const spanMin = Math.max(60, (end - startMs) / MIN);
+  const maxSeen = Math.max(1, ...(runs?.map((r) => r.items_seen) ?? [1]));
+  const rows = doc.sources.map((s): BeatRow => {
+    const ok = isSourceOk(s.status);
+    const mine = runs?.filter((r) => r.source.toLowerCase() === s.name.toLowerCase()) ?? null;
+    const down: [number, number][] = (s.unknown_windows ?? []).map(([a, b]) => [frac(Date.parse(a), startMs, spanMin), b === null ? 1 : frac(Date.parse(b), startMs, spanMin)]);
+    if (mine) {
+      // Una lectura que no salió bien deja la fuente sin respuesta hasta la siguiente que sí.
+      mine.forEach((r, i) => {
+        if (r.status === "ok") return;
+        const next = mine.slice(i + 1).find((x) => x.status === "ok");
+        down.push([frac(Date.parse(r.started_at), startMs, spanMin), next ? frac(Date.parse(next.started_at), startMs, spanMin) : 1]);
+      });
+    }
+    if (!ok) down.push([frac(Date.parse(s.since), startMs, spanMin), 1]);
+    return {
+      name: s.name,
+      ok,
+      status: s.status,
+      runs: mine && mine.length ? mine.filter((r) => r.status === "ok").map((r) => ({ at: frac(Date.parse(r.started_at), startMs, spanMin), a: 0.35 + 0.65 * (r.items_seen / maxSeen) })) : null,
+      down: merge(down),
+      downSince: ok ? null : s.since,
+    };
+  });
+  return { via: "flow", startMs, spanMin, rows, simulatedRuns: rows.some((r) => r.runs === null) };
+}
+
+/** De la cabeza del índice: solo el estado actual y desde cuándo. Las lecturas, con el ritmo de la demo. */
+export function beatsFromHead(generatedAt: string, sources: { name: string; status: string; since: string }[]): BeatData {
+  const end = Date.parse(generatedAt);
+  const startMs = end - 24 * 60 * MIN;
+  const spanMin = 24 * 60;
+  const rows = sources.map((s): BeatRow => {
+    const ok = isSourceOk(s.status);
+    return { name: s.name, ok, status: s.status, runs: null, down: ok ? [] : [[frac(Date.parse(s.since), startMs, spanMin), 1]], downSince: ok ? null : s.since };
+  });
+  return { via: "head", startMs, spanMin, rows, simulatedRuns: true };
+}
+
+function merge(xs: [number, number][]): [number, number][] {
+  const s = xs.filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+  const out: [number, number][] = [];
+  for (const [a, b] of s) {
+    const last = out.at(-1);
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+// -- B · reloj de 24 h -----------------------------------------------------------------------------
+
+export interface ClockData {
+  via: Pulse["via"];
+  day: string;
+  /** Avisos por hora (0–23, UTC). */
+  hours: number[];
+  /** Alertas en su hora, con su posición dentro de la hora (0–1). */
+  alerts: { id: string; level: Lv; h: number }[];
+  nowHour: number;
+  /** Total del día y por nivel: en el documento del día, sus `counts` (D-6), no la lista recortada. */
+  total: number;
+  levels: Record<Lv, number>;
+  complete: boolean;
+}
+
+export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
+  const alerts = pulse.hours.flatMap((h, i) => h.alerts.map((a, k) => ({ ...a, h: i + (k + 0.5) / h.alerts.length })));
+  const fromHours = { A: 0, B: 0, C: 0 };
+  for (const a of alerts) fromHours[a.level]++;
+  return {
+    via: pulse.via,
+    day: pulse.day,
+    hours: pulse.hours.map((h) => h.n),
+    alerts,
+    nowHour: pulse.nowHour,
+    total: doc ? doc.counts.ingested : pulse.hours.reduce((n, h) => n + h.n, 0),
+    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : fromHours,
+    complete: doc ? doc.complete : pulse.complete,
+  };
+}

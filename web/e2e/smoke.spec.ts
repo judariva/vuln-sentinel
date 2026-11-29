@@ -286,6 +286,8 @@ test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren 
   await page.addInitScript(() => window.localStorage.setItem("vs-hoy-recorrido-v1", "1"));
   await page.goto("/en-vivo?ejemplo");
   await expect(page.getByTestId("example-tag")).toBeVisible();
+  // K va arriba (VS-FRONT-5): la escena de controles queda debajo y solo corre a la vista.
+  await page.getByTestId("live-scene").scrollIntoViewIfNeeded();
   // ×60: 6 s son 6 min de datos; la escena tiene que seguir moviéndose y sin errores.
   const c1 = await page.getByTestId("live-clock").textContent();
   await page.waitForTimeout(6000);
@@ -381,17 +383,29 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
   }
   await expect(pulso.getByText("/v1/feed/all/changes", { exact: true })).toBeVisible();
   await expect(page.getByTestId("pulse-summary")).toContainText("(UTC)");
+  // K sin documento del día: total y niveles reales del feed, las etapas del medio «simulado».
+  const want = await expectedFunnel(request);
+  const embudo = page.locator('[data-chart="embudo"]');
+  await expect(embudo).toHaveAttribute("data-status", "simulated");
+  await embudo.getByText("Ver los datos").click();
+  await expect(embudo.locator("tbody tr").first()).toContainText(String(want.total));
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(1200);
-  await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
+  // Sin WebGL, K lo dice en su recuadro (fallo aislado); lo demás no puede fallar.
+  const webgl = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl"));
+  await expect(page.locator(webgl ? '[data-failed="true"]' : '[data-failed="true"]:not([data-testid="funnel-k"])')).toHaveCount(0);
   expect(seen.errors).toEqual([]);
 });
 
-test("En vivo (ejemplo): J y B del documento de ejemplo, rotulados; la fuente caída sale con su ventana", async ({ page }) => {
+test("En vivo (ejemplo): K, J y B del documento de ejemplo, rotulados y sin errores", async ({ page }) => {
+  const seen = watch(page);
   await page.goto("/en-vivo?ejemplo");
-  for (const id of ["latido", "pulso"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+  for (const id of ["embudo", "latido", "pulso"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+  await expect(page.getByTestId("funnel-k")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("heartbeat")).toBeVisible();
   await expect(page.getByTestId("pulse-24")).toBeVisible();
+  expect(seen.errors).toEqual([]);
+  expect(seen.foreign).toEqual([]);
 });
 
 test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no del navegador); Q y P previstos", async ({ page, request }) => {
