@@ -358,6 +358,40 @@ for (const width of [1280, 390]) {
   });
 }
 
+test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed completo, con sus vías", async ({ page, request }) => {
+  const head = await (await request.get("/v1/feed/all/changes")).json();
+  const seen = watch(page);
+  await page.goto("/en-vivo");
+  const latido = page.locator('[data-chart="latido"]');
+  const pulso = page.locator('[data-chart="pulso"]');
+  await expect(latido).toHaveAttribute("data-status", "real");
+  await expect(latido.getByText("/v1/feed/all/changes (cabeza)")).toBeVisible();
+  if (Array.isArray(head.sources)) {
+    // Cada fuente de la API, con su estado en texto (sr-only) y nunca «OK» si no lo está.
+    for (const s of head.sources as { name: string; status: string }[]) {
+      const ok = s.status.toLowerCase() === "ok";
+      await expect(latido.getByText(new RegExp(`^${s.name}: ${ok ? "OK" : `${s.status}, desconocido`}`))).toHaveCount(1);
+    }
+  } else {
+    // Si la API no publica la salud de las fuentes, es desconocida: nunca «todo bien».
+    await expect(latido.getByRole("status")).toContainText("desconocido");
+    await expect(latido.getByText(/✓|: OK/)).toHaveCount(0);
+  }
+  await expect(pulso.getByText("/v1/feed/all/changes", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("pulse-summary")).toContainText("(UTC)");
+  await page.mouse.wheel(0, 3000);
+  await page.waitForTimeout(1200);
+  await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
+  expect(seen.errors).toEqual([]);
+});
+
+test("En vivo (ejemplo): J y B del documento de ejemplo, rotulados; la fuente caída sale con su ventana", async ({ page }) => {
+  await page.goto("/en-vivo?ejemplo");
+  for (const id of ["latido", "pulso"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+  await expect(page.getByTestId("heartbeat")).toBeVisible();
+  await expect(page.getByTestId("pulse-24")).toBeVisible();
+});
+
 test("la API con fixtures no sirve datos restringidos al portal", async ({ request }) => {
   const resp = await request.get("/v1/feed/alerts/latest.json");
   expect(resp.ok()).toBe(true);

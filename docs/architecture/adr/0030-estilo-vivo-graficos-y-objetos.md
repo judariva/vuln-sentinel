@@ -137,6 +137,25 @@ se desborda**.
 - Los registros se piden aparte, como mucho 24 y empezando por los más urgentes. Las tarjetas no
   los esperan.
 
+### En vivo (tramo 4)
+
+- **La tubería isométrica SVG de ADR-0028 se queda tal cual.** No hay embudo 3D en En vivo:
+  presupuesto ≤ 40 KB sin cambios (18,9 KB).
+- **J Latido de las fuentes:** una fila por fuente a lo largo del día UTC.
+  - Con el documento del día: estado, ventanas en UNKNOWN (trazo cortado, magenta y «!») y
+    número de lecturas.
+  - Sin el documento: solo el estado actual y desde cuándo, de la cabeza del índice; lo anterior,
+    en punteado.
+  - Las fuentes en OK laten en «ahora»; una caída no late. El estado va también en texto.
+  - Si la API no publica la salud de las fuentes, el recuadro dice «desconocido», nunca «todo
+    bien».
+  - Previsto: la hora y el volumen de cada lectura.
+- **B Pulso del día:** CVE con cambios por hora del día UTC y, encima, las que tienen nivel
+  (relleno con su color). Las horas futuras, en discontinuo: no son «cero».
+  - En datos reales, sale del feed completo que la pantalla ya pedía, sin petición nueva.
+  - En el ejemplo, del documento del día.
+  - Cada vía con su texto.
+
 ## Alternativas descartadas
 
 - **three.js / R3F para los objetos de las tarjetas:** un contexto WebGL por tarjeta y ~234 KB por

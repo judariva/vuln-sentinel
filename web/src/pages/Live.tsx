@@ -18,6 +18,11 @@ import { summarizeToday, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { PATHS } from "@/routes";
 import { levelClass } from "@/theme/tokens";
+import { ChartFrame } from "@/charts/ChartFrame";
+import { Heartbeat } from "@/charts/Heartbeat";
+import { Pulse24 } from "@/charts/Pulse24";
+import { formatCount } from "@/components/magicui/number-ticker";
+import { heartbeatFromFlow, heartbeatFromHead, pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
 
 /**
  * «En vivo» (ADR-0028/0029): la tubería de hoy, control a control. Convive con Hoy y su embudo 3D
@@ -40,6 +45,8 @@ interface LiveData {
   /** Nivel actual de cada CVE con cambios hoy en el feed completo (para los recuentos sin documento). */
   dayLevels: { counts: Record<"A" | "B" | "C" | "none", number>; total: number; complete: boolean } | null;
   example: Record<string, ExampleSolution> | null;
+  /** B · pulso de 24 h: del feed completo (la misma petición que `dayLevels`) o, en el ejemplo, del documento. */
+  pulse: Pulse | null;
 }
 
 function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean): LiveData["dayLevels"] {
@@ -58,10 +65,12 @@ async function loadReal(signal: AbortSignal): Promise<LiveData> {
     Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)])
       .then(([c, l]) => summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts))
       .catch(() => null),
-    getAllChanges("all", signal).then((r) => dayLevels(r.generatedAt, r.entries, r.complete)).catch(() => null),
+    getAllChanges("all", signal)
+      .then((r) => ({ levels: dayLevels(r.generatedAt, r.entries, r.complete), pulse: pulseFromFeed(r.generatedAt, r.entries, r.complete) }))
+      .catch(() => null),
   ]);
   if (signal.aborted) throw new DOMException("abortado", "AbortError");
-  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts, dayLevels: all, example: null };
+  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts, dayLevels: all?.levels ?? null, example: null, pulse: all?.pulse ?? null };
 }
 
 function loadExample(): Promise<LiveData> {
@@ -73,6 +82,7 @@ function loadExample(): Promise<LiveData> {
     summary: null,
     dayLevels: null,
     example: solutions,
+    pulse: pulseFromFlow(doc),
   });
 }
 
@@ -85,7 +95,87 @@ export function LivePage() {
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <LiveView data={state.data} />}
+      {state.status === "ok" && <LiveCharts data={state.data} />}
     </section>
+  );
+}
+
+// -- J y B: latido de las fuentes y pulso de 24 h (VS-FRONT-4, tramo 4) -------------------------
+
+function LiveCharts({ data }: { data: LiveData }) {
+  const example = !!data.example;
+  const beat = data.flowDoc
+    ? heartbeatFromFlow(data.flowDoc)
+    : data.head.status === "ok" && data.head.sources
+      ? heartbeatFromHead(data.head.generatedAt, data.head.sources)
+      : null;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2" data-testid="live-charts">
+      <ChartFrame
+        id="latido"
+        title="Latido de las fuentes"
+        data={
+          beat?.via === "flow"
+            ? "estado de cada fuente hoy, sus ventanas en UNKNOWN y sus lecturas"
+            : "estado actual de cada fuente y desde cuándo; lo anterior no lo publica esta vía"
+        }
+        source={example ? "fixtures/todayFlow.ts" : (beat?.source ?? "/v1/feed/all/changes (cabeza)")}
+        status={example ? "example" : "real"}
+      >
+        {beat ? (
+          <div className="space-y-2">
+            <Heartbeat data={beat} />
+            <ul className="sr-only">
+              {beat.beats.map((b) => (
+                <li key={b.name}>
+                  {b.name}: {b.ok ? "OK" : `${b.status}, desconocido`}
+                  {b.unknown.length ? `; ${b.unknown.length} ventana(s) en UNKNOWN hoy` : ""}
+                </li>
+              ))}
+            </ul>
+            {beat.via === "head" ? (
+              <p className="text-xs text-muted-foreground">
+                Sin documento del día solo se sabe el estado actual y desde cuándo: lo anterior va en punteado. Hora y volumen de cada
+                lectura: previsto (la API aún no lo publica).
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Hora y volumen de cada lectura: previsto (el documento da el número de lecturas, no cuándo).</p>
+            )}
+          </div>
+        ) : (
+          <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
+            <span aria-hidden="true">! </span>No se pudo leer el estado de las fuentes: es desconocido, no «sin novedades».
+          </p>
+        )}
+      </ChartFrame>
+      <ChartFrame
+        id="pulso"
+        title="Pulso del día"
+        data={
+          data.pulse?.via === "flow"
+            ? "CVE del documento del día por hora en que se observaron, y las que acabaron en A, B o C"
+            : "CVE con cambios en cada hora del día (UTC) en el feed completo, y las que tenían nivel"
+        }
+        source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? "/v1/feed/all/changes")}
+        status={example ? "example" : "real"}
+      >
+        {data.pulse ? (
+          <div className="space-y-2">
+            <Pulse24 data={data.pulse} />
+            <p className="text-xs text-muted-foreground" data-testid="pulse-summary">
+              {formatCount(data.pulse.hours.reduce((n, h) => n + h.n, 0))} avisos y{" "}
+              {formatCount(data.pulse.hours.reduce((n, h) => n + h.alerts.length, 0))} con nivel A, B o C el {data.pulse.day} (UTC). Las
+              horas que aún no han llegado, en discontinuo.
+              {data.pulse.complete ? "" : " La vía no se leyó entera: las cifras son un mínimo."}
+            </p>
+          </div>
+        ) : (
+          <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
+            <span aria-hidden="true">! </span>No se pudo leer el feed completo: el pulso del día es desconocido.
+          </p>
+        )}
+      </ChartFrame>
+    </div>
   );
 }
 

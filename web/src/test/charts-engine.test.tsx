@@ -153,7 +153,7 @@ describe("recuadro de gráfico", () => {
 
   it("ejemplo: rotulado en la cabecera y en la fuente", () => {
     render(<ChartFrame id="e" title="Río" data="x" source="fixtures/todayFlow.ts" status="example" />);
-    expect(screen.getByTestId("example-tag")).toHaveTextContent("ejemplo");
+    expect(screen.getByTestId("chart-example-tag")).toHaveTextContent("ejemplo");
     expect(screen.getByText(/Datos de ejemplo, no reales/)).toBeInTheDocument();
   });
 });

@@ -41,7 +41,7 @@ export function ChartFrame({ id, title, data, source, status = "real", missing, 
           <H id={`${id}-titulo`} className="text-sm font-medium">
             {title}
           </H>
-          {status === "example" ? <Tag testId="example-tag">ejemplo</Tag> : null}
+          {status === "example" ? <Tag testId="chart-example-tag">ejemplo</Tag> : null}
           {status === "planned" ? <Tag testId="planned-tag">previsto</Tag> : null}
         </div>
         <p className="text-xs text-muted-foreground">Datos: {data}</p>
