@@ -1,0 +1,24 @@
+schema_version: 1
+id: decoy-real-malicious-poc
+title: PoC señuelo real (repositorio falso con malware para una CVE conocida)
+cve: null
+category: decoy
+status: pending_capture
+summary: >
+  Los señuelos de hoy son sintéticos (tests/test_exploit_sources.py y
+  eval/cases/e5-decoy-suspicious-repo.yaml). Falta uno real y documentado públicamente: un
+  repositorio que se hizo pasar por PoC y traía un binario o un descargador. Solo se congelan sus
+  metadatos públicos (dueño, fechas, fork, nombres de ficheros de la release) y la URL del informe
+  que lo describe; nunca el código ni el binario. Esperado: poc_suspicious, excluido, sin subir el
+  nivel (CTL-017, THR-015). La CVE y el repositorio se eligen al capturar, con la fuente.
+capture:
+  - source: nomisec
+    url: https://raw.githubusercontent.com/nomi-sec/PoC-in-GitHub/master/README.md
+    what: >
+      localizar el fichero de la CVE elegida y la entrada del repositorio señuelo; congelar solo
+      id, full_name, owner.login, html_url, fork y created_at
+covers:
+  rules: [exploit.poc_suspicious]
+  controls: [CTL-005, CTL-017, CTL-028]
+  threats: [THR-005, THR-015]
+  screens: [detail]
