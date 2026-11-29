@@ -61,9 +61,9 @@ Priorizar solo por fecha de publicación o por CVSS puede retrasar la revisión 
 
 | Nivel | Criterio | Plazo que proponemos |
 |---|---|---|
-| **A · Explotada** | En CISA KEV, o SSVC `exploitation = active` | Hoy |
+| **A · Explotada** | En CISA KEV, SSVC `exploitation = active` o aviso oficial de explotación (cita comprobada) | Hoy |
 | **B · Exploit público** | Exploit o PoC público (Metasploit, Exploit-DB, autor de confianza o SSVC `poc`) + RCE, salto de autenticación o lectura/escritura arbitraria (nunca solo DoS) + producto de la [lista de expuestos](../../config/exposed-products.yaml) | Esta semana |
-| **C · Toma de control sin exploit** | RCE sin autenticación (`AV:N/PR:N/UI:N`) en un producto de uso masivo, sin exploit conocido | Planificar |
+| **C · Toma de control sin exploit** | RCE sin autenticación (`AV:N/PR:N/UI:N`) en un producto de la lista de expuestos, sin exploit conocido | Planificar |
 | Resto | En el feed con su nivel y en el resumen diario. Sin alerta | — |
 
 ### Quién decide el nivel
@@ -71,9 +71,10 @@ Priorizar solo por fecha de publicación o por CVSS puede retrasar la revisión 
 | | Qué hace | Qué no puede hacer |
 |---|---|---|
 | **Las reglas** | Deciden el nivel. Son fijas y públicas: con los mismos datos dan siempre el mismo resultado, y cualquiera puede leerlas y probarlas. | Inventar datos: solo usan hechos de las fuentes. |
-| **La IA** | Escribe el resumen de la ficha y busca pruebas, por ejemplo si el código de un exploit publicado hace lo que dice. Cada afirmación lleva el enlace a su fuente. | **Bajar un nivel.** Solo puede subir de C a B, y solo si demuestra el exploit citando líneas del código. |
+| **La IA** | Escribe el resumen de la ficha y busca pruebas: un aviso oficial que diga «explotada», o si el código de un exploit publicado hace lo que dice. Cada afirmación lleva el enlace a su fuente, y un verificador sin IA comprueba que la cita existe. | **Bajar un nivel.** Solo puede subirlo, y solo con una cita comprobada: aviso oficial de explotación → A; exploit demostrado con líneas del código → de C a B. |
 
 En la práctica: si la IA falla o no está disponible, el nivel no cambia. Lo calculan las reglas.
+Un nivel solo baja por una decisión manual, que queda registrada.
 
 ### Dos plazos distintos
 

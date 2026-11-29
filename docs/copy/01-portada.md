@@ -98,9 +98,9 @@ Botón de la animación: «Simular una fuente sin datos» (máx. 32).
 
 | Nivel | Título | Texto (quien decide) | Detalle (equipo técnico, desplegable) | Máx. texto |
 |---|---|---|---|---|
-| A | Explotada | Se está usando en ataques. **Actualiza hoy.** | En CISA KEV o SSVC `exploitation = active`. | 60 |
+| A | Explotada | Se está usando en ataques. **Actualiza hoy.** | En CISA KEV, SSVC `exploitation = active` o aviso oficial de explotación (cita comprobada). | 60 |
 | B | Exploit público | Cualquiera puede usarla. **Actualiza esta semana.** | Exploit o PoC público + ejecución de código, salto de autenticación o lectura/escritura arbitraria + producto expuesto a Internet. | 60 |
-| C | Toma de control sin exploit | Aún no hay exploit, pero daría el control del equipo. **Planifica la actualización.** | Ejecución remota de código sin credenciales (`AV:N/PR:N/UI:N`) en un producto de uso masivo. | 90 |
+| C | Toma de control sin exploit | Aún no hay exploit, pero daría el control del equipo. **Planifica la actualización.** | Ejecución remota de código sin credenciales (`AV:N/PR:N/UI:N`) en un producto expuesto a Internet. | 90 |
 
 ---
 

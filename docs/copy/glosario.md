@@ -8,9 +8,9 @@ La columna **No usar** lista los sinónimos que confunden o suenan a marketing.
 
 | Concepto | es | en | Qué significa (una línea) | API | No usar |
 |---|---|---|---|---|---|
-| Nivel A | **A · Explotada** | **A · Exploited** | Se está usando en ataques reales: está en CISA KEV o SSVC dice `active`. | `level: "A"` | crítica, zero-day, «en el mundo real» |
+| Nivel A | **A · Explotada** | **A · Exploited** | Se está usando en ataques reales: está en CISA KEV, SSVC dice `active` o un aviso oficial lo confirma (cita comprobada). | `level: "A"` | crítica, zero-day, «en el mundo real» |
 | Nivel B | **B · Exploit público** | **B · Public exploit** | Hay un exploit o PoC público, el impacto es grave y el producto suele estar expuesto a Internet. | `level: "B"` | alta, peligrosa |
-| Nivel C | **C · Toma de control sin exploit** | **C · Takeover, no exploit yet** | Permite ejecutar código sin credenciales en un producto de uso masivo; aún no hay exploit. | `level: "C"` | media, teórica |
+| Nivel C | **C · Toma de control sin exploit** | **C · Takeover, no exploit yet** | Permite ejecutar código sin credenciales en un producto expuesto a Internet; aún no hay exploit. | `level: "C"` | media, teórica |
 | Sin alerta | **Sin alerta** | **No alert** | Está en el feed con su nivel, pero no cumple A, B ni C. | `level: "none"` | descartada (ver «motivo de descarte»), ignorada, irrelevante |
 | Plazo nuestro | **Plazo**: hoy · esta semana · planificar | **Timeframe**: today · this week · plan | Recomendación de vuln-sentinel según el nivel. No obliga a nadie. | — | SLA, obligatorio |
 | Plazo de CISA | **Fecha límite de KEV** | **KEV due date** | Fecha que CISA fija a las agencias federales de EE. UU. (BOD 22-01). Para el resto, referencia. | `signals.kev.due_date` | plazo (a secas), deadline obligatorio |
@@ -33,7 +33,7 @@ La columna **No usar** lista los sinónimos que confunden o suenan a marketing.
 
 | Concepto | es | en | Qué significa | API | No usar |
 |---|---|---|---|---|---|
-| Expuesto | **expuesto a Internet** (producto que suele estarlo) | **internet-facing** | El producto está en la lista pública `config/exposed-products.yaml`: VPN, cortafuegos, correo, proxy… Habla del producto, **nunca de tus equipos**. | `exposed: true` | tus activos expuestos, vulnerable |
+| Expuesto | **expuesto a Internet** (producto que suele estarlo) | **internet-facing** | El producto está en la lista pública `config/exposed-products.yaml`: cortafuegos, VPN, acceso remoto, correo… Habla del producto, **nunca de tus equipos**. | `exposed: true` | tus activos expuestos, vulnerable |
 | Afectado | **afectado** · **versiones afectadas** | **affected** · **affected versions** | Producto y rango de versiones que tienen el fallo. | `affected[].ranges` | vulnerable (como sinónimo) |
 | Arreglo | **versión corregida** | **fixed version** | Primera versión que ya no tiene el fallo. Solo si la fuente la da. | `signals.fix.first_fixed_version`; rangos en `affected[].ranges` (OSV) | parche, fix, arreglo, solución |
 | Acción | **actualizar** | **update** | Lo que hay que hacer con la versión corregida. | — | parchear (salvo en «gestión de parches», por SEO) |
