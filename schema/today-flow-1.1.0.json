@@ -1,0 +1,482 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vuln-sentinel:schema:today-flow:1.1.0",
+  "title": "vuln-sentinel today-flow 1.1.0",
+  "description": "Documento público y firmado del día (ADR-0029 y su enmienda 1.1.0): /v1/today/flow.json y /v1/days/{AAAA-MM-DD}/flow.json, con su .jws. Lista blanca: todo objeto está cerrado y ninguna cadena es libre (cada una tiene enum, const o pattern). Nunca lleva URL, hosts, texto del modelo o de terceros, prompts, dossier, citas, trace_id ni modelo. 1.1.0 solo añade campos a 1.0.0: un documento 1.1.0 sin ellos es un 1.0.0 válido. Contrato: docs/feed/today-flow-1.x.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "day",
+    "generated_at",
+    "complete",
+    "counts",
+    "discard_counts",
+    "device_type_counts",
+    "sources",
+    "source_runs",
+    "cves",
+    "in_progress",
+    "publish_runs",
+    "agent_day",
+    "controls"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.1.0" },
+    "kind": { "const": "today-flow" },
+    "day": { "$ref": "#/$defs/day" },
+    "generated_at": { "$ref": "#/$defs/timestamp" },
+    "complete": {
+      "type": "boolean",
+      "description": "false si hay más de 2000 CVE en el día: cves va recortado (primero las de más nivel) y counts sigue siendo el total real."
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ingested", "eligible", "candidates", "A", "B", "C", "none"],
+      "properties": {
+        "ingested": { "$ref": "#/$defs/count" },
+        "eligible": { "$ref": "#/$defs/count" },
+        "candidates": { "$ref": "#/$defs/count" },
+        "A": { "$ref": "#/$defs/count" },
+        "B": { "$ref": "#/$defs/count" },
+        "C": { "$ref": "#/$defs/count" },
+        "none": { "$ref": "#/$defs/count" }
+      }
+    },
+    "discard_counts": {
+      "description": "1.1.0. CVE del día por discard_reason, del total (como counts), aunque cves vaya recortado. La suma es counts.ingested.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "alerted",
+        "rejected",
+        "not_eligible_baseline",
+        "not_eligible_old",
+        "no_product",
+        "not_exposed",
+        "no_impact",
+        "no_exploit_evidence",
+        "other"
+      ],
+      "properties": {
+        "alerted": { "$ref": "#/$defs/count" },
+        "rejected": { "$ref": "#/$defs/count" },
+        "not_eligible_baseline": { "$ref": "#/$defs/count" },
+        "not_eligible_old": { "$ref": "#/$defs/count" },
+        "no_product": { "$ref": "#/$defs/count" },
+        "not_exposed": { "$ref": "#/$defs/count" },
+        "no_impact": { "$ref": "#/$defs/count" },
+        "no_exploit_evidence": { "$ref": "#/$defs/count" },
+        "other": { "$ref": "#/$defs/count" }
+      }
+    },
+    "device_type_counts": {
+      "description": "1.1.0. CVE del día por device_type, del total. unknown = lo que la tabla config/device-types.yaml no clasifica: se cuenta, no se adivina.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"],
+      "properties": {
+        "firewall_vpn": { "$ref": "#/$defs/count" },
+        "router": { "$ref": "#/$defs/count" },
+        "server": { "$ref": "#/$defs/count" },
+        "database": { "$ref": "#/$defs/count" },
+        "endpoint": { "$ref": "#/$defs/count" },
+        "mobile": { "$ref": "#/$defs/count" },
+        "cloud": { "$ref": "#/$defs/count" },
+        "unknown": { "$ref": "#/$defs/count" }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "source_runs": {
+      "description": "1.1.0. Cada lectura de fuente (source_run) que empezó en el día, por started_at; las 1000 últimas. Nunca lleva el texto del error: solo error_class.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": { "$ref": "#/$defs/source_run" }
+    },
+    "cves": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": { "$ref": "#/$defs/cve" }
+    },
+    "in_progress": {
+      "type": "array",
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/in_progress" }
+    },
+    "publish_runs": {
+      "type": "array",
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "documents"],
+        "properties": {
+          "at": { "$ref": "#/$defs/timestamp" },
+          "documents": { "$ref": "#/$defs/count" }
+        }
+      }
+    },
+    "agent_day": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["investigations", "cost_usd", "cap_usd", "blocked_downgrades"],
+      "properties": {
+        "investigations": { "$ref": "#/$defs/count" },
+        "cost_usd": { "type": "number", "minimum": 0 },
+        "cap_usd": { "type": "number", "minimum": 0 },
+        "blocked_downgrades": { "$ref": "#/$defs/count" }
+      }
+    },
+    "controls": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/control" }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$"
+    },
+    "nullable_timestamp": {
+      "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "level": { "enum": ["A", "B", "C", "none"] },
+    "nullable_level": { "enum": ["A", "B", "C", "none", null] },
+    "alert_id": {
+      "type": "string",
+      "pattern": "^VS-CVE-[0-9]{4}-[0-9]{4,}$"
+    },
+    "source_name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+    },
+    "product_name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$"
+    },
+    "source_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "started_at",
+        "finished_at",
+        "status",
+        "items_seen",
+        "items_new",
+        "error_class"
+      ],
+      "properties": {
+        "source": { "$ref": "#/$defs/source_name" },
+        "started_at": { "$ref": "#/$defs/timestamp" },
+        "finished_at": { "$ref": "#/$defs/nullable_timestamp" },
+        "status": { "enum": ["ok", "partial", "unknown"] },
+        "items_seen": { "$ref": "#/$defs/count" },
+        "items_new": { "$ref": "#/$defs/count" },
+        "error_class": {
+          "description": "null si status es ok. Clase del error, nunca su texto.",
+          "enum": [
+            "network",
+            "http",
+            "rate_limited",
+            "stale",
+            "incomplete",
+            "parse",
+            "license",
+            "source",
+            "other",
+            null
+          ]
+        }
+      },
+      "if": { "properties": { "status": { "const": "ok" } } },
+      "then": { "properties": { "error_class": { "const": null } } },
+      "else": { "properties": { "error_class": { "not": { "const": null } } } }
+    },
+    "device_type": {
+      "description": "1.1.0. Tipo de equipo (vs.feed.devices, config/device-types.yaml). Taxonomía cerrada.",
+      "enum": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status", "since", "runs", "unknown_windows"],
+      "properties": {
+        "name": { "$ref": "#/$defs/source_name" },
+        "status": { "enum": ["ok", "partial", "unknown"] },
+        "since": { "$ref": "#/$defs/nullable_timestamp" },
+        "runs": { "$ref": "#/$defs/count" },
+        "unknown_windows": {
+          "type": "array",
+          "maxItems": 48,
+          "description": "Rachas no-ok del día: [inicio, fin]; fin null si sigue abierta.",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              { "$ref": "#/$defs/timestamp" },
+              { "$ref": "#/$defs/nullable_timestamp" }
+            ],
+            "items": false
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eligible",
+        "exposed",
+        "impact_class",
+        "exploit_rule",
+        "level",
+        "reason",
+        "rules_version",
+        "evaluated_at"
+      ],
+      "properties": {
+        "eligible": { "type": "boolean" },
+        "exposed": { "type": "boolean" },
+        "impact_class": { "enum": ["rce", "auth_bypass", "arbitrary_rw", "other"] },
+        "exploit_rule": { "enum": ["E1", "E2", "E3", "E4", "E5", null] },
+        "level": { "$ref": "#/$defs/level" },
+        "reason": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "pattern": "^[ABC]\\.[A-Za-z_]{1,40}(:[A-Za-z0-9_.-]{1,40})?$"
+          }
+        },
+        "rules_version": { "type": "string", "pattern": "^[0-9A-Za-z.-]{1,16}$" },
+        "evaluated_at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "doc_kind_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record", "advisory", "code", "other"],
+      "properties": {
+        "record": { "$ref": "#/$defs/count" },
+        "advisory": { "$ref": "#/$defs/count" },
+        "code": { "$ref": "#/$defs/count" },
+        "other": { "$ref": "#/$defs/count" }
+      }
+    },
+    "trace_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "tool", "doc_kind", "result"],
+      "properties": {
+        "step": { "$ref": "#/$defs/count" },
+        "tool": { "enum": ["fetch_url", "submit_dossier", "other"] },
+        "doc_kind": { "enum": ["record", "advisory", "code", "other", null] },
+        "result": { "enum": ["ok", "blocked", "unavailable"] }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason",
+        "steps",
+        "max_steps",
+        "fetched",
+        "blocked_urls",
+        "denied_tools",
+        "claims_accepted",
+        "claims_rejected",
+        "citations_rejected_by_reason",
+        "proposed",
+        "final",
+        "blocked_downgrade",
+        "blocked_impact_inflation",
+        "e5",
+        "started_at",
+        "finished_at",
+        "duration_s",
+        "trace"
+      ],
+      "properties": {
+        "status": { "enum": ["ok", "rejected", "needs_human"] },
+        "reason": {
+          "enum": [
+            "ok",
+            "max_steps",
+            "max_tokens_per_candidate",
+            "max_usd_per_day",
+            "model_error",
+            "no_dossier",
+            "schema",
+            "cve_mismatch",
+            "e5_undecided",
+            "other"
+          ]
+        },
+        "steps": { "$ref": "#/$defs/count" },
+        "max_steps": { "$ref": "#/$defs/count" },
+        "fetched": { "$ref": "#/$defs/doc_kind_counts" },
+        "blocked_urls": { "$ref": "#/$defs/count" },
+        "denied_tools": { "$ref": "#/$defs/count" },
+        "claims_accepted": { "$ref": "#/$defs/count" },
+        "claims_rejected": { "$ref": "#/$defs/count" },
+        "citations_rejected_by_reason": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["not_found", "too_short", "domain", "unavailable", "lines", "other_cve"],
+          "properties": {
+            "not_found": { "$ref": "#/$defs/count" },
+            "too_short": { "$ref": "#/$defs/count" },
+            "domain": { "$ref": "#/$defs/count" },
+            "unavailable": { "$ref": "#/$defs/count" },
+            "lines": { "$ref": "#/$defs/count" },
+            "other_cve": { "$ref": "#/$defs/count" }
+          }
+        },
+        "proposed": { "$ref": "#/$defs/nullable_level" },
+        "final": { "$ref": "#/$defs/nullable_level" },
+        "blocked_downgrade": { "type": "boolean" },
+        "blocked_impact_inflation": { "type": "boolean" },
+        "e5": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "enum": ["confirmed", "no", "undecided"] }
+        },
+        "started_at": { "$ref": "#/$defs/nullable_timestamp" },
+        "finished_at": { "$ref": "#/$defs/nullable_timestamp" },
+        "duration_s": { "type": ["number", "null"], "minimum": 0 },
+        "trace": {
+          "description": "Una entrada por llamada, en orden. null si la investigación no tiene registro ordenado (el portal no inventa el orden).",
+          "anyOf": [
+            { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/trace_entry" } },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "cve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "source",
+        "source_published_at",
+        "observed_at",
+        "rules",
+        "agent",
+        "level_final",
+        "decided_by",
+        "published_at",
+        "sha256",
+        "discard_reason",
+        "cvss_version",
+        "cvss_score",
+        "epss",
+        "epss_date",
+        "vendor",
+        "product",
+        "device_type"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/alert_id" },
+        "source": { "$ref": "#/$defs/source_name" },
+        "source_published_at": { "$ref": "#/$defs/nullable_timestamp" },
+        "observed_at": { "$ref": "#/$defs/nullable_timestamp" },
+        "rules": { "$ref": "#/$defs/rules" },
+        "agent": { "anyOf": [{ "$ref": "#/$defs/agent" }, { "type": "null" }] },
+        "level_final": { "$ref": "#/$defs/level" },
+        "decided_by": { "enum": ["rules", "ai", "human"] },
+        "published_at": { "$ref": "#/$defs/nullable_timestamp" },
+        "sha256": {
+          "anyOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }]
+        },
+        "discard_reason": {
+          "description": "1.1.0. Por qué no alertó, de la evaluación del día (PLAN §5). alerted si y solo si level_final no es none.",
+          "enum": [
+            "alerted",
+            "rejected",
+            "not_eligible_baseline",
+            "not_eligible_old",
+            "no_product",
+            "not_exposed",
+            "no_impact",
+            "no_exploit_evidence",
+            "other"
+          ]
+        },
+        "cvss_version": {
+          "description": "1.1.0. Versión del vector CVSS guardado; null si no hay vector.",
+          "enum": ["2.0", "3.0", "3.1", "4.0", null]
+        },
+        "cvss_score": {
+          "description": "1.1.0. Puntuación base calculada desde el vector (vs.feed.cvss); null si falta o no se puede leer, nunca 0 por defecto.",
+          "anyOf": [{ "type": "number", "minimum": 0, "maximum": 10 }, { "type": "null" }]
+        },
+        "epss": {
+          "description": "1.1.0. Probabilidad EPSS de la última señal guardada; null si no hay.",
+          "anyOf": [{ "type": "number", "minimum": 0, "maximum": 1 }, { "type": "null" }]
+        },
+        "epss_date": {
+          "description": "1.1.0. Día de esa puntuación EPSS (score_date); null si epss es null.",
+          "anyOf": [{ "$ref": "#/$defs/day" }, { "type": "null" }]
+        },
+        "vendor": {
+          "description": "1.1.0. Fabricante normalizado (minúsculas, sin acentos ni espacios repetidos) de vulnerability o, si falta, del primer affected_product; null si no hay.",
+          "anyOf": [{ "$ref": "#/$defs/product_name" }, { "type": "null" }]
+        },
+        "product": {
+          "description": "1.1.0. Producto normalizado, igual que vendor.",
+          "anyOf": [{ "$ref": "#/$defs/product_name" }, { "type": "null" }]
+        },
+        "device_type": { "$ref": "#/$defs/device_type" }
+      },
+      "dependentSchemas": {
+        "epss": {
+          "if": { "properties": { "epss": { "type": "null" } } },
+          "then": { "properties": { "epss_date": { "type": "null" } } },
+          "else": { "properties": { "epss_date": { "$ref": "#/$defs/day" } } }
+        }
+      },
+      "if": { "properties": { "level_final": { "const": "none" } } },
+      "then": { "properties": { "discard_reason": { "not": { "const": "alerted" } } } },
+      "else": { "properties": { "discard_reason": { "const": "alerted" } } }
+    },
+    "in_progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "phase", "since", "steps_so_far"],
+      "properties": {
+        "id": { "$ref": "#/$defs/alert_id" },
+        "phase": { "enum": ["queue", "agent"] },
+        "since": { "$ref": "#/$defs/timestamp" },
+        "steps_so_far": { "anyOf": [{ "$ref": "#/$defs/count" }, { "type": "null" }] }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state", "events", "evidence"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^CTL-[0-9]{3}$" },
+        "state": { "enum": ["active", "blocked", "degraded", "planned"] },
+        "events": { "$ref": "#/$defs/count" },
+        "evidence": { "type": "string", "pattern": "^[a-z0-9_]{1,48}$" }
+      }
+    }
+  }
+}

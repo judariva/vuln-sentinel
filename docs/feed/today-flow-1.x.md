@@ -1,0 +1,268 @@
+# Contrato del documento del día 1.x y de los datos nuevos para el portal (VS-API-2)
+
+Para quien pinta el portal (VS-FRONT-5). Cubre lo que añade la versión **1.1.0** de
+`/v1/today/flow.json` (y `/v1/days/{AAAA-MM-DD}/flow.json`), los campos nuevos del registro OSV
+(`/v1/vulns/{id}.json`) y las métricas nuevas de `/v1/metrics/daily.json`.
+
+Reglas de todo lo de aquí:
+
+- **Cambio compatible.** Solo se añaden campos. Nada se quita ni se renombra. Un documento 1.1.0 sin
+  los campos nuevos es exactamente un 1.0.0 (lo prueba
+  `tests/test_today_flow.py::test_web_fixture_is_the_generated_document_seen_as_1_0` contra el
+  fixture 1.0.0 del portal).
+- **En 1.1.0 los campos nuevos son obligatorios** (`required` del esquema 1.1.0): todo documento
+  1.1.0 los lleva. Un documento con `schema_version: "1.1.0"` sin ellos no es válido. Lo que
+  garantiza la compatibilidad es que **un lector de 1.0.0 sigue validando un documento 1.1.0**:
+  los obligatorios de 1.0.0 siguen ahí con el mismo tipo, y lo nuevo se ignora
+  (`test_1_0_readers_still_validate_1_1_documents` y
+  `test_1_1_required_is_1_0_required_plus_the_new_fields`). Las propiedades opcionales son las del
+  registro OSV, no las de `flow`.
+- **Firmado y determinista.** Lo genera y firma `job-publish` (ADR-0026, ADR-0029); la API lo sirve
+  tal cual con su `.jws`. Mismos datos, mismos bytes.
+- **Solo exposición.** Ningún campo cambia ni contradice el nivel: se derivan de lo que ya
+  decidieron las reglas (`vs.rules`) o de un dato guardado.
+- **Lista blanca.** Cada cadena es de una enumeración cerrada o tiene patrón. Nunca URL, host,
+  texto del error, texto del modelo ni de terceros.
+- **`null` es «no hay dato».** Nunca un 0 ni una cadena vacía por defecto.
+
+Esquemas: [`schema/today-flow-1.1.0.json`](../../schema/today-flow-1.1.0.json) (el
+[`1.0.0`](../../schema/today-flow-1.0.0.json) se queda como estaba) y
+[`schema/feed-1.0.0.json`](../../schema/feed-1.0.0.json) (propiedades opcionales nuevas).
+Decisión: enmienda 1.1.0 de [ADR-0029](../architecture/adr/0029-documento-publico-del-dia.md).
+
+## Versión
+
+`schema_version` del documento pasa a `"1.1.0"`. El portal en `main` acepta cualquier `1.x` y no
+mira campos que no conoce (`web/src/engine/contract.ts`), así que el documento nuevo no le rompe.
+La cabecera `X-VS-Schema` es la del feed (`1.0.0`) y no cambia.
+
+## `/v1/today/flow.json` 1.1.0: campos nuevos
+
+### En la raíz
+
+| Campo | Tipo | Valores | De dónde sale | Para |
+|---|---|---|---|---|
+| `discard_counts` | objeto de recuentos | una clave por cada `discard_reason` (abajo), todas presentes | `cves[].discard_reason` de **todas** las CVE del día, aunque `cves` vaya recortado (`complete: false`). La suma es `counts.ingested`. | D |
+| `device_type_counts` | objeto de recuentos | una clave por cada `device_type` (abajo), todas presentes | `cves[].device_type` de todas las CVE del día. La suma es `counts.ingested`. `unknown` se cuenta, no se oculta. | plano de equipos, P |
+| `source_runs` | lista (≤ 1 000) | objetos `source_run` (abajo), por `started_at` | cada fila de `source_run` que empezó en el día; si hay más de 1 000, las últimas | J |
+
+### En cada `cves[]`
+
+| Campo | Tipo | Valores | De dónde sale | Para |
+|---|---|---|---|---|
+| `discard_reason` | enumeración | `alerted`, `rejected`, `not_eligible_baseline`, `not_eligible_old`, `no_product`, `not_exposed`, `no_impact`, `no_exploit_evidence`, `other` | evaluación de reglas del día (`day_evaluation`) y nivel publicado. Ver la tabla de motivos. | D, A, O, F |
+| `cvss_version` | enumeración o `null` | `2.0`, `3.0`, `3.1`, `4.0` | prefijo del vector guardado en `vulnerability.cvss_vector` | I |
+| `cvss_score` | número 0–10, un decimal, o `null` | | puntuación **base** calculada desde ese vector (`vs.feed.cvss`). `null` si no hay vector o no se puede leer. | I |
+| `epss` | número 0–1 o `null` | | `epss` de la última señal EPSS guardada de la CVE (por `score_date`) | I |
+| `epss_date` | `AAAA-MM-DD` o `null` | | `score_date` de esa señal. `epss` y `epss_date` van los dos o ninguno. | I |
+| `vendor` | cadena normalizada o `null` | patrón `^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$` | `vulnerability.vendor` o, si falta, el del primer `affected_product` que lo tenga | L, G, Q |
+| `product` | cadena normalizada o `null` | el mismo patrón | igual que `vendor` | L, G, Q |
+| `device_type` | enumeración | `firewall_vpn`, `router`, `server`, `database`, `endpoint`, `mobile`, `cloud`, `unknown` | `vs.feed.devices` con `config/device-types.yaml` (ver abajo) | plano de equipos, L, P, tarjetas |
+
+#### Motivos de descarte (`discard_reason`)
+
+Se comprueban en este orden (el de PLAN §5 y `assess`); gana el primero:
+
+| Valor | Cuándo |
+|---|---|
+| `alerted` | `level_final` es A, B o C. **Si y solo si**: el esquema lo exige (`if/then`). |
+| `rejected` | la CVE está retirada (REJECTED en el CVE Program). |
+| `not_eligible_baseline` | §5.1: la evaluación del día no es elegible y la CVE se vio en la carga inicial (ADR-0012). |
+| `not_eligible_old` | §5.1: no es elegible, no es de la carga inicial: publicada hace más de N días y sin señal nueva que suba el nivel. |
+| `no_product` | §5.2: elegible, pero la CVE no dice ningún producto (ni fabricante/producto, ni CPE, ni purl). |
+| `not_exposed` | §5.2: elegible, su producto no está en la lista de expuestos de uso masivo. |
+| `no_impact` | §5.2 y ADR-0013: producto expuesto, impacto `other` (p. ej. solo DoS). |
+| `no_exploit_evidence` | §5.2/§5.3: expuesto e impacto mínimo, sin exploit público funcional y no es RCE sin autenticación. |
+| `other` | las reglas dieron nivel pero el publicado es `none`. No debería darse: se cuenta, no se inventa un motivo. |
+
+#### Normalización de `vendor` y `product`
+
+Minúsculas, sin acentos (NFKD), los caracteres fuera de `a-z 0-9 espacio . _ + & / , ( ) ' -` pasan
+a espacio, sin espacios repetidos ni al principio. Los marcadores vacíos de CVE 5 (`n/a`,
+`unknown`, `unspecified`, `-`…) y los nombres de más de 64 caracteres son `null`.
+
+Ejemplos: `"  Palo   Alto  Networks "` → `"palo alto networks"`; `"F5, Inc."` → `"f5, inc."`;
+`"Électricité"` → `"electricite"`; `"n/a"` → `null`.
+
+#### `device_type`
+
+1. Si el producto está en `config/exposed-products.yaml` (la misma lista que usan las reglas), su
+   categoría manda: `vpn`, `firewall` y `load-balancer` → `firewall_vpn`; `remote-access`,
+   `identity`, `file-transfer`, `mail`, `web-proxy`, `cicd` e `hypervisor` → `server`.
+2. Si no, las reglas de [`config/device-types.yaml`](../../config/device-types.yaml), en orden:
+   prefijo CPE, `target_sw` del CPE (p. ej. plugins de WordPress), par fabricante/producto,
+   fabricante, o una palabra entera del producto.
+3. Si nada casa, `unknown`. A propósito: bibliotecas de un ecosistema (npm, PyPI…) y el núcleo de
+   Linux, que corren en cualquier tipo de equipo.
+
+Medida con los datos de los tests: 18 de 48 productos (37,5 %) quedan en `unknown`
+(`tests/test_devices.py::test_unknown_share_on_test_data_is_at_most_60_percent`).
+
+#### CVSS
+
+`vs.feed.cvss` calcula la puntuación base: 2.0 y 3.x con las ecuaciones de la especificación (cada
+3.x con su `Roundup`), y 4.0 con el port del calculador de referencia de FIRST
+([cvss-v4-calculator](https://github.com/FIRSTdotorg/cvss-v4-calculator), commit `c5b0d409ae9f`,
+BSD-2-Clause). El conector de cvelistV5 prefiere el vector 4.0 si el CNA lo da, así que muchas CVE
+nuevas salen con `cvss_version: "4.0"`.
+
+**Solo base.** Si el vector trae métricas que no son base, no cuentan: en 3.x las temporales (`E`,
+`RL`, `RC`) y las ambientales (`CR/IR/AR`, `M*`); en 4.0 la amenaza (`E`), los requisitos
+(`CR/IR/AR`), las modificadas (`M*`) y las suplementarias. En 4.0 es la puntuación **CVSS-B** de
+FIRST: esas métricas se tratan como `X` (sin definir). Ejemplo:
+`CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N` da 9,3, y con `/E:U` o con
+`/MAV:P` sigue dando 9,3. Un valor fuera de su lista sí invalida el vector (`null`).
+
+**Test cruzado del front:** [`tests/fixtures/cvss/vectors.json`](../../tests/fixtures/cvss/vectors.json)
+lleva vectores con su puntuación y su procedencia (`fixture`: `baseScore` publicado en un registro
+CNA de los fixtures; `spec`: ejemplo de la especificación; `macrovector`: valor de la tabla de
+FIRST sin interpolar; `port`: solo lo da el port; `base-only`: lleva métricas que no son base y
+puntúa igual que sin ellas). Si el portal calcula la puntuación, tiene que dar
+lo mismo con ese fichero. Lo más simple es no calcularla y usar `cvss_score`.
+
+### `source_run`
+
+| Campo | Tipo | Valores |
+|---|---|---|
+| `source` | nombre de conector | patrón `^[a-z0-9][a-z0-9_-]{0,39}$` |
+| `started_at` | marca de tiempo | |
+| `finished_at` | marca de tiempo o `null` | `null` si falta o es anterior a `started_at` |
+| `status` | enumeración | `ok`, `partial`, `unknown` |
+| `items_seen` | entero ≥ 0 | registros leídos |
+| `items_new` | entero ≥ 0 | registros nuevos guardados (o anotados con su CVE aún desconocida) |
+| `error_class` | enumeración o `null` | `null` si `status` es `ok`; si no, `network`, `http`, `rate_limited`, `stale`, `incomplete`, `parse`, `license`, `source` u `other` |
+
+`error_class` sale del tipo de excepción que guarda `vs.sources.run` y, para `SourceError`, del
+principio del mensaje de `vs.sources.http` (`HTTP 503` → `http`; `HTTP 429`/`403` →
+`rate_limited`; `timeout` → `network`; JSON o fecha no válidos → `parse`). **El texto del error
+nunca sale** (puede llevar URL internas).
+
+### Ejemplo (recortado)
+
+El documento completo de ejemplo, generado por el test, está en
+[`tests/fixtures/today-flow/today-flow-1.1.0.json`](../../tests/fixtures/today-flow/today-flow-1.1.0.json).
+
+```json
+{
+  "schema_version": "1.1.0",
+  "discard_counts": { "alerted": 2, "rejected": 0, "not_eligible_baseline": 1, "not_eligible_old": 0,
+                      "no_product": 0, "not_exposed": 0, "no_impact": 0, "no_exploit_evidence": 0, "other": 0 },
+  "device_type_counts": { "firewall_vpn": 1, "router": 1, "server": 1, "database": 0, "endpoint": 0,
+                          "mobile": 0, "cloud": 0, "unknown": 0 },
+  "source_runs": [
+    { "source": "ghsa", "started_at": "2099-01-15T09:00:00Z", "finished_at": "2099-01-15T09:01:00Z",
+      "status": "unknown", "items_seen": 0, "items_new": 0, "error_class": "http" }
+  ],
+  "cves": [
+    { "id": "VS-CVE-2099-0101", "level_final": "B", "discard_reason": "alerted",
+      "cvss_version": "4.0", "cvss_score": 9.2, "epss": 0.07, "epss_date": "2099-01-14",
+      "vendor": "tunnelcorp", "product": "tunnelgate", "device_type": "firewall_vpn" }
+  ]
+}
+```
+
+## Registro OSV (`/v1/vulns/{id}.json`): campos nuevos, opcionales
+
+Van en `database_specific.vuln_sentinel`. Un registro publicado antes de este cambio no los tiene
+hasta que su CVE vuelva a cambiar (publish solo republica lo tocado): el portal tiene que tratarlos
+como opcionales.
+
+| Campo | Tipo | Cuándo está | De dónde sale | Para |
+|---|---|---|---|---|
+| `device_type` | enumeración (la de arriba) | siempre en los registros que publica `job-publish` desde este cambio | lo mismo que `cves[].device_type`, con todos los productos de la CVE | plano de equipos, tarjetas |
+| `signals.kev.due_date` | `AAAA-MM-DD` | solo si `signals.kev.cisa` es `true` y KEV da un `dueDate` que existe en el calendario (`2099-02-30` se omite, como si faltara) | el `dueDate` del catálogo CISA KEV (conector `cisa_kev`) | H |
+| `signals.fix.first_fixed_version` | cadena | junto con `first_fixed_at` | el primer `fixed` del primer registro de producto que lo trajo | H |
+| `signals.fix.first_fixed_at` | marca de tiempo | solo si esa fuente da fecha | **fecha del aviso que trae el arreglo**: `source_published_at` de ese registro (ver abajo) | H |
+
+`signals.fix.available` y `signals.fix.versions` no cambian.
+
+**`first_fixed_at` es la fecha del aviso que trae el arreglo**, no la del arreglo. Rotúlalo así en
+el gráfico H. Ninguna fuente da cuándo se añadió una versión corregida a un aviso ni cuándo la
+lanzó el fabricante:
+
+| Fuente | De dónde sale la fecha | Fecha mejor que se descartó |
+|---|---|---|
+| GHSA | `published_at` del aviso | `updated_at`: cambia con cualquier edición del aviso, no solo con el arreglo. `first_patched_version` no lleva fecha. |
+| OSV | `published` del registro (o `modified` si falta) | `modified`: igual, cualquier edición. Los `events` de los rangos no llevan fecha. |
+| cvelistV5 | `dateUpdated` del contenedor del CNA (o `datePublished`) | No hay fecha por versión. |
+
+Consecuencia: si el arreglo se añadió al aviso días después de publicarlo, `first_fixed_at` es
+**anterior** a la disponibilidad real del arreglo. No se inventa una fecha mejor.
+
+## `/v1/metrics/daily.json`: métricas nuevas
+
+Filas de `metric_daily` como las demás (`day`, `metric`, `dimension`, `value`), las calcula
+`job-daily`:
+
+| Métrica | Dimensión | Valor | Para |
+|---|---|---|---|
+| `alerts.by_vendor` | `<nivel>:<fabricante normalizado>`, p. ej. `B:fortinet`; `<nivel>:unknown` sin fabricante | CVE alertadas ese día | Q |
+| `alerts.by_device_type` | `<nivel>:<device_type>`, p. ej. `A:firewall_vpn` | CVE alertadas ese día | P |
+
+Cuentan **las mismas CVE que `funnel.alerted`** (consulta `alerted_cves` de
+`docs/metrics/queries.sql`, la misma evaluación del día): por nivel, la suma de cada desglose es
+`funnel.alerted` de ese nivel. El nivel va antes del primer `:`; el fabricante normalizado nunca
+lleva `:`.
+
+Se piden como cualquier métrica: `/v1/metrics/daily.json?metric=alerts.by_vendor&from=…&to=…`.
+
+## Fixture del portal (`tests/portal_fixture.py`)
+
+- La cabeza del índice (`/v1/feed/{feed}/changes`) lleva `modified` y `sources`, como la publica
+  `job-publish`: seis fuentes en `ok` (GHSA cae a media mañana y vuelve).
+- Los registros OSV llevan `device_type`, `kev.due_date` cuando aplica y `fix.first_fixed_*`.
+- Las métricas sintéticas llevan `alerts.by_vendor` y `alerts.by_device_type`, coherentes con
+  `funnel.alerted`.
+- **Con `--flow`** sirve `/v1/today/flow.json` y `/v1/days/2099-03-01/flow.json` 1.1.0 firmados,
+  generados con el mismo código que producción a partir del motor de reglas en memoria. **Sin
+  `--flow` siguen en 404**, porque la prueba de humo del portal en `main` comprueba «En vivo sin
+  documento del día». VS-FRONT-5 añade `--flow` al `webServer` de Playwright cuando cambie esa
+  prueba.
+- Con `--volume N` los productos de las CVE `none` son ficticios y variados (`VPN Gateway`,
+  `Edge Router`, `Example Database`…; dos no casan la tabla y salen `unknown`).
+
+## Los números del día: `flow.json` frente al embudo de métricas
+
+Hay dos recuentos del día con nombres parecidos. No cuentan lo mismo y **no tienen por qué
+cuadrar**. Ninguno está mal: responden a preguntas distintas.
+
+| Número | Qué cuenta | Fuente |
+|---|---|---|
+| `flow.counts.ingested` | CVE con **algún hecho nuevo guardado hoy** (sin contar EPSS) que tienen evaluación de reglas hoy. Incluye las de **carga inicial** y las que **llegaron otro día** y hoy reciben un hecho nuevo (un producto, una señal). | `vs.store.load_day` |
+| `flow.discard_counts.alerted` | De esas, las que tienen **nivel final guardado** A, B o C (`alert.level`), aunque ese nivel se decidiera ayer. Es lo mismo que `counts.A + counts.B + counts.C`. | `vs.store.load_day`, `vs.feed.today` |
+| `funnel.ingested` (métricas) | Vulnerabilidades **observadas por primera vez hoy** (`vulnerability.observed_at`) que **no** son de carga inicial. | `docs/metrics/queries.sql`, `funnel_daily` |
+| `funnel.alerted` (métricas) | CVE cuya **evaluación de hoy** (`day_evaluation`) dio A, B o C. Una CVE que sigue en B desde ayer y hoy se evalúa a `none` no suma. | `funnel_daily`, `alerted_cves` |
+
+Por tanto:
+
+- `flow.counts.ingested` − `funnel.ingested` = CVE de carga inicial con hecho hoy + CVE de otros
+  días con hecho nuevo hoy (− CVE observadas hoy sin hecho guardado ni evaluación, si las hubiera).
+- `flow.discard_counts.alerted` − `funnel.alerted` = CVE que hoy salen con un nivel decidido otro
+  día (o subido por la IA o por Juan) y cuya evaluación de reglas de hoy no lo da.
+
+Lo fija `tests/test_db.py::test_flow_and_funnel_differ_by_baseline_and_yesterday_level`: una CVE de
+carga inicial, una con nivel B de ayer y una A nueva dan `flow` 3 ingeridas y 2 avisos, y embudo 1
+y 1.
+
+**Regla para el front: usa solo `flow.json`** para lo de hoy.
+
+- «Avisos de hoy» (total del día) = `counts.ingested`; su desglose, `discard_counts`, que suma lo
+  mismo.
+- «Piden actuar» = `discard_counts.alerted`, y la lista son las `cves[]` con `level_final` distinto
+  de `none` (las primeras de la lista, que va ordenada por nivel; si `complete` es `false`, el
+  número sigue siendo `discard_counts.alerted`, no la longitud de la lista).
+- No mezcles en la misma pantalla un número de `flow.json` con uno de `/v1/metrics/daily.json`.
+  El embudo es para las series históricas (gráficos por día), no para el día en curso.
+
+## Lo que el front ya puede consumir
+
+Desde que se fusione este cambio y corra `job-publish`:
+
+- `flow.json`: `discard_counts`, `device_type_counts`, `source_runs[]` y, por CVE,
+  `discard_reason`, `cvss_version`, `cvss_score`, `epss`, `epss_date`, `vendor`, `product`,
+  `device_type`.
+- Registro OSV: `device_type`, `signals.kev.due_date`, `signals.fix.first_fixed_version` y
+  `signals.fix.first_fixed_at` (opcionales).
+- Métricas: `alerts.by_vendor` y `alerts.by_device_type` (desde la primera ejecución de
+  `job-daily` tras el despliegue; los días anteriores no las tienen salvo que se recalculen con
+  `python -m vs.jobs.daily AAAA-MM-DD`).

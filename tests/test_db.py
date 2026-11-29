@@ -263,6 +263,103 @@ def _seed_metrics(conn) -> None:
     )
 
 
+def _seed_flow_vs_funnel(conn) -> None:
+    """Tres CVE del día DAY: una de carga inicial, una con el nivel B de ayer y una A de hoy."""
+    _seed_source(conn)
+    run_id = conn.execute(
+        text(
+            "INSERT INTO source_run (source, started_at, finished_at, status)"
+            " VALUES ('cvelist', :at, :at, 'ok') RETURNING id"
+        ),
+        {"at": _at(6)},
+    ).scalar_one()
+    yesterday = DAY - timedelta(days=1)
+    for cve, baseline, observed in [
+        ("CVE-2099-0201", True, _at(6)),  # carga inicial de hoy
+        ("CVE-2099-0202", False, _at(9, day=yesterday)),  # llegó ayer, ya en B
+        ("CVE-2099-0203", False, _at(7)),  # nueva de hoy
+    ]:
+        conn.execute(
+            text(
+                "INSERT INTO vulnerability (cve_id, impact_class, source_published_at,"
+                " observed_at, baseline, source, license_class)"
+                " VALUES (:cve, 'rce', :obs, :obs, :baseline, 'cvelist', 'open')"
+            ),
+            {"cve": cve, "obs": observed, "baseline": baseline},
+        )
+        # Un hecho nuevo guardado hoy en cada una: eso es lo que mete la CVE en `flow`.
+        conn.execute(
+            text(
+                "INSERT INTO fact_seen (source, fact_key, cve_id, run_id, baseline,"
+                " first_observed_at, stored) VALUES ('cvelist', :key, :cve, :run, :baseline,"
+                " :at, true)"
+            ),
+            {"key": f"k-{cve}", "cve": cve, "run": run_id, "baseline": baseline, "at": _at(6, 5)},
+        )
+    for cve, eligible, level in [
+        ("CVE-2099-0201", False, "none"),
+        ("CVE-2099-0202", False, "none"),  # el hecho de hoy no sube nada
+        ("CVE-2099-0203", True, "A"),
+    ]:
+        conn.execute(
+            text(
+                "INSERT INTO rule_evaluation (cve_id, evaluated_at, eligible, exposed,"
+                " impact_class, result_level, rules_version)"
+                " VALUES (:cve, :at, :eligible, true, 'rce', :level, 'test')"
+            ),
+            {"cve": cve, "at": _at(8), "eligible": eligible, "level": level},
+        )
+    for cve, level, at in [
+        ("CVE-2099-0202", "B", _at(10, day=yesterday)),
+        ("CVE-2099-0203", "A", _at(8)),
+    ]:
+        conn.execute(
+            text(
+                "INSERT INTO alert (alert_id, cve_id, level, reason, status, first_published_at,"
+                " modified_at) VALUES (:id, :cve, :level, '{test}', 'published', :at, :at)"
+            ),
+            {"id": f"VS-{cve}", "cve": cve, "level": level, "at": at},
+        )
+
+
+def test_flow_and_funnel_differ_by_baseline_and_yesterday_level(migrated):
+    """`flow.json` y el embudo cuentan cosas distintas, y la diferencia es la documentada.
+
+    `docs/feed/today-flow-1.x.md`, «Los números del día»: `counts.ingested` de `flow` cuenta las
+    CVE con un hecho nuevo guardado hoy (también las de carga inicial y las que llegaron otro
+    día); `funnel.ingested` solo las vulnerabilidades observadas hoy que no son de carga inicial.
+    `discard_counts.alerted` usa el nivel final guardado; `funnel.alerted`, la evaluación de hoy.
+    """
+    from sqlalchemy.orm import Session
+
+    from vs.feed.today import DayInputs, build_today_flow, day_bounds
+    from vs.store import load_day
+
+    with migrated.connect() as conn:
+        _seed_flow_vs_funnel(conn)
+        start, end = day_bounds(DAY)
+        with Session(bind=conn) as session:
+            rows = load_day(session, start, end)
+        flow = build_today_flow(DayInputs(day=DAY, generated_at=_at(12), cves=rows.cves))
+        funnel = conn.execute(text(queries()["funnel_daily"]), {"day": DAY}).mappings().one()
+        conn.rollback()
+
+    by_id = {c["id"]: c for c in flow["cves"]}
+    assert by_id["VS-CVE-2099-0201"]["discard_reason"] == "not_eligible_baseline"
+    assert by_id["VS-CVE-2099-0202"]["level_final"] == "B"
+    assert by_id["VS-CVE-2099-0202"]["discard_reason"] == "alerted"
+
+    # Ingeridas: flow 3, embudo 1. La diferencia es la de carga inicial (0201) y la de ayer (0202).
+    assert flow["counts"]["ingested"] == 3
+    assert funnel["ingested"] == 1
+    # Avisos: flow 2 (A de hoy y B de ayer), embudo 1 (solo la A evaluada hoy).
+    assert flow["discard_counts"]["alerted"] == 2
+    assert funnel["level_a"] + funnel["level_b"] + funnel["level_c"] == 1
+    # Los totales internos de flow cuadran entre sí: es lo que usa el portal.
+    assert sum(flow["discard_counts"].values()) == flow["counts"]["ingested"]
+    assert flow["counts"]["A"] + flow["counts"]["B"] + flow["counts"]["C"] == 2
+
+
 def test_metric_queries_run_against_migrated_schema(migrated):
     """Las consultas de docs/metrics/queries.sql se ejecutan y dan lo esperado (R5)."""
     with migrated.connect() as conn:
@@ -282,6 +379,10 @@ def test_metric_queries_run_against_migrated_schema(migrated):
         "level_b": 1,
         "level_c": 0,
     }
+    # Las mismas CVE que cuenta el embudo, con su nivel (desglose de VS-API-2).
+    alerted = [(r["cve_id"], r["level"]) for r in results["alerted_cves"]]
+    assert sorted(lv for _c, lv in alerted) == ["A", "B"]
+    assert len(alerted) == funnel["level_a"] + funnel["level_b"] + funnel["level_c"]
 
     detection = {r["level"]: r for r in results["detection_time_by_level"]}
     assert set(detection) == {"C", "B"}

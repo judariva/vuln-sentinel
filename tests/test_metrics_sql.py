@@ -18,6 +18,7 @@ from vs.model import metadata
 METRICS = Path(__file__).resolve().parents[1] / "docs" / "metrics"
 EXPECTED_QUERIES = {
     "funnel_daily",
+    "alerted_cves",
     "detection_time_by_level",
     "lead_over_kev",
     "misses",

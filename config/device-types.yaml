@@ -1,0 +1,188 @@
+# Tipo de equipo de cada CVE (`device_type`, VS-API-2). Solo expone un dato para el portal (plano de
+# equipos y gráficos L, P y Q): NO entra en las reglas ni en el nivel (PLAN §5).
+#
+# Lo lee `vs.feed.devices`. Orden: 1) la categoría del producto expuesto (la misma lista que usan las
+# reglas, `exposed-products.yaml`); 2) las reglas de abajo, en orden, gana la primera que casa;
+# 3) si no casa nada, `unknown`, y se cuenta (`device_type_counts` en `/v1/today/flow.json`).
+#
+# Cada regla casa por cualquiera de sus criterios:
+#   cpe:       prefijo cpe:2.3:<part>:<vendor>:<product> (como en exposed-products.yaml)
+#   target_sw: el campo target_sw del CPE 2.3 (p. ej. un plugin de WordPress)
+#   pairs:     par fabricante/producto (se comparan normalizados)
+#   vendors:   el fabricante entero (solo los que hacen casi únicamente un tipo de equipo)
+#   terms:     palabras enteras en el nombre del producto (`router` casa «Edge Router», no «routers»)
+# `why` explica la regla; no se usa al clasificar.
+#
+# Lo que queda fuera a propósito (sale `unknown`): bibliotecas de un ecosistema (npm, PyPI…), que
+# corren en cualquier sitio, y el núcleo de Linux, que está en servidores, puestos, routers y
+# móviles. Ampliar la tabla es una decisión de Juan, por PR, con el porcentaje de `unknown` medido.
+
+version: 1
+
+device_types: [firewall_vpn, router, server, database, endpoint, mobile, cloud, unknown]
+
+# Categoría de exposed-products.yaml → tipo. Los equipos de borde de red (VPN, cortafuegos y
+# balanceadores con pasarela) son `firewall_vpn`; el resto de la lista es software de servidor.
+categories:
+  vpn: firewall_vpn
+  firewall: firewall_vpn
+  load-balancer: firewall_vpn
+  remote-access: server
+  identity: server
+  file-transfer: server
+  mail: server
+  web-proxy: server
+  cicd: server
+  hypervisor: server
+
+rules:
+  - device_type: mobile
+    why: sistemas y plataformas de móvil
+    target_sw: [android, iphone_os, ipados]
+    pairs:
+      - { vendor: apple, product: ios }
+      - { vendor: apple, product: ipados }
+      - { vendor: apple, product: iphone os }
+      - { vendor: apple, product: watchos }
+      - { vendor: google, product: android }
+    terms: [android, ipados, iphone, ipad, watchos]
+
+  - device_type: database
+    why: motores de base de datos (antes que «server» por «sql server»)
+    terms:
+      - database
+      - mysql
+      - mariadb
+      - postgresql
+      - postgres
+      - mongodb
+      - redis
+      - sqlite
+      - sql server
+      - elasticsearch
+      - opensearch
+      - couchdb
+      - cassandra
+      - clickhouse
+      - influxdb
+      - memcached
+      - db2
+      - neo4j
+
+  - device_type: firewall_vpn
+    why: cortafuegos, VPN y clientes de VPN fuera de la lista de expuestos
+    terms:
+      - firewall
+      - vpn
+      - sslvpn
+      - fortigate
+      - fortios
+      - pan os
+      - utm
+      - anyconnect
+      - globalprotect
+
+  - device_type: router
+    why: routers, switches y su sistema operativo
+    pairs:
+      - { vendor: cisco, product: ios }
+      - { vendor: cisco, product: ios xe }
+      - { vendor: cisco, product: ios xr }
+      - { vendor: cisco, product: nx-os }
+    terms:
+      - router
+      - routeros
+      - access point
+      - modem
+      - switch
+      - ios xe
+      - ios xr
+      - nx os
+      - junos
+      - edgeos
+      - openwrt
+      - dd wrt
+
+  - device_type: cloud
+    why: servicios y plataformas de nube
+    terms:
+      - aws
+      - azure
+      - google cloud
+      - gcp
+      - kubernetes
+      - openshift
+      - cloud console
+      - cloud platform
+
+  - device_type: server
+    why: «server» en el nombre (antes que los puestos por «windows server»)
+    terms: [server]
+
+  - device_type: endpoint
+    why: sistemas de escritorio, navegadores y ofimática
+    terms:
+      - windows
+      - macos
+      - mac os
+      - chrome
+      - chromium
+      - firefox
+      - thunderbird
+      - safari
+      - internet explorer
+      - acrobat
+      - office
+      - outlook
+      - excel
+      - powerpoint
+      - visual studio code
+      - 7 zip
+      - winrar
+      - browser
+      - desktop
+      - workstation
+
+  - device_type: server
+    why: servidores web, de aplicaciones, de correo y de copias; CMS y sus plugins; hipervisores
+    target_sw: [wordpress, drupal, joomla, "joomla!", magento]
+    terms:
+      - nginx
+      - apache
+      - httpd
+      - tomcat
+      - iis
+      - wordpress
+      - drupal
+      - joomla
+      - jenkins
+      - confluence
+      - jira
+      - sharepoint
+      - exchange
+      - weblogic
+      - websphere
+      - jboss
+      - wildfly
+      - gitlab
+      - xen
+      - esxi
+      - vcenter
+      - hypervisor
+      - mail
+      - smtp
+      - backup
+      - web
+
+  - device_type: router
+    why: fabricantes que hacen casi solo equipos de red
+    vendors:
+      - juniper
+      - juniper networks
+      - mikrotik
+      - draytek
+      - tp-link
+      - netgear
+      - d-link
+      - tenda
+      - totolink
