@@ -1,7 +1,7 @@
 ---
 adr: "0030"
 titulo: Un rol por agente acotado, sobre un solo arnés
-estado: propuesto
+estado: aceptado
 fecha: 2026-11-29
 afecta: [CMP-004, CMP-009, CMP-031, CMP-032, CMP-040, CMP-042, CTL-001, CTL-003, CTL-006, CTL-033, THR-001, THR-006]
 sustituye: null
@@ -18,8 +18,10 @@ La validación del 2026-11-29 dejó cinco huecos (H1–H5, en `reference-archite
 ellos piden trabajo de modelo que el investigador no hace:
 
 - H1: las A no pasan por ningún agente y llegan sin versión que corrige ni mitigación.
-- H2: nadie comprueba el motor determinista; dio `none` en todas las evaluaciones de dos días sin
-  que nada fallara.
+- H2: nadie comprueba el motor determinista ni lo que se resume de él. El documento del día dio
+  `rules.level = none` en todas las CVE de dos días sin que nada fallara. La causa no era el motor
+  sino el resumen del día, que tomaba la última evaluación (corregido en VS-RULES-1 con
+  `day_evaluation`); el hueco sigue: nada lo habría detectado.
 
 Resolverlo con un agente más general rompería D14: más herramientas, más contexto y un objetivo
 difuso. Resolverlo con más agentes independientes duplicaría los controles.
@@ -59,9 +61,9 @@ difuso. Resolverlo con más agentes independientes duplicaría los controles.
 
 ## Consecuencias
 
-- El texto de D13 en `CLAUDE.md` («Un solo agente de IA, el investigador») y en
-  `docs/journey/00-origen-y-decisiones.md` cambia **solo si Juan acepta este ADR**. Esta propuesta
-  no lo toca.
+- Aceptado por Juan el 2026-11-29, con el orden del roadmap (P0 antes de conectar el
+  investigador). D13 queda reformulado en `CLAUDE.md`, en `docs/journey/00-origen-y-decisiones.md`
+  y en PLAN §7.
 - Cada rol nuevo exige su conjunto de evaluación en CI antes de arrancar (CTL-033). Sin evaluación,
   el rol no se carga.
 - Coste estimado con los precios de `config/agent.yaml` (Sonnet 5.5, 2/10 USD por MTok, × 1,1) y

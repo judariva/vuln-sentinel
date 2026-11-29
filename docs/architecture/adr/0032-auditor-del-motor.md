@@ -9,10 +9,12 @@ sustituye: null
 
 ## Contexto
 
-H2. El 2026-11-29 se vio en el documento público del día (ADR-0029) que el motor dio `none` en
-todas las evaluaciones de dos días, también en CVE con señal KEV y producto expuesto. Ningún
-control saltó: el latido decía `ok`, las fuentes estaban sanas y el vigilante externo veía el feed
-fresco. El fallo lo investiga otra rama; este ADR trata de **que no vuelva a pasar en silencio**.
+H2. El 2026-11-29 se vio en el documento público del día (ADR-0029) `rules.level = none` en todas
+las CVE de dos días, también en CVE con señal KEV y producto expuesto. Ningún control saltó: el
+latido decía `ok`, las fuentes estaban sanas y el vigilante externo veía el feed fresco. La causa
+resultó estar en el resumen del día, no en las reglas: tomaba la última evaluación, que tras el EPSS
+diario no es elegible (corregido en VS-RULES-1 con `day_evaluation`). Este ADR trata de **que un
+fallo así, en el motor o en lo que se resume de él, no vuelva a pasar en silencio**.
 
 Los controles actuales prueban que el sistema **está vivo** (CTL-009, CTL-023, CTL-024), no que
 **clasifica bien**. Los tests del motor prueban el código, no su comportamiento con los datos reales

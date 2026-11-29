@@ -64,7 +64,8 @@ MCP es el protocolo estándar para exponer capacidades a agentes. Dos preguntas:
 
 ## Evidencia
 
-Consultado el 2026-11-29:
+Consultado el 2026-11-29. Citas comprobadas una a una contra las páginas el mismo día, en una
+segunda pasada independiente:
 - Especificación MCP 2026-07-28, https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index.md:
   «Authorization is OPTIONAL for MCP implementations», «Implementations using an STDIO transport
   SHOULD NOT follow this specification, and instead retrieve credentials from the environment»,
@@ -72,7 +73,8 @@ Consultado el 2026-11-29:
 - Herramientas, https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md: «clients
   MUST consider tool annotations to be untrusted unless they come from trusted servers».
 - Transportes, https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/index.md:
-  stdio y Streamable HTTP; HTTP+SSE obsoleto desde 2025-03-26.
+  dos transportes estándar, stdio y Streamable HTTP. (Que HTTP+SSE quedó obsoleto en 2025-03-26 no
+  aparece en esa página: SIN VERIFICAR.)
 - Buenas prácticas, https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md:
   «MCP servers MUST NOT accept any tokens that were not explicitly issued for the MCP server».
 - SDK de Python, licencia MIT, https://github.com/modelcontextprotocol/python-sdk.

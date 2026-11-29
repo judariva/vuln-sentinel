@@ -80,8 +80,9 @@ versiona); el resumen público de las decisiones está en `docs/journey/00-orige
   - Lo demás va solo al resumen diario.
 - **Carga inicial sin alertas.** La primera ejecución de cada fuente es la referencia. Solo alerta
   lo reciente o lo que cambia después.
-- **Un solo agente de IA**, el investigador, para los candidatos B y C. La redacción es una llamada
-  con esquema. Herramientas de solo lectura, dominios permitidos, topes de pasos, tokens y coste.
+- **Un rol por agente acotado, sobre un solo arnés** (ADR-0030): investigador (B y C), remediación
+  (solo la ficha de A, nunca el nivel) y auditor del motor (sin escritura). La redacción es una
+  llamada con esquema. Herramientas de solo lectura, dominios permitidos, topes de pasos, tokens y coste.
   Cada afirmación lleva su cita y un verificador determinista comprueba que existe.
 - **La IA nunca baja un nivel.** `nivel_final = max(determinista, IA)`, aplicado en código. La
   detección y la deduplicación son deterministas y se pueden probar.

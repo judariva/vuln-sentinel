@@ -10,7 +10,7 @@ Referencias: `docs/architecture/reference-architecture.md` y ADR 0030–0036 (pr
 
 | Área | Hoy (2026-11-29) | Falta |
 |---|---|---|
-| Corrección del motor | dio `none` en todas las evaluaciones de dos días sin que saltara nada | corregirlo y vigilarlo con el auditor (ADR-0032) |
+| Corrección del motor | el resumen del día dio `none` en todas las CVE de dos días sin que saltara nada (corregido en VS-RULES-1); B = C = 0 sigue sin explicar | medirlo con datos reales y vigilarlo con el auditor (ADR-0032) |
 | Evaluación | 18 casos sintéticos con modelo simulado (`eval/cases/`) | escenarios reales como contrato (VS-EVAL-1); una pasada con el modelo real (G-6) |
 | Agentes | investigador blindado, no conectado | conectarlo; roles remediación y auditor (ADR-0030) |
 | Contratos de datos | `schema/feed-1.0.0.json`, `schema/today-flow-1.0.0.json`, cabecera `X-VS-Schema` | política de versiones escrita y comprobada; esquema de la ficha (1.1.0); esquema del documento de auditoría; registro de cambios del contrato |
