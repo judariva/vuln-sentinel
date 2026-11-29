@@ -91,3 +91,16 @@ cases:
   - { cve: CVE-2026-113579, vendor: Adobe, product: Adobe Experience Manager as a Cloud Service,
       want: cloud }
   - { cve: CVE-2026-122302, vendor: kyverno, product: kyverno, want: cloud }
+  # -- A1 (29-11): alertas reales de producción que salían unknown --------------------------------
+  - { cve: CVE-2025-32756, vendor: Fortinet, product: FortiNDR, want: server }
+  - { cve: CVE-2021-43798, vendor: Grafana, product: Grafana, want: server }
+  - { cve: CVE-2023-27350, vendor: PaperCut, product: NG, want: server }
+  - { cve: CVE-2026-133323, vendor: Mitel, product: MiCollab, want: server }
+  - { cve: CVE-2026-75650, vendor: Adobe, product: Adobe Commerce, want: server }
+  - { cve: CVE-2026-39987, vendor: marimo-team, product: marimo, want: server }
+  - { cve: CVE-2026-59310, vendor: VMware, product: Cloud Foundation, want: server }
+  - { cve: CVE-2026-109619, vendor: PHP Group, product: PHP, want: server }
+  - { cve: CVE-2026-31431, vendor: Linux, product: Linux, want: unknown,
+      why: el núcleo corre en servidores, puestos, routers y móviles }
+  - { cve: CVE-2021-22204, vendor: ExifTool, product: ExifTool, want: unknown,
+      why: biblioteca y herramienta que va en cualquier equipo }

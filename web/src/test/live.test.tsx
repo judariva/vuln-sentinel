@@ -5,7 +5,7 @@ import { App } from "@/App";
 import { buildModel } from "@/engine/adapter";
 import { plan } from "@/engine/sim";
 import { exampleFlow } from "@/fixtures/todayFlow";
-import { solutionFromRecord, topItems, visibleTop, whyText } from "@/lib/live";
+import { INHERITED, solutionFromRecord, topItems, visibleTop, whyText } from "@/lib/live";
 import { summarizeToday } from "@/lib/today";
 import { CHANGES, LATEST, RECORD, fakeFetch } from "./data";
 
@@ -49,6 +49,9 @@ describe("lo que importa hoy", () => {
     expect(whyText("A", ["A.kev_cisa"], null)).toContain("CISA KEV");
     expect(whyText("B", [], "bloqueada")).toContain("max(reglas, IA) = B");
     expect(whyText("C", [], null)).not.toContain("agente");
+    // A2: nivel heredado de una evaluación anterior (la de hoy no es elegible): se dice, no se inventa.
+    expect(whyText("A", [INHERITED], null)).toContain("evaluación anterior");
+    expect(whyText("A", [INHERITED], null)).not.toContain("CISA KEV");
   });
 });
 
