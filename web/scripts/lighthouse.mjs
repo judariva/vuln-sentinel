@@ -87,7 +87,7 @@ export function selectScreens(value) {
  */
 export const THRESHOLDS = {
   mobile: { portada: 85, hoy: 85, detalle: 90, tendencias: 85, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
-  desktop: { portada: 90, hoy: 90, detalle: 90, tendencias: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
+  desktop: { portada: 90, hoy: 90, detalle: 101, tendencias: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
 };
 
 async function waitFor(url, ms = 60_000) {
