@@ -1,0 +1,109 @@
+/*
+ * Piezas comunes de las escenas vivas (canvas y three), portadas del estilo aprobado (ADR-0037).
+ * Sin valores propios: todo sale de `tokens.css`.
+ *
+ * - `.vs-stage`: la escena (fondo de tarjeta, trazo fino, esquinas de 12 px). El lienzo va con
+ *   `aria-hidden` y ocupa todo el recuadro; el texto va encima, en `.vs-ov`.
+ * - `.vs-lb`: rótulo mono de 11,5 px; `<b>` dentro, cifra en primer plano.
+ * - `.vs-big`: cifra grande centrada con su rótulo.
+ * - `.vs-tip`: detalle al pasar el ratón.
+ * - `.vs-eyebrow`, `.vs-h1`, `.vs-h2`, `.vs-lead`: tipografía de las secciones.
+ */
+
+@layer components {
+  .vs-stage {
+    position: relative;
+    overflow: hidden;
+    max-width: 100%;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .vs-stage > canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .vs-ov {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .vs-lb {
+    position: absolute;
+    font: 11.5px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .vs-lb b {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .vs-big {
+    position: absolute;
+    display: grid;
+    gap: 2px;
+    text-align: center;
+    transform: translate(-50%, -50%);
+  }
+  .vs-big > b {
+    font: 500 34px/1.1 var(--font-family);
+    letter-spacing: -0.03em;
+  }
+  .vs-big > span {
+    font: 11.5px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+  }
+  .vs-tip {
+    position: absolute;
+    pointer-events: none;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--tip);
+    font: 11.5px/1.5 var(--font-mono);
+    white-space: nowrap;
+    transform: translate(-50%, calc(-100% - 12px));
+  }
+  .vs-dot-a {
+    color: var(--lvl-a);
+  }
+  .vs-dot-b {
+    color: var(--lvl-b);
+  }
+  .vs-dot-c {
+    color: var(--lvl-c);
+  }
+  .vs-eyebrow {
+    margin: 0 0 10px;
+    font: 12px/1.4 var(--font-mono);
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+  }
+  .vs-h1 {
+    margin: 0;
+    max-width: 18ch;
+    font-size: clamp(30px, 4.4vw, 52px);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .vs-h2 {
+    margin: 0;
+    max-width: 24ch;
+    font-size: clamp(24px, 2.8vw, 34px);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .vs-lead {
+    max-width: 60ch;
+    margin: 14px 0 0;
+    font-size: clamp(16px, 1.5vw, 18px);
+    color: var(--muted-foreground);
+  }
+}

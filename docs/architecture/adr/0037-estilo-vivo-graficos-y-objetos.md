@@ -200,3 +200,54 @@ se desborda**.
 - Pruebas: `charts-engine.test.tsx` (fotograma quieto con movimiento reducido, fallo aislado,
   previsto y ejemplo rotulados), `devices.test.tsx` (modelos válidos, proyección dentro de su
   caja, el tipo solo desde la categoría) y la prueba de humo a 390 px.
+
+## Enmienda 2026-11-29: la capa visual se reconstruye desde la demo aprobada (VS-FRONT-5)
+
+**Decisión de Juan.** Las piezas de VS-FRONT-4 no se parecían a la demo de estilo aprobada. La capa
+visual (gráficos, escenas 3D, objetos de equipo y maquetación) **se reescribe a partir del código de
+la demo**, traducido a la estructura del portal. No se adaptan los componentes anteriores: lo que
+deja de usarse se borra en el mismo tramo, con sus tests y sus dependencias. Se mantienen `api/`,
+`lib/`, `hooks/`, `fixtures/`, rutas, tests de datos y accesibilidad, CI, presupuestos y Lighthouse.
+
+Lo que deja el tramo 1 como base común:
+
+- **Paleta y tipografía:** las de ADR-0023, enmienda 2026-11-29.
+- **Motor three directo, sin React Three Fiber** (`web/src/three/`). Porta el motor de escenas de la
+  demo:
+  - cámara isométrica ortográfica o en perspectiva, con el mismo encuadre (`fit`, `minH`);
+  - objetos de trazo fino (`EdgesGeometry` + `LineSegments`, contornos compartidos);
+  - rótulos HTML colocados con `project()`, siempre con `textContent`.
+
+  Mantiene las garantías del portal:
+  - un solo bucle, solo para la escena visible y nunca con la pestaña oculta;
+  - 30 fps y DPR de 2 como mucho;
+  - con movimiento reducido, un fotograma quieto y completo;
+  - colores de `tokens.css`, releídos al cambiar el tema;
+  - una escena que falla se para sola y lo dice en su recuadro.
+
+  Quien use `Stage3D` se carga con `lazy()`. El presupuesto falla si three aparece en el JS inicial.
+- **Brillo y estela** para canvas 2D (`charts/fx.ts`). `shadowBlur` solo en los puntos de nivel,
+  nunca en la nube. Lleva también el azar con semilla y la curva de entrada de la demo.
+- **«simulado»** (`components/Simulated.tsx` y `ChartFrame status="simulated"`): si la API no da un
+  dato, el gráfico sale con el comportamiento de la demo y ese rótulo, nunca vacío ni como
+  «previsto».
+- **Clases de escena** (`theme/scene.css`): recuadro, rótulos, cifra grande, detalle y tipografía de
+  sección de la demo, sin valores propios.
+
+**Pesos y presupuestos** (aprobados por Juan, medidos con `npm run budget`). three directo con las
+25 clases que usa la demo pesa 129,9 KB gzip; con R3F son 233,9.
+
+| Bloque | Máximo | Medido en el tramo 1 |
+|---|---|---|
+| JS inicial | 250 KB gzip | 152,8 |
+| Portada 3D (`src/home/Scenes3D.tsx`, diferido) | 160 KB gzip | aún no existe (tramo 2) |
+| En vivo, three incluido | 175 KB gzip | 18,9 |
+| Fuentes (woff2 latino) | 60 KB | 51,3 |
+| Escena R3F de Hoy (sale en el tramo 3 con R3F y drei) | 400 KB gzip | 240,1 |
+
+Sustituye, en lo que contradiga, a «Peso de three.js en En vivo» y a la alternativa descartada
+«three.js / R3F para los objetos de las tarjetas». Las miniaturas de las tarjetas se pintan una vez a
+imagen con un único renderizador, como en la demo: no hay un contexto WebGL por tarjeta.
+
+Pruebas: `tokens.test.ts` (paleta) y `three-stage.test.tsx` (bucle, movimiento reducido, fallo
+aislado, sin WebGL, rótulos como texto y brillo que no se queda puesto).

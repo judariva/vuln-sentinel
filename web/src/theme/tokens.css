@@ -2,137 +2,162 @@
  * Sistema visual del portal: ÚNICO fichero con valores de color, radio y tipografía.
  * Ningún componente escribe un color a mano: usan estas variables (vía Tailwind o `var(--…)`).
  *
- * Paleta azul pizarra (ADR-0023, enmienda 2026-11-28), la de la referencia de Hoy
- * (`web/design/hoy-referencia.html`), para TODO el portal. Validada con el validador de la skill
- * dataviz y con el contraste WCAG; las cifras están en el ADR.
+ * Paleta del estilo aprobado (ADR-0023, enmienda 2026-11-29; ADR-0037): casi negro y trazo fino en
+ * oscuro, gris muy claro en claro. Validada con el validador de la skill dataviz (daltonismo,
+ * Machado 2009, ΔE OKLab) y con el contraste WCAG; las cifras están en el ADR y las comprueba
+ * `test/tokens.test.ts`. Se ajustó lo mínimo respecto a la demo para pasar los umbrales:
+ * - oscuro: B `#F0A43A` → `#F29E27` y C `#D8C27A` → `#C3D59F` (B y C se confundían);
+ * - claro: A `#C8302F` → `#CA3151`, B `#B35A00` → `#BF6E00`, C `#7A6A10` → `#6E6301`, y
+ *   `--unknown` `#7E838C` → `#6C717A` (no llegaba a 4,5:1 como texto).
  *
+ * Dos juegos de nombres, mismos valores:
+ * - los de la demo (`--bg`, `--surface`, `--hair`, `--line`, `--line-strong`, `--fg`, `--lvl-*`,
+ *   `--ok`, `--unknown`, `--degraded`, `--signal`): los usan las piezas portadas de la demo. Su
+ *   `--muted` (texto secundario) aquí es `--muted-foreground`, porque `--muted` es un fondo en shadcn;
+ * - los de shadcn y del portal (`--background`, `--card`, `--level-*`, `--state-*`…), que apuntan a
+ *   los primeros.
+ *
+ * Reglas:
  * - Tema oscuro por defecto (`<html class="dark">`); el claro se activa quitando la clase.
- * - Niveles A, B y C: los MISMOS en los dos temas y en todo el portal. Se pintan siempre como
- *   RELLENO con la letra encima en `--level-foreground` (>= 5,2:1). Nunca como texto ni línea fina
- *   sobre el fondo claro: B y C no llegan a 3:1 contra el blanco.
- * - El rojo es solo del nivel A. Los errores y lo «desconocido/degradado» usan `--state-degraded`
- *   (magenta), y `--destructive` apunta a él.
- * - Estados de control (activo, bloqueó, degradado, previsto): color + glifo + rótulo, nunca solo
- *   color. «Bloqueó» (lavanda/violeta) se separa de la señal (azul).
- * - Una sola familia tipográfica (`--font-family`), del sistema: nada se descarga de terceros.
+ * - Niveles A, B y C: cada tema tiene los suyos. En claro van como RELLENO con la letra encima
+ *   (`--level-foreground`, y `--level-b-foreground` para B) o como marca >= 3:1; nunca como texto
+ *   suelto. El rojo es solo del nivel A; los errores y lo degradado usan `--degraded` (magenta).
+ * - Lo desconocido (`--unknown`) va en gris y discontinuo, nunca vacío.
+ * - Estados de control: color + glifo + rótulo, nunca solo color.
+ * - Geist y Geist Mono, alojadas en el propio build (`@fontsource-variable`, OFL-1.1): nada se
+ *   descarga de terceros.
  */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --font-family:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    "Noto Sans", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --radius: 0.625rem;
+  --font-family: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 0.5rem;
 
-  /* Niveles (iguales en los dos temas; solo como relleno con la letra encima). */
-  --level-a: #fb2c36;
-  --level-b: #ff8904;
-  --level-c: #ffdf20;
-  --level-foreground: #0a0a0a;
+  /* Tema claro: valores. */
+  --bg: #f6f6f7;
+  --surface: #ffffff;
+  --surface-hi: #eeeff1;
+  --hair: #e2e3e7;
+  --line: #c4c7ce;
+  --line-strong: #33373f;
+  --fg: #15171c;
+  --fg-muted: #5f6570;
+  --signal: #3d5bd9;
+  --lvl-a: #ca3151;
+  --lvl-b: #bf6e00;
+  --lvl-c: #6e6301;
+  --lvl-letter: #f6f6f7;
+  --lvl-b-letter: #15171c;
+  --ok: #225c13;
+  --unknown: #6c717a;
+  --degraded: #89195d;
+  --blocked: #5b199c;
+  --planned: #5f6b80;
+  --field: #868b95;
+  --tip: #ffffff;
 
-  /* Tema claro. */
-  --level-none: #8a95a8;
-  --background: #f4f6fa;
-  --foreground: #121a2b;
-  --card: #ffffff;
-  --card-foreground: #121a2b;
-  --popover: #ffffff;
-  --popover-foreground: #121a2b;
-  --primary: #2f5bd3;
-  --primary-foreground: #ffffff;
-  --secondary: #eaeff7;
-  --secondary-foreground: #121a2b;
-  --muted: #eaeff7;
-  --muted-foreground: #55637d;
-  --accent: #eaeff7;
-  --accent-foreground: #121a2b;
-  --destructive: #89195d;
-  --border: #d7deea;
-  --input: #7d8aa3;
-  --ring: #2f5bd3;
-  /* Series de gráficas: una rampa del azul de la señal, de claro a oscuro (validada como ordinal). */
-  --chart-1: #78a5ff;
-  --chart-2: #5b85f2;
-  --chart-3: #456cd7;
-  --chart-4: #3053bc;
-  --chart-5: #1c3aa1;
-  --restricted: #2f5bd3;
-  --restricted-foreground: #ffffff;
+  /* Series de gráficas que no son niveles: rampa de la señal (validada como ordinal). */
+  --chart-1: #8fa2ee;
+  --chart-2: #6680e6;
+  --chart-3: #3d5bd9;
+  --chart-4: #2f48b3;
+  --chart-5: #22368c;
 
-  /* Señal (flujo, selección, foco) y estados de control. Texto >= 4,5:1 sobre la tarjeta. */
-  --signal: #2f5bd3;
-  --state-active: #225c13;
-  --state-blocked: #5b199c;
-  --state-degraded: #89195d;
-  --state-planned: #5f6b80;
-
-  /* Escena isométrica de Hoy. */
-  --surface-2: #f7f9fc;
-  --grid: rgb(47 91 211 / 7%);
+  /* Escenas viejas de VS-FRONT-4 (se borran al reescribir su pantalla, D-5). */
+  --surface-2: #fafafb;
+  --grid: rgb(21 23 28 / 5%);
   --face-top: #ffffff;
-  --face-mid: #e3e9f4;
-  --face-dark: #c9d3e6;
-  --edge: #5c6f95;
-  --pipe: #cbd5e7;
-  --pipe-hi: #e8eef8;
-  --floor: #eaeff7;
-  --floor-side: #d3dbea;
-  --shadow: rgb(30 45 80 / 14%);
-  --screen: #1b2740;
-  --screen-line: #6f8bbe;
-  --icon: #c9d6ee;
+  --face-mid: #ecedef;
+  --face-dark: #d9dbdf;
+  --edge: #5f6570;
+  --pipe: #e2e3e7;
+  --pipe-hi: #f0f1f3;
+  --floor: #eeeff1;
+  --floor-side: #dcdde1;
+  --shadow: rgb(21 23 28 / 12%);
+  --screen: #15171c;
+  --screen-line: #8c919b;
+  --icon: #c4c7ce;
+
+  /* Nombres del portal y de shadcn: apuntan a los de arriba. */
+  --background: var(--bg);
+  --foreground: var(--fg);
+  --card: var(--surface);
+  --card-foreground: var(--fg);
+  --popover: var(--tip);
+  --popover-foreground: var(--fg);
+  --primary: var(--fg);
+  --primary-foreground: var(--bg);
+  --secondary: var(--surface-hi);
+  --secondary-foreground: var(--fg);
+  --muted: var(--surface-hi);
+  --muted-foreground: var(--fg-muted);
+  --accent: var(--surface-hi);
+  --accent-foreground: var(--fg);
+  --destructive: var(--degraded);
+  --border: var(--hair);
+  --input: var(--field);
+  --ring: var(--signal);
+  --restricted: var(--signal);
+  --restricted-foreground: var(--surface);
+  --level-a: var(--lvl-a);
+  --level-b: var(--lvl-b);
+  --level-c: var(--lvl-c);
+  --level-none: var(--unknown);
+  --level-foreground: var(--lvl-letter);
+  --level-b-foreground: var(--lvl-b-letter);
+  --state-active: var(--ok);
+  --state-blocked: var(--blocked);
+  --state-degraded: var(--degraded);
+  --state-planned: var(--planned);
 }
 
 .dark {
-  --level-none: #6b7a96;
-  --background: #0a111e;
-  --foreground: #e6edf7;
-  --card: #111b2e;
-  --card-foreground: #e6edf7;
-  --popover: #111b2e;
-  --popover-foreground: #e6edf7;
-  --primary: #7aa2ff;
-  --primary-foreground: #0a111e;
-  --secondary: #1a2740;
-  --secondary-foreground: #e6edf7;
-  --muted: #1a2740;
-  --muted-foreground: #93a4c3;
-  --accent: #1a2740;
-  --accent-foreground: #e6edf7;
-  --destructive: #e26ace;
-  --border: #22314d;
-  --input: #5b6f96;
-  --ring: #9db8ff;
-  --chart-1: #a9cfff;
-  --chart-2: #90b5ff;
-  --chart-3: #789bef;
-  --chart-4: #6182d4;
-  --chart-5: #4b6aba;
-  --restricted: #7aa2ff;
-  --restricted-foreground: #0a111e;
+  --bg: #08090b;
+  --surface: #0e0f12;
+  --surface-hi: #15171b;
+  --hair: #1c1e23;
+  --line: #2a2d34;
+  --line-strong: #c9ccd3;
+  --fg: #e8e9ec;
+  --fg-muted: #8c919b;
+  --signal: #8098ff;
+  --lvl-a: #f2555a;
+  --lvl-b: #f29e27;
+  --lvl-c: #c3d59f;
+  --lvl-letter: #08090b;
+  --lvl-b-letter: #08090b;
+  --ok: #6fcf7a;
+  --unknown: #8a8f98;
+  --degraded: #e26ace;
+  --blocked: #dbbaff;
+  --planned: #7d828c;
+  /* Borde de campo >= 3:1; y el botón «outline» (este gris al 30 %) deja el texto gris >= 4,5:1. */
+  --field: #62676f;
+  --tip: #14161a;
 
-  --signal: #7aa2ff;
-  --state-active: #3dd68c;
-  --state-blocked: #dbbaff;
-  --state-degraded: #e26ace;
-  --state-planned: #838383;
+  --chart-1: #c2ceff;
+  --chart-2: #a1b3ff;
+  --chart-3: #8098ff;
+  --chart-4: #637ce0;
+  --chart-5: #4a61bd;
 
-  --surface-2: #0d1626;
-  --grid: rgb(122 162 255 / 6%);
-  --face-top: #3a5079;
-  --face-mid: #2c3f61;
-  --face-dark: #1f2e4a;
-  --edge: #6f8bbe;
-  --pipe: #24344f;
-  --pipe-hi: #3f5d92;
-  --floor: #142036;
-  --floor-side: #0b1322;
-  --shadow: rgb(0 0 0 / 38%);
-  --screen: #0b1322;
-  --screen-line: #6f8bbe;
-  --icon: #c9d6ee;
+  --surface-2: #0b0c0f;
+  --grid: rgb(232 233 236 / 5%);
+  --face-top: #2a2d34;
+  --face-mid: #1f2228;
+  --face-dark: #16181d;
+  --edge: #8c919b;
+  --pipe: #1c1e23;
+  --pipe-hi: #2a2d34;
+  --floor: #121317;
+  --floor-side: #0a0b0d;
+  --shadow: rgb(0 0 0 / 40%);
+  --screen: #08090b;
+  --screen-line: #8c919b;
+  --icon: #c9ccd3;
 }
 
 @theme inline {
@@ -170,6 +195,7 @@
   --color-level-c: var(--level-c);
   --color-level-none: var(--level-none);
   --color-level-foreground: var(--level-foreground);
+  --color-level-b-foreground: var(--level-b-foreground);
   --color-restricted: var(--restricted);
   --color-restricted-foreground: var(--restricted-foreground);
   --color-signal: var(--signal);
@@ -178,6 +204,13 @@
   --color-state-degraded: var(--state-degraded);
   --color-state-planned: var(--state-planned);
   --color-surface-2: var(--surface-2);
+  --color-surface: var(--surface);
+  --color-surface-hi: var(--surface-hi);
+  --color-hair: var(--hair);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-unknown: var(--unknown);
+  --color-ok: var(--ok);
 }
 
 @layer base {
@@ -189,5 +222,17 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+  .font-mono,
+  code,
+  kbd,
+  samp {
+    font-variant-numeric: tabular-nums;
   }
 }

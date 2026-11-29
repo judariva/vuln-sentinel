@@ -160,3 +160,11 @@ salvo `webgl-constants` 1.1.1 (vía `detect-gpu`, de drei), que no declara `lice
 - `actions/upload-artifact`: última release `v7.0.2` (publicada el 2026-10-07, no preliminar) y SHA
   `cf430e030ddbb5b0abf93d22962f4752f3646cd9`, leídos en `https://api.github.com/repos/actions/upload-artifact/releases/latest`
   y `…/git/ref/tags/v7.0.2` el 2026-11-26.
+
+## Enmienda 2026-11-29: three directo, sin React Three Fiber
+
+**Decisión de Juan (VS-FRONT-5).** Las escenas nuevas usan three.js directamente con el motor de
+`web/src/three/` (ADR-0037, enmienda 2026-11-29). R3F añade unos 104 KB gzip y la demo aprobada no lo
+necesita. El embudo R3F de Hoy sale en el tramo 3, y con él `@react-three/fiber` y
+`@react-three/drei`. Hasta entonces sigue su presupuesto de 400 KB. Se mantienen la carga diferida,
+los 30 fps, el fotograma quieto con movimiento reducido y los umbrales de Lighthouse.

@@ -415,6 +415,30 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   expect(seen.foreign).toEqual([]);
 });
 
+test("Geist y Geist Mono cargan del propio build, sin pedir nada fuera (VS-FRONT-5)", async ({ page }) => {
+  const seen = watch(page);
+  await page.goto("/?ejemplo");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const fonts = await page.evaluate(async () => {
+    const code = document.createElement("code");
+    code.textContent = "CVE-2099-0001";
+    document.body.append(code);
+    await document.fonts.load('16px "Geist Variable"');
+    await document.fonts.load('16px "Geist Mono Variable"');
+    await document.fonts.ready;
+    return {
+      body: getComputedStyle(document.body).fontFamily,
+      geist: document.fonts.check('16px "Geist Variable"'),
+      mono: document.fonts.check('16px "Geist Mono Variable"'),
+      loaded: [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replaceAll('"', "")),
+    };
+  });
+  expect(fonts.body).toMatch(/^"?Geist Variable/);
+  expect(fonts.geist && fonts.mono).toBe(true);
+  expect(fonts.loaded).toEqual(expect.arrayContaining(["Geist Variable", "Geist Mono Variable"]));
+  expect(seen.foreign).toEqual([]);
+});
+
 test("la API con fixtures no sirve datos restringidos al portal", async ({ request }) => {
   const resp = await request.get("/v1/feed/alerts/latest.json");
   expect(resp.ok()).toBe(true);

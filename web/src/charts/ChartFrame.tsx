@@ -10,7 +10,11 @@ import { cn } from "@/lib/utils";
  *   siguen.
  */
 
-export type ChartStatus = "real" | "example" | "planned";
+/**
+ * `simulated` (VS-FRONT-5): la API aún no da el dato y el gráfico sale con el comportamiento de la
+ * demo aprobada, rotulado «simulado». Sustituye a `planned` en las piezas nuevas: nunca vacío.
+ */
+export type ChartStatus = "real" | "example" | "planned" | "simulated";
 
 interface Props {
   id: string;
@@ -43,6 +47,7 @@ export function ChartFrame({ id, title, data, source, status = "real", missing, 
           </H>
           {status === "example" ? <Tag testId="chart-example-tag">ejemplo</Tag> : null}
           {status === "planned" ? <Tag testId="planned-tag">previsto</Tag> : null}
+          {status === "simulated" ? <Tag testId="simulated-frame-tag">simulado</Tag> : null}
         </div>
         <p className="text-xs text-muted-foreground">Datos: {data}</p>
       </figcaption>
@@ -60,8 +65,9 @@ export function ChartFrame({ id, title, data, source, status = "real", missing, 
         )}
       </ChartBoundary>
       <p className="mt-auto text-xs text-muted-foreground">
-        {status === "example" ? "Datos de ejemplo, no reales · " : "Fuente: "}
+        {status === "example" ? "Datos de ejemplo, no reales · " : status === "simulated" ? "Simulado, no son datos reales · " : "Fuente: "}
         <code className="font-mono">{source}</code>
+        {status === "simulated" && missing ? <> · falta en la API: {missing}</> : null}
       </p>
     </figure>
   );
