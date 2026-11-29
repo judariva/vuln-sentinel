@@ -65,10 +65,18 @@ def test_due_date_absent_without_kev_or_with_a_bad_value():
     assert "due_date" not in record(CVE_EXPOSED, [vuln(CVE_EXPOSED)])["kev"]
     result = run(kev_setup().connector, now=NOW)
     rec = result.records[0]
-    for bad in (None, "", "next week", "2026-1-1"):
+    for bad in (None, "", "next week", "2026-1-1", "2099-02-30", "2099-13-01", "2099-04-31"):
         stored = replace(rec, value={**rec.value, "due_date": bad}, observed_at=NOW)
         kev = record(rec.cve_id, [replace(vuln(rec.cve_id), observed_at=NOW), stored])["kev"]
         assert "due_date" not in kev, bad
+
+
+def test_due_date_on_a_leap_day_is_kept():
+    result = run(kev_setup().connector, now=NOW)
+    rec = result.records[0]
+    stored = replace(rec, value={**rec.value, "due_date": "2096-02-29"}, observed_at=NOW)
+    kev = record(rec.cve_id, [replace(vuln(rec.cve_id), observed_at=NOW), stored])["kev"]
+    assert kev["due_date"] == "2096-02-29"
 
 
 def test_first_fix_is_the_earliest_source_that_published_a_fixed_version():

@@ -163,7 +163,7 @@ como opcionales.
 | Campo | Tipo | Cuándo está | De dónde sale | Para |
 |---|---|---|---|---|
 | `device_type` | enumeración (la de arriba) | siempre en los registros que publica `job-publish` desde este cambio | lo mismo que `cves[].device_type`, con todos los productos de la CVE | plano de equipos, tarjetas |
-| `signals.kev.due_date` | `AAAA-MM-DD` | solo si `signals.kev.cisa` es `true` y KEV da `dueDate` | el `dueDate` del catálogo CISA KEV (conector `cisa_kev`) | H |
+| `signals.kev.due_date` | `AAAA-MM-DD` | solo si `signals.kev.cisa` es `true` y KEV da un `dueDate` que existe en el calendario (`2099-02-30` se omite, como si faltara) | el `dueDate` del catálogo CISA KEV (conector `cisa_kev`) | H |
 | `signals.fix.first_fixed_version` | cadena | junto con `first_fixed_at` | el primer `fixed` del primer registro de producto que lo trajo | H |
 | `signals.fix.first_fixed_at` | marca de tiempo | solo si esa fuente da fecha | `source_published_at` de ese registro: **cuándo publicó la fuente que había versión con el arreglo**, no la fecha de lanzamiento del fabricante (ninguna fuente la da) | H |
 

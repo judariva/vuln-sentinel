@@ -294,6 +294,17 @@ def _fixed_versions(affected: Iterable[Mapping[str, Any]]) -> list[str]:
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
+def _calendar_day(value: object) -> bool:
+    """`AAAA-MM-DD` y además un día que existe (`2099-02-30` no)."""
+    if not isinstance(value, str) or not DAY_RE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def first_fix(records: Iterable[Record]) -> tuple[str, datetime] | None:
     """(versión, fecha) del primer arreglo que dio una fuente, o None (VS-API-2, gráfico H).
 
@@ -371,9 +382,9 @@ def _signals(signals: list[Record], lists: RuleLists) -> dict[str, Any]:
         }
     }
     # VS-API-2 (gráfico H): plazo de CISA (dueDate del catálogo, lo guarda el conector), solo si
-    # está en KEV y la fecha tiene forma de día. Ausente si no: nunca se inventa.
+    # está en KEV y la fecha es un día que existe en el calendario. Ausente si no: nunca se inventa.
     due = kev[0].value.get("due_date") if kev else None
-    if isinstance(due, str) and DAY_RE.fullmatch(due):
+    if _calendar_day(due):
         out["kev"]["due_date"] = due
     ssvc = _latest(by_kind.get("ssvc", []))
     if ssvc is not None:
