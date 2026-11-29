@@ -30,7 +30,7 @@ from vs.api.app import api_audience
 from vs.feed.rights import PUBLIC
 from vs.instance import load_instance
 from vs.model.migrate import normalize_url, upgrade
-from vs.rules.engine import RuleEngine, assess
+from vs.rules.engine import RuleEngine, assess, day_evaluation
 from vs.rules.exploit import ExploitRule
 from vs.rules.impact import ImpactClass
 from vs.rules.levels import Level
@@ -150,14 +150,10 @@ def test_epss_after_kev_hides_the_a_unless_the_day_keeps_the_eligible_one():
 
     day = [a, e]
     assert day[-1].result_level is Level.NONE  # lo que publicaba flow.json: la última
-    from vs.rules.engine import day_evaluation  # TEMP commit de reproducción
-
     assert day_evaluation(day) is a  # lo que publica ahora
 
 
 def test_day_evaluation_prefers_eligible_then_level_then_latest():
-    from vs.rules.engine import day_evaluation  # TEMP commit de reproducción
-
     class Row:
         def __init__(self, name: str, eligible: bool, level: str) -> None:
             self.name, self.eligible, self.result_level = name, eligible, level

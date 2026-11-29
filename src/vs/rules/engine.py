@@ -188,6 +188,34 @@ class Evaluation:
         }
 
 
+class EvaluationLike(Protocol):
+    """Una `Evaluation` o una fila de `rule_evaluation` (con el nivel como texto del ENUM)."""
+
+    @property
+    def eligible(self) -> bool: ...
+
+    @property
+    def result_level(self) -> Level | str: ...
+
+
+def day_evaluation[E: EvaluationLike](evaluations: Iterable[E]) -> E | None:
+    """La evaluación que resume el día de una CVE (embudo del §9 y documento del día, ADR-0029).
+
+    Gana la elegible de nivel más alto; a igualdad, la última (las evaluaciones llegan en orden de
+    `evaluated_at`). No vale «la última del día»: el EPSS diario (un hecho nuevo por CVE y día) o
+    una actualización de cvelistV5 de una CVE antigua la vuelven a evaluar más tarde, esa
+    evaluación no es elegible (§5.1) y su `result_level` es `none` por definición. Si fuera la que
+    cuenta, taparía la evaluación elegible que subió el nivel ese mismo día.
+    """
+    best: E | None = None
+    best_rank: tuple[bool, Level] | None = None
+    for ev in evaluations:
+        rank = (bool(ev.eligible), Level.parse(ev.result_level))
+        if best_rank is None or rank >= best_rank:
+            best, best_rank = ev, rank
+    return best
+
+
 @dataclass(frozen=True)
 class LevelChange:
     """Fila de `alert_level_history`. `decided_by`: `rules`, `ai` o el nombre de quien la baja."""
