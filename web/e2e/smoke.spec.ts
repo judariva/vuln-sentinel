@@ -98,6 +98,30 @@ for (const theme of ["dark", "light"] as const) {
   }
 }
 
+/** Lo que el embudo debe enseñar, calculado aquí directamente de la API (no del portal). */
+async function expectedFunnel(request: import("@playwright/test").APIRequestContext) {
+  const page = await (await request.get("/v1/feed/all/changes")).json();
+  const latest = await (await request.get("/v1/feed/alerts/latest.json")).json();
+  const day = String(page.generated_at).slice(0, 10);
+  const current = new Map<string, string>(latest.alerts.map((a: { id: string; level: string }) => [a.id, a.level]));
+  const last = new Map<string, { modified: string; level: string }>();
+  for (const e of page.entries as { id: string; modified: string; level: string }[]) {
+    if (!e.modified.startsWith(day)) continue;
+    const prev = last.get(e.id);
+    if (!prev || e.modified >= prev.modified) last.set(e.id, e);
+  }
+  const levels = [...last.entries()].map(([id, e]) => current.get(id) ?? e.level);
+  const byLevel = { A: 0, B: 0, C: 0 };
+  for (const l of levels) if (l === "A" || l === "B" || l === "C") byLevel[l] += 1;
+  return {
+    total: last.size,
+    alerts: byLevel.A + byLevel.B + byLevel.C,
+    byLevel,
+    hasMore: page.has_more,
+  };
+}
+
+
 test("Hoy enseña A, B y C del día y enlaza al detalle", async ({ page }) => {
   await page.goto("/hoy");
   await expect(page.getByTestId("level-A")).toContainText("VS-CVE-2099-1001");
