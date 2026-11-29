@@ -65,6 +65,14 @@
   --chart-4: #2f48b3;
   --chart-5: #22368c;
 
+  /* Rampa de «un año de alertas» (N, VS-FRONT-5b): de vacío a muchas, en azul de la señal. */
+  --ramp-0: #eeeff1;
+  --ramp-1: #d3dbf7;
+  --ramp-2: #a9b8ee;
+  --ramp-3: #6680e6;
+  --ramp-4: #3d5bd9;
+  --ramp-5: #22368c;
+
   /* Escenas viejas de VS-FRONT-4 (se borran al reescribir su pantalla, D-5). */
   --surface-2: #fafafb;
   --grid: rgb(21 23 28 / 5%);
@@ -143,6 +151,13 @@
   --chart-3: #8098ff;
   --chart-4: #637ce0;
   --chart-5: #4a61bd;
+
+  --ramp-0: #15171b;
+  --ramp-1: #1e2647;
+  --ramp-2: #2a3a7a;
+  --ramp-3: #4058b8;
+  --ramp-4: #6e86f2;
+  --ramp-5: #a9b8ff;
 
   --surface-2: #0b0c0f;
   --grid: rgb(232 233 236 / 5%);

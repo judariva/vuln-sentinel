@@ -98,6 +98,30 @@ for (const theme of ["dark", "light"] as const) {
   }
 }
 
+/** Lo que el embudo debe enseñar, calculado aquí directamente de la API (no del portal). */
+async function expectedFunnel(request: import("@playwright/test").APIRequestContext) {
+  const page = await (await request.get("/v1/feed/all/changes")).json();
+  const latest = await (await request.get("/v1/feed/alerts/latest.json")).json();
+  const day = String(page.generated_at).slice(0, 10);
+  const current = new Map<string, string>(latest.alerts.map((a: { id: string; level: string }) => [a.id, a.level]));
+  const last = new Map<string, { modified: string; level: string }>();
+  for (const e of page.entries as { id: string; modified: string; level: string }[]) {
+    if (!e.modified.startsWith(day)) continue;
+    const prev = last.get(e.id);
+    if (!prev || e.modified >= prev.modified) last.set(e.id, e);
+  }
+  const levels = [...last.entries()].map(([id, e]) => current.get(id) ?? e.level);
+  const byLevel = { A: 0, B: 0, C: 0 };
+  for (const l of levels) if (l === "A" || l === "B" || l === "C") byLevel[l] += 1;
+  return {
+    total: last.size,
+    alerts: byLevel.A + byLevel.B + byLevel.C,
+    byLevel,
+    hasMore: page.has_more,
+  };
+}
+
+
 test("Hoy enseña A, B y C del día y enlaza al detalle", async ({ page }) => {
   await page.goto("/hoy");
   await expect(page.getByTestId("level-A")).toContainText("VS-CVE-2099-1001");
@@ -190,6 +214,8 @@ test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren 
   await page.addInitScript(() => window.localStorage.setItem("vs-hoy-recorrido-v1", "1"));
   await page.goto("/en-vivo?ejemplo");
   await expect(page.getByTestId("example-tag")).toBeVisible();
+  // K va arriba (VS-FRONT-5): la escena de controles queda debajo y solo corre a la vista.
+  await page.getByTestId("live-scene").scrollIntoViewIfNeeded();
   // ×60: 6 s son 6 min de datos; la escena tiene que seguir moviéndose y sin errores.
   const c1 = await page.getByTestId("live-clock").textContent();
   await page.waitForTimeout(6000);
@@ -297,20 +323,32 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
   }
   await expect(pulso.getByText("/v1/feed/all/changes", { exact: true })).toBeVisible();
   await expect(page.getByTestId("pulse-summary")).toContainText("(UTC)");
+  // K sin documento del día: total y niveles reales del feed, las etapas del medio «simulado».
+  const want = await expectedFunnel(request);
+  const embudo = page.locator('[data-chart="embudo"]');
+  await expect(embudo).toHaveAttribute("data-status", "simulated");
+  await embudo.getByText("Ver los datos").click();
+  await expect(embudo.locator("tbody tr").first()).toContainText(String(want.total));
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(1200);
-  await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
+  // Sin WebGL, K lo dice en su recuadro (fallo aislado); lo demás no puede fallar.
+  const webgl = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl"));
+  await expect(page.locator(webgl ? '[data-failed="true"]' : '[data-failed="true"]:not([data-testid="funnel-k"])')).toHaveCount(0);
   expect(seen.errors).toEqual([]);
 });
 
-test("En vivo (ejemplo): J y B del documento de ejemplo, rotulados; la fuente caída sale con su ventana", async ({ page }) => {
+test("En vivo (ejemplo): K, J y B del documento de ejemplo, rotulados y sin errores", async ({ page }) => {
+  const seen = watch(page);
   await page.goto("/en-vivo?ejemplo");
-  for (const id of ["latido", "pulso"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+  for (const id of ["embudo", "latido", "pulso"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+  await expect(page.getByTestId("funnel-k")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("heartbeat")).toBeVisible();
   await expect(page.getByTestId("pulse-24")).toBeVisible();
+  expect(seen.errors).toEqual([]);
+  expect(seen.foreign).toEqual([]);
 });
 
-test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no del navegador); Q y P previstos", async ({ page, request }) => {
+test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no del navegador); Q, P y O nunca vacíos", async ({ page, request }) => {
   const recent = await (await request.get("/v1/metrics/daily.json")).json();
   const alerted = (recent.rows as { day: string; metric: string; dimension: string; value: number }[]).filter((r) => r.metric === "funnel.alerted");
   const days = new Set(alerted.map((r) => r.day));
@@ -321,9 +359,13 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   await expect(waves).toContainText(`al ${recent.to}:`);
   await expect(waves).toContainText(`A ${sum("A")} · B ${sum("B")} · C ${sum("C")}`);
   await expect(waves).toContainText(`Días con dato: ${days.size} de 30`);
-  for (const id of ["ranking", "radar"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "planned");
-  // Sin documento del día en el fixture: el flujo sale «previsto».
-  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "planned");
+  // Q y P: reales si la API publica alerts.by_vendor / alerts.by_device_type; si no, «simulado».
+  const has = (m: string) => (recent.rows as { metric: string }[]).some((r) => r.metric === m);
+  await expect(page.locator('[data-chart="ranking"]')).toHaveAttribute("data-status", has("alerts.by_vendor") ? "real" : "simulated");
+  await expect(page.locator('[data-chart="radar"]')).toHaveAttribute("data-status", has("alerts.by_device_type") ? "real" : "simulated");
+  // Sin documento del día en el fixture: el flujo sale como en la demo, «simulado» (nunca vacío).
+  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "simulated");
+  for (const id of ["waves", "year-grid", "ranking-q", "radar-p", "sankey"]) await expect(page.getByTestId(id)).toBeVisible();
   await page.mouse.wheel(0, 2000);
   await page.waitForTimeout(1200);
   await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
