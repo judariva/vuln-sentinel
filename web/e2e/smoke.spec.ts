@@ -23,6 +23,8 @@ const SCREENS = [
     path: "/alertas/VS-CVE-2099-1001",
     ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible(),
   },
+  { name: "Tendencias", path: "/tendencias", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
+  { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("sankey")).toBeVisible() },
   { name: "Métricas", path: "/metricas", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
   { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
   { name: "Administración", path: "/gestion", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
@@ -390,6 +392,27 @@ test("En vivo (ejemplo): J y B del documento de ejemplo, rotulados; la fuente ca
   for (const id of ["latido", "pulso"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
   await expect(page.getByTestId("heartbeat")).toBeVisible();
   await expect(page.getByTestId("pulse-24")).toBeVisible();
+});
+
+test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no del navegador); Q y P previstos", async ({ page, request }) => {
+  const recent = await (await request.get("/v1/metrics/daily.json")).json();
+  const alerted = (recent.rows as { day: string; metric: string; dimension: string; value: number }[]).filter((r) => r.metric === "funnel.alerted");
+  const days = new Set(alerted.map((r) => r.day));
+  const sum = (lv: string) => alerted.filter((r) => r.dimension === lv).reduce((n, r) => n + r.value, 0);
+  const seen = watch(page);
+  await page.goto("/tendencias");
+  const waves = page.getByTestId("waves-summary");
+  await expect(waves).toContainText(`al ${recent.to}:`);
+  await expect(waves).toContainText(`A ${sum("A")} · B ${sum("B")} · C ${sum("C")}`);
+  await expect(waves).toContainText(`Días con dato: ${days.size} de 30`);
+  for (const id of ["ranking", "radar"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "planned");
+  // Sin documento del día en el fixture: el flujo sale «previsto».
+  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "planned");
+  await page.mouse.wheel(0, 2000);
+  await page.waitForTimeout(1200);
+  await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
+  expect(seen.errors).toEqual([]);
+  expect(seen.foreign).toEqual([]);
 });
 
 test("la API con fixtures no sirve datos restringidos al portal", async ({ request }) => {

@@ -11,6 +11,7 @@ consumidor más de la API pública (D10): solo `GET`, sin credenciales.
 | `/hoy` | Hoy | `/v1/feed/alerts/changes`, `/v1/feed/alerts/latest.json` y, para el embudo, `/v1/feed/all/changes` |
 | `/en-vivo` | En vivo (ADR-0028) | `/v1/today/flow.json`, la cabeza de `/v1/feed/all/changes` y las alertas del día. `?ejemplo` |
 | `/alertas/:id` | Detalle de alerta | `/v1/vulns/{id}.json` |
+| `/tendencias` | Tendencias (ADR-0030) | `/v1/metrics/daily.json` (30 días y el año que acaba el mismo día) y `/v1/today/flow.json`. `?ejemplo` |
 | `/metricas` | Métricas | `/v1/metrics/daily.json` (nombres en `src/api/metrics.ts`) |
 | `/fuentes` | Fuentes (detrás de Access) | datos de ejemplo (`src/fixtures/restricted.ts`) |
 | `/gestion` | Administración (detrás de Access) | datos de ejemplo |

@@ -156,6 +156,27 @@ se desborda**.
   - En el ejemplo, del documento del día.
   - Cada vía con su texto.
 
+### Tendencias (tramo 5)
+
+- **Pantalla nueva `/tendencias`** en su propio bloque (5 KB gzip). Métricas no cambia. Lighthouse
+  la mide con los umbrales de Métricas: móvil 85 y escritorio 90.
+- **E Alertas de los últimos 30 días:** áreas apiladas por nivel, rellenas y con su letra. Un día
+  sin fila en `metric_daily` corta el área y se marca en discontinuo: no es cero.
+- **N Un año de alertas:** rejilla día a día. Un día con cero alertas no es lo mismo que un día
+  sin dato (hueco punteado).
+  - Primero se pide el rango por defecto (30 días hasta el «ayer» de la API) y luego el año que
+    acaba ese día. Nunca se usa el reloj del navegador.
+- **O De las fuentes a los niveles:** Sankey en canvas propio, sin ECharts. Se construye CVE a CVE
+  con el documento del día: fuente → elegibles o descartadas → nivel final de las elegibles.
+  - Sin documento, «previsto».
+  - Previsto también: el motivo de cada descarte.
+- **Q Ranking de fabricantes y P Radar por tipo de equipo:** «previsto», con la tarea de API que
+  falta (`alerts.by_vendor`, `device_type`). No se pintan con datos inventados, tampoco con
+  `?ejemplo`.
+- La navegación tiene ahora 7 enlaces. Al añadir el séptimo, la prueba a 390 px encontró que los
+  textos `sr-only` (posición absoluta) escapaban de la barra que se desplaza y ensanchaban la
+  página 76 px. La barra lleva `relative`.
+
 ## Alternativas descartadas
 
 - **three.js / R3F para los objetos de las tarjetas:** un contexto WebGL por tarjeta y ~234 KB por
@@ -174,7 +195,8 @@ se desborda**.
   - nota CVSS numérica y EPSS en un índice (para I con todas las CVE);
   - motivo de descarte por CVE en el documento del día (para A y F).
 - El JS inicial pasa de 134 a 148 KB gzip con la portada y a 152 con Hoy (máximo 250).
-- Tareas de API anotadas (aparte): fecha del arreglo y plazo de KEV (`dueDate`) en el registro.
+- Tareas de API anotadas (aparte): fecha del arreglo y plazo de KEV (`dueDate`) en el registro;
+  hora y volumen de cada lectura de fuente; métrica `alerts.by_vendor`.
 - Pruebas: `charts-engine.test.tsx` (fotograma quieto con movimiento reducido, fallo aislado,
   previsto y ejemplo rotulados), `devices.test.tsx` (modelos válidos, proyección dentro de su
   caja, el tipo solo desde la categoría) y la prueba de humo a 390 px.

@@ -17,6 +17,8 @@ const SCREENS = [
   { slug: "portada-ejemplo", path: "/?ejemplo", ready: "river" },
   { slug: "hoy", path: "/hoy", ready: "level-A" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001", ready: "timeline" },
+  { slug: "tendencias", path: "/tendencias", ready: "year-summary" },
+  { slug: "tendencias-ejemplo", path: "/tendencias?ejemplo", ready: "sankey" },
   { slug: "metricas", path: "/metricas", ready: null },
   { slug: "fuentes", path: "/fuentes", ready: "access-notice" },
   { slug: "administracion", path: "/gestion", ready: "access-notice" },

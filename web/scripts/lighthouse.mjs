@@ -52,6 +52,7 @@ const SCREENS = [
   { slug: "portada", path: "/" },
   { slug: "hoy", path: "/hoy" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001" },
+  { slug: "tendencias", path: "/tendencias" },
   { slug: "metricas", path: "/metricas" },
   { slug: "fuentes", path: "/fuentes" },
   { slug: "administracion", path: "/gestion" },
@@ -60,11 +61,11 @@ const SCREENS = [
 
 /**
  * Rendimiento mínimo por perfil y pantalla (T8c; «En vivo», los de Hoy, ADR-0028; la portada, los
- * de Hoy, ADR-0030).
+ * de Hoy, y Tendencias, los de Métricas, ADR-0030).
  */
 export const THRESHOLDS = {
-  mobile: { portada: 85, hoy: 85, detalle: 90, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
-  desktop: { portada: 90, hoy: 90, detalle: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
+  mobile: { portada: 85, hoy: 85, detalle: 90, tendencias: 85, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
+  desktop: { portada: 90, hoy: 90, detalle: 90, tendencias: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
 };
 
 async function waitFor(url, ms = 60_000) {

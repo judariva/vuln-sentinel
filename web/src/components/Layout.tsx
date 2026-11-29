@@ -13,6 +13,7 @@ const NAV: { to: string; label: string; restricted?: boolean }[] = [
   { to: PATHS.home, label: "Portada" },
   { to: PATHS.today, label: "Hoy" },
   { to: PATHS.live, label: "En vivo" },
+  { to: PATHS.trends, label: "Tendencias" },
   { to: PATHS.metrics, label: "Métricas" },
   { to: PATHS.sources, label: "Fuentes", restricted: true },
   { to: PATHS.admin, label: "Administración", restricted: true },
@@ -60,7 +61,9 @@ export function Layout({ children }: { children: ReactNode }) {
         <p className="text-lg font-semibold tracking-tight">{config.brandName}</p>
         <nav
           aria-label="Principal"
-          className="order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:flex-1 md:px-0"
+          // `relative`: los textos `sr-only` (posición absoluta) se quedan dentro de la barra que se
+          // desplaza; sin él escapaban y ensanchaban la página en móvil.
+          className="relative order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:flex-1 md:px-0"
         >
           {NAV.map((item) => (
             <NavLink

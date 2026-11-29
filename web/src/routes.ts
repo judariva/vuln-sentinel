@@ -14,6 +14,7 @@ export const PATHS = {
   live: "/en-vivo",
   detail: "/alertas",
   metrics: "/metricas",
+  trends: "/tendencias",
   sources: "/fuentes",
   admin: "/gestion",
 } as const;

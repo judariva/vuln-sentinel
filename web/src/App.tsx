@@ -15,6 +15,7 @@ const AlertDetailPage = lazy(() => import("@/pages/AlertDetail").then((m) => ({ 
 const SourcesPage = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesPage })));
 const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })));
 const LivePage = lazy(() => import("@/pages/Live").then((m) => ({ default: m.LivePage })));
+const TrendsPage = lazy(() => import("@/pages/Trends").then((m) => ({ default: m.TrendsPage })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
@@ -42,6 +43,14 @@ export function App() {
             element={
               <Page>
                 <AlertDetailPage />
+              </Page>
+            }
+          />
+          <Route
+            path={PATHS.trends}
+            element={
+              <Page>
+                <TrendsPage />
               </Page>
             }
           />
