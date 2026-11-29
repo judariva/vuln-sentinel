@@ -18,6 +18,8 @@ type Lv = "A" | "B" | "C";
 export interface FunnelStage {
   n: number;
   label: string;
+  /** Anillo sin etapa propia (la vía no la da con la misma definición): sin rótulo ni fila. */
+  hidden?: boolean;
 }
 
 export interface FunnelK {
@@ -42,11 +44,11 @@ function dropOf(a: number, b: number): number {
   return Math.min(1, Math.max(0, 1 - b / a));
 }
 
-function finish(via: FunnelK["via"], n: number[], labels: string[], out: Record<Lv, number>, simulatedStages: number[]): FunnelK {
+function finish(via: FunnelK["via"], n: number[], labels: string[], out: Record<Lv, number>, simulatedStages: number[], hidden: number[] = []): FunnelK {
   const tot = out.A + out.B + out.C;
   return {
     via,
-    stages: n.map((x, i) => ({ n: x, label: labels[i] })) as FunnelK["stages"],
+    stages: n.map((x, i) => (hidden.includes(i) ? { n: x, label: labels[i], hidden: true } : { n: x, label: labels[i] })) as FunnelK["stages"],
     out,
     simulatedStages,
     drop: [dropOf(n[0], n[1]), dropOf(n[1], n[2]), dropOf(n[2], n[3])],
@@ -56,8 +58,12 @@ function finish(via: FunnelK["via"], n: number[], labels: string[], out: Record<
 
 /**
  * Del documento del día. Con `discard_counts` (1.1.0), los anillos de la demo: entran · traen
- * producto y versión · afectan a algo expuesto · piden actuar. Sin ellos (1.0.0), los recuentos de
- * cabecera: entran · elegibles · candidatas · piden actuar. Todo real en los dos casos.
+ * producto y versión · afectan a algo expuesto · piden actuar. Es una partición de `ingested` con una
+ * sola definición (el nivel final guardado), así que el embudo nunca crece.
+ *
+ * Sin ellos (1.0.0): entran · elegibles · piden actuar. La etapa «candidatas» (`counts.candidates`)
+ * se deja fuera (C-1): cuenta las que van al agente y no incluye las A de las reglas, así que
+ * «piden actuar» podía salir mayor que ella. Su anillo queda sin rótulo y deja pasar a todos.
  */
 export function funnelFromFlow(doc: TodayFlow): FunnelK {
   const c = doc.counts;
@@ -69,7 +75,8 @@ export function funnelFromFlow(doc: TodayFlow): FunnelK {
     const exposed = Math.max(0, withProduct - d.not_exposed);
     return finish("flow", [ingested, withProduct, exposed, d.alerted], ["avisos entran", "traen producto y versión", "afectan a algo expuesto", "piden actuar"], out, []);
   }
-  return finish("flow", [c.ingested, c.eligible, c.candidates, c.A + c.B + c.C], ["avisos entran", "son elegibles", "candidatas a A, B o C", "piden actuar"], out, []);
+  const alerted = c.A + c.B + c.C;
+  return finish("flow", [c.ingested, c.eligible, c.eligible, alerted], ["avisos entran", "son elegibles", "", "piden actuar"], out, [], [2]);
 }
 
 /**
@@ -194,6 +201,13 @@ export interface ClockData {
   hours: number[];
   /** Alertas en su hora, con su posición dentro de la hora (0–1). */
   alerts: { id: string; level: Lv; h: number }[];
+  /**
+   * Ventana móvil de la demo: las últimas 24 h, de «hace 24 h» (0) a la hora en curso (23). `null` =
+   * hora sin dato (antes de las 00:00 UTC del día que publica la vía), nunca cero.
+   */
+  slots: { hour: number; v: number | null }[];
+  /** Cada alerta en la ventana: posición 0–24 (24 = ahora) y su orden dentro de su hora. */
+  windowAlerts: { id: string; level: Lv; pos: number; k: number; hour: number }[];
   nowHour: number;
   /** Total del día y por nivel: en el documento del día, sus `counts` (D-6), no la lista recortada. */
   total: number;
@@ -205,11 +219,22 @@ export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
   const alerts = pulse.hours.flatMap((h, i) => h.alerts.map((a, k) => ({ ...a, h: i + (k + 0.5) / h.alerts.length })));
   const fromHours = { A: 0, B: 0, C: 0 };
   for (const a of alerts) fromHours[a.level]++;
+  // Hora en curso: la del documento; si el día ya acabó, la última del día.
+  const cur = Math.min(23, pulse.nowHour);
+  const slots = Array.from({ length: 24 }, (_, i) => {
+    const hour = cur - 23 + i;
+    return { hour: hour < 0 ? hour + 24 : hour, v: hour < 0 ? null : pulse.hours[hour].n };
+  });
+  const windowAlerts = pulse.hours.flatMap((h, hour) =>
+    hour > cur ? [] : h.alerts.map((a, k) => ({ ...a, hour, k, pos: 23 - (cur - hour) + (k + 0.5) / h.alerts.length })),
+  );
   return {
     via: pulse.via,
     day: pulse.day,
     hours: pulse.hours.map((h) => h.n),
     alerts,
+    slots,
+    windowAlerts,
     nowHour: pulse.nowHour,
     total: doc ? doc.counts.ingested : pulse.hours.reduce((n, h) => n + h.n, 0),
     levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : fromHours,

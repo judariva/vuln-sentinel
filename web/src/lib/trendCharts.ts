@@ -117,9 +117,9 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
     const score = vendors.map((v) => tot.get(v)!);
     return { vendors, score, rank: ranks(score, vendors), simulated: false };
   }
-  // La demo: seis fabricantes que suben y bajan (sin sus nombres inventados).
+  // La demo: seis fabricantes que suben y bajan, con nombres ficticios propios (no los de la demo).
   const rnd = seeded(29);
-  const vendors = Array.from({ length: 6 }, (_, i) => `fabricante ${i + 1}`);
+  const vendors = ["halcyon", "meridian", "corvid", "tessera", "quillon", "basalt"];
   const score = vendors.map(() => {
     let v = 5 + rnd() * 5;
     return Array.from({ length: WEEKS }, () => (v = Math.max(0, v + (rnd() - 0.5) * 6)));

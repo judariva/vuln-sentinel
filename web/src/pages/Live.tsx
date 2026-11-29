@@ -155,7 +155,7 @@ function FunnelSection({ data }: { data: LiveData }) {
         caption="Recuento por etapa del embudo del día"
         head={["Etapa", "Avisos", "Dato"]}
         rows={[
-          ...k.stages.map((s, i) => [s.label, formatCount(s.n), k.simulatedStages.includes(i) ? "simulado" : "real"]),
+          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), k.simulatedStages.includes(i) ? "simulado" : "real"]])),
           ...(["A", "B", "C"] as const).map((l) => [`Nivel ${l}`, formatCount(k.out[l]), k.via === "simulated" ? "simulado" : "real"]),
         ]}
       />
@@ -232,17 +232,17 @@ function LiveCharts({ data }: { data: LiveData }) {
           <div className="space-y-2">
             <Clock24 data={clock} />
             <p className="text-xs text-muted-foreground" data-testid="pulse-summary">
-              {formatCount(clock.total)} avisos y {formatCount(clock.levels.A + clock.levels.B + clock.levels.C)} con nivel A, B o C el {clock.day} (UTC). Las
-              horas que aún no han llegado, en discontinuo.
+              {formatCount(clock.total)} avisos y {formatCount(clock.levels.A + clock.levels.B + clock.levels.C)} con nivel A, B o C el {clock.day} (UTC). El reloj enseña
+              las últimas 24 h, con «ahora» arriba; las horas sin dato (antes de las 00:00 UTC), en discontinuo.
               {clock.complete ? "" : " La vía no se leyó entera: las cifras son un mínimo."}
             </p>
             <DataTable
-              caption="Avisos y alertas por hora"
+              caption="Avisos y alertas por hora, últimas 24 horas"
               head={["Hora (UTC)", "Avisos", "Alertas"]}
-              rows={clock.hours.map((n, h) => [
-                `${String(h).padStart(2, "0")} h`,
-                h > clock.nowHour ? "aún no" : formatCount(n),
-                clock.alerts.filter((a) => Math.floor(a.h) === h).map((a) => `${a.level} ${a.id}`).join(", ") || "—",
+              rows={clock.slots.map((s) => [
+                `${String(s.hour).padStart(2, "0")} h`,
+                s.v === null ? "sin dato" : formatCount(s.v),
+                s.v === null ? "—" : clock.windowAlerts.filter((a) => a.hour === s.hour).map((a) => `${a.level} ${a.id}`).join(", ") || "—",
               ])}
             />
           </div>

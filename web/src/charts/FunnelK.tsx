@@ -265,6 +265,8 @@ function makeBuild(data: FunnelData): Build {
       t.className = "hidden sm:inline";
       t.textContent = ` ${s.label}${data.simulatedStages.includes(i) && data.via !== "simulated" ? " (simulado)" : ""}`;
       el.append(b, t);
+      // Anillo sin etapa propia (1.0.0): sin rótulo.
+      el.hidden = !!s.hidden;
       ov?.append(el);
       return el;
     });

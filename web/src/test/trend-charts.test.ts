@@ -47,11 +47,11 @@ describe("Q · ranking", () => {
     expect(q.rank[7]).toEqual([1, 0]); // esta semana: fortinet 1.º
   });
 
-  it("sin la métrica, los seis de la demo con nombres genéricos", () => {
+  it("sin la métrica, seis fabricantes ficticios con nombre propio (no «fabricante N»)", () => {
     const q = bumpOf([], "2099-02-28");
     expect(q.simulated).toBe(true);
     expect(q.vendors).toHaveLength(6);
-    expect(q.vendors.every((v) => v.startsWith("fabricante "))).toBe(true);
+    expect(q.vendors.some((v) => /fabricante/i.test(v))).toBe(false);
     for (const r of q.rank) expect([...r].sort()).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });

@@ -48,6 +48,7 @@ export function YearN({ data }: { data: Year }) {
     ["lun", "", "mié", "", "vie", "", "dom"].forEach((txt, i) => txt && ctx.fillText(txt, gx - 8, T + i * step + cs / 2));
     ctx.textAlign = "left";
     let lastM = -1;
+    let freeX = -Infinity;
     data.days.forEach((d, i) => {
       const { col, row } = cell(i);
       const x = gx + col * step;
@@ -55,8 +56,12 @@ export function YearN({ data }: { data: Year }) {
       const m = Number(d.day.slice(5, 7)) - 1;
       if (row === 0 && m !== lastM) {
         lastM = m;
-        ctx.fillStyle = pal.muted;
-        ctx.fillText(MES[m], x, T - 14);
+        // Un mes que empieza pegado al anterior («febmar») no se rotula: no cabe.
+        if (x >= freeX) {
+          ctx.fillStyle = pal.muted;
+          ctx.fillText(MES[m], x, T - 14);
+          freeX = x + ctx.measureText(MES[m]).width + 6;
+        }
       }
       const k = still ? 1 : ease((t - col * 0.025 - row * 0.03) / 0.5);
       if (k <= 0) return;

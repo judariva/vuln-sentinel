@@ -63,6 +63,42 @@ function layout(g: FlowGraph, w: number, h: number) {
       y += hs[i] + GAP;
     });
   });
+  // Relajación como la del sankey de ECharts (`layoutIterations`): cada nodo se acerca a la altura
+  // media, ponderada, de los nodos con los que se une; luego se resuelven los solapes con su hueco.
+  const mid = (n: Placed) => n.y + n.h / 2;
+  const resolve = (col: Placed[]) => {
+    col.sort((a, b) => a.y - b.y);
+    let y = TOP;
+    for (const n of col) {
+      n.y = Math.max(n.y, y);
+      y = n.y + n.h + GAP;
+    }
+    let bottom = TOP + H;
+    for (let i = col.length - 1; i >= 0; i--) {
+      const n = col[i];
+      if (n.y + n.h > bottom) n.y = bottom - n.h;
+      bottom = n.y - GAP;
+    }
+  };
+  const byCol = [0, 1, 2].map((c) => [...placed.values()].filter((n) => n.col === c));
+  for (let it = 0, alpha = 1; it < 32; it++, alpha *= 0.99) {
+    for (const [cols2, dir] of [[[1, 2], "in"], [[1, 0], "out"]] as const) {
+      for (const ci of cols2) {
+        for (const n of byCol[ci]) {
+          let s = 0;
+          let wsum = 0;
+          for (const l of g.links) {
+            const other = dir === "in" ? (l.to === n.id ? placed.get(l.from) : null) : l.from === n.id ? placed.get(l.to) : null;
+            if (!other) continue;
+            s += mid(other) * l.value;
+            wsum += l.value;
+          }
+          if (wsum) n.y += (s / wsum - mid(n)) * alpha;
+        }
+        resolve(byCol[ci]);
+      }
+    }
+  }
   const out = new Map<string, number>();
   const inn = new Map<string, number>();
   const bands: Band[] = [];
@@ -90,8 +126,17 @@ export function FlowO({ data }: { data: FlowGraph }) {
   const hoverId = useRef<string | null>(null);
   const seq = data.nodes.filter((n) => n.tone === "source" || n.tone === "pass" || n.tone === "A" || n.tone === "B" || n.tone === "C").map((n) => n.id);
 
+  const cache = useRef<{ g: FlowGraph; w: number; h: number; out: ReturnType<typeof layout> } | null>(null);
+  const laid = (w: number, h: number) => {
+    const c = cache.current;
+    if (c && c.g === data && c.w === w && c.h === h) return c.out;
+    const out = layout(data, w, h);
+    cache.current = { g: data, w, h, out };
+    return out;
+  };
+
   const draw = ({ ctx, w, h, t, still, pal }: Frame) => {
-    const { nodes, bands } = layout(data, w, h);
+    const { nodes, bands } = laid(w, h);
     const rev = still ? 1 : ease(t / 1.8);
     const auto = still || rev < 1 || !seq.length ? null : seq[Math.floor((t - 1.8) / 2.6) % seq.length];
     const foc = hoverId.current ?? auto;
@@ -100,7 +145,8 @@ export function FlowO({ data }: { data: FlowGraph }) {
     ctx.beginPath();
     ctx.rect(0, 0, LEFT + (w - LEFT) * rev, h);
     ctx.clip();
-    for (const b of bands) {
+    // El camino iluminado se pinta el último, encima del resto (como el foco de ECharts).
+    for (const b of [...bands].sort((p, q) => Number(adj(p) && !!foc) - Number(adj(q) && !!foc))) {
       const x0 = b.from.x + NW;
       const x1 = b.to.x;
       const xm = x0 + (x1 - x0) * 0.5;
@@ -136,7 +182,7 @@ export function FlowO({ data }: { data: FlowGraph }) {
   };
 
   const hover = (x: number, y: number, w: number, h: number): Hover | null => {
-    const { nodes } = layout(data, w, h);
+    const { nodes } = laid(w, h);
     const n = nodes.find((m) => x >= m.x - 4 && x <= m.x + NW + 140 && y >= m.y - 6 && y <= m.y + m.h + 6);
     hoverId.current = n?.id ?? null;
     if (!n) return null;

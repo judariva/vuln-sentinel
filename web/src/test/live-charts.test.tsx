@@ -39,11 +39,17 @@ describe("K · embudo", () => {
     expect(k.split.C).toBe(0);
   });
 
-  it("con 1.0.0: los recuentos de cabecera, reales", () => {
+  it("con 1.0.0: entran · elegibles · piden actuar; «candidatas» fuera (C-1) y el embudo nunca crece", () => {
     const { doc } = exampleFlow();
     const k = funnelFromFlow(doc);
-    expect(k.stages.map((s) => s.n)).toEqual([doc.counts.ingested, doc.counts.eligible, doc.counts.candidates, doc.counts.A + doc.counts.B + doc.counts.C]);
+    const shown = k.stages.filter((s) => !s.hidden);
+    expect(shown.map((s) => s.label)).toEqual(["avisos entran", "son elegibles", "piden actuar"]);
+    expect(shown.map((s) => s.n)).toEqual([doc.counts.ingested, doc.counts.eligible, doc.counts.A + doc.counts.B + doc.counts.C]);
+    expect(k.stages.some((s) => /candidatas/.test(s.label))).toBe(false);
     expect(k.simulatedStages).toEqual([]);
+    for (const f of [k, funnelFromFlow(D11), funnelFromFeed(1180, { A: 2, B: 2, C: 2 })]) {
+      for (let i = 1; i < 4; i++) expect(f.stages[i].n).toBeLessThanOrEqual(f.stages[i - 1].n);
+    }
   });
 
   it("del feed: total y niveles reales; los anillos del medio, simulados con la proporción de la demo", () => {
@@ -106,5 +112,17 @@ describe("B · reloj", () => {
     expect(c.hours).toHaveLength(24);
     // Cada alerta en su hora, dentro de la hora.
     for (const a of c.alerts) expect(Math.floor(a.h)).toBe(Number(doc.cves.find((x) => x.id === a.id)!.observed_at.slice(11, 13)));
+  });
+
+  it("ventana móvil de 24 h: la hora en curso al final, las de ayer sin dato (null, no cero)", () => {
+    const { doc } = exampleFlow(); // generado a las 14:00 UTC
+    const c = clockFrom(pulseFromFlow(doc), doc);
+    expect(c.slots).toHaveLength(24);
+    expect(c.slots[23].hour).toBe(14);
+    expect(c.slots[0].hour).toBe(15);
+    expect(c.slots.filter((s) => s.v === null)).toHaveLength(9); // 15:00–23:00 de ayer
+    expect(c.slots[9]).toEqual({ hour: 0, v: 0 });
+    expect(c.windowAlerts).toHaveLength(c.alerts.length);
+    for (const a of c.windowAlerts) expect(c.slots[Math.floor(a.pos)].hour).toBe(a.hour);
   });
 });

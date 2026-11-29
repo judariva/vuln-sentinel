@@ -161,16 +161,19 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
           rows={months(y.days)}
         />
       </ChartFrame>
-      <ChartFrame id="ranking" className={BARE} title="Ranking de fabricantes" data="alertas por fabricante y semana, las 8 últimas; puesto de cada uno" source={`${source} (alerts.by_vendor)`} status={st(q.simulated, example)} missing={q.simulated ? "alertas por fabricante y semana (métrica alerts.by_vendor)" : undefined}>
+      <ChartFrame id="ranking" className={BARE} title="Ranking de fabricantes" data="alertas por fabricante y semana, las 8 últimas; puesto de cada uno" source={`${source} (alerts.by_vendor)`} status={st(q.simulated, example)}>
         <BumpQ data={q} />
+        {q.simulated ? <PendingNote metric="alerts.by_vendor" /> : null}
         <DataTable
           caption="Puesto de cada fabricante por semana"
           head={["Fabricante", ...Array.from({ length: 8 }, (_, i) => (i === 7 ? "esta semana" : `sem −${7 - i}`))]}
           rows={q.vendors.map((v, vi) => [v, ...q.rank.map((r, wk) => `${r[vi] + 1}.º (${Math.round(q.score[vi][wk])})`)])}
         />
       </ChartFrame>
-      <ChartFrame id="radar" className={BARE} title="Radar por tipo de equipo" data="alertas por tipo de equipo, últimos 30 días frente a los 30 anteriores; avisos revisados por tipo, simulados" source={`${source} (alerts.by_device_type)`} status={st(p.simulatedAlerts, example)} missing={p.simulatedAlerts ? "alertas por tipo de equipo (métrica alerts.by_device_type)" : "avisos revisados por tipo y mes"}>
+      <ChartFrame id="radar" className={BARE} title="Radar por tipo de equipo" data="alertas por tipo de equipo, últimos 30 días frente a los 30 anteriores; avisos revisados por tipo, simulados" source={`${source} (alerts.by_device_type)`} status={st(p.simulatedAlerts, example)}>
         <RadarP data={p} />
+        {p.simulatedAlerts ? <PendingNote metric="alerts.by_device_type" /> : null}
+        <p className="text-xs text-muted-foreground">Los avisos revisados por tipo de equipo van siempre simulados: la API no publica esa serie.</p>
         <DataTable
           caption="Alertas por tipo de equipo"
           head={["Tipo", "Últimos 30 días", "30 anteriores", "Avisos revisados"]}
@@ -183,6 +186,15 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         />
       </ChartFrame>
     </>
+  );
+}
+
+/** Q y P sin su métrica: la API la añade en el PR #33 (VS-API-2); hasta entonces, «simulado». */
+function PendingNote({ metric }: { metric: string }) {
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="pending-metric">
+      Simulado hasta que la API publique <code className="font-mono">{metric}</code> (PR #33).
+    </p>
   );
 }
 
