@@ -297,6 +297,25 @@ def _source(name: object) -> str:
     return name if isinstance(name, str) and SOURCE_RE.fullmatch(name) else "other"
 
 
+def device_type(c: CveOfDay, devices: DeviceTypes) -> str:
+    """`device_type` de una CVE del día: categoría del expuesto y, si no, la tabla."""
+    return devices.classify(c.category, [c.vendor], [c.product], c.cpes)
+
+
+def device_type_counts(cves: Iterable[CveOfDay], devices: DeviceTypes) -> dict[str, int]:
+    """`device_type_counts` del documento: una clave por tipo, todas presentes.
+
+    Cuenta las mismas CVE que `counts.ingested` (las de `vs.store.load_day` con identificador
+    válido), así que la suma es `counts.ingested`. Lo usa también la métrica diaria
+    `ingested.by_device_type` (`vs.metrics.daily`): una sola fuente de verdad.
+    """
+    counts = dict.fromkeys(DEVICE_TYPES, 0)
+    for c in cves:
+        if _ident(c.cve_id) is not None:
+            counts[device_type(c, devices)] += 1
+    return counts
+
+
 def _parse_ts(value: object) -> datetime | None:
     if not isinstance(value, str) or len(value) > 40:
         return None
@@ -640,7 +659,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
     rows = []
     counts = {"ingested": 0, "eligible": 0, "candidates": 0, "A": 0, "B": 0, "C": 0, "none": 0}
     discards = dict.fromkeys(DISCARD_REASONS, 0)  # del total, aunque `cves` vaya recortado
-    device_counts = dict.fromkeys(DEVICE_TYPES, 0)
+    device_counts = device_type_counts(inputs.cves, inputs.devices)  # ídem
     for c in inputs.cves:
         ident = _ident(c.cve_id)
         if ident is None:
@@ -656,8 +675,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
         reason = discard_reason(c, level)
         discards[reason] += 1
         vendor, product = normalize_name(c.vendor), normalize_name(c.product)
-        device = inputs.devices.classify(c.category, [c.vendor], [c.product], c.cpes)
-        device_counts[device] += 1
+        device = device_type(c, inputs.devices)
         rows.append(
             {
                 "id": ident,
@@ -739,6 +757,8 @@ __all__ = [
     "agent_summary",
     "build_today_flow",
     "controls",
+    "device_type",
+    "device_type_counts",
     "discard_reason",
     "error_class",
     "day_bounds",

@@ -206,6 +206,26 @@ lleva `:`.
 
 Se piden como cualquier métrica: `/v1/metrics/daily.json?metric=alerts.by_vendor&from=…&to=…`.
 
+### `ingested.by_device_type` (VS-API-3): la capa de abajo del radar P
+
+| Métrica | Dimensión | Valor | Para |
+|---|---|---|---|
+| `ingested.by_device_type` | `<device_type>`, p. ej. `server`; también `unknown` | avisos revisados ese día | P |
+
+- Cuenta **las mismas CVE que `flow.counts.ingested`** del documento de ese día: sale de
+  `vs.store.load_day` y `vs.feed.today.device_type_counts`, el mismo código que da
+  `device_type_counts` en `flow.json`. Su suma es `flow.counts.ingested`, **no** `funnel.ingested`
+  (ver «Los números del día» abajo).
+- Lleva solo los tipos con algún aviso, como los otros desgloses; un tipo que falta vale 0.
+- `unknown` se cuenta, no se oculta. Con 16 006 CVE reales de ~30 días fue el 50,6 % del total
+  (`scripts/measure_device_types.py`).
+- La dimensión no lleva nivel: las alertas por nivel siguen en `alerts.by_device_type`. El radar P
+  pinta las dos capas: lo revisado (`ingested.by_device_type`) y lo que alertó
+  (`alerts.by_device_type`).
+- Se calcula con el día entero (`[00:00, 24:00)` UTC). El `flow.json` de hoy se corta en la hora
+  de publicación, así que hasta el cierre del día los dos números pueden diferir en lo llegado
+  después; el de ayer cuadra.
+
 ## Fixture del portal (`tests/portal_fixture.py`)
 
 - La cabeza del índice (`/v1/feed/{feed}/changes`) lleva `modified` y `sources`, como la publica
@@ -263,6 +283,7 @@ Desde que se fusione este cambio y corra `job-publish`:
   `device_type`.
 - Registro OSV: `device_type`, `signals.kev.due_date`, `signals.fix.first_fixed_version` y
   `signals.fix.first_fixed_at` (opcionales).
-- Métricas: `alerts.by_vendor` y `alerts.by_device_type` (desde la primera ejecución de
-  `job-daily` tras el despliegue; los días anteriores no las tienen salvo que se recalculen con
-  `python -m vs.jobs.daily AAAA-MM-DD`).
+- Métricas: `alerts.by_vendor`, `alerts.by_device_type` e `ingested.by_device_type` (desde la
+  primera ejecución de `job-daily` tras el despliegue; los días anteriores no las tienen salvo que
+  se recalculen con `python -m vs.jobs.daily AAAA-MM-DD`). `ingested.by_device_type` no necesita
+  migración: es una fila más de `metric_daily`.
