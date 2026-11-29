@@ -179,7 +179,13 @@ class FeedWriter(Protocol):
 
 
 class DirWriter:
-    """Escribe cada documento bajo `root`, con la ruta de la API (`/v1/...` → `root/v1/...`)."""
+    """Escribe cada documento bajo `root`, con la ruta de la API (`/v1/...` → `root/v1/...`).
+
+    Una ruta sin extensión (la cabeza `/v1/feed/{feed}/changes`) se escribe como
+    `…/changes/index.json`, como en un alojamiento estático: en un sistema de ficheros `changes` no
+    puede ser a la vez fichero y el directorio de las horas cerradas (`changes/{hora}.json`). Su
+    firma (`changes.jws`) sigue al lado. En almacenamiento de objetos (R2) no hay ese choque.
+    """
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root).resolve()
@@ -190,6 +196,8 @@ class DirWriter:
         target = (self.root / doc.path.lstrip("/")).resolve()
         if not target.is_relative_to(self.root):
             raise ValueError(f"ruta fuera del directorio del feed: {doc.path!r}")
+        if not target.suffix:
+            target = target / "index.json"
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name(target.name + ".tmp")
         tmp.write_bytes(doc.body)
