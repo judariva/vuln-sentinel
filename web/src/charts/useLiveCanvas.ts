@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { prefersReducedMotion } from "@/lib/capabilities";
+import { afterLoadIdle, prefersReducedMotion } from "@/lib/capabilities";
 import { readPalette, type Palette } from "./palette";
 
 /**
@@ -118,8 +118,11 @@ export function useLiveCanvas(
       raf = requestAnimationFrame(loop);
     };
 
+    // El bucle arranca cuando la página ya cargó y se pintó: hasta entonces, el primer fotograma.
+    // Varios gráficos animando durante la carga bloqueaban el hilo en móvil (Lighthouse Hoy y En vivo).
+    let loaded = false;
     const start = () => {
-      if (still || stopped || raf || !visible || document.hidden) return;
+      if (!loaded || still || stopped || raf || !visible || document.hidden) return;
       last = 0;
       raf = requestAnimationFrame(loop);
     };
@@ -168,8 +171,12 @@ export function useLiveCanvas(
     mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
     repaintStill.current = still ? () => paint(0, true) : null;
-    start();
+    const cancelLoad = afterLoadIdle(() => {
+      loaded = true;
+      start();
+    });
     return () => {
+      cancelLoad();
       repaintStill.current = null;
       stopped = true;
       cancelAnimationFrame(raf);
