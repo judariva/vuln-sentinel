@@ -57,11 +57,17 @@ queda quieta falla con su nombre, en vez de agotar el job. Medido en CI el 29-11
 tarda unos 11 s y la más lenta que pasa (`en-vivo`), unos 54 s. Es un criterio nuevo y estricto a
 propósito (fail-closed): antes, una página así colgaba el job hasta los 30 min.
 
-Por qué basta una pasada en PR: en las ejecuciones del 29-11 en `main`, la diferencia entre la peor
-y la mejor de 3 pasadas fue como mucho de 5 puntos (`en-vivo` móvil, 92/97/97), y casi siempre de 0
-a 1. El margen sobre el umbral era de 7 puntos o más en todas las pantallas. Si una pasada única cae
-por debajo, se confirma con la mediana de 3, que es el criterio de `main`: no hay margen que ajustar
-ni umbral que bajar.
+Por qué basta una pasada en PR (medido el 29-11):
+
+- **En el mismo runner**, la diferencia entre la peor y la mejor de 3 pasadas fue como mucho de 5
+  puntos (`en-vivo` móvil en `main`, 92/97/97) y casi siempre de 0 a 1.
+- **Entre runners** varía más: `metricas` móvil dio 86 en un runner lento (benchmarkIndex 2152) y 93
+  en otro (2946), con umbral 85. Eso afecta igual a la mediana de 3, que también se mide en un solo
+  runner.
+- Si una pasada única cae por debajo, se confirma con la mediana de 3 en el mismo runner: es el
+  criterio de `main`, con el mismo umbral. El riesgo que queda es un falso verde (una pasada por
+  encima con la mediana por debajo), que exige una dispersión que cruce el umbral; `main` y la
+  noche lo vuelven a medir con la mediana de 3. No se propone margen ni se baja ningún umbral.
 
 ## Otros workflows
 
