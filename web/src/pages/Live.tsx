@@ -15,7 +15,7 @@ import { scenesAllowed } from "@/home/useScenes";
 import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
-import { liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
+import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
 import { summarizeToday, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { PATHS } from "@/routes";
@@ -624,7 +624,7 @@ function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan
     <>
       <h3 className="text-xs font-semibold text-muted-foreground">{item.id}</h3>
       <p><b>Qué hacer.</b> <SolutionLine sol={sol} /></p>
-      <p><b>Por qué es {item.level}.</b> {whyText(item.level, plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
+      <p><b>Por qué es {item.level}.</b> {whyText(item.level, item.reason.includes(INHERITED) ? item.reason : plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
       {steps.length ? (
         <>
           <h3 className="text-xs font-semibold text-muted-foreground">{plan ? "Su camino hoy" : "Su historial de nivel"}</h3>
