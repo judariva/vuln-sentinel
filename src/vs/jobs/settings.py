@@ -37,6 +37,7 @@ from pathlib import Path
 
 from vs.azure_identity import ManagedIdentityCredential, in_azure
 from vs.feed.config import FeedConfig, load_feed_config
+from vs.feed.devices import DeviceTypes, load_device_types
 from vs.feed.sign import KeyVaultSigner, LocalDevSigner, Signer, UnavailableSigner
 from vs.heartbeat.beat import MAX_VERSION_LEN, Heartbeat, emit, outcome_for
 from vs.heartbeat.client import HeartbeatClient, HeartbeatConfigError, client_from_env
@@ -121,6 +122,10 @@ class Settings:
             self.config_dir / "exposed-products.yaml",
             self.config_dir / "trusted-exploit-authors.yaml",
         )
+
+    def device_types(self) -> DeviceTypes:
+        """Tabla de `device_type` (VS-API-2). Sin el fichero, todo `unknown`."""
+        return load_device_types(self.config_dir / "device-types.yaml")
 
     def feed_config(self) -> FeedConfig:
         return load_feed_config(self.brand_path)

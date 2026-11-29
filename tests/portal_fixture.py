@@ -47,11 +47,13 @@ from tests.test_feed import (
 )
 from vs.api import ApiConfig, create_app
 from vs.api.access import AccessConfig, AccessVerifier
+from vs.feed.devices import load_device_types
 from vs.instance import load_instance
 from vs.metrics.store import MemoryMetricsReader, MetricRow
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTANCE = load_instance(ROOT / "config" / "instance.public.yaml")
+DEVICES = load_device_types(ROOT / "config" / "device-types.yaml")
 NOW = datetime(2099, 3, 1, 18, 0, tzinfo=UTC)  # «hoy» es el 2099-03-01 (T1..T3)
 CVE_C = "CVE-2099-1004"  # producto expuesto, RCE sin auth, sin exploit: C
 CVE_B = "CVE-2099-1005"  # producto expuesto, RCE sin auth, exploit a T2: C y luego B
@@ -85,6 +87,20 @@ VOLUME_LEVELS = {  # índice → nivel; el resto, `none`
     **dict.fromkeys((29, 88, 112, 177, 230), "C"),
 }
 VOLUME_STEP = timedelta(minutes=10)
+# Productos ficticios de las CVE `none` del volumen (fuera de las listas: no cambian el nivel), para
+# que el plano de equipos y `device_type_counts` tengan un día verosímil (VS-API-2). Los dos últimos
+# no casan la tabla de `config/device-types.yaml`: salen `unknown`, como en un día real.
+VOLUME_PRODUCTS = (
+    "Edge Router",
+    "Example Database",
+    "Mail Relay",
+    "Desktop Suite",
+    "Android Launcher",
+    "Cloud Console",
+    "Web Portal",
+    "Unlisted",
+    "Widget",
+)
 
 
 def volume_cve(i: int) -> str:
@@ -94,13 +110,14 @@ def volume_cve(i: int) -> str:
 def volume_records(i: int, at: datetime) -> list:
     """Registros de la CVE `i` del volumen, observados a `at`, según su nivel en VOLUME_LEVELS.
 
-    `none`: producto fuera de las listas. C: producto expuesto con RCE sin auth (como CVE_C).
-    B: además, exploit de Metasploit. A: además, entra en CISA KEV.
+    `none`: producto fuera de las listas (uno de VOLUME_PRODUCTS). C: producto expuesto con RCE sin
+    auth (como CVE_C). B: además, exploit de Metasploit. A: además, entra en CISA KEV.
     """
     cve = volume_cve(i)
     level = VOLUME_LEVELS.get(i, "none")
     if level == "none":
-        return [vuln(cve, published=at, observed=at, product="Unlisted")]
+        product = VOLUME_PRODUCTS[i % len(VOLUME_PRODUCTS)]
+        return [vuln(cve, published=at, observed=at, product=product)]
     recs = [vuln(cve, published=at, observed=at), cve5_affected(cve, at), ssvc(cve, at)]
     if level in ("A", "B"):
         recs.append(msf(cve, at))
@@ -126,7 +143,7 @@ def publisher(volume: int = 0):
     Con `volume`, además esas CVE sintéticas (ver `volume_batches`), publicadas en orden de tiempo
     junto con las del montaje base.
     """
-    engine, pub = make()
+    engine, pub = make(devices=DEVICES)
     batch1 = [
         vuln(CVE_EXPOSED),
         cve5_affected(CVE_EXPOSED),

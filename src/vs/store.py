@@ -798,7 +798,29 @@ def latest_epss(session: Session, cve_ids: Any) -> dict[str, tuple[Any, Any]]:
     return out
 
 
-def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
+def _day_product(
+    v: Vulnerability, products: list[AffectedProduct], lists: RuleLists
+) -> tuple[str | None, str | None, str | None, tuple[str, ...]]:
+    """(fabricante, producto, categoría expuesta, CPE) de una CVE para el documento del día.
+
+    Fabricante y producto: los de `vulnerability` y, si faltan, los del primer `affected_product`
+    que los tenga (sin normalizar: lo hace `vs.feed.today`). La categoría, con las listas de las
+    reglas (`producto_expuesto`) sobre la CVE y sus productos, como `assess`; sin listas, la que
+    se guardó con el producto al ingerirlo.
+    """
+    vendor = v.vendor or next((p.vendor for p in products if p.vendor), None)
+    product = v.product or next((p.product for p in products if p.product), None)
+    refs = [ProductRef(v.vendor, v.product)]
+    refs += [ProductRef(p.vendor, p.product, p.cpe, p.purl) for p in products]
+    found = producto_expuesto(refs, lists)
+    category = found.category if found else next((p.category for p in products if p.category), None)
+    cpes = tuple(dict.fromkeys(p.cpe for p in products if p.cpe))
+    return vendor, product, category, cpes
+
+
+def load_day(
+    session: Session, start: datetime, end: datetime, lists: RuleLists = EMPTY_LISTS
+) -> DayRows:
     """Hechos del día `[start, end)` para el documento público. Solo clase `open` (CTL-011).
 
     - CVE del día: las que tienen un hecho nuevo guardado ese día, sin contar las fuentes de solo
@@ -881,16 +903,16 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
             )
         }
         epss = latest_epss(session, day_cves)
-        with_products = set(
-            session.scalars(
-                select(AffectedProduct.cve_id)
-                .where(
-                    AffectedProduct.cve_id.in_(day_cves),
-                    AffectedProduct.license_class == LicenseClass.OPEN,
-                )
-                .distinct()
+        products: dict[str, list[AffectedProduct]] = {}
+        for p in session.scalars(
+            select(AffectedProduct)
+            .where(
+                AffectedProduct.cve_id.in_(day_cves),
+                AffectedProduct.license_class == LicenseClass.OPEN,
             )
-        )
+            .order_by(AffectedProduct.cve_id, AffectedProduct.id)
+        ):
+            products.setdefault(p.cve_id, []).append(p)
         for cve, ev in sorted(chosen.items()):
             v = vulns.get(cve)
             if v is None:  # sin registro `open` de la CVE: no sale
@@ -898,6 +920,8 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
             modified, sha = records.get(cve, (None, None))
             level = levels.get(cve, "none")
             score, score_date = epss.get(cve, (None, None))
+            prods = products.get(cve, [])
+            vendor, product, category, cpes = _day_product(v, prods, lists)
             out.cves.append(
                 CveOfDay(
                     cve_id=cve,
@@ -921,7 +945,11 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                     epss_date=score_date,
                     withdrawn=v.withdrawn_at is not None,
                     baseline=bool(v.baseline),
-                    has_product=bool(v.vendor or v.product) or cve in with_products,
+                    has_product=bool(v.vendor or v.product or prods),
+                    vendor=vendor,
+                    product=product,
+                    category=category,
+                    cpes=cpes,
                 )
             )
 

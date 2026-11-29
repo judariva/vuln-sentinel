@@ -453,8 +453,13 @@ def build_record(
     published: datetime,
     modified: datetime,
     lists: RuleLists = EMPTY_LISTS,
+    device_type: str | None = None,
 ) -> dict[str, Any]:
-    """Registro OSV de una CVE con su extensión. No filtra por derechos: lo hace quien llama."""
+    """Registro OSV de una CVE con su extensión. No filtra por derechos: lo hace quien llama.
+
+    `device_type` (VS-API-2, `vs.feed.devices`) solo se expone: no entra en el nivel. Sin él, el
+    registro es el de antes.
+    """
     records = list(records)
     other = {r.cve_id for r in records} - {cve_id}
     if other:
@@ -514,4 +519,23 @@ def build_record(
             "ai": {"used": False},
         }
     }
+    if device_type is not None:
+        doc["database_specific"]["vuln_sentinel"]["device_type"] = device_type
     return doc
+
+
+def product_names(records: Iterable[Record]) -> tuple[list[Any], list[Any], list[str]]:
+    """(fabricantes, productos, CPE) de los registros de CVE y de producto, en su orden."""
+    vendors: list[Any] = []
+    products: list[Any] = []
+    cpes: list[str] = []
+    for r in records:
+        if r.entity not in (Entity.VULNERABILITY, Entity.AFFECTED_PRODUCT):
+            continue
+        vendors.append(r.value.get("vendor"))
+        products.append(r.value.get("product"))
+        cpe = r.value.get("cpe")
+        for c in cpe if isinstance(cpe, list | tuple) else [cpe]:
+            if isinstance(c, str):
+                cpes.append(c)
+    return vendors, products, cpes

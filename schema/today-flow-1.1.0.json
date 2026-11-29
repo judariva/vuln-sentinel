@@ -13,6 +13,7 @@
     "complete",
     "counts",
     "discard_counts",
+    "device_type_counts",
     "sources",
     "cves",
     "in_progress",
@@ -68,6 +69,22 @@
         "no_impact": { "$ref": "#/$defs/count" },
         "no_exploit_evidence": { "$ref": "#/$defs/count" },
         "other": { "$ref": "#/$defs/count" }
+      }
+    },
+    "device_type_counts": {
+      "description": "1.1.0. CVE del día por device_type, del total. unknown = lo que la tabla config/device-types.yaml no clasifica: se cuenta, no se adivina.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"],
+      "properties": {
+        "firewall_vpn": { "$ref": "#/$defs/count" },
+        "router": { "$ref": "#/$defs/count" },
+        "server": { "$ref": "#/$defs/count" },
+        "database": { "$ref": "#/$defs/count" },
+        "endpoint": { "$ref": "#/$defs/count" },
+        "mobile": { "$ref": "#/$defs/count" },
+        "cloud": { "$ref": "#/$defs/count" },
+        "unknown": { "$ref": "#/$defs/count" }
       }
     },
     "sources": {
@@ -137,6 +154,14 @@
     "source_name": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+    },
+    "product_name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$"
+    },
+    "device_type": {
+      "description": "1.1.0. Tipo de equipo (vs.feed.devices, config/device-types.yaml). Taxonomía cerrada.",
+      "enum": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"]
     },
     "source": {
       "type": "object",
@@ -316,7 +341,10 @@
         "cvss_version",
         "cvss_score",
         "epss",
-        "epss_date"
+        "epss_date",
+        "vendor",
+        "product",
+        "device_type"
       ],
       "properties": {
         "id": { "$ref": "#/$defs/alert_id" },
@@ -360,7 +388,16 @@
         "epss_date": {
           "description": "1.1.0. Día de esa puntuación EPSS (score_date); null si epss es null.",
           "anyOf": [{ "$ref": "#/$defs/day" }, { "type": "null" }]
-        }
+        },
+        "vendor": {
+          "description": "1.1.0. Fabricante normalizado (minúsculas, sin acentos ni espacios repetidos) de vulnerability o, si falta, del primer affected_product; null si no hay.",
+          "anyOf": [{ "$ref": "#/$defs/product_name" }, { "type": "null" }]
+        },
+        "product": {
+          "description": "1.1.0. Producto normalizado, igual que vendor.",
+          "anyOf": [{ "$ref": "#/$defs/product_name" }, { "type": "null" }]
+        },
+        "device_type": { "$ref": "#/$defs/device_type" }
       },
       "dependentSchemas": {
         "epss": {

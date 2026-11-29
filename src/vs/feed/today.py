@@ -25,6 +25,9 @@ cambia ni contradice el nivel:
 - `discard_reason`: por qué la CVE se quedó en `none` (o `alerted`), de la evaluación del día.
 - `cvss_version` y `cvss_score`: del vector guardado (`vs.feed.cvss`); `null` si falta.
 - `epss` y `epss_date`: la última señal EPSS guardada de la CVE; `null` si no hay.
+- `vendor` y `product`: normalizados (`vs.feed.devices.normalize_name`); `null` si no hay.
+- `device_type`: taxonomía cerrada (`vs.feed.devices`); lo que no casa es `unknown` y se cuenta en
+  `device_type_counts`.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from vs.feed import cvss
+from vs.feed.devices import DEVICE_TYPES, EMPTY_DEVICE_TYPES, DeviceTypes, normalize_name
 from vs.feed.osv import ID_RE, alert_id, canonical_bytes, ts
 from vs.sources.base import is_cve_id
 from vs.sources.health import SourceHealth
@@ -152,6 +156,10 @@ class CveOfDay:
     withdrawn: bool = False
     baseline: bool = False
     has_product: bool = True
+    vendor: str | None = None  # tal cual se guardó; se normaliza al publicar
+    product: str | None = None
+    category: str | None = None  # del producto expuesto (`exposed-products.yaml`), si casa
+    cpes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -213,6 +221,7 @@ class DayInputs:
     max_steps: int = 12
     cap_usd: Decimal = Decimal("1.5")
     doc_kinds: DocKinds = field(default_factory=DocKinds)
+    devices: DeviceTypes = EMPTY_DEVICE_TYPES
 
 
 # -- coerciones (lista blanca) -----------------------------------------------------------------
@@ -546,6 +555,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
     rows = []
     counts = {"ingested": 0, "eligible": 0, "candidates": 0, "A": 0, "B": 0, "C": 0, "none": 0}
     discards = dict.fromkeys(DISCARD_REASONS, 0)  # del total, aunque `cves` vaya recortado
+    device_counts = dict.fromkeys(DEVICE_TYPES, 0)
     for c in inputs.cves:
         ident = _ident(c.cve_id)
         if ident is None:
@@ -560,6 +570,9 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
         epss, epss_date = _epss(c.epss, c.epss_date)
         reason = discard_reason(c, level)
         discards[reason] += 1
+        vendor, product = normalize_name(c.vendor), normalize_name(c.product)
+        device = inputs.devices.classify(c.category, [c.vendor], [c.product], c.cpes)
+        device_counts[device] += 1
         rows.append(
             {
                 "id": ident,
@@ -579,6 +592,9 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
                 "cvss_score": cvss_score,
                 "epss": epss,
                 "epss_date": epss_date,
+                "vendor": vendor,
+                "product": product,
+                "device_type": device,
             }
         )
     order = {lv: i for i, lv in enumerate(LEVELS)}
@@ -609,6 +625,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
         "complete": complete,
         "counts": counts,
         "discard_counts": discards,
+        "device_type_counts": device_counts,
         "sources": _sources(inputs),
         "cves": kept,
         "in_progress": in_progress[:MAX_IN_PROGRESS],

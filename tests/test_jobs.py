@@ -283,18 +283,27 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     by_id = {c["id"]: c for c in flow["cves"]}
     for ident, c in by_id.items():
         assert (c["discard_reason"] == "alerted") == (levels[ident] != "none"), ident
-    assert by_id[f"VS-{KNOWN_IN_KEV}"]["discard_reason"] == "not_eligible_baseline"
-    assert (
-        by_id[f"VS-{KNOWN_IN_KEV}"]["cvss_version"],
-        by_id[f"VS-{KNOWN_IN_KEV}"]["cvss_score"],
-    ) == (
-        "3.1",
-        9.8,
+    old = by_id[f"VS-{KNOWN_IN_KEV}"]
+    assert old["discard_reason"] == "not_eligible_baseline"
+    assert (old["cvss_version"], old["cvss_score"]) == ("3.1", 9.8)
+    assert (old["vendor"], old["product"], old["device_type"]) == (
+        "juniper networks",
+        "session smart conductor",
+        "router",
     )
     known = by_id[f"VS-{NEW_KEV_KNOWN}"]
     assert (known["cvss_version"], known["cvss_score"]) == ("4.0", 5.1)
+    assert (known["vendor"], known["product"], known["device_type"]) == (
+        "digital agency",
+        "genai web",
+        "server",
+    )
     assert all(c["epss"] is None and c["epss_date"] is None for c in flow["cves"])  # sin EPSS
     assert sum(flow["discard_counts"].values()) == flow["counts"]["ingested"]
+    assert sum(flow["device_type_counts"].values()) == flow["counts"]["ingested"]
+    # El registro OSV que firmó publish lleva el mismo tipo de equipo.
+    record = json.loads(body)
+    assert record["database_specific"]["vuln_sentinel"]["device_type"] == "server"
     assert all(c["agent"] is None for c in flow["cves"])  # IA apagada
     assert {s["name"] for s in flow["sources"]} == {"cvelistv5", "cisa_kev"}
     states = {c["id"]: c["state"] for c in flow["controls"]}

@@ -143,15 +143,17 @@
           }
         ]
       },
-      "cvss_score": null,
-      "cvss_version": null,
+      "cvss_score": 9.8,
+      "cvss_version": "3.1",
       "decided_by": "ai",
+      "device_type": "server",
       "discard_reason": "alerted",
-      "epss": null,
-      "epss_date": null,
+      "epss": 0.42,
+      "epss_date": "2099-01-14",
       "id": "VS-CVE-2099-0100",
       "level_final": "A",
       "observed_at": "2099-01-15T09:00:00Z",
+      "product": "exampled",
       "published_at": "2099-01-15T09:10:00Z",
       "rules": {
         "eligible": true,
@@ -165,19 +167,22 @@
       },
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "source": "cvelistv5",
-      "source_published_at": "2099-01-15T08:00:00Z"
+      "source_published_at": "2099-01-15T08:00:00Z",
+      "vendor": "examplesoft"
     },
     {
       "agent": null,
-      "cvss_score": null,
-      "cvss_version": null,
+      "cvss_score": 9.2,
+      "cvss_version": "4.0",
       "decided_by": "rules",
+      "device_type": "firewall_vpn",
       "discard_reason": "alerted",
-      "epss": null,
-      "epss_date": null,
+      "epss": 0.07,
+      "epss_date": "2099-01-14",
       "id": "VS-CVE-2099-0101",
       "level_final": "B",
       "observed_at": "2099-01-15T09:00:00Z",
+      "product": "tunnelgate",
       "published_at": "2099-01-15T09:10:00Z",
       "rules": {
         "eligible": true,
@@ -195,19 +200,22 @@
       },
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "source": "cvelistv5",
-      "source_published_at": "2099-01-15T08:00:00Z"
+      "source_published_at": "2099-01-15T08:00:00Z",
+      "vendor": "tunnelcorp"
     },
     {
       "agent": null,
       "cvss_score": null,
       "cvss_version": null,
       "decided_by": "rules",
-      "discard_reason": "not_eligible_old",
+      "device_type": "router",
+      "discard_reason": "not_eligible_baseline",
       "epss": null,
       "epss_date": null,
       "id": "VS-CVE-2099-0102",
       "level_final": "none",
       "observed_at": "2099-01-15T09:00:00Z",
+      "product": "edge router",
       "published_at": "2099-01-15T09:10:00Z",
       "rules": {
         "eligible": false,
@@ -221,17 +229,28 @@
       },
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "source": "cvelistv5",
-      "source_published_at": "2099-01-15T08:00:00Z"
+      "source_published_at": "2099-01-15T08:00:00Z",
+      "vendor": "example corp"
     }
   ],
   "day": "2099-01-15",
+  "device_type_counts": {
+    "cloud": 0,
+    "database": 0,
+    "endpoint": 0,
+    "firewall_vpn": 1,
+    "mobile": 0,
+    "router": 1,
+    "server": 1,
+    "unknown": 0
+  },
   "discard_counts": {
     "alerted": 2,
     "no_exploit_evidence": 0,
     "no_impact": 0,
     "no_product": 0,
-    "not_eligible_baseline": 0,
-    "not_eligible_old": 1,
+    "not_eligible_baseline": 1,
+    "not_eligible_old": 0,
     "not_exposed": 0,
     "other": 0,
     "rejected": 0

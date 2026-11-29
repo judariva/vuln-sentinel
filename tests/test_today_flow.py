@@ -34,6 +34,7 @@ from vs.agent.investigator import AgentConfig
 from vs.agent.model import ModelResponse, ToolCall
 from vs.agent.tools import DomainPolicy
 from vs.feed import today as today_mod
+from vs.feed.devices import load_device_types
 from vs.feed.osv import canonical_bytes
 from vs.feed.publish import HEAD, KEYS_PATH
 from vs.feed.sign import UnavailableSigner, verify_detached
@@ -62,8 +63,17 @@ SCHEMA_1_0 = json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(en
 WEB_FIXTURE = ROOT / "web" / "src" / "test" / "fixtures" / "today-flow.json"
 FLOW_FIXTURE = ROOT / "tests" / "fixtures" / "today-flow" / "today-flow-1.1.0.json"
 # Lo que añade 1.1.0 (enmienda de ADR-0029). Quitarlo da un documento 1.0.0 válido.
-ADDED_1_1_TOP = ("discard_counts",)
-ADDED_1_1_CVE = ("discard_reason", "cvss_version", "cvss_score", "epss", "epss_date")
+ADDED_1_1_TOP = ("discard_counts", "device_type_counts")
+ADDED_1_1_CVE = (
+    "discard_reason",
+    "cvss_version",
+    "cvss_score",
+    "epss",
+    "epss_date",
+    "vendor",
+    "product",
+    "device_type",
+)
 DAY = date(2099, 1, 15)
 NOW = datetime(2099, 1, 15, 12, 0, tzinfo=UTC)
 AGENT_CFG = AgentConfig.load(AGENT_YAML)
@@ -72,6 +82,7 @@ KINDS = DocKinds(
     advisory=AGENT_CFG.official_advisory_domains,
     code=AGENT_CFG.code_hosting_domains,
 )
+DEVICES = load_device_types(ROOT / "config" / "device-types.yaml")
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
 VALIDATOR_1_0 = jsonschema.Draft202012Validator(SCHEMA_1_0)
 
@@ -767,9 +778,36 @@ def test_api_never_computes_the_document_on_the_fly():
 
 def sample_document(config, policy) -> dict:
     result = investigated(config, policy)
+    v31 = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+    v40 = "CVSS:4.0/AV:N/AC:H/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
     return build_today_flow(
         inputs(
-            cves=(cve(100, "C", decided_by="ai", level_final="A"), cve(101, "B"), cve(102)),
+            cves=(
+                cve(
+                    100,
+                    "C",
+                    decided_by="ai",
+                    level_final="A",
+                    vendor="Examplesoft",
+                    product="Exampled",
+                    category="web-proxy",
+                    cvss_vector=v31,
+                    epss=0.42,
+                    epss_date="2099-01-14",
+                ),
+                cve(
+                    101,
+                    "B",
+                    vendor="TunnelCorp",
+                    product="TunnelGate",
+                    category="vpn",
+                    cvss_vector=v40,
+                    epss=0.07,
+                    epss_date="2099-01-14",
+                ),
+                cve(102, vendor="Example  Corp", product="Edge Router", baseline=True),
+            ),
+            devices=DEVICES,
             ai_calls=(call_from(result),),
             queued=(Queued("CVE-2099-0103", at(11)),),
             runs=(
@@ -811,7 +849,7 @@ def test_flow_fixture_1_1_is_the_generated_document(config, policy):
 def test_1_1_only_adds_fields_to_1_0():
     """Cada objeto de 1.0.0 sigue igual en 1.1.0: mismas propiedades, más las nuevas."""
     added = {
-        "#": {"discard_counts"},
+        "#": set(ADDED_1_1_TOP),
         "#/$defs/cve": set(ADDED_1_1_CVE),
     }
     old_defs, new_defs = SCHEMA_1_0["$defs"], SCHEMA["$defs"]
