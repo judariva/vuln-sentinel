@@ -1,17 +1,101 @@
 name: ci
 
+# Pipeline de integración (VS-CI-1). Qué se ejecuta y cuándo está en docs/ci/pipeline.md:
+# - En un PR, los jobs caros (terraform, web, lighthouse) solo corren si cambian sus rutas
+#   (.github/scripts/ci-changes.sh). test, infra (actionlint y zizmor) y secretos corren siempre.
+# - En main, en la cola de fusión (merge_group), cada noche y a mano, corre todo.
+# - Lighthouse: una pantalla por job, en paralelo. En PR y en la cola, 1 pasada por perfil y, si no
+#   llega al umbral, se completan 3 y vale la mediana. En main y cada noche, la mediana de 3. Los
+#   umbrales son los mismos (web/scripts/lighthouse.mjs, THRESHOLDS).
+# - `ci-ok` agrega todos los resultados: un job saltado no bloquea; uno fallido o cancelado, sí.
+#   Es la única comprobación que tiene que ser obligatoria en main.
+
 on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
+  schedule:
+    # Cada noche, fuera del minuto 0 (pico de carga de los cron de GitHub).
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Un PR nuevo cancela su ejecución anterior. En main, en la cola, de noche y a mano nunca se cancela
+# nada: el grupo es único por ejecución.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Versión de uv fijada (setup-uv cae en la última si no la encuentra en el repo).
+  UV_VERSION: "0.13.10"
+
 jobs:
-  test:
+  # Qué jobs filtrados hacen falta. Sin acciones de terceros: git diff sobre el commit de fusión.
+  changes:
+    name: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      terraform: ${{ steps.paths.outputs.terraform }}
+      web: ${{ steps.paths.outputs.web }}
+      lighthouse: ${{ steps.paths.outputs.lighthouse }}
+      lh_runs: ${{ steps.paths.outputs.lh_runs }}
+      lh_confirm: ${{ steps.paths.outputs.lh_confirm }}
+      lh_timeout: ${{ steps.paths.outputs.lh_timeout }}
+      lh_fail_fast: ${{ steps.paths.outputs.lh_fail_fast }}
+      lh_forced: ${{ steps.paths.outputs.lh_forced }}
+    steps:
+      # Actions fijadas por SHA (tag entre comentarios).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # El commit de fusión del PR y sus dos padres.
+          fetch-depth: 2
+      - name: Rutas cambiadas
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: bash .github/scripts/ci-changes.sh "$EVENT"
+
+  # Workflows (T9, VS-CI-1): actionlint y zizmor. El Bicep de infra/bicep-legacy/ es referencia y no
+  # se compila (ADR-0025): la infraestructura es el módulo Terraform del job `terraform`.
+  infra:
+    name: infra
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-suffix: infra
+      - name: actionlint
+        run: uv run --no-project --with actionlint-py==1.7.12.25 actionlint
+      # En línea (con el token del job, solo lectura) zizmor añade las auditorías que consultan
+      # GitHub: commits impostores y acciones con avisos de seguridad conocidos.
+      - name: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project --with zizmor==1.33.1 zizmor --format=github .github/workflows
+
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
     # PostgreSQL desechable para los tests `db` (migraciones y consultas de métricas). La
     # contraseña es de usar y tirar: el contenedor solo existe durante el job y no es un secreto.
     services:
@@ -27,11 +111,15 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      # Actions fijadas por SHA (tag entre comentarios).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-suffix: sync
+          cache-python: true
       - name: Instalar dependencias
         run: uv sync --locked
       - name: Lint
@@ -49,25 +137,17 @@ jobs:
       - name: Evaluación del agente (modelo simulado)
         run: uv run python -m vs.agent.eval --model fake
 
-  # Workflows (T9): actionlint. El Bicep de infra/bicep-legacy/ es referencia y no se compila
-  # (ADR-0025): la infraestructura es el módulo Terraform del job `terraform`.
-  infra:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: actionlint
-        run: uv run --no-project --with actionlint-py==1.7.12.25 actionlint
-
   # Módulo Terraform del producto (T16, ADR-0025): fmt, validate, tflint y Checkov, sin
   # credenciales ni backend. Nada de plan ni apply: despliega la factoría de la plataforma.
   # Binarios descargados por versión y comprobados por sha256 (leídos en las releases el 2026-11-26).
   terraform:
+    name: terraform
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
+    permissions:
+      contents: read
     env:
       TF_VERSION: 1.15.7
       TF_SHA256: 73bbb8f5188ad75d4fb853fd100ae4d7e146ef7af7db18776109642fdb7759d2
@@ -79,6 +159,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-suffix: terraform
       - name: Instalar terraform y tflint
         run: |
           bin="$RUNNER_TEMP/bin"
@@ -114,11 +198,16 @@ jobs:
       - name: Checkov
         run: uv run --no-project --with "checkov==${CHECKOV_VERSION}" checkov -d infra/terraform/modules/vuln-sentinel --framework terraform --compact
 
-  # Portal (T8a, ADR-0023): build, lint, tests de componentes y prueba de humo con axe contra la
-  # API de T6 con fixtures (`tests/portal_fixture.py`), todo en 127.0.0.1.
+  # Portal (T8a, ADR-0023): build, lint, presupuestos, tests de componentes y prueba de humo con axe
+  # contra la API de T6 con fixtures (`tests/portal_fixture.py`), todo en 127.0.0.1.
   web:
+    name: web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: web
@@ -133,6 +222,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-suffix: sync
+          cache-python: true
       - name: Dependencias de Python (API con fixtures)
         working-directory: .
         run: uv sync --locked
@@ -147,19 +241,43 @@ jobs:
         run: npm run budget
       - name: Tests de componentes
         run: npm test
+      # Navegadores de Playwright en caché, con la versión instalada en la clave. Las dependencias
+      # del sistema (apt) se instalan siempre: no van en la caché.
+      - name: Versión de Playwright
+        id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      # SHA de la etiqueta v6.1.0 leído en la API de GitHub (commits/v6.1.0) el 2026-11-29.
+      - name: Caché de navegadores de Playwright
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
       - name: Navegador de Playwright
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      - name: Dependencias del sistema de Playwright
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Prueba de humo y axe
         run: npx playwright test
 
-  # Lighthouse (T8c, ADR-0024): la medida que vale es esta, en una máquina estable, no la de WSL.
-  # Mediana de 3 pasadas por pantalla en los perfiles móvil y escritorio. Falla si no se cumple:
-  # móvil >= 90 en Detalle, Fuentes y Administración y >= 85 en Hoy y Métricas; escritorio >= 90
-  # en las 5. Los informes y `summary.json` quedan como artefacto.
-  lighthouse:
-    needs: web
+  # Lighthouse (T8c, ADR-0024, VS-CI-1): una pantalla por job, móvil y escritorio. Falla si no se
+  # cumplen los umbrales de THRESHOLDS (web/scripts/lighthouse.mjs). Cada pasada tiene su tope
+  # (VS_PERF_PASS_TIMEOUT_S) y cada pantalla, el del job. Los informes y `summary.json` quedan como
+  # artefacto por pantalla.
+  lighthouse-screen:
+    name: lighthouse · ${{ matrix.screen }}
+    needs: changes
+    if: needs.changes.outputs.lighthouse == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ fromJSON(needs.changes.outputs.lh_timeout) }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [portada, hoy, detalle, tendencias, metricas, fuentes, administracion, en-vivo]
     defaults:
       run:
         working-directory: web
@@ -173,6 +291,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-suffix: sync
+          cache-python: true
       - name: Dependencias de Python (API con fixtures)
         working-directory: .
         run: uv sync --locked
@@ -180,22 +303,145 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Versión de Playwright
+        id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Caché de navegadores de Playwright
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
       - name: Navegador de Playwright
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+      - name: Dependencias del sistema de Playwright
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       # Sin GPU, Chromium usa WebGL por software (SwiftShader) y el portal deja Hoy en SVG, como lo
       # vería una persona sin GPU: eso es lo que se mide con umbral (`render` en el resumen, T8d). Hoy
       # móvil con la escena forzada se mide aparte, solo como dato (`forced`, sin umbral).
-      - name: Lighthouse (móvil y escritorio, mediana de 3)
+      - name: Lighthouse (móvil y escritorio)
+        env:
+          VS_PERF_SCREENS: ${{ matrix.screen }}
+          VS_PERF_RUNS: ${{ needs.changes.outputs.lh_runs }}
+          VS_PERF_CONFIRM: ${{ needs.changes.outputs.lh_confirm }}
+          VS_PERF_FAIL_FAST: ${{ needs.changes.outputs.lh_fail_fast }}
+          VS_PERF_FORCED: ${{ needs.changes.outputs.lh_forced }}
+          VS_PERF_PASS_TIMEOUT_S: "90"
         run: npm run perf -- "$RUNNER_TEMP/lighthouse"
+      - name: Resumen
+        if: always()
+        run: |
+          s="$RUNNER_TEMP/lighthouse/summary.json"
+          [ -f "$s" ] || exit 0
+          {
+            echo "| perfil | pantalla | rendimiento | mínimo | pasadas | resultado |"
+            echo "|---|---|---|---|---|---|"
+            jq -r '.results[] | "| \(.profile) | \(.screen) | \(.performance) | \(.min) | \([.runs[].performance] | map(tostring) | join(" ")) | \(if .pass then "OK" else "MAL" end)\(if .confirmed then " (confirmada)" else "" end) |"' "$s"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Informes de Lighthouse
         if: always()
         # SHA de la etiqueta v7.0.2 leído en la API de GitHub (git/ref/tags/v7.0.2) el 2026-11-26.
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lighthouse
+          name: lighthouse-${{ matrix.screen }}
           path: |
             ${{ runner.temp }}/lighthouse/summary.json
             ${{ runner.temp }}/lighthouse/mobile/*.json
             ${{ runner.temp }}/lighthouse/desktop/*.json
           if-no-files-found: warn
           retention-days: 30
+
+  # Agregado de la matriz con el nombre de siempre (`lighthouse`), para que la protección actual de
+  # main siga funcionando hasta que la comprobación obligatoria pase a ser `ci-ok`.
+  lighthouse:
+    name: lighthouse
+    needs: [changes, lighthouse-screen]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Resultado de la matriz
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULT: ${{ needs.lighthouse-screen.result }}
+        run: |
+          echo "changes: ${CHANGES} · lighthouse por pantalla: ${RESULT}"
+          [ "$CHANGES" = success ] || { echo "::error::El job changes no terminó bien"; exit 1; }
+          case "$RESULT" in
+            success | skipped) ;;
+            *) echo "::error::Lighthouse: ${RESULT}"; exit 1 ;;
+          esac
+
+  # Secretos en todo el historial con gitleaks (binario por versión y sha256, como terraform). El
+  # historial es pequeño (cientos de commits): se escanea entero en cada ejecución.
+  secrets:
+    name: secretos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      # Leídos en la release v8.30.1 (gitleaks_8.30.1_checksums.txt) el 2026-11-29.
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Instalar gitleaks
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      # --verbose dice regla, fichero, línea y commit de cada hallazgo; --redact tapa el valor.
+      - name: gitleaks (historial completo)
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --exit-code 1 .
+
+  # Dependencias nuevas o cambiadas del PR con vulnerabilidades conocidas (grafo de dependencias de
+  # GitHub). Sin comentario en el PR: no necesita escribir.
+  dependency-review:
+    name: dependency-review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # SHA de la etiqueta v5.0.1 leído en la API de GitHub (commits/v5.0.1) el 2026-11-29.
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: never
+
+  # Portero: la única comprobación obligatoria. Falla si algún job falló o se canceló; un job
+  # saltado por sus rutas no bloquea. changes, infra, test y secretos tienen que haber pasado.
+  ci-ok:
+    name: ci-ok
+    needs: [changes, infra, test, terraform, web, lighthouse, secrets, dependency-review]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Resultado de los jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad="$(echo "$NEEDS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key] | join(", ")')"
+          if [ -n "$bad" ]; then
+            echo "::error::Fallan o se cancelaron: ${bad}"
+            exit 1
+          fi
+          for job in changes infra test secrets lighthouse; do
+            if [ "$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')" != success ]; then
+              echo "::error::${job} tenía que ejecutarse y pasar"
+              exit 1
+            fi
+          done

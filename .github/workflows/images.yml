@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
-      packages: write
+      packages: write # publicar la imagen en GHCR
     outputs:
       image: ${{ steps.name.outputs.image }}
       digest: ${{ steps.push.outputs.digest }}
@@ -111,10 +111,10 @@ jobs:
     # las atestaciones a GHCR junto a la imagen (push-to-registry).
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
+      packages: write # subir las atestaciones a GHCR junto a la imagen
+      id-token: write # token OIDC para firmar con Sigstore
+      attestations: write # guardar las atestaciones en el repo
+      artifact-metadata: write # registrar la imagen como artefacto con sus metadatos
     env:
       IMAGE: ${{ needs.build.outputs.image }}
       DIGEST: ${{ needs.build.outputs.digest }}
