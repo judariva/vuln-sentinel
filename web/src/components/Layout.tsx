@@ -92,7 +92,14 @@ export function Layout({ children }: { children: ReactNode }) {
       <Separator />
       {/* «En vivo» usa el ancho de la referencia de diseño (1320 px): la escena y el panel lateral
           no caben legibles en el de las demás pantallas. */}
-      <main id="contenido" className={cn("mx-auto space-y-6 px-4 py-6", location.pathname === PATHS.live ? "max-w-[1320px]" : "max-w-6xl")}>
+      {/* Portada y Hoy: la columna de 1.200 px de la demo aprobada (VS-FRONT-5), más el margen. */}
+      <main
+        id="contenido"
+        className={cn(
+          "mx-auto space-y-6 px-4 py-6",
+          location.pathname === PATHS.live ? "max-w-[1320px]" : location.pathname === PATHS.home || location.pathname === PATHS.today ? "max-w-[1232px]" : "max-w-6xl",
+        )}
+      >
         {/*
           Transición entre pantallas: solo desplazamiento, sin opacidad (axe mediría el contraste
           de un texto a medio aparecer). Con `prefers-reduced-motion`, nada (MotionConfig).

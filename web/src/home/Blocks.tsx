@@ -1,0 +1,206 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { DeviceThumb } from "@/components/DeviceThumb";
+import { prefersReducedMotion } from "@/lib/capabilities";
+import { DEVICE_KINDS, DEVICE_KIND_LABEL, alertsByDevice, type AlertLevel, type Day, type FunnelStep } from "@/lib/day";
+import { cn } from "@/lib/utils";
+import { useReveal } from "./useReveal";
+
+/**
+ * Bloques HTML de la portada (VS-FRONT-5, tramo 2), con el marcado y las clases de la demo
+ * aprobada (`theme/scene.css`): embudo del problema, KPI con línea de 30 días, alertas por tipo
+ * de equipo y estado de las fuentes. Todo es texto real (lo leen los lectores de pantalla); lo que
+ * es solo dibujo va con `aria-hidden`.
+ */
+
+const fmt = (n: number) => n.toLocaleString("es-ES");
+
+// -- Embudo del problema ---------------------------------------------------------------------------
+
+export function Funnel({ steps }: { steps: FunnelStep[] }) {
+  const { ref, shown } = useReveal<HTMLDivElement>();
+  const top = Math.max(1, steps[0]?.n ?? 1);
+  return (
+    <div ref={ref} className={cn("vs-funnel", shown && "vs-in")} data-testid="funnel-steps">
+      {steps.map((s) => (
+        <div key={s.label} className="vs-frow">
+          <b data-value={s.n}>{fmt(s.n)}</b>
+          <small>{s.label}</small>
+          <div className="vs-fbar" aria-hidden="true">
+            <span style={{ ["--w" as string]: `${Math.max(1.2, (s.n / top) * 100)}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// -- KPI -------------------------------------------------------------------------------------------
+
+/** Línea de 30 días (la `spark` de la demo): trazo que se dibuja y área con degradado. */
+export function Spark({ values, color, id }: { values: number[]; color: string; id: string }) {
+  const mx = Math.max(...values);
+  const mn = Math.min(...values);
+  const r = mx - mn || 1;
+  const d = values.map((v, i) => `${i ? "L" : "M"}${((i / Math.max(1, values.length - 1)) * 100).toFixed(1)} ${(27 - ((v - mn) / r) * 23).toFixed(1)}`).join(" ");
+  return (
+    <svg className="vs-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" style={{ stopColor: `var(${color})`, stopOpacity: 0.32 }} />
+          <stop offset="1" style={{ stopColor: `var(${color})`, stopOpacity: 0 }} />
+        </linearGradient>
+      </defs>
+      <path className="vs-a" d={`${d} L100 30 L0 30 Z`} fill={`url(#${id})`} />
+      <path className="vs-l" d={d} style={{ stroke: `var(${color})` }} vectorEffect="non-scaling-stroke" pathLength={400} />
+    </svg>
+  );
+}
+
+/** Contador que sube (1,1 s, como la demo) cuando el bloque entra; quieto con movimiento reducido. */
+function CountUp({ to, go }: { to: number; go: boolean }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !go || prefersReducedMotion() || typeof requestAnimationFrame === "undefined") return;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / 1100);
+      el.textContent = fmt(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.textContent = fmt(to);
+    };
+  }, [to, go]);
+  return (
+    <span ref={ref} data-value={to}>
+      {fmt(to)}
+    </span>
+  );
+}
+
+export interface Kpi {
+  label: string;
+  value: number | string;
+  note: string;
+  level?: AlertLevel;
+  series: number[];
+  color: string;
+}
+
+export function Kpis({ items }: { items: Kpi[] }) {
+  const { ref, shown } = useReveal<HTMLDivElement>();
+  return (
+    <div ref={ref} className={cn("mt-[22px] grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6", shown && "vs-in")} data-testid="kpis">
+      {items.map((k, i) => (
+        <div key={k.label} className="vs-kpi">
+          <small>{k.label}</small>
+          <b>
+            {k.level ? <span className={`vs-sq vs-lv-${k.level.toLowerCase()}`}>{k.level}</span> : null}
+            {typeof k.value === "number" ? <CountUp to={k.value} go={shown} /> : k.value}
+          </b>
+          <em>{k.note}</em>
+          <Spark values={k.series} color={k.color} id={`kpi-sg-${i}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// -- Alertas de hoy por tipo de equipo -------------------------------------------------------------
+
+export function TypeBars({ day }: { day: Day }) {
+  const { ref, shown } = useReveal<HTMLDivElement>();
+  const by = alertsByDevice(day.alerts);
+  const rows = DEVICE_KINDS.map((t) => ({ t, ...by[t], tot: by[t].A + by[t].B + by[t].C }));
+  const max = Math.max(2, ...rows.map((r) => r.tot));
+  return (
+    <div ref={ref} className={cn("vs-trows", shown && "vs-in")} data-testid="type-bars">
+      {rows.map((r, i) => {
+        const top: AlertLevel | "U" = r.A ? "A" : r.B ? "B" : r.C ? "C" : "U";
+        return (
+          <div key={r.t} className="vs-trow">
+            <DeviceThumb type={r.t} level={top} dim={!r.tot} className="h-9 w-[60px] max-sm:w-12" />
+            <span>{DEVICE_KIND_LABEL[r.t]}</span>
+            <div className="vs-tbar" aria-hidden="true">
+              {(["A", "B", "C"] as const).map((k) =>
+                r[k] ? <span key={k} className={`vs-lv-${k.toLowerCase()}`} style={{ ["--w" as string]: `${(r[k] / max) * 100}%`, ["--i" as string]: i }} /> : null,
+              )}
+            </div>
+            <b>{r.tot || "—"}</b>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// -- Estado de las fuentes, 30 días ----------------------------------------------------------------
+
+export type DayState = "ok" | "partial" | "unknown";
+
+export function SourcesMonth({ rows, days }: { rows: { name: string; states: DayState[] }[]; days: string[] }) {
+  const { ref, shown } = useReveal<HTMLDivElement>();
+  const W = 1100;
+  const rh = 34;
+  const H = rows.length * rh;
+  const lx = 250;
+  const cw = (W - lx - 60) / 30;
+  const label = (st: DayState) => (st === "unknown" ? "no respondió" : st === "partial" ? "respuesta parcial" : "correcta");
+  const dayLbl = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" });
+  return (
+    // Se desplaza a lo ancho en móvil: con el teclado también (foco visible).
+    <div ref={ref} className={cn("overflow-x-auto", shown && "vs-in")} data-testid="sources-month" tabIndex={0} role="region" aria-label="Estado de las fuentes, 30 días (se desplaza a lo ancho)">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Estado diario de las fuentes en 30 días" style={{ minWidth: 640 }}>
+        {rows.map((r, i) => {
+          const y = i * rh + 6;
+          const unk = r.states.filter((s) => s === "unknown").length;
+          const part = r.states.filter((s) => s === "partial").length;
+          const pct = (((30 - unk - part * 0.5) / 30) * 100).toFixed(1).replace(".", ",");
+          return (
+            <g key={r.name}>
+              <text className="vs-svgtext" x={0} y={y + 15} style={{ fill: "var(--fg)" }}>
+                {r.name}
+              </text>
+              {r.states.map((st, d) => {
+                const cls = cn("vs-cell", d === 29 && "vs-today");
+                const common = { className: cls, x: lx + d * cw + 1.5, y, width: cw - 3, height: 20, rx: 2 };
+                const title = <title>{`${r.name} · ${dayLbl(days[d])}: ${label(st)}`}</title>;
+                return st === "unknown" ? (
+                  <rect key={d} {...common} style={{ ["--i" as string]: d + i * 6, fill: "none", stroke: "var(--unknown)", strokeDasharray: "3 2" }}>
+                    {title}
+                  </rect>
+                ) : (
+                  <rect key={d} {...common} style={{ ["--i" as string]: d + i * 6, fill: st === "partial" ? "var(--degraded)" : "var(--ok)", fillOpacity: st === "partial" ? 0.85 : 0.7 }}>
+                    {title}
+                  </rect>
+                );
+              })}
+              <text className="vs-svgtext" x={W} y={y + 15} textAnchor="end">
+                {pct} %
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+// -- Tarjeta con título (la `.card` de la demo) -----------------------------------------------------
+
+export function Card({ title, sub, children, className, tag }: { title: string; sub?: ReactNode; children: ReactNode; className?: string; tag?: ReactNode }) {
+  return (
+    <div className={cn("vs-card", className)}>
+      <h3 className="flex flex-wrap items-center gap-2">
+        {title}
+        {tag}
+      </h3>
+      {sub ? <p className="vs-sub">{sub}</p> : null}
+      {children}
+    </div>
+  );
+}

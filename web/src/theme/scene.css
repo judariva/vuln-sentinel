@@ -106,4 +106,418 @@
     font-size: clamp(16px, 1.5vw, 18px);
     color: var(--muted-foreground);
   }
+
+  /* -- Portada (tramo 2): las piezas de la demo aprobada ------------------------------------------ */
+  .vs-hero-stage {
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    min-height: 320px;
+  }
+  .vs-pipe-stage {
+    width: 100%;
+    aspect-ratio: 16 / 7.2;
+    min-height: 320px;
+  }
+  .vs-globe-stage {
+    aspect-ratio: 1 / 1;
+    max-height: 520px;
+    width: 100%;
+  }
+  .vs-days-stage {
+    /* Ancho explícito: con `aspect-ratio` y `min-height`, el ancho mínimo crecería y desbordaría a 390 px. */
+    width: 100%;
+    aspect-ratio: 16 / 8;
+    min-height: 240px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+  }
+  .vs-chip {
+    position: absolute;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 6px;
+    border: 1px solid var(--hair);
+    border-radius: 5px;
+    background: var(--surface);
+    font: 11px/1.4 var(--font-mono);
+    white-space: nowrap;
+    transform: translate(-50%, -100%);
+  }
+  .vs-chip > i {
+    padding: 0 4px;
+    border-radius: 3px;
+    font-style: normal;
+    font-weight: 600;
+  }
+  /* Relleno de nivel con su letra encima (chips, cuadros de KPI, cabeza de tarjeta). */
+  .vs-lv-a {
+    background: var(--lvl-a);
+    color: var(--lvl-letter);
+  }
+  .vs-lv-b {
+    background: var(--lvl-b);
+    color: var(--lvl-b-letter);
+  }
+  .vs-lv-c {
+    background: var(--lvl-c);
+    color: var(--lvl-letter);
+  }
+  .vs-collbl {
+    position: absolute;
+    font: 11px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    transform: translate(-50%, 0);
+  }
+  .vs-axl {
+    position: absolute;
+    font: 11px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    transform: translate(-50%, 6px);
+  }
+  .vs-note {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    font: 11px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    pointer-events: none;
+  }
+  .vs-section {
+    padding-block: 56px;
+    border-top: 1px solid var(--hair);
+  }
+  .vs-card {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .vs-card > h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .vs-sub {
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+  }
+  .vs-btn {
+    display: inline-block;
+    padding: 7px 12px;
+    border: 1px solid var(--hair);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: 15px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .vs-btn:hover {
+    border-color: var(--line);
+  }
+  .vs-btn-primary {
+    border-color: var(--fg);
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .vs-btn[aria-pressed="true"] {
+    border-color: var(--degraded);
+    color: var(--degraded);
+  }
+
+  /* Embudo del problema: barras que se rellenan al llegar (`.vs-in` en el contenedor). */
+  .vs-funnel {
+    display: grid;
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .vs-frow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    align-items: end;
+  }
+  .vs-frow > b {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  .vs-frow > small {
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .vs-frow .vs-fbar {
+    grid-column: 1 / -1;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .vs-frow .vs-fbar > span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--line-strong);
+    transition: width 1.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .vs-in .vs-frow .vs-fbar > span {
+    width: var(--w);
+  }
+
+  /* Pasos de «cómo funciona» (botones que encienden su estación). */
+  .vs-step {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    padding: 14px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: none;
+    color: var(--fg);
+    text-align: left;
+    cursor: pointer;
+  }
+  .vs-step[aria-pressed="true"] {
+    border-color: var(--signal);
+  }
+  .vs-step > .vs-n {
+    font: 12px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+  }
+  .vs-step > p {
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .vs-concept {
+    display: inline-block;
+    padding: 2px 6px;
+    border: 1px dashed var(--degraded);
+    border-radius: 4px;
+    font: 11px/1.4 var(--font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--degraded);
+  }
+
+  /* KPI con contador y línea de 30 días. */
+  .vs-kpi {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--surface);
+    font-variant-numeric: tabular-nums;
+  }
+  .vs-kpi > small {
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+  }
+  .vs-kpi > b {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .vs-kpi > em {
+    font-size: 12px;
+    font-style: normal;
+    color: var(--muted-foreground);
+  }
+  .vs-sq {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    font: 600 11px/1 var(--font-mono);
+  }
+  .vs-spark {
+    display: block;
+    width: 100%;
+    height: 30px;
+    margin-top: 6px;
+    overflow: visible;
+  }
+  .vs-spark .vs-l {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-dasharray: 400;
+    stroke-dashoffset: 400;
+    transition: stroke-dashoffset 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .vs-spark .vs-a {
+    opacity: 0;
+    transition: opacity 1s 0.6s;
+  }
+  .vs-in .vs-spark .vs-l {
+    stroke-dashoffset: 0;
+  }
+  .vs-in .vs-spark .vs-a {
+    opacity: 1;
+  }
+
+  /* Barras por tipo de equipo, con su miniatura. */
+  .vs-trows {
+    display: grid;
+    gap: 6px;
+  }
+  .vs-trow {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.3fr) 24px;
+    gap: 12px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .vs-trow .vs-tbar {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--hair);
+  }
+  .vs-trow .vs-tbar > span {
+    width: 0;
+    transition: width 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-delay: calc(var(--i) * 90ms);
+  }
+  .vs-in .vs-trow .vs-tbar > span {
+    width: var(--w);
+  }
+  .vs-trow > b {
+    font: 500 13px/1 var(--font-mono);
+    text-align: right;
+  }
+
+  /* Estado de las fuentes en 30 días (SVG). */
+  .vs-cell {
+    opacity: 0;
+    transform: translateY(5px);
+    transform-box: fill-box;
+    transition:
+      opacity 0.5s ease,
+      transform 0.5s ease;
+    transition-delay: calc(var(--i) * 16ms);
+  }
+  .vs-in .vs-cell {
+    opacity: 1;
+    transform: none;
+  }
+  .vs-cell.vs-today {
+    stroke: var(--fg);
+    stroke-width: 1.2;
+  }
+  .vs-svgtext {
+    font: 11px var(--font-mono);
+    fill: var(--muted-foreground);
+  }
+
+  /* Tarjeta de alerta con miniatura (portada y Hoy). */
+  .vs-alert {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .vs-alert .vs-thumb {
+    width: 100%;
+    height: 110px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .vs-alert > h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .vs-alert > p {
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .vs-fix {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--hair);
+    font-size: 13px;
+  }
+  .vs-fix dt {
+    color: var(--muted-foreground);
+  }
+  .vs-fix dd {
+    margin: 0;
+    font: 12.5px/1.6 var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  /* Bloque de la firma. */
+  .vs-verify {
+    display: grid;
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .vs-verify > div {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .vs-verify dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 16px;
+    margin: 0;
+    padding: 14px 16px;
+    font-size: 13px;
+  }
+  .vs-verify dt {
+    color: var(--muted-foreground);
+  }
+  .vs-verify dd {
+    margin: 0;
+    font: 12px/1.6 var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 520px) {
+    .vs-trow {
+      grid-template-columns: 48px minmax(0, 1fr) 20px;
+    }
+    .vs-trow .vs-tbar {
+      grid-column: 2 / 4;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vs-frow .vs-fbar > span,
+    .vs-trow .vs-tbar > span,
+    .vs-cell,
+    .vs-spark .vs-l,
+    .vs-spark .vs-a {
+      transition: none;
+    }
+  }
 }

@@ -38,6 +38,11 @@ export interface LiveCanvasOptions {
   animate?: boolean;
   /** `t` del fotograma quieto: el final de la animación de entrada. */
   duration?: number;
+  /**
+   * No borra el lienzo entre fotogramas (VS-FRONT-5): `draw` pinta encima un velo translúcido del
+   * fondo y lo que se mueve deja estela, como el río de la demo. El fotograma quieto sí se borra.
+   */
+  persist?: boolean;
 }
 
 export const MAX_ERRORS = 3;
@@ -45,7 +50,7 @@ const FRAME_MS = 1000 / 30;
 
 export function useLiveCanvas(
   draw: Draw,
-  { animate = true, duration = 2 }: LiveCanvasOptions = {},
+  { animate = true, duration = 2, persist = false }: LiveCanvasOptions = {},
 ): { ref: RefObject<HTMLCanvasElement | null>; failed: Error | null } {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const drawRef = useRef(draw);
@@ -84,7 +89,7 @@ export function useLiveCanvas(
       if (stopped || w === 0 || h === 0) return;
       try {
         context.save();
-        context.clearRect(0, 0, w, h);
+        if (!persist || quiet || dt === 0) context.clearRect(0, 0, w, h);
         drawRef.current({ ctx: context, w, h, t: quiet ? duration : t, dt, still: quiet, pal });
         context.restore();
         errors = 0;
@@ -173,7 +178,7 @@ export function useLiveCanvas(
       mo?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [animate, duration]);
+  }, [animate, duration, persist]);
 
   return { ref, failed };
 }
