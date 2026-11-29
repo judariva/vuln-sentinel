@@ -12,8 +12,7 @@ import type { TodayAlert } from "@/lib/today";
  * tienen un hecho nuevo hoy de una fuente que no es solo de enriquecimiento). Nunca se mezclan.
  */
 
-/** Como mucho se leen tantos registros (una petición por CVE): las alertas más urgentes primero. */
-export const MAX_RECORDS = 24;
+export { MAX_RECORDS } from "@/lib/records";
 
 export interface HomeAlert {
   id: string;

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { getAlertsLatest, getAllChanges, getTodayFlow, getVuln } from "@/api/client";
-import type { VulnRecord } from "@/api/types";
+import { getAlertsLatest, getAllChanges, getTodayFlow } from "@/api/client";
 import { ChartFrame } from "@/charts/ChartFrame";
 import { GravityUse, plotted } from "@/charts/GravityUse";
 import { HeroPlan, planSummary } from "@/charts/HeroPlan";
@@ -17,7 +16,8 @@ import { exampleHomeAlerts } from "@/fixtures/homeExample";
 import { exampleFlow } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
 import { summarizeFunnel } from "@/lib/funnel";
-import { homeAlert, MAX_RECORDS, nOfMFromFeed, nOfMFromFlow, rankAlerts, riverFromFlow, type HomeAlert } from "@/lib/home";
+import { homeAlert, nOfMFromFeed, nOfMFromFlow, rankAlerts, riverFromFlow, type HomeAlert } from "@/lib/home";
+import { loadRecords } from "@/lib/records";
 import { summarizeToday } from "@/lib/today";
 import { PATHS } from "@/routes";
 import { levelClass } from "@/theme/tokens";
@@ -43,10 +43,8 @@ async function loadAlerts(signal: AbortSignal): Promise<AlertsData> {
   const [changes, latest] = await Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)]);
   const summary = summarizeToday(changes.generatedAt || latest.generated_at, changes.entries, latest.alerts);
   const ranked = rankAlerts(summary.byLevel);
-  const head = ranked.slice(0, MAX_RECORDS);
-  const got = await Promise.allSettled(head.map((a) => getVuln(a.id, signal)));
-  if (signal.aborted) throw new DOMException("abortado", "AbortError");
-  const recs = new Map<string, VulnRecord | "error">(head.map((a, i) => [a.id, got[i].status === "fulfilled" ? got[i].value : "error"]));
+  // Las más urgentes primero: si hay más alertas que el tope, se leen las que más importan.
+  const recs = await loadRecords(ranked.map((a) => a.id), signal);
   return { day: summary.day, alerts: ranked.map((a) => homeAlert(a, recs.get(a.id))), total: ranked.length };
 }
 

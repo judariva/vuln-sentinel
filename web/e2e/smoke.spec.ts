@@ -335,6 +335,29 @@ test("Portada (ejemplo): los gráficos vivos se pintan sin errores y van rotulad
   expect(seen.foreign).toEqual([]);
 });
 
+for (const width of [1280, 390]) {
+  test(`Hoy (${width} px): objeto por alerta, H y L con los registros de la API, sin errores y pasando axe`, async ({ page }) => {
+    const seen = watch(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/hoy");
+    await expect(page.getByTestId("open-age")).toBeVisible();
+    await expect(page.getByTestId("block-map")).toBeVisible();
+    await expect(page.getByTestId("level-A").locator("svg[data-device]")).toHaveCount(1);
+    // Zoom del mapa de bloques con teclado: el primer tipo y vuelta.
+    const list = page.getByTestId("block-map-list");
+    await list.getByRole("button").first().focus();
+    await page.keyboard.press("Enter");
+    await expect(list).not.toHaveAttribute("data-zoom", "");
+    await page.mouse.wheel(0, 2500);
+    await page.waitForTimeout(1200);
+    await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect(await graveViolations(page)).toEqual([]);
+    expect(seen.errors).toEqual([]);
+  });
+}
+
 test("la API con fixtures no sirve datos restringidos al portal", async ({ request }) => {
   const resp = await request.get("/v1/feed/alerts/latest.json");
   expect(resp.ok()).toBe(true);

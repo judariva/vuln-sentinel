@@ -1,7 +1,16 @@
 import { Activity, Gauge, Radar } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { getAlertsLatest, getAllChanges } from "@/api/client";
-import type { LatestAlert } from "@/api/types";
+import type { LatestAlert, VulnRecord } from "@/api/types";
+import { BlockMap } from "@/charts/BlockMap";
+import { ChartFrame } from "@/charts/ChartFrame";
+import { MAX_ROWS, OpenAge } from "@/charts/OpenAge";
+import { DeviceIcon } from "@/devices/DeviceIcon";
+import { DEVICE_LABEL, deviceFromReasons } from "@/devices/models";
+import { classify, openItems, type Classified, type OpenItem } from "@/lib/hoy";
+import { loadRecords, MAX_RECORDS } from "@/lib/records";
+import type { ApiResult } from "@/hooks/useApi";
 import { LiveFunnel } from "@/components/funnel/LiveFunnel";
 import { LevelBadge } from "@/components/LevelBadge";
 import { BentoCard, BentoGrid } from "@/components/magicui/bento-grid";
@@ -45,7 +54,17 @@ export function TodayPage() {
   );
 }
 
+/** Alertas del día por urgencia (A → C, lo más reciente primero): el orden en que se leen sus registros. */
+function urgent(summary: TodaySummary) {
+  return ALERT_LEVELS.flatMap((lv) => summary.byLevel[lv].map((a) => ({ id: a.id, level: lv })));
+}
+
 export function TodayView({ summary, latest = [] }: { summary: TodaySummary; latest?: LatestAlert[] }) {
+  const alerts = urgent(summary);
+  // Registros firmados de las alertas: tipo de equipo, fabricante, publicación, KEV y arreglo. Su
+  // propia petición: las tarjetas se pintan sin esperarlos y, si fallan, solo falta el detalle.
+  const records = useApi(`today-records:${alerts.map((a) => a.id).join(",")}`, (signal) => loadRecords(alerts.map((a) => a.id), signal), REFRESH_MS);
+  const recs = records.status === "ok" ? records.data : null;
   return (
     <>
       <p className="text-muted-foreground">
@@ -81,17 +100,21 @@ export function TodayView({ summary, latest = [] }: { summary: TodaySummary; lat
                       // de nuevo en su tarjeta (animación CSS, sin coste en el hilo principal).
                       <li
                         key={`${lv}-${a.id}`}
-                        className="space-y-1 motion-safe:animate-in motion-safe:slide-in-from-left-2 motion-safe:duration-500"
+                        className="flex gap-3 motion-safe:animate-in motion-safe:slide-in-from-left-2 motion-safe:duration-500"
                       >
-                        <Link to={`/alertas/${a.id}`} className="font-mono text-sm underline underline-offset-4">
-                          {a.id}
-                        </Link>
-                        <div className="flex flex-wrap gap-1">
-                          {a.types.map((t) => (
-                            <Badge key={t} variant="outline">
-                              {changeLabel(t)}
-                            </Badge>
-                          ))}
+                        <AlertDevice rec={recs?.get(a.id)} />
+                        <div className="min-w-0 space-y-1">
+                          <Link to={`/alertas/${a.id}`} className="font-mono text-sm underline underline-offset-4">
+                            {a.id}
+                          </Link>
+                          <AlertProduct rec={recs?.get(a.id)} />
+                          <div className="flex flex-wrap gap-1">
+                            {a.types.map((t) => (
+                              <Badge key={t} variant="outline">
+                                {changeLabel(t)}
+                              </Badge>
+                            ))}
+                          </div>
                         </div>
                       </li>
                     ))}
@@ -100,6 +123,29 @@ export function TodayView({ summary, latest = [] }: { summary: TodaySummary; lat
               </BentoCard>
             );
           })}
+
+          <ChartFrame
+            id="hoy-abiertas"
+            className="md:col-span-3 lg:col-span-2"
+            title="Cuánto llevan abiertas"
+            data="fecha de publicación, entrada en CISA KEV y si hay versión que lo arregla, de cada alerta del día"
+            source="/v1/vulns/{id}.json"
+          >
+            <RecordsState state={records} total={alerts.length}>
+              {(r) => <OpenAgeBody items={openItems(alerts, r, Date.parse(summary.generatedAt))} total={alerts.length} />}
+            </RecordsState>
+          </ChartFrame>
+          <ChartFrame
+            id="hoy-bloques"
+            className="md:col-span-3 lg:col-span-2"
+            title="Dónde cae el trabajo"
+            data="alertas del día por tipo de equipo y, al pulsar, por fabricante"
+            source="/v1/vulns/{id}.json"
+          >
+            <RecordsState state={records} total={alerts.length}>
+              {(r) => <BlocksBody items={classify(alerts, r)} />}
+            </RecordsState>
+          </ChartFrame>
 
           <BentoCard
             className="md:col-span-3 lg:col-span-4"
@@ -275,7 +321,106 @@ function FunnelTile({ latest, changes }: { latest: LatestAlert[]; changes: numbe
           </div>
         </dl>
         {data && data.total > 0 ? <LevelShare data={data} /> : null}
+        {/* F «N de M» de Hoy: del feed completo, el mismo que el embudo. No es el documento del día. */}
+        <p className="mt-4 text-xs text-muted-foreground">
+          Fuente: <code className="font-mono">/v1/feed/all/changes</code>. Cuenta toda CVE con algún cambio hoy, también las que solo se
+          reenriquecen.
+        </p>
       </BentoCard>
     </>
+  );
+}
+
+// -- registros de las alertas: objeto, producto, H y L ------------------------------------------------
+
+type Records = Map<string, VulnRecord | "error">;
+
+/** Objeto de trazo del tipo de equipo. Sin registro, «sin clasificar» (y el texto lo dice). */
+function AlertDevice({ rec }: { rec: VulnRecord | "error" | undefined }) {
+  const type = rec && rec !== "error" ? deviceFromReasons(rec.database_specific.vuln_sentinel.level_reason).type : "generic";
+  return <DeviceIcon type={type} className="size-10" />;
+}
+
+function AlertProduct({ rec }: { rec: VulnRecord | "error" | undefined }) {
+  if (rec === undefined) return null;
+  if (rec === "error") return <p className="text-xs text-muted-foreground">! Registro no disponible: equipo desconocido.</p>;
+  const named = rec.affected?.find((x) => x.database_specific?.vendor || x.database_specific?.product)?.database_specific;
+  const { type, category } = deviceFromReasons(rec.database_specific.vuln_sentinel.level_reason);
+  return (
+    <p className="text-xs text-muted-foreground">
+      {[named?.vendor, named?.product].filter(Boolean).join(" · ") || "Producto no publicado"} · {DEVICE_LABEL[type]}
+      {category ? ` (${category})` : ""}
+    </p>
+  );
+}
+
+/** Estado de la carga de registros, común a H y L: cargando, error (desconocido) o los datos. */
+function RecordsState({ state, total, children }: { state: ApiResult<Records>; total: number; children: (r: Records) => ReactNode }) {
+  if (total === 0) return <p className="text-sm text-muted-foreground">Ninguna alerta con cambios hoy.</p>;
+  if (state.status === "loading") return <Loading />;
+  if (state.status === "error") return <LoadError error={state.error} onRetry={state.retry} />;
+  return <>{children(state.data)}</>;
+}
+
+function ReadNote({ shown, total }: { shown: number; total: number }) {
+  return shown < total ? (
+    <p className="text-xs text-muted-foreground">
+      Con registro leído: {formatCount(shown)} de {formatCount(total)} alertas (como mucho {MAX_RECORDS}, las más urgentes).
+    </p>
+  ) : null;
+}
+
+function OpenAgeBody({ items, total }: { items: OpenItem[]; total: number }) {
+  return (
+    <div className="space-y-3">
+      <OpenAge items={items} />
+      <p className="text-xs text-muted-foreground">
+        Escala logarítmica de días. <span aria-hidden="true">◇</span> entrada en CISA KEV. Previsto: la fecha del arreglo y el plazo de
+        KEV, que el registro aún no publica.
+        {items.length > MAX_ROWS ? ` Se dibujan las ${MAX_ROWS} más antiguas.` : ""}
+      </p>
+      <ReadNote shown={items.length} total={total} />
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted-foreground">Ver los datos</summary>
+        <table className="mt-2 w-full text-left text-xs">
+          <caption className="sr-only">Antigüedad de cada alerta del día</caption>
+          <thead>
+            <tr>
+              <th scope="col">Alerta</th>
+              <th scope="col">Nivel</th>
+              <th scope="col">Publicada hace</th>
+              <th scope="col">En KEV desde hace</th>
+              <th scope="col">Arreglo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((r) => (
+              <tr key={r.id}>
+                <td className="font-mono">{r.id}</td>
+                <td>{r.level}</td>
+                <td>{formatCount(Math.round(r.ageDays))} días</td>
+                <td>{r.kevDays === null ? "—" : `${formatCount(Math.round(r.kevDays))} días`}</td>
+                <td>{r.fix ? r.fixVersions.join(", ") || "sí" : "no"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  );
+}
+
+function BlocksBody({ items }: { items: Classified[] }) {
+  const unclassified = items.filter((c) => c.device === "generic").length;
+  return (
+    <div className="space-y-3">
+      <BlockMap items={items} />
+      {unclassified > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {formatCount(unclassified)} de {formatCount(items.length)} van a «{DEVICE_LABEL.generic}»: la API aún no publica el tipo de equipo
+          (solo las B y C traen la categoría del producto).
+        </p>
+      ) : null}
+    </div>
   );
 }

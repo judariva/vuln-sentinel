@@ -46,17 +46,16 @@ for (const theme of ["dark", "light"] as const) {
           if (s.slug === "hoy" && motion === "movimiento") {
             // La escena 3D llega sola (T8c). Captura a mitad de animación.
             await expect(page.getByTestId("funnel-3d")).toBeVisible({ timeout: 15_000 });
-            await page.waitForTimeout(Number(process.env.VS_SHOTS_SCENE_MS ?? 7000));
-          } else {
-            // Desplazarse poco a poco monta las gráficas (Métricas) y deja que cada gráfico vivo se
-            // anime mientras está en pantalla (fuera de ella se para con su último fotograma).
-            for (let i = 0; i < 10; i++) {
-              await page.mouse.wheel(0, 450);
-              await page.waitForTimeout(450);
-            }
-            await page.mouse.wheel(0, -10_000);
-            await page.waitForTimeout(2500);
+            await page.waitForTimeout(Number(process.env.VS_SHOTS_SCENE_MS ?? 5000));
           }
+          // Desplazarse poco a poco monta las gráficas (Métricas) y deja que cada gráfico vivo se
+          // anime mientras está en pantalla (fuera de ella se para con su último fotograma).
+          for (let i = 0; i < 10; i++) {
+            await page.mouse.wheel(0, 450);
+            await page.waitForTimeout(450);
+          }
+          await page.mouse.wheel(0, -10_000);
+          await page.waitForTimeout(2500);
           await page.screenshot({ path: path.join(DIR, `${s.slug}-${theme}-${vp.name}-${motion}.png`), fullPage: true });
         });
       }

@@ -116,6 +116,27 @@ se desborda**.
 - **Historia en lenguaje llano:** el problema, cómo funciona (recoger, clasificar, explicar,
   firmar), los tres niveles y cómo comprobar la firma. Sin etiquetas de IA.
 
+### Hoy (tramo 3)
+
+- **El embudo 3D se queda en Hoy.** El plan inicial lo movía a En vivo, pero la decisión por
+  defecto de esta sesión deja En vivo con la tubería SVG. Quitar el embudo de Hoy habría obligado a
+  cambiar ADR-0024 (aceptada), el presupuesto del bloque 3D y sus pruebas.
+- **F en Hoy** es la tarjeta «El día en cifras», que ya da «N de M» desde el feed completo. Ahora
+  rotula su vía y qué cuenta.
+- **Tarjetas A, B y C:** cada alerta lleva el objeto de su tipo de equipo y el fabricante y
+  producto de su registro. Si el registro no se lee, lo dice («equipo desconocido»).
+- **H Cuánto llevan abiertas:**
+  - una barra por alerta desde su publicación hasta el `generated_at` de la API (nunca el reloj
+    del navegador), en escala logarítmica de días;
+  - el rombo marca la entrada en CISA KEV;
+  - a la derecha, «✓ arreglo» o «sin arreglo» en texto;
+  - previsto: la fecha del arreglo y el plazo de KEV, que el registro no publica.
+- **L Dónde cae el trabajo:** treemap *squarified* por tipo de equipo y, al pulsar (o con su
+  botón HTML, con teclado), por fabricante. Cada bloque lleva la ficha de su nivel más urgente; el
+  bloque, en trazo fino.
+- Los registros se piden aparte, como mucho 24 y empezando por los más urgentes. Las tarjetas no
+  los esperan.
+
 ## Alternativas descartadas
 
 - **three.js / R3F para los objetos de las tarjetas:** un contexto WebGL por tarjeta y ~234 KB por
@@ -133,7 +154,8 @@ se desborda**.
   - `device_type` por CVE;
   - nota CVSS numérica y EPSS en un índice (para I con todas las CVE);
   - motivo de descarte por CVE en el documento del día (para A y F).
-- El JS inicial pasa de 134 a 148 KB gzip con la portada (máximo 250).
+- El JS inicial pasa de 134 a 148 KB gzip con la portada y a 152 con Hoy (máximo 250).
+- Tareas de API anotadas (aparte): fecha del arreglo y plazo de KEV (`dueDate`) en el registro.
 - Pruebas: `charts-engine.test.tsx` (fotograma quieto con movimiento reducido, fallo aislado,
   previsto y ejemplo rotulados), `devices.test.tsx` (modelos válidos, proyección dentro de su
   caja, el tipo solo desde la categoría) y la prueba de humo a 390 px.
