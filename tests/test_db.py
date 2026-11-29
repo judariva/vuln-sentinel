@@ -194,9 +194,13 @@ def _seed_metrics(conn) -> None:
         ).scalar_one()
     for cve, at, eligible, exposed, impact, level in [
         ("CVE-2099-0001", _at(8, 5), True, True, "rce", "none"),
-        ("CVE-2099-0001", _at(9), True, True, "rce", "B"),  # la última del día cuenta
+        ("CVE-2099-0001", _at(9), True, True, "rce", "B"),  # la elegible más alta cuenta
         ("CVE-2099-0002", _at(8, 35), True, False, "other", "none"),
         ("CVE-2099-0004", _at(7, 5), False, True, "rce", "none"),
+        # VS-RULES-1: la alta en KEV (13:00) la hace elegible y A; el EPSS de las 14:00 la vuelve
+        # a evaluar, no es elegible y da `none`. Cuenta la de las 13:00, no la última.
+        ("CVE-2099-0004", _at(13), True, True, "rce", "A"),
+        ("CVE-2099-0004", _at(14), False, True, "rce", "none"),
     ]:
         conn.execute(
             text(
@@ -272,9 +276,9 @@ def test_metric_queries_run_against_migrated_schema(migrated):
     funnel = results["funnel_daily"][0]
     assert dict(funnel) == {
         "ingested": 3,
-        "eligible": 2,
-        "candidates": 1,
-        "level_a": 0,
+        "eligible": 3,
+        "candidates": 2,
+        "level_a": 1,
         "level_b": 1,
         "level_c": 0,
     }

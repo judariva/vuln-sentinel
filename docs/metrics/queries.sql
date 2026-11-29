@@ -4,11 +4,18 @@
 
 -- name: funnel_daily
 -- Embudo del día: ingeridas → elegibles → candidatas → A/B/C.
+-- Una evaluación por CVE, la misma que `vs.rules.engine.day_evaluation`: la elegible de nivel más
+-- alto y, a igualdad, la última. No la última a secas: el EPSS diario vuelve a evaluar la CVE, esa
+-- evaluación no es elegible y da `none`, y taparía la que subió el nivel ese día.
 WITH ev AS (
     SELECT DISTINCT ON (cve_id) cve_id, eligible, exposed, impact_class, result_level
     FROM rule_evaluation
     WHERE evaluated_at >= CAST(:day AS date) AND evaluated_at < CAST(:day AS date) + 1
-    ORDER BY cve_id, evaluated_at DESC
+    ORDER BY cve_id,
+             eligible DESC,
+             CASE result_level WHEN 'A' THEN 3 WHEN 'B' THEN 2 WHEN 'C' THEN 1 ELSE 0 END DESC,
+             evaluated_at DESC,
+             id DESC
 )
 SELECT
     (SELECT count(*) FROM vulnerability
