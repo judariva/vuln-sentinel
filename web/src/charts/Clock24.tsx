@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { ClockData } from "@/lib/liveCharts";
 import { mono } from "./canvasFont";
+import { withAlpha } from "./cssVars";
 import { LiveCanvas } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
 
@@ -42,10 +43,11 @@ export function Clock24({ data }: { data: ClockData }) {
     // abanico de barrido
     if (!still && ctx.createConicGradient) {
       const g = ctx.createConicGradient(sw - Math.PI / 2 - 0.9, cx, cy);
-      g.addColorStop(0, "transparent");
+      const clear = withAlpha(pal.signal, 0);
+      g.addColorStop(0, clear);
       g.addColorStop(0.143, pal.signal);
-      g.addColorStop(0.1431, "transparent");
-      g.addColorStop(1, "transparent");
+      g.addColorStop(0.1431, clear);
+      g.addColorStop(1, clear);
       ctx.save();
       ctx.globalAlpha = 0.16;
       ctx.fillStyle = g;

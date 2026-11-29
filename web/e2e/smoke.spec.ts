@@ -408,7 +408,7 @@ test("En vivo (ejemplo): K, J y B del documento de ejemplo, rotulados y sin erro
   expect(seen.foreign).toEqual([]);
 });
 
-test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no del navegador); Q y P previstos", async ({ page, request }) => {
+test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no del navegador); Q, P y O nunca vacíos", async ({ page, request }) => {
   const recent = await (await request.get("/v1/metrics/daily.json")).json();
   const alerted = (recent.rows as { day: string; metric: string; dimension: string; value: number }[]).filter((r) => r.metric === "funnel.alerted");
   const days = new Set(alerted.map((r) => r.day));
@@ -419,9 +419,13 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   await expect(waves).toContainText(`al ${recent.to}:`);
   await expect(waves).toContainText(`A ${sum("A")} · B ${sum("B")} · C ${sum("C")}`);
   await expect(waves).toContainText(`Días con dato: ${days.size} de 30`);
-  for (const id of ["ranking", "radar"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "planned");
-  // Sin documento del día en el fixture: el flujo sale «previsto».
-  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "planned");
+  // Q y P: reales si la API publica alerts.by_vendor / alerts.by_device_type; si no, «simulado».
+  const has = (m: string) => (recent.rows as { metric: string }[]).some((r) => r.metric === m);
+  await expect(page.locator('[data-chart="ranking"]')).toHaveAttribute("data-status", has("alerts.by_vendor") ? "real" : "simulated");
+  await expect(page.locator('[data-chart="radar"]')).toHaveAttribute("data-status", has("alerts.by_device_type") ? "real" : "simulated");
+  // Sin documento del día en el fixture: el flujo sale como en la demo, «simulado» (nunca vacío).
+  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "simulated");
+  for (const id of ["waves", "year-grid", "ranking-q", "radar-p", "sankey"]) await expect(page.getByTestId(id)).toBeVisible();
   await page.mouse.wheel(0, 2000);
   await page.waitForTimeout(1200);
   await expect(page.locator('[data-failed="true"]')).toHaveCount(0);

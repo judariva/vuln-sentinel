@@ -1,23 +1,29 @@
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { getMetricsDaily, getTodayFlow } from "@/api/client";
 import type { MetricRow } from "@/api/types";
-import { ChartFrame } from "@/charts/ChartFrame";
-import { Sankey } from "@/charts/Sankey";
-import { Waves } from "@/charts/Waves";
-import { YearGrid } from "@/charts/YearGrid";
+import { BumpQ } from "@/charts/BumpQ";
+import { ChartFrame, type ChartStatus } from "@/charts/ChartFrame";
+import { DataTable } from "@/charts/DataTable";
+import { FlowO } from "@/charts/FlowO";
+import { RadarP } from "@/charts/RadarP";
+import { WavesE } from "@/charts/WavesE";
+import { YearN } from "@/charts/YearN";
 import { formatCount } from "@/components/magicui/number-ticker";
 import { LoadError, Loading } from "@/components/States";
 import type { TodayFlow } from "@/engine/contract";
 import { exampleTrendRows, EXAMPLE_TREND_TO } from "@/fixtures/trendsExample";
 import { exampleFlow } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
-import { addDays, dailyAlerts, sankeyFromFlow, series, yearGrid } from "@/lib/trends";
+import { bumpOf, flowGraph, flowSimulated, radarOf, RADAR_AXES, waves30, yearOf, type FlowGraph } from "@/lib/trendCharts";
+import { addDays } from "@/lib/trends";
 import { PATHS } from "@/routes";
 
 /**
- * Tendencias (VS-FRONT-4, tramo 5): E Ondas de 30 días, N Un año, O Flujo de fuentes a niveles, y
- * Q (ranking de fabricantes) y P (radar por tipo de equipo) como PREVISTO: la API aún no publica
- * esos agregados. Cada gráfico, su petición y su recuadro.
+ * Tendencias (VS-FRONT-5b, tramo 5): E ondas de 30 días, N un año, Q ranking de fabricantes, P radar
+ * por tipo de equipo y O flujo de fuentes a niveles, portados de la demo aprobada (ADR-0037).
+ * E, N, Q y P salen de `/v1/metrics/daily.json` (D-6: el embudo de métricas es para las series);
+ * O, del documento del día. Lo que la API aún no da sale como en la demo, rotulado «simulado».
  */
 
 interface Trend {
@@ -39,7 +45,8 @@ async function loadFlow(signal: AbortSignal) {
   return getTodayFlow(signal);
 }
 
-const SOURCE_METRICS = "/v1/metrics/daily.json (funnel.alerted)";
+const METRICS = "/v1/metrics/daily.json";
+const BARE = "border-0 bg-transparent p-0";
 
 export function TrendsPage() {
   const { search } = useLocation();
@@ -51,7 +58,7 @@ export function TrendsPage() {
           Tendencias
         </h1>
         <p className="max-w-3xl text-muted-foreground">
-          Cómo va el mes y el año: alertas por día y nivel, de dónde salen las de hoy y lo que aún falta por publicar.
+          Cómo va el mes y el año: alertas por día y nivel, qué fabricantes y qué tipos de equipo concentran el riesgo, y de dónde salen las de hoy.
           {example ? (
             <span data-testid="example-tag" className="ml-2 rounded-full border border-dashed border-muted-foreground px-2 text-xs">
               datos de ejemplo
@@ -74,26 +81,19 @@ export function TrendsPage() {
 function TrendsReal() {
   const year = useApi("trends-year", loadYear);
   const flow = useApi("trends-flow", loadFlow);
+  const yearBody = (f: (t: Trend) => ReactNode) => (
+    <>
+      {year.status === "loading" && <Loading />}
+      {year.status === "error" && <LoadError error={year.error} onRetry={year.retry} />}
+      {year.status === "ok" && f(year.data)}
+    </>
+  );
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <ChartFrame id="ondas" title="Alertas de los últimos 30 días" data="alertas por día y nivel; los días sin dato, en discontinuo" source={SOURCE_METRICS}>
-        {year.status === "loading" && <Loading />}
-        {year.status === "error" && <LoadError error={year.error} onRetry={year.retry} />}
-        {year.status === "ok" && <WavesBody t={year.data} />}
-      </ChartFrame>
-      <ChartFrame id="anio" title="Un año de alertas" data="alertas A, B y C por día; hueco punteado = sin dato" source={SOURCE_METRICS}>
-        {year.status === "loading" && <Loading />}
-        {year.status === "error" && <LoadError error={year.error} onRetry={year.retry} />}
-        {year.status === "ok" && <YearBody t={year.data} />}
-      </ChartFrame>
-      <ChartFrame
-        id="flujo"
-        className="lg:col-span-2"
-        title="De las fuentes a los niveles, hoy"
-        data="CVE del documento del día: fuente, si pasan la limpieza y nivel final de las elegibles"
-        source="/v1/today/flow.json"
-        status={flow.status === "ok" && flow.data.status === "absent" ? "planned" : "real"}
-        missing="la API aún no ha publicado el documento del día (/v1/today/flow.json responde 404)."
+    <div className="grid gap-14">
+      {yearBody((t) => <Series t={t} source={METRICS} example={false} />)}
+      <FlowFrame
+        status={flow.status === "ok" && flow.data.status === "ok" ? "real" : "simulated"}
+        source={flow.status === "ok" && flow.data.status === "ok" ? "/v1/today/flow.json" : "/v1/today/flow.json (sin documento)"}
       >
         {flow.status === "loading" && <Loading />}
         {flow.status === "error" && <LoadError error={flow.error} onRetry={flow.retry} />}
@@ -102,9 +102,9 @@ function TrendsReal() {
             <span aria-hidden="true">! </span>No se pudo leer el documento del día: su estado es desconocido.
           </p>
         ) : null}
-        {flow.status === "ok" && flow.data.status === "ok" ? <SankeyBody doc={flow.data.doc} /> : null}
-      </ChartFrame>
-      <Planned />
+        {flow.status === "ok" && flow.data.status === "ok" ? <FlowBody g={flowGraph(flow.data.doc)} doc={flow.data.doc} /> : null}
+        {flow.status === "ok" && flow.data.status === "absent" ? <FlowBody g={flowSimulated()} doc={null} /> : null}
+      </FlowFrame>
     </div>
   );
 }
@@ -113,95 +113,122 @@ function TrendsExample() {
   const t: Trend = { to: EXAMPLE_TREND_TO, rows: exampleTrendRows() };
   const { doc } = exampleFlow();
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <ChartFrame id="ondas" title="Alertas de los últimos 30 días" data="alertas por día y nivel; los días sin dato, en discontinuo" source="fixtures/trendsExample.ts" status="example">
-        <WavesBody t={t} />
-      </ChartFrame>
-      <ChartFrame id="anio" title="Un año de alertas" data="alertas A, B y C por día; hueco punteado = sin dato" source="fixtures/trendsExample.ts" status="example">
-        <YearBody t={t} />
-      </ChartFrame>
-      <ChartFrame
-        id="flujo"
-        className="lg:col-span-2"
-        title="De las fuentes a los niveles, hoy"
-        data="CVE del documento del día: fuente, si pasan la limpieza y nivel final de las elegibles"
-        source="fixtures/todayFlow.ts"
-        status="example"
-      >
-        <SankeyBody doc={doc} />
-      </ChartFrame>
-      <Planned />
+    <div className="grid gap-14">
+      <Series t={t} source="fixtures/trendsExample.ts" example />
+      <FlowFrame status="example" source="fixtures/todayFlow.ts">
+        <FlowBody g={flowGraph(doc)} doc={doc} />
+      </FlowFrame>
     </div>
   );
 }
 
-function Planned() {
+/** Estado del recuadro: «simulado» manda sobre «ejemplo» (lo que no da la API no es ejemplo de nada). */
+const st = (simulated: boolean, example: boolean): ChartStatus => (simulated ? "simulated" : example ? "example" : "real");
+
+function Series({ t, source, example }: { t: Trend; source: string; example: boolean }) {
+  const e = waves30(t.rows, t.to);
+  const y = yearOf(t.rows, t.to);
+  const q = bumpOf(t.rows, t.to);
+  const p = radarOf(t.rows, t.to);
+  const eDays = e.days.filter((d) => d.v);
+  const sum = (lv: "A" | "B" | "C") => eDays.reduce((n, d) => n + d.v![lv], 0);
+  const yData = y.days.filter((d) => d.v !== null);
   return (
     <>
-      <ChartFrame
-        id="ranking"
-        title="Fabricantes que suben y bajan"
-        data="alertas por fabricante y semana"
-        source="—"
-        status="planned"
-        missing="la API no publica alertas por fabricante y semana (tarea de API: métrica alerts.by_vendor)."
-      />
-      <ChartFrame
-        id="radar"
-        title="Riesgo por tipo de equipo, este mes y el anterior"
-        data="alertas por tipo de equipo y mes"
-        source="—"
-        status="planned"
-        missing="la API no publica el tipo de equipo de cada CVE (tarea de API: device_type)."
-      />
+      <ChartFrame id="ondas" className={BARE} title="Ondas de 30 días" data="alertas de cada nivel por día; los días sin dato, marcados en la base" source={`${source} (funnel.alerted)`} status={st(e.simulated, example)} missing={e.simulated ? "funnel.alerted" : undefined}>
+        <WavesE data={e} />
+        <p className="text-xs text-muted-foreground" data-testid="waves-summary">
+          {e.simulated
+            ? "La API aún no tiene ningún día con alertas: la serie es la de la demo."
+            : `Del ${e.days[0].day} al ${t.to}: A ${formatCount(sum("A"))} · B ${formatCount(sum("B"))} · C ${formatCount(sum("C"))}. Días con dato: ${eDays.length} de 30.`}
+        </p>
+        <DataTable
+          caption="Alertas por día y nivel, últimos 30 días"
+          head={["Día", "A", "B", "C"]}
+          rows={e.days.map((d) => [d.day, ...(d.v ? [d.v.A, d.v.B, d.v.C].map(String) : ["sin dato", "", ""])])}
+        />
+      </ChartFrame>
+      <ChartFrame id="anio" className={BARE} title="Un año de alertas" data="alertas por día de los últimos 12 meses y días con alguna de nivel A; hueco discontinuo = sin dato" source={`${source} (funnel.alerted)`} status={st(y.simulated, example)} missing={y.simulated ? "funnel.alerted" : undefined}>
+        <YearN data={y} />
+        <p className="text-xs text-muted-foreground" data-testid="year-summary">
+          {y.simulated
+            ? "Aún no hay ningún día con dato: el año es el de la demo."
+            : `${formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0))} alertas en ${yData.length} días con dato, desde el ${yData[0]?.day}; ${y.days.filter((d) => d.A).length} días con nivel A.`}
+        </p>
+        <DataTable
+          caption="Alertas por mes"
+          head={["Mes", "Alertas", "Días con A", "Días sin dato"]}
+          rows={months(y.days)}
+        />
+      </ChartFrame>
+      <ChartFrame id="ranking" className={BARE} title="Ranking de fabricantes" data="alertas por fabricante y semana, las 8 últimas; puesto de cada uno" source={`${source} (alerts.by_vendor)`} status={st(q.simulated, example)} missing={q.simulated ? "alertas por fabricante y semana (métrica alerts.by_vendor)" : undefined}>
+        <BumpQ data={q} />
+        <DataTable
+          caption="Puesto de cada fabricante por semana"
+          head={["Fabricante", ...Array.from({ length: 8 }, (_, i) => (i === 7 ? "esta semana" : `sem −${7 - i}`))]}
+          rows={q.vendors.map((v, vi) => [v, ...q.rank.map((r, wk) => `${r[vi] + 1}.º (${Math.round(q.score[vi][wk])})`)])}
+        />
+      </ChartFrame>
+      <ChartFrame id="radar" className={BARE} title="Radar por tipo de equipo" data="alertas por tipo de equipo, últimos 30 días frente a los 30 anteriores; avisos revisados por tipo, simulados" source={`${source} (alerts.by_device_type)`} status={st(p.simulatedAlerts, example)} missing={p.simulatedAlerts ? "alertas por tipo de equipo (métrica alerts.by_device_type)" : "avisos revisados por tipo y mes"}>
+        <RadarP data={p} />
+        <DataTable
+          caption="Alertas por tipo de equipo"
+          head={["Tipo", "Últimos 30 días", "30 anteriores", "Avisos revisados"]}
+          rows={RADAR_AXES.map((a, i) => [
+            a.label,
+            p.counts ? String(p.counts.last30[i]) : "simulado",
+            p.counts ? String(p.counts.prev30[i]) : "simulado",
+            "simulado",
+          ])}
+        />
+      </ChartFrame>
     </>
   );
 }
 
-function WavesBody({ t }: { t: Trend }) {
-  const days = dailyAlerts(t.rows);
-  const pts = series(days, t.to, 30);
-  const withData = pts.filter((p) => p.v);
-  const sum = (lv: "A" | "B" | "C") => withData.reduce((n, p) => n + p.v![lv], 0);
+function months(days: { day: string; v: number | null; A: number }[]) {
+  const m = new Map<string, { n: number; a: number; none: number }>();
+  for (const d of days) {
+    const k = d.day.slice(0, 7);
+    const x = m.get(k) ?? { n: 0, a: 0, none: 0 };
+    x.n += d.v ?? 0;
+    x.a += d.A ? 1 : 0;
+    x.none += d.v === null ? 1 : 0;
+    m.set(k, x);
+  }
+  return [...m.entries()].map(([k, x]) => [k, formatCount(x.n), String(x.a), String(x.none)]);
+}
+
+function FlowFrame({ status, source, children }: { status: ChartStatus; source: string; children: ReactNode }) {
   return (
-    <div className="space-y-2">
-      <Waves points={pts} />
-      <p className="text-xs text-muted-foreground" data-testid="waves-summary">
-        Del {pts[0].day} al {t.to}: A {formatCount(sum("A"))} · B {formatCount(sum("B"))} · C {formatCount(sum("C"))}. Días con dato:{" "}
-        {withData.length} de 30.
-      </p>
-    </div>
+    <ChartFrame
+      id="flujo"
+      className={BARE}
+      title="Flujo de fuentes a niveles"
+      data="de dónde viene cada aviso de hoy, por qué se descarta y en qué nivel acaba"
+      source={source}
+      status={status}
+      missing={status === "simulated" ? "el documento del día (/v1/today/flow.json responde 404)" : undefined}
+    >
+      {children}
+    </ChartFrame>
   );
 }
 
-function YearBody({ t }: { t: Trend }) {
-  const days = dailyAlerts(t.rows);
-  const cells = yearGrid(days, t.to);
-  const withData = cells.filter((c) => c.total !== null);
-  const first = withData[0]?.day;
+function FlowBody({ g, doc }: { g: FlowGraph; doc: TodayFlow | null }) {
+  const total = g.links.filter((l) => l.from.startsWith("s:")).reduce((n, l) => n + l.value, 0);
+  const label = new Map(g.nodes.map((n) => [n.id, n.label]));
   return (
-    <div className="space-y-2">
-      <YearGrid cells={cells} />
-      <p className="text-xs text-muted-foreground" data-testid="year-summary">
-        {withData.length === 0
-          ? "Aún no hay ningún día con dato."
-          : `${formatCount(withData.reduce((n, c) => n + (c.total ?? 0), 0))} alertas en ${withData.length} días con dato, desde el ${first}.`}{" "}
-        Más intenso, más alertas.
-      </p>
-    </div>
-  );
-}
-
-function SankeyBody({ doc }: { doc: TodayFlow }) {
-  const s = sankeyFromFlow(doc);
-  return (
-    <div className="space-y-2">
-      <Sankey data={s} />
+    <>
+      <FlowO data={g} />
       <p className="text-xs text-muted-foreground" data-testid="sankey-summary">
-        {formatCount(s.total)} CVE del documento del {s.day}: {formatCount(s.middle[0].value)} elegibles y {formatCount(s.middle[1].value)} descartadas
-        en la limpieza. De las elegibles: {s.levels.map((l) => `${l.key === "none" ? "sin nivel" : l.key} ${l.value}`).join(" · ")}. El motivo de cada
-        descarte está previsto (la API aún no lo publica).
+        {doc
+          ? `${formatCount(total)} CVE del documento del ${doc.day}${doc.complete ? "" : " (recortado: es un mínimo)"}. ${
+              g.via === "flow11" ? "Motivo de descarte de cada una, del documento." : "Este documento no trae el motivo de cada descarte (1.0.0): solo si pasa la limpieza y su nivel."
+            }`
+          : "La API aún no publica el documento del día: el flujo es el de la demo."}
       </p>
-    </div>
+      <DataTable caption="Avisos por camino" head={["Desde", "Hasta", "Avisos"]} rows={g.links.map((l) => [label.get(l.from) ?? l.from, label.get(l.to) ?? l.to, formatCount(l.value)])} />
+    </>
   );
 }

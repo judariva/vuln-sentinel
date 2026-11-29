@@ -57,14 +57,21 @@ describe("pantalla Tendencias", () => {
     );
   }
 
-  it("pide el año que acaba el «ayer» de la API; Q y P van como previsto", async () => {
+  it("pide el año que acaba el «ayer» de la API; Q, P y O sin su dato salen «simulado», nunca vacíos", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/metrics/daily.json": METRICS }, calls)));
     renderAt("/tendencias");
     expect(await screen.findByTestId("waves-summary")).toHaveTextContent("al 2099-02-28: A 1 · B 0 · C 2");
     expect(calls).toContain("/v1/metrics/daily.json?from=2098-03-02&to=2099-02-28");
-    expect(within(screen.getByRole("figure", { name: /Fabricantes que suben/ })).getByTestId("planned-tag")).toBeInTheDocument();
-    expect(within(screen.getByRole("figure", { name: /Riesgo por tipo de equipo/ })).getByTestId("chart-planned")).toHaveTextContent("device_type");
+    for (const name of [/Ranking de fabricantes/, /Radar por tipo de equipo/]) {
+      const fig = screen.getByRole("figure", { name });
+      expect(fig).toHaveAttribute("data-status", "simulated");
+      expect(within(fig).getAllByTestId("simulated-tag").length).toBeGreaterThan(0);
+      expect(within(fig).queryByTestId("chart-planned")).toBeNull();
+    }
+    expect(within(screen.getByRole("figure", { name: /Radar/ })).getByText(/falta en la API: .*alerts\.by_device_type/)).toBeInTheDocument();
+    expect(await screen.findByTestId("sankey-summary")).toHaveTextContent("demo");
+    expect(screen.getByRole("figure", { name: /Flujo de fuentes/ })).toHaveAttribute("data-status", "simulated");
   });
 
   it("con ?ejemplo no llama a la API y todo va rotulado", async () => {
@@ -75,6 +82,10 @@ describe("pantalla Tendencias", () => {
     expect(fetch).not.toHaveBeenCalled();
     for (const id of ["ondas", "anio", "flujo"]) {
       expect(document.querySelector(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+    }
+    // El ejemplo no trae métricas por fabricante ni por tipo: «simulado» manda sobre «ejemplo».
+    for (const id of ["ranking", "radar"]) {
+      expect(document.querySelector(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "simulated");
     }
   });
 });
