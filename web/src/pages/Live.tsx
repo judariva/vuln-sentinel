@@ -11,6 +11,7 @@ import type { ControlState, TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
 import { afterLoadIdle } from "@/lib/capabilities";
+import { scenesAllowed } from "@/home/useScenes";
 import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
@@ -166,6 +167,7 @@ function FunnelSection({ data }: { data: LiveData }) {
   const example = !!data.example;
   const status = example ? "example" : k.via === "simulated" || k.simulatedStages.length ? "simulated" : "real";
   const ready = useAfterLoad();
+  const [scene] = useState(() => scenesAllowed());
   const waiting = (
     <div className={STAGE_WIDE} data-testid="funnel-k-loading">
       <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
@@ -189,10 +191,29 @@ function FunnelSection({ data }: { data: LiveData }) {
       status={status}
       missing={status === "simulated" ? "recuento por etapa del día (/v1/today/flow.json)" : undefined}
     >
-      {ready ? (
+      {ready && scene ? (
         <Suspense fallback={waiting}>
           <FunnelK data={k} />
         </Suspense>
+      ) : ready ? (
+        <div className={STAGE_WIDE} data-testid="funnel-k-static">
+          {/* Sin GPU (WebGL por software o ninguno), la misma política que la portada (ADR-0024):
+              no se carga three; las cifras de cada etapa, quietas, y la tabla debajo. */}
+          <ol className="flex h-full flex-col items-center justify-center gap-2 font-mono text-sm">
+            {k.stages.filter((s) => !s.hidden).map((s) => (
+              <li key={s.label}>
+                <strong>{formatCount(s.n)}</strong> <span className="text-muted-foreground">{s.label}</span>
+              </li>
+            ))}
+            <li className="pt-2">
+              {(["A", "B", "C"] as const).map((l) => (
+                <span key={l} className="mx-2">
+                  {l} <strong>{formatCount(k.out[l])}</strong>
+                </span>
+              ))}
+            </li>
+          </ol>
+        </div>
       ) : (
         waiting
       )}
@@ -395,8 +416,11 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
   const scene = useRef<IsoSceneHandle>(null);
   const box = useRef<HTMLDivElement>(null);
   const onFrame = useCallback((t: number) => scene.current?.draw(t), []);
+  // La animación de la escena arranca cuando la página ya cargó y se pintó (como K, J y B): hasta
+  // entonces, el primer fotograma quieto. Así no compite con la carga (Lighthouse En vivo móvil).
+  const loaded = useAfterLoad();
   const replay = useReplay({
-    enabled: animated && !reduced,
+    enabled: animated && !reduced && loaded,
     windowMin: model.windowMin,
     startPaused: reduced,
     startAt: animated ? (reduced ? model.windowMin : 0) : model.windowMin,

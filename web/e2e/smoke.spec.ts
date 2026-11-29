@@ -339,7 +339,8 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
 
 test("En vivo (ejemplo): K, J y B del documento de ejemplo, rotulados y sin errores", async ({ page }) => {
   const seen = watch(page);
-  await page.goto("/en-vivo?ejemplo");
+  // Con la escena forzada (en CI el WebGL es por software): K se carga y se ve.
+  await page.goto("/en-vivo?ejemplo&escena=forzar");
   for (const id of ["embudo", "latido", "pulso"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
   await expect(page.getByTestId("funnel-k")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("heartbeat")).toBeVisible();
@@ -401,4 +402,14 @@ test("la API con fixtures no sirve datos restringidos al portal", async ({ reque
   const resp = await request.get("/v1/feed/alerts/latest.json");
   expect(resp.ok()).toBe(true);
   expect(await resp.text()).not.toContain("RESTRICTED-PAYLOAD-DO-NOT-PUBLISH");
+});
+
+test("En vivo sin GPU: K no carga three y enseña las cifras del embudo quietas", async ({ page }) => {
+  const seen = watch(page);
+  await page.goto("/en-vivo?ejemplo");
+  const webgl = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl"));
+  test.skip(!webgl, "sin WebGL no aplica");
+  await expect(page.getByTestId("funnel-k-static")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("funnel-k")).toHaveCount(0);
+  expect(seen.errors).toEqual([]);
 });

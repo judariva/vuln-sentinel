@@ -1,4 +1,5 @@
-import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { whenIdle } from "@/lib/capabilities";
 import type { Model, StationState } from "@/engine/adapter";
 import { STATE_TEXT, STATIONS, STATION_KEYS, type StationKey } from "@/engine/catalog";
 import type { ControlState } from "@/engine/contract";
@@ -330,12 +331,18 @@ export const IsoScene = forwardRef<IsoSceneHandle, { model: Model; plans: Plan[]
     }, []);
     const staticG = useRef<SVGGElement>(null);
     const [viewBox, setViewBox] = useState(fallback);
-    useLayoutEffect(() => {
-      const g = staticG.current;
-      if (!g || typeof g.getBBox !== "function") return;
-      const b = g.getBBox();
-      if (b.width > 0) setViewBox(`${(b.x - 8).toFixed(0)} ${(b.y - 8).toFixed(0)} ${(b.width + 16).toFixed(0)} ${(b.height + 16).toFixed(0)}`);
-    }, []);
+    // `getBBox` fuerza el cálculo de toda la maquetación del SVG (~170 ms con CPU de móvil): se mide
+    // cuando el navegador está libre, no al montar, para no bloquear la carga (Lighthouse En vivo).
+    useEffect(
+      () =>
+        whenIdle(() => {
+          const g = staticG.current;
+          if (!g || typeof g.getBBox !== "function") return;
+          const b = g.getBBox();
+          if (b.width > 0) setViewBox(`${(b.x - 8).toFixed(0)} ${(b.y - 8).toFixed(0)} ${(b.width + 16).toFixed(0)} ${(b.height + 16).toFixed(0)}`);
+        }, 8000),
+      [],
+    );
 
     return (
       <svg viewBox={viewBox} className="block h-auto w-full min-w-[620px]" role="group" aria-label="Fuentes, reglas, agente acotado, firma, feed y vigilante externo" data-testid="live-scene">
