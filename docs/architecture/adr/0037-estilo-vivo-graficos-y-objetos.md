@@ -1,5 +1,5 @@
 ---
-adr: "0030"
+adr: "0037"
 titulo: Estilo vivo del portal: motor común de gráficos y objetos de trazo por tipo de equipo
 estado: propuesto
 fecha: 2026-11-29
