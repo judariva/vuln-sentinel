@@ -71,6 +71,26 @@ for (const theme of ["dark", "light"] as const) {
   }
 }
 
+/**
+ * Móvil a 390 px (VS-FRONT-4): cada pantalla carga, pasa axe en los dos temas y la PÁGINA no se
+ * desborda a lo ancho (lo que no cabe se desplaza dentro de su caja, no la página entera).
+ */
+for (const theme of ["dark", "light"] as const) {
+  for (const s of SCREENS) {
+    test(`${s.name} (${theme}, 390 px) cabe y pasa axe`, async ({ page }) => {
+      const seen = watch(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.addInitScript((t) => window.localStorage.setItem("vs-theme", t), theme);
+      await page.goto(s.path);
+      await s.ready(page);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, "la página se desborda a lo ancho").toBeLessThanOrEqual(0);
+      expect(await graveViolations(page)).toEqual([]);
+      expect(seen.errors).toEqual([]);
+    });
+  }
+}
+
 test("Hoy enseña A, B y C del día y enlaza al detalle", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("level-A")).toContainText("VS-CVE-2099-1001");

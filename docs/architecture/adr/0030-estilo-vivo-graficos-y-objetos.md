@@ -1,0 +1,112 @@
+---
+adr: "0030"
+titulo: Estilo vivo del portal: motor común de gráficos y objetos de trazo por tipo de equipo
+estado: propuesto
+fecha: 2026-11-29
+afecta: [CMP-001, THR-021, CTL-025]
+sustituye: null
+---
+
+## Contexto
+
+Juan aprobó una dirección visual para el portal en una sesión de diseño (referencias privadas):
+- sobria, oscura por defecto y con modo claro;
+- trazo fino de 1 px;
+- una portada con historia;
+- objetos de trazo fino por **tipo de equipo** (cortafuegos y VPN, router, servidor, base de
+  datos, portátil, móvil y nube), sin logos;
+- gráficos «vivos» en los que lo que se mueve son los datos de la API.
+
+La galería de diseño era HTML con three.js y canvas 2D desde un CDN y datos inventados. Aquí se
+porta, no se copia.
+
+Lo que ya estaba decidido y no cambia:
+- `tokens.css` manda (ADR-0023 y su enmienda):
+  - A, B y C son iguales en los dos temas y solo de relleno;
+  - el rojo es solo de A;
+  - lo desconocido va en magenta con trazo cortado;
+- el portal no pide nada a terceros;
+- presupuestos de ADR-0024 y ADR-0028: JS inicial ≤ 250 KB, bloque 3D ≤ 400 KB diferido y En
+  vivo ≤ 40 KB.
+
+## Decisión
+
+### Motor común de gráficos (`web/src/charts/`)
+
+- `useLiveCanvas` / `LiveCanvas`: un bucle por gráfico, en canvas 2D.
+  - Solo se anima en pantalla: `IntersectionObserver` cuando entra y cuando sale, y pausa con la
+    pestaña oculta.
+  - Como mucho a 30 fps y con DPR ≤ 2.
+  - Con `prefers-reduced-motion`, un fotograma **quieto y completo** que se vuelve a pintar al
+    cambiar de tamaño, de tema o de datos.
+- **Aislamiento de fallos:**
+  - Un fotograma que lanza una excepción se registra.
+  - Con 3 seguidos, ese gráfico se para y lo dice en su recuadro.
+  - `ChartBoundary` hace lo mismo con los errores de React.
+  - Ningún fallo de un gráfico tumba la pantalla ni los otros gráficos.
+- **`ChartFrame`**: cada gráfico lleva título, la frase «Datos: …» y la **vía de la API** de la
+  que salen sus cifras. Ningún gráfico mezcla vías: el feed de cambios y el documento del día
+  cuentan cosas distintas.
+  - Con datos de ejemplo, lleva la etiqueta «ejemplo».
+  - Si la API aún no publica el dato, lleva «previsto» y dice qué falta. Nunca se inventa un dato
+    como si fuera real.
+- **Accesibilidad:** el lienzo va siempre con `aria-hidden`. El dato va en HTML (cifra, frase o
+  tabla). El detalle al pasar el ratón es solo un complemento.
+- **Colores:** se leen de `tokens.css` con `getComputedStyle` (`palette.ts`) y se vuelven a leer al
+  cambiar de tema. Ningún gráfico escribe un color.
+
+### Objetos por tipo de equipo (`web/src/devices/`)
+
+- Cada objeto es una lista de vértices 3D y aristas. Se proyectan con un giro y una inclinación
+  fijos y se pintan en **SVG** (tarjetas) o en canvas (gráficos). **Sin three.js:**
+  - pesan unos pocos KB;
+  - funcionan sin WebGL y con WebGL por software;
+  - no abren un contexto WebGL por tarjeta (los navegadores limitan los contextos activos).
+- El trazo es `currentColor` y de 1 px. Nunca es el color de un nivel: en claro, B y C no llegan
+  a 3:1 como línea.
+- **Tipo de equipo desde la API.** No hay ningún campo de tipo.
+  - Lo único real es la categoría del producto expuesto que las reglas escriben en `level_reason`
+    de B y C (`B.exposed_product:<categoría>`).
+  - Sin eso, el objeto es «Equipo sin clasificar» (una caja con interrogante): **nunca se adivina
+    por el nombre del producto**.
+  - El campo `device_type` queda como tarea de API aparte.
+
+### Peso de three.js en En vivo (medido el 2026-11-29 con `npm run budget`)
+
+| Variante | En vivo |
+|---|---|
+| Sin three (hoy) | 18,4 KB gzip |
+| Escena R3F mínima importada de forma estática | 253,0 KB gzip (supera el máximo de 40) |
+| La misma, diferida (`lazy`) | 18,6 KB gzip; la escena añade 0,33 KB sobre el bloque compartido three + R3F |
+
+three + R3F son ~234 KB fijos y una escena de trazo fino añade menos de 1 KB. **Decisión por
+defecto (VS-FRONT-4b): no se sube ningún presupuesto.**
+- En vivo sigue con la tubería isométrica SVG de ADR-0028.
+- Si alguna pieza usa three, irá diferida dentro del presupuesto del bloque 3D, nunca en En vivo
+  ni en el JS inicial.
+
+### Móvil a 390 px
+
+La prueba de humo pasa ahora cada pantalla a 390 × 844 en los dos temas, con axe y sin
+desbordamiento horizontal de la página. Al añadirla salió un fallo que ya existía: las tablas
+anchas se desplazan dentro de su caja y esa caja no se podía enfocar con el teclado (axe
+`scrollable-region-focusable`, grave). `components/ui/table.tsx` la hace enfocable **solo cuando
+se desborda**.
+
+## Alternativas descartadas
+
+- **three.js / R3F para los objetos de las tarjetas:** un contexto WebGL por tarjeta y ~234 KB por
+  unas líneas.
+- **ECharts para el Sankey y el mapa:** pesa más que todo el JS inicial. El Sankey va en canvas
+  propio y el mapa queda aplazado hasta que haya una fuente de datos.
+- **Adivinar el tipo de equipo por el nombre del producto** en el portal: sería una clasificación
+  sin prueba, hecha en el sitio equivocado.
+
+## Consecuencias
+
+- Los gráficos nuevos usan `ChartFrame` + `LiveCanvas` y heredan las garantías anteriores sin
+  volver a escribirlas.
+- Tareas de API anotadas (aparte): `device_type` por CVE.
+- Pruebas: `charts-engine.test.tsx` (fotograma quieto con movimiento reducido, fallo aislado,
+  previsto y ejemplo rotulados), `devices.test.tsx` (modelos válidos, proyección dentro de su
+  caja, el tipo solo desde la categoría) y la prueba de humo a 390 px.
