@@ -202,8 +202,10 @@ Contrato para el portal: `docs/feed/today-flow-1.x.md`.
 - Sin migraciones: todo sale de columnas que ya existen.
 - Un registro OSV publicado antes no lleva los campos nuevos hasta que su CVE vuelva a cambiar:
   el portal los trata como opcionales.
-- `first_fixed_at` es cuándo la fuente publicó el arreglo, no la fecha de lanzamiento del
-  fabricante, que ninguna fuente da. Pendiente de confirmar por Juan que basta para H.
+- `first_fixed_at` es la **fecha del aviso que trae el arreglo** (publicación del aviso de GHSA u
+  OSV, o última actualización del CNA en cvelistV5), no la de cuando se añadió el arreglo ni la de
+  lanzamiento del fabricante, que ninguna fuente da. Puede ser anterior a la disponibilidad real.
+  Pendiente de confirmar por Juan que basta para H.
 - Ampliar `config/device-types.yaml` es una decisión de Juan, con el porcentaje de `unknown`
   medido (37,5 % con los datos de los tests al cerrar la enmienda).
 

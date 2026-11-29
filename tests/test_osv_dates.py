@@ -22,7 +22,7 @@ from tests.test_feed import (
     vuln,
 )
 from tests.test_sources import NOW, kev_setup, run
-from vs.feed.osv import build_record, first_fix
+from vs.feed.osv import build_record, first_fix, ts
 from vs.rules.levels import Level
 from vs.store import _jsonable
 
@@ -102,6 +102,47 @@ def test_first_fix_absent_without_a_date_or_without_fixed():
     )  # fmt: skip
     fix = record(CVE_EXPOSED, [vuln(CVE_EXPOSED), unfixed])["fix"]
     assert fix == {"available": False, "versions": []}
+
+
+def test_first_fixed_at_is_the_date_of_the_advisory_not_of_its_last_edit():
+    """GHSA y OSV: la fecha es la publicación del aviso, nunca `updated_at`/`modified`.
+
+    Es la «fecha del aviso que trae el arreglo» del contrato (`docs/feed/today-flow-1.x.md`).
+    """
+    from tests.fakes import FakeTransport
+    from vs.sources import ghsa, osv
+
+    gh = ghsa.GhsaConnector(None, transport=FakeTransport({}))
+    adv = {
+        "ghsa_id": "GHSA-0000-0000-0001",
+        "cve_id": "CVE-2099-0301",
+        "published_at": "2099-01-01T00:00:00Z",
+        "updated_at": "2099-02-01T00:00:00Z",  # el arreglo pudo llegar aquí: no se usa
+        "vulnerabilities": [
+            {"package": {"ecosystem": "npm", "name": "x"}, "vulnerable_version_range": "< 2",
+             "first_patched_version": "2"}
+        ],
+    }  # fmt: skip
+    (rec,) = gh.normalize(adv)
+    assert ts(rec.source_published_at) == "2099-01-01T00:00:00Z"
+
+    ov = osv.OsvConnector(None, transport=FakeTransport({}))
+    entry = {
+        "id": "GHSA-0000-0000-0001",
+        "aliases": ["CVE-2099-0301"],
+        "published": "2099-01-01T00:00:00Z",
+        "modified": "2099-02-01T00:00:00Z",
+        "affected": [
+            {"package": {"ecosystem": "npm", "name": "x"},
+             "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "2"}]}]}
+        ],
+        "_policy": osv.OsvPolicy.OPEN,
+    }  # fmt: skip
+    (rec,) = ov.normalize(entry)
+    assert ts(rec.source_published_at) == "2099-01-01T00:00:00Z"
+    rec = replace(rec, observed_at=T2)  # como lo deja el ejecutor
+    fix = record("CVE-2099-0301", [vuln("CVE-2099-0301"), rec])["fix"]
+    assert fix["first_fixed_at"] == "2099-01-01T00:00:00Z"
 
 
 def test_first_fix_is_deterministic_on_ties():

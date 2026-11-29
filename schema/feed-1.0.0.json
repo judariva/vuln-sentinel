@@ -204,7 +204,7 @@
               "minLength": 1
             },
             "first_fixed_at": {
-              "description": "Opcional (VS-API-2): source_published_at de ese registro (cuándo la fuente publicó el arreglo; no la fecha de lanzamiento del fabricante). Ausente si la fuente no da fecha.",
+              "description": "Opcional (VS-API-2): fecha del aviso que trae el arreglo (source_published_at de ese registro: publicación del aviso entero, no del momento en que se añadió el arreglo ni del lanzamiento del fabricante). Ausente si la fuente no da fecha.",
               "$ref": "#/$defs/timestamp"
             }
           },

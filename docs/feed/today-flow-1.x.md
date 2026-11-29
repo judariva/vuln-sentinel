@@ -165,9 +165,22 @@ como opcionales.
 | `device_type` | enumeración (la de arriba) | siempre en los registros que publica `job-publish` desde este cambio | lo mismo que `cves[].device_type`, con todos los productos de la CVE | plano de equipos, tarjetas |
 | `signals.kev.due_date` | `AAAA-MM-DD` | solo si `signals.kev.cisa` es `true` y KEV da un `dueDate` que existe en el calendario (`2099-02-30` se omite, como si faltara) | el `dueDate` del catálogo CISA KEV (conector `cisa_kev`) | H |
 | `signals.fix.first_fixed_version` | cadena | junto con `first_fixed_at` | el primer `fixed` del primer registro de producto que lo trajo | H |
-| `signals.fix.first_fixed_at` | marca de tiempo | solo si esa fuente da fecha | `source_published_at` de ese registro: **cuándo publicó la fuente que había versión con el arreglo**, no la fecha de lanzamiento del fabricante (ninguna fuente la da) | H |
+| `signals.fix.first_fixed_at` | marca de tiempo | solo si esa fuente da fecha | **fecha del aviso que trae el arreglo**: `source_published_at` de ese registro (ver abajo) | H |
 
 `signals.fix.available` y `signals.fix.versions` no cambian.
+
+**`first_fixed_at` es la fecha del aviso que trae el arreglo**, no la del arreglo. Rotúlalo así en
+el gráfico H. Ninguna fuente da cuándo se añadió una versión corregida a un aviso ni cuándo la
+lanzó el fabricante:
+
+| Fuente | De dónde sale la fecha | Fecha mejor que se descartó |
+|---|---|---|
+| GHSA | `published_at` del aviso | `updated_at`: cambia con cualquier edición del aviso, no solo con el arreglo. `first_patched_version` no lleva fecha. |
+| OSV | `published` del registro (o `modified` si falta) | `modified`: igual, cualquier edición. Los `events` de los rangos no llevan fecha. |
+| cvelistV5 | `dateUpdated` del contenedor del CNA (o `datePublished`) | No hay fecha por versión. |
+
+Consecuencia: si el arreglo se añadió al aviso días después de publicarlo, `first_fixed_at` es
+**anterior** a la disponibilidad real del arreglo. No se inventa una fecha mejor.
 
 ## `/v1/metrics/daily.json`: métricas nuevas
 

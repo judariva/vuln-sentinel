@@ -309,9 +309,12 @@ def first_fix(records: Iterable[Record]) -> tuple[str, datetime] | None:
     """(versión, fecha) del primer arreglo que dio una fuente, o None (VS-API-2, gráfico H).
 
     La fecha es la `source_published_at` del primer registro de producto (de cualquier fuente) cuyo
-    rango trae un `fixed`: cuándo la fuente publicó que había versión con el arreglo. No es la fecha
-    de lanzamiento del fabricante, que ninguna fuente da. La versión es el primer `fixed` de ese
-    registro, en el orden de la fuente. Sin fecha de la fuente, no hay dato (None).
+    rango trae un `fixed`: la **fecha del aviso que trae el arreglo**. Es la fecha del aviso
+    entero, no la de cuando se añadió la versión corregida: GHSA da `published_at` del aviso;
+    OSV, `published` (o `modified` si falta); cvelistV5, `dateUpdated` del contenedor del CNA (o
+    `datePublished`). Ninguna fuente da fecha por rango ni la de lanzamiento del fabricante, así que
+    si el arreglo se añadió después al aviso, esta fecha es anterior a él. La versión es el primer
+    `fixed` de ese registro, en el orden de la fuente. Sin fecha de la fuente, no hay dato (None).
     """
     best: tuple[datetime, str, int, str] | None = None
     for i, r in enumerate(records):
