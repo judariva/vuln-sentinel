@@ -10,6 +10,7 @@ import { PATHS } from "@/routes";
 import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
 const NAV: { to: string; label: string; restricted?: boolean }[] = [
+  { to: PATHS.home, label: "Portada" },
   { to: PATHS.today, label: "Hoy" },
   { to: PATHS.live, label: "En vivo" },
   { to: PATHS.metrics, label: "Métricas" },

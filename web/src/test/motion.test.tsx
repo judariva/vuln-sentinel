@@ -192,7 +192,7 @@ describe("Hoy con el embudo", () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES, calls)));
     render(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/hoy"]}>
         <Routes>
           <Route path="*" element={<App />} />
         </Routes>
@@ -216,7 +216,7 @@ describe("Hoy con el embudo", () => {
     void _ignored;
     vi.stubGlobal("fetch", vi.fn(fakeFetch(rest)));
     render(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/hoy"]}>
         <Routes>
           <Route path="*" element={<App />} />
         </Routes>

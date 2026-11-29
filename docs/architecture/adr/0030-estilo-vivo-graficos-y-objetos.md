@@ -93,6 +93,29 @@ anchas se desplazan dentro de su caja y esa caja no se podía enfocar con el tec
 `scrollable-region-focusable`, grave). `components/ui/table.tsx` la hace enfocable **solo cuando
 se desborda**.
 
+### Portada (tramo 2)
+
+- **Rutas.** La portada pasa a ocupar `/` y Hoy se mueve a `/hoy`. Las dos van en el JS inicial; el
+  resto de pantallas sigue en bloques aparte.
+  - Lighthouse mide también la portada, con los umbrales de Hoy: móvil ≥ 85 y escritorio ≥ 90.
+  - La medida forzada de la escena pasa a `/hoy?escena=forzar`.
+- **Piezas.** Cada una lleva su petición y su recuadro:
+  - **Plano de equipos:** alertas del día (feed de alertas) y su registro firmado para tipo y
+    fabricante. Como mucho 24 registros, primero las más urgentes; el texto dice cuántos se
+    leyeron.
+  - **F «N de M»:** del documento del día; si no está publicado, del feed completo. La vía cambia
+    el texto («avisos con un hecho nuevo hoy» frente a «CVE con algún cambio hoy, incluidas las
+    que solo se reenriquecen»).
+  - **A Río:** solo del documento del día. Si responde 404, «previsto»; si llega roto,
+    desconocido.
+  - **I Gravedad frente a uso:** nota CVSS 3.x calculada en el portal desde el vector del registro
+    (fórmula de FIRST v3.1; 2.0 y 4.0 no dan nota) y EPSS. **Solo las alertas:** no hay ningún
+    índice con CVSS o EPSS de todas las CVE.
+- **`?ejemplo`** pinta todo con datos de ejemplo (fabricantes ficticios), rotulado y sin llamar a
+  la API.
+- **Historia en lenguaje llano:** el problema, cómo funciona (recoger, clasificar, explicar,
+  firmar), los tres niveles y cómo comprobar la firma. Sin etiquetas de IA.
+
 ## Alternativas descartadas
 
 - **three.js / R3F para los objetos de las tarjetas:** un contexto WebGL por tarjeta y ~234 KB por
@@ -106,7 +129,11 @@ se desborda**.
 
 - Los gráficos nuevos usan `ChartFrame` + `LiveCanvas` y heredan las garantías anteriores sin
   volver a escribirlas.
-- Tareas de API anotadas (aparte): `device_type` por CVE.
+- Tareas de API anotadas (aparte):
+  - `device_type` por CVE;
+  - nota CVSS numérica y EPSS en un índice (para I con todas las CVE);
+  - motivo de descarte por CVE en el documento del día (para A y F).
+- El JS inicial pasa de 134 a 148 KB gzip con la portada (máximo 250).
 - Pruebas: `charts-engine.test.tsx` (fotograma quieto con movimiento reducido, fallo aislado,
   previsto y ejemplo rotulados), `devices.test.tsx` (modelos válidos, proyección dentro de su
   caja, el tipo solo desde la categoría) y la prueba de humo a 390 px.

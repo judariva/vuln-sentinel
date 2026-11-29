@@ -28,7 +28,7 @@ describe("Hoy", () => {
   it("agrupa las alertas del día por nivel actual y lista los cambios", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES, calls)));
-    renderAt("/");
+    renderAt("/hoy");
     const a = await screen.findByTestId("level-A");
     expect(within(a).getByText("VS-CVE-2099-1001")).toBeInTheDocument();
     expect(within(a).getByText("sube de nivel")).toBeInTheDocument();
@@ -43,7 +43,7 @@ describe("Hoy", () => {
 
   it("si la API falla lo dice y no muestra «sin novedades» (fail-closed)", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
-    renderAt("/");
+    renderAt("/hoy");
     expect(await screen.findByRole("alert")).toHaveTextContent("el estado de las alertas es desconocido");
     expect(screen.queryByText("Ninguna hoy.")).not.toBeInTheDocument();
   });

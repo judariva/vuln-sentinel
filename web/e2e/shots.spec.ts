@@ -2,13 +2,20 @@ import { expect, test } from "@playwright/test";
 import path from "node:path";
 
 /**
- * Capturas de las 6 pantallas (y «En vivo» con datos de ejemplo) en oscuro y claro, con y sin movimiento (`prefers-reduced-motion`).
+ * Capturas de las pantallas en oscuro y claro, en escritorio (1280 px) y en móvil (390 px).
  * `npm run shots`. No se versionan: van a `VS_SHOTS_DIR` o a `local/tmp/shots` (ignorado por git).
+ *
+ * - `VS_SHOTS_ONLY`: expresión regular sobre el nombre corto de la pantalla (p. ej. `^portada`).
+ * - `VS_SHOTS_MOTION`: `movimiento` (por defecto), `reducido` o `movimiento,reducido`.
  */
 const DIR = process.env.VS_SHOTS_DIR ?? path.resolve(import.meta.dirname, "..", "..", "local", "tmp", "shots");
+const ONLY = new RegExp(process.env.VS_SHOTS_ONLY ?? ".");
+const MOTIONS = (process.env.VS_SHOTS_MOTION ?? "movimiento").split(",").map((m) => m.trim()) as ("movimiento" | "reducido")[];
 
 const SCREENS = [
-  { slug: "hoy", path: "/", ready: "level-A" },
+  { slug: "portada", path: "/", ready: "plan-summary" },
+  { slug: "portada-ejemplo", path: "/?ejemplo", ready: "river" },
+  { slug: "hoy", path: "/hoy", ready: "level-A" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001", ready: "timeline" },
   { slug: "metricas", path: "/metricas", ready: null },
   { slug: "fuentes", path: "/fuentes", ready: "access-notice" },
@@ -16,34 +23,43 @@ const SCREENS = [
   // «En vivo» (ADR-0028): con los datos reales del fixture de la API y con el documento de ejemplo.
   { slug: "en-vivo", path: "/en-vivo", ready: "live-scene" },
   { slug: "en-vivo-ejemplo", path: "/en-vivo?ejemplo", ready: "live-scene" },
+].filter((s) => ONLY.test(s.slug));
+
+const VIEWPORTS = [
+  { name: "escritorio", width: 1280, height: 900 },
+  { name: "390", width: 390, height: 844 },
 ];
 
 for (const theme of ["dark", "light"] as const) {
-  for (const motion of ["movimiento", "reducido"] as const) {
-    for (const s of SCREENS) {
-      test(`${s.slug} ${theme} ${motion}`, async ({ page }) => {
-        test.setTimeout(60_000);
-        await page.setViewportSize({ width: 1280, height: 900 });
-        await page.emulateMedia({ reducedMotion: motion === "reducido" ? "reduce" : "no-preference" });
-        await page.addInitScript((t) => window.localStorage.setItem("vs-theme", t), theme);
-        // Sin GPU, Hoy se queda en SVG (T8d): para capturar la escena, se fuerza (parámetro de prueba).
-        await page.goto(s.slug === "hoy" && motion === "movimiento" ? `${s.path}?escena=forzar` : s.path);
-        if (s.ready) await expect(page.getByTestId(s.ready)).toBeVisible();
-        else await expect(page.locator(".recharts-surface").first()).toBeVisible();
-        if (s.slug === "hoy" && motion === "movimiento") {
-          // La escena 3D llega sola (T8c). Captura a mitad de animación: las primeras alertas ya
-          // brillan sobre su plataforma y siguen entrando CVE por arriba.
-          await expect(page.getByTestId("funnel-3d")).toBeVisible({ timeout: 15_000 });
-          await page.waitForTimeout(Number(process.env.VS_SHOTS_SCENE_MS ?? 7000));
-        } else {
-          // Desplazarse monta las gráficas (Métricas).
-          await page.mouse.wheel(0, 4000);
-          await page.waitForTimeout(800);
-          await page.mouse.wheel(0, -4000);
-          await page.waitForTimeout(1500);
-        }
-        await page.screenshot({ path: path.join(DIR,`${s.slug}-${theme}-${motion}.png`), fullPage: true });
-      });
+  for (const vp of VIEWPORTS) {
+    for (const motion of MOTIONS) {
+      for (const s of SCREENS) {
+        test(`${s.slug} ${theme} ${vp.name} ${motion}`, async ({ page }) => {
+          test.setTimeout(60_000);
+          await page.setViewportSize({ width: vp.width, height: vp.height });
+          await page.emulateMedia({ reducedMotion: motion === "reducido" ? "reduce" : "no-preference" });
+          await page.addInitScript((t) => window.localStorage.setItem("vs-theme", t), theme);
+          // Sin GPU, Hoy se queda en SVG (T8d): para capturar la escena, se fuerza (parámetro de prueba).
+          await page.goto(s.slug === "hoy" && motion === "movimiento" ? `${s.path}?escena=forzar` : s.path);
+          if (s.ready) await expect(page.getByTestId(s.ready).first()).toBeVisible();
+          else await expect(page.locator(".recharts-surface").first()).toBeVisible();
+          if (s.slug === "hoy" && motion === "movimiento") {
+            // La escena 3D llega sola (T8c). Captura a mitad de animación.
+            await expect(page.getByTestId("funnel-3d")).toBeVisible({ timeout: 15_000 });
+            await page.waitForTimeout(Number(process.env.VS_SHOTS_SCENE_MS ?? 7000));
+          } else {
+            // Desplazarse poco a poco monta las gráficas (Métricas) y deja que cada gráfico vivo se
+            // anime mientras está en pantalla (fuera de ella se para con su último fotograma).
+            for (let i = 0; i < 10; i++) {
+              await page.mouse.wheel(0, 450);
+              await page.waitForTimeout(450);
+            }
+            await page.mouse.wheel(0, -10_000);
+            await page.waitForTimeout(2500);
+          }
+          await page.screenshot({ path: path.join(DIR, `${s.slug}-${theme}-${vp.name}-${motion}.png`), fullPage: true });
+        });
+      }
     }
   }
 }

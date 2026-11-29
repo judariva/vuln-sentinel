@@ -11,10 +11,13 @@ import { expect, test, type Page } from "@playwright/test";
  * Hoy con la escena forzada (parámetro de prueba, T8d). El Chromium de Playwright no tiene GPU: con
  * WebGL por software Hoy se queda en SVG, y los tests de la escena la fuerzan para poder probarla.
  */
-const FORCED = "/?escena=forzar";
+const FORCED = "/hoy?escena=forzar";
+const HOME_H1 = "Qué vulnerabilidades piden actuar hoy y qué hacer con ellas";
 
 const SCREENS = [
-  { name: "Hoy", path: "/", ready: (p: Page) => expect(p.getByTestId("level-A").getByText("VS-CVE-2099-1001")).toBeVisible() },
+  { name: "Portada", h1: HOME_H1, path: "/", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
+  { name: "Portada (ejemplo)", h1: HOME_H1, path: "/?ejemplo", ready: (p: Page) => expect(p.getByTestId("river")).toBeVisible() },
+  { name: "Hoy", path: "/hoy", ready: (p: Page) => expect(p.getByTestId("level-A").getByText("VS-CVE-2099-1001")).toBeVisible() },
   {
     name: "Detalle de alerta",
     path: "/alertas/VS-CVE-2099-1001",
@@ -92,7 +95,7 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 test("Hoy enseña A, B y C del día y enlaza al detalle", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/hoy");
   await expect(page.getByTestId("level-A")).toContainText("VS-CVE-2099-1001");
   await expect(page.getByTestId("level-B")).toContainText("VS-CVE-2099-1005");
   await expect(page.getByTestId("level-C")).toContainText("VS-CVE-2099-1004");
@@ -139,7 +142,7 @@ test("Hoy: el embudo enseña las cifras de la API y las alertas no lo esperan", 
   const want = await expectedFunnel(request);
   expect(want.hasMore).toBe(false);
   expect(want.total).toBeGreaterThan(0);
-  await page.goto("/");
+  await page.goto("/hoy");
   await expect(page.getByTestId("level-A")).toContainText("VS-CVE-2099-1001");
   const funnel = page.getByTestId("funnel");
   await expect(funnel).toHaveAttribute("data-total", String(want.total));
@@ -161,7 +164,7 @@ test("con prefers-reduced-motion el embudo es SVG estático y la escena 3D no se
     if (/FunnelScene/.test(r.url())) scene.push(r.url());
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/hoy");
   await expect(page.getByTestId("funnel-static")).toBeVisible();
   await page.mouse.move(200, 200);
   await page.mouse.move(400, 300);
@@ -203,7 +206,7 @@ test("con WebGL por software (sin GPU) Hoy se queda en SVG y el bloque 3D no se 
   page.on("request", (r) => {
     if (/FunnelScene/.test(r.url())) scene.push(r.url());
   });
-  await page.goto("/");
+  await page.goto("/hoy");
   await expect(page.getByTestId("level-A")).toContainText("VS-CVE-2099-1001");
   await page.waitForTimeout(3000);
   await expect(page.getByTestId("funnel-static")).toBeVisible();
@@ -290,6 +293,44 @@ test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren 
   await station.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("detail")).toContainText("Cómo se valida lo que dice la IA, en orden");
+  expect(seen.errors).toEqual([]);
+  expect(seen.foreign).toEqual([]);
+});
+
+test("Portada: el plano y «N de M» enseñan las cifras de la API, cada una con su vía", async ({ page, request }) => {
+  const want = await expectedFunnel(request);
+  // Tipo esperado, leído aquí de la API: solo la categoría `exposed_product` de las reglas da tipo.
+  const latest = await (await request.get("/v1/feed/alerts/latest.json")).json();
+  let typed = 0;
+  for (const a of latest.alerts as { id: string }[]) {
+    const rec = await (await request.get(`/v1/vulns/${a.id}.json`)).json();
+    if ((rec.database_specific.vuln_sentinel.level_reason as string[]).some((r) => /^[BC]\.exposed_product:/.test(r))) typed++;
+  }
+  await page.goto("/");
+  const plan = page.getByTestId("plan-summary");
+  await expect(plan).toBeVisible();
+  const counts = (await plan.locator("li").allTextContents()).map((t) => Number(t.split(":")[1]));
+  expect(counts.reduce((n, c) => n + c, 0)).toBe(want.alerts);
+  const generic = Number(((await plan.locator("li", { hasText: "Equipo sin clasificar" }).textContent()) ?? ":0").split(":")[1]);
+  expect(generic).toBe(want.alerts - typed);
+  // Sin documento del día (el fixture no lo publica), F sale del feed completo y lo rotula.
+  const nofm = page.getByTestId("n-of-m");
+  await expect(nofm).toHaveAttribute("data-via", "feed");
+  await expect(nofm).toHaveAttribute("data-m", String(want.total));
+  await expect(nofm).toHaveAttribute("data-n", String(want.alerts));
+  await expect(page.locator('[data-chart="rio"]')).toHaveAttribute("data-status", "planned");
+  await expect(page.getByTestId("example-tag")).toHaveCount(0);
+});
+
+test("Portada (ejemplo): los gráficos vivos se pintan sin errores y van rotulados", async ({ page }) => {
+  const seen = watch(page);
+  await page.goto("/?ejemplo");
+  for (const id of ["plano", "n-de-m", "rio", "gravedad"]) {
+    await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+  }
+  await page.mouse.wheel(0, 3000);
+  await page.waitForTimeout(1500);
+  await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
   expect(seen.errors).toEqual([]);
   expect(seen.foreign).toEqual([]);
 });

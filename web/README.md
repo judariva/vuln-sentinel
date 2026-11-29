@@ -7,11 +7,17 @@ consumidor más de la API pública (D10): solo `GET`, sin credenciales.
 
 | Ruta | Pantalla | Datos |
 |---|---|---|
-| `/` | Hoy | `/v1/feed/alerts/changes`, `/v1/feed/alerts/latest.json` y, para el embudo, `/v1/feed/all/changes` |
+| `/` | Portada (ADR-0030) | alertas del día (`/v1/feed/alerts/changes`, `latest.json`) y su registro `/v1/vulns/{id}.json`; `/v1/today/flow.json` (o, sin él, `/v1/feed/all/changes`). `?ejemplo`: datos de ejemplo rotulados |
+| `/hoy` | Hoy | `/v1/feed/alerts/changes`, `/v1/feed/alerts/latest.json` y, para el embudo, `/v1/feed/all/changes` |
+| `/en-vivo` | En vivo (ADR-0028) | `/v1/today/flow.json`, la cabeza de `/v1/feed/all/changes` y las alertas del día. `?ejemplo` |
 | `/alertas/:id` | Detalle de alerta | `/v1/vulns/{id}.json` |
 | `/metricas` | Métricas | `/v1/metrics/daily.json` (nombres en `src/api/metrics.ts`) |
 | `/fuentes` | Fuentes (detrás de Access) | datos de ejemplo (`src/fixtures/restricted.ts`) |
 | `/gestion` | Administración (detrás de Access) | datos de ejemplo |
+
+Gráficos vivos (ADR-0030): motor común en `src/charts/` (canvas 2D, solo anima en pantalla, quieto con
+`prefers-reduced-motion`, un fallo no tumba los demás) y objetos de trazo por tipo de equipo en
+`src/devices/` (SVG, sin three.js). Cada gráfico dice qué datos usa y de qué vía de la API salen.
 
 Movimiento y 3D (ADR-0024): Motion, Magic UI (`src/components/magicui/`) y la escena del embudo
 (`src/components/funnel/`), que se carga aparte y sola, después de `load` y con el navegador libre
@@ -38,7 +44,8 @@ npm run budget      # tras el build: JS inicial <= 250 KB y bloque 3D <= 400 KB 
 npm run perf        # tras el build: Lighthouse (móvil y escritorio, mediana de 3, umbrales de ADR-0024)
                     # en las 5 pantallas; en local solo orienta, el juez es el job `lighthouse` de CI.
                     # Añade Hoy móvil con la escena forzada, solo como dato (sin umbral)
-npm run shots       # capturas con el fixture de volumen (--volume 240), en ../local/tmp/shots
+npm run shots       # capturas con el fixture de volumen (--volume 240), en ../local/tmp/shots,
+                    # oscuro y claro, 1280 y 390 px (VS_SHOTS_ONLY, VS_SHOTS_MOTION: ver e2e/shots.spec.ts)
 ```
 
 La prueba de humo arranca `uv run python -m tests.portal_fixture` desde la raíz del repo: sirve en

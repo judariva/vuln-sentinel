@@ -10,6 +10,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { useApi } from "@/hooks/useApi";
 import { utc } from "@/lib/format";
 import { buildTimeline, describeEvents } from "@/lib/timeline";
+import { PATHS } from "@/routes";
 import { levelClass, asLevel } from "@/theme/tokens";
 
 export function AlertDetailPage() {
@@ -18,7 +19,7 @@ export function AlertDetailPage() {
   return (
     <section aria-labelledby="detalle-titulo" className="space-y-6">
       <p>
-        <Link to="/" className="text-sm text-muted-foreground underline underline-offset-4">
+        <Link to={PATHS.today} className="text-sm text-muted-foreground underline underline-offset-4">
           ← Hoy
         </Link>
       </p>
