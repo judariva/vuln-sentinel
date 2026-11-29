@@ -19,6 +19,16 @@
  * - `VS_PERF_CHROME_FLAGS`: banderas extra del navegador, separadas por espacios. Siempre va
  *   `--enable-unsafe-swiftshader`: sin GPU hay WebGL, pero por software.
  * - `VS_PERF_FORCED=0`: no hacer la medida extra de Hoy móvil con la escena forzada.
+ * - `VS_PERF_SCREENS`: pantallas a medir, por `slug` y separadas por comas (por defecto, todas). La
+ *   CI lanza una pantalla por job, en paralelo (VS-CI-1).
+ * - `VS_PERF_CONFIRM`: pasadas de confirmación (por defecto, igual a `VS_PERF_RUNS`: sin
+ *   confirmación). Con `VS_PERF_RUNS=1 VS_PERF_CONFIRM=3`, si la pasada única no llega al umbral, se
+ *   completan hasta 3 y vale la mediana: el mismo criterio que en `main`, con el mismo umbral.
+ * - `VS_PERF_PASS_TIMEOUT_S`: tope de cada pasada de Lighthouse en segundos (90). Una página que
+ *   nunca se queda quieta falla aquí, con su nombre, en vez de agotar el tiempo del job. Medido en
+ *   CI el 29-11: una pasada normal tarda ~11 s y la más lenta que pasa (En vivo), ~54 s.
+ * - `VS_PERF_FAIL_FAST=1`: para en el primer fallo (ya confirmado) sin medir lo que queda. En PR,
+ *   para avisar antes; en `main` y de noche se mide todo.
  *
  * Escena o SVG (T8d, decisión de Juan): con WebGL por software (SwiftShader en CI, sin GPU) Hoy se
  * queda en SVG, como lo vería una persona sin GPU, y eso es lo que se mide con umbral. `summary.json`
@@ -43,24 +53,41 @@ const PROFILES = (process.env.VS_PERF_PROFILES ?? "mobile,desktop").split(",").m
 // la medida forzada lo usa para pintar la escena sin GPU.
 const CHROME_FLAGS = ["--enable-unsafe-swiftshader", ...(process.env.VS_PERF_CHROME_FLAGS ?? "").split(/\s+/).filter(Boolean)];
 const FORCED = process.env.VS_PERF_FORCED !== "0";
+const CONFIRM = Math.max(RUNS, Number(process.env.VS_PERF_CONFIRM ?? RUNS));
+const PASS_TIMEOUT_MS = Number(process.env.VS_PERF_PASS_TIMEOUT_S ?? 90) * 1000;
+const FAIL_FAST = process.env.VS_PERF_FAIL_FAST === "1";
 /** Parámetro de prueba del portal (`web/src/lib/capabilities.ts`): carga la escena aunque no haya GPU. */
 const FORCE_QUERY = "?escena=forzar";
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const OUT = path.resolve(process.argv[2] ?? path.join(ROOT, "local", "tmp", "lighthouse"));
 
 const SCREENS = [
-  { slug: "hoy", path: "/" },
+  { slug: "portada", path: "/" },
+  { slug: "hoy", path: "/hoy" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001" },
+  { slug: "tendencias", path: "/tendencias" },
   { slug: "metricas", path: "/metricas" },
   { slug: "fuentes", path: "/fuentes" },
   { slug: "administracion", path: "/gestion" },
   { slug: "en-vivo", path: "/en-vivo" },
 ];
 
-/** Rendimiento mínimo por perfil y pantalla (T8c; «En vivo», los de Hoy, ADR-0028). */
+/** Pantallas de `VS_PERF_SCREENS` (todas si no se da). Un slug desconocido es un error, no un verde. */
+export function selectScreens(value) {
+  if (!value?.trim()) return SCREENS;
+  const wanted = value.split(",").map((s) => s.trim()).filter(Boolean);
+  const unknown = wanted.filter((w) => !SCREENS.some((s) => s.slug === w));
+  if (unknown.length) throw new Error(`pantalla desconocida: ${unknown.join(", ")}`);
+  return SCREENS.filter((s) => wanted.includes(s.slug));
+}
+
+/**
+ * Rendimiento mínimo por perfil y pantalla (T8c; «En vivo», los de Hoy, ADR-0028; la portada, los
+ * de Hoy, y Tendencias, los de Métricas, ADR-0030).
+ */
 export const THRESHOLDS = {
-  mobile: { hoy: 85, detalle: 90, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
-  desktop: { hoy: 90, detalle: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
+  mobile: { portada: 85, hoy: 85, detalle: 90, tendencias: 85, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
+  desktop: { portada: 90, hoy: 90, detalle: 90, tendencias: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
 };
 
 async function waitFor(url, ms = 60_000) {
@@ -97,22 +124,29 @@ function lighthouse(url, profile, out) {
       `--output-path=${out}`,
       "--quiet",
     ],
-    { stdio: ["ignore", "ignore", "inherit"] },
+    { stdio: ["ignore", "ignore", "inherit"], timeout: PASS_TIMEOUT_MS, killSignal: "SIGKILL" },
   );
+  if (r.error?.code === "ETIMEDOUT") {
+    throw new Error(`Lighthouse no terminó en ${PASS_TIMEOUT_MS / 1000} s en ${url} (${profile}): la página no se queda quieta`);
+  }
   if (r.status !== 0) throw new Error(`Lighthouse falló en ${url} (${profile})`);
   return JSON.parse(readFileSync(out, "utf8"));
 }
 
-/**
- * `RUNS` pasadas de Lighthouse sobre `url`; devuelve la fila de la pasada mediana por rendimiento
- * (Lighthouse varía de una pasada a otra). En Hoy anota si se midió la escena 3D o el SVG.
- */
-function measure(url, profile, dir, slug) {
-  const reports = [];
-  for (let run = 1; run <= RUNS; run++) {
-    reports.push(lighthouse(url, profile, path.join(dir, `${slug}-${run}.json`)));
+/** Pasadas de Lighthouse sobre `url` hasta tener `n` en `reports` (las que ya hay se conservan). */
+function collect(url, profile, dir, slug, n, reports = []) {
+  while (reports.length < n) {
+    reports.push(lighthouse(url, profile, path.join(dir, `${slug}-${reports.length + 1}.json`)));
   }
-  reports.sort((a, b) => a.categories.performance.score - b.categories.performance.score);
+  return reports;
+}
+
+/**
+ * Fila de la pasada mediana por rendimiento (Lighthouse varía de una pasada a otra). En Hoy anota
+ * si se midió la escena 3D o el SVG.
+ */
+function summarize(collected, profile, slug) {
+  const reports = [...collected].sort((a, b) => a.categories.performance.score - b.categories.performance.score);
   const report = reports[Math.floor(reports.length / 2)];
   const m = (id) => report.audits[id]?.displayValue ?? "?";
   const scene3d = slug.startsWith("hoy") ? sceneLoaded(report) : undefined;
@@ -133,7 +167,25 @@ function measure(url, profile, dir, slug) {
     lcp: m("largest-contentful-paint"),
     tbt: m("total-blocking-time"),
     cls: m("cumulative-layout-shift"),
+    // Avisos de Lighthouse de la pasada mediana; p. ej., que la página no terminó de cargar en su
+    // tiempo máximo (algo sigue animando o pidiendo red).
+    warnings: report.runWarnings ?? [],
   };
+}
+
+/**
+ * Mide `url` con `RUNS` pasadas. Si no llega al umbral y hay confirmación (`CONFIRM` > `RUNS`),
+ * completa hasta `CONFIRM` pasadas y vale la mediana de todas, con el mismo umbral.
+ */
+function measure(url, profile, dir, slug, min = null) {
+  const reports = collect(url, profile, dir, slug, RUNS);
+  let row = summarize(reports, profile, slug);
+  if (min !== null && row.performance < min && CONFIRM > RUNS) {
+    console.log(`... ${profile} ${slug}: ${row.performance} < ${min} en ${RUNS} pasada(s); confirmo con ${CONFIRM}`);
+    collect(url, profile, dir, slug, CONFIRM, reports);
+    row = { ...summarize(reports, profile, slug), confirmed: true };
+  }
+  return row;
 }
 
 function line(row) {
@@ -141,12 +193,15 @@ function line(row) {
     `${row.profile.padEnd(7)} ${row.screen.padEnd(15)} rendimiento ${row.performance} (pasadas ` +
     `${row.runs.map((r) => `${r.performance}@bi${r.benchmarkIndex}`).join(" ")}) · accesibilidad ${row.accessibility} · ` +
     `FCP ${row.fcp} · LCP ${row.lcp} · TBT ${row.tbt} · CLS ${row.cls}` +
-    (row.render ? ` · con ${row.render}` : "")
+    (row.render ? ` · con ${row.render}` : "") +
+    (row.confirmed ? " · confirmada" : "") +
+    row.warnings.map((w) => `\n     aviso de Lighthouse: ${w}`).join("")
   );
 }
 
 async function main() {
   for (const p of PROFILES) if (!THRESHOLDS[p]) throw new Error(`perfil desconocido: ${p}`);
+  const screens = selectScreens(process.env.VS_PERF_SCREENS);
   mkdirSync(OUT, { recursive: true });
   const server = spawn(
     "uv",
@@ -171,6 +226,8 @@ async function main() {
   const summary = {
     lighthouse: LIGHTHOUSE,
     runs: RUNS,
+    confirm: CONFIRM,
+    screens: screens.map((s) => s.slug),
     volume: VOLUME,
     chromeFlags: CHROME_FLAGS,
     thresholds: THRESHOLDS,
@@ -182,21 +239,25 @@ async function main() {
   try {
     await waitFor(`${BASE}/v1/feed/alerts/latest.json`);
     await waitFor(`http://127.0.0.1:${CDP_PORT}/json/version`);
-    for (const profile of PROFILES) {
+    measuring: for (const profile of PROFILES) {
       const dir = path.join(OUT, profile);
       mkdirSync(dir, { recursive: true });
-      for (const s of SCREENS) {
+      for (const s of screens) {
         const min = THRESHOLDS[profile][s.slug];
-        const row = { ...measure(`${BASE}${s.path}`, profile, dir, s.slug), min };
+        const row = { ...measure(`${BASE}${s.path}`, profile, dir, s.slug, min), min };
         row.pass = row.performance >= min;
         failed ||= !row.pass;
         summary.results.push(row);
         console.log(`${row.pass ? "OK " : "MAL"} ${line(row)} (mínimo ${min})`);
+        if (failed && FAIL_FAST) {
+          console.log("     VS_PERF_FAIL_FAST: paro en el primer fallo; lo que queda no se mide");
+          break measuring;
+        }
       }
     }
-    if (FORCED && PROFILES.includes("mobile")) {
+    if (!(failed && FAIL_FAST) && FORCED && PROFILES.includes("mobile") && screens.some((s) => s.slug === "hoy")) {
       const dir = path.join(OUT, "mobile");
-      const row = measure(`${BASE}/${FORCE_QUERY}`, "mobile", dir, "hoy-forzada");
+      const row = measure(`${BASE}/hoy${FORCE_QUERY}`, "mobile", dir, "hoy-forzada");
       summary.forced = { ...row, query: FORCE_QUERY, threshold: null };
       console.log(`DATO ${line(row)} (escena forzada con ${FORCE_QUERY}; sin umbral)`);
       if (!row.scene3d) console.log("     ojo: la medida forzada no pidió la escena (¿sin WebGL?)");

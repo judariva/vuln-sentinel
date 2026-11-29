@@ -1,0 +1,93 @@
+# Regresión de `device_type` (VS-API-3): pares fabricante/producto reales y su tipo esperado.
+#
+# Origen: registros CVE 5 públicos de cvelistV5 (CVE Program Terms of Use), los del `deltaLog` de
+# ~30 días, descargados el 2026-11-29. De cada CVE solo se guardan el fabricante, el producto y
+# el primer CPE del primer `affected`, tal cual vienen, que es lo que usa producción. No son datos
+# de ningún cliente.
+#
+# `want` es el tipo que tiene que salir con `config/device-types.yaml` y
+# `config/exposed-products.yaml`. Los casos dudosos van como `unknown` con `why`: cambiar uno
+# exige una regla cierta para ese producto, por PR, y la medición de
+# `scripts/measure_device_types.py`.
+
+version: 1
+
+cases:
+  # -- dudosos: `unknown` a propósito ------------------------------------------------------------
+  - { cve: CVE-2026-100080, vendor: Linux, product: Linux, want: unknown,
+      why: el núcleo corre en servidores, puestos, routers y móviles }
+  - { cve: CVE-2026-104357, vendor: Red Hat, product: Red Hat Enterprise Linux 10,
+      cpe: "cpe:/o:redhat:enterprise_linux:10", want: unknown,
+      why: RHEL también es puesto de trabajo; el CPE 2.2 no se usa }
+  - { cve: CVE-2025-71475, vendor: FFmpeg, product: FFmpeg, want: unknown,
+      why: biblioteca y herramienta que va en cualquier equipo }
+  - { cve: CVE-2026-107493, vendor: OpenSSL, product: OpenSSL, want: unknown, why: biblioteca }
+  - { cve: CVE-2026-126067, vendor: rails, product: rails, want: unknown, why: biblioteca }
+  - { cve: CVE-2026-123828, vendor: nodejs, product: node, want: unknown,
+      why: entorno de ejecución, en servidor y en puesto }
+  - { cve: CVE-2026-20499, vendor: "MediaTek, Inc.", product: MediaTek chipset, want: unknown,
+      why: chips de móvil, pero también de router y de televisor }
+  - { cve: CVE-2026-100374, vendor: zephyrproject, product: zephyr, want: unknown,
+      why: sistema embebido; la taxonomía no tiene IoT }
+  - { cve: CVE-2026-121386, vendor: FreeRDP, product: FreeRDP, want: unknown,
+      why: cliente, servidor y biblioteca }
+  - { cve: CVE-2026-114980, vendor: Oracle Corporation, product: Oracle AutoVue, want: unknown,
+      why: tiene versión de escritorio y de servidor }
+  - { cve: CVE-2026-127411, vendor: Oracle Corporation, product: Oracle VM VirtualBox,
+      want: unknown, why: hipervisor de escritorio que también corre en servidores }
+  - { cve: CVE-2026-101170, vendor: Huawei, product: HarmonyOS, want: unknown,
+      why: móviles, relojes, televisores e IoT }
+  - { cve: CVE-2026-103813, vendor: Dell, product: PowerStore 500T, want: unknown,
+      why: cabina de almacenamiento; la taxonomía no tiene almacenamiento }
+  - { cve: CVE-2026-137977, vendor: Nmap, product: Nmap, want: unknown,
+      why: herramienta que corre en puestos y en servidores }
+
+  # -- por la categoría del producto expuesto ---------------------------------------------------
+  - { cve: CVE-2026-121528, vendor: Fortinet, product: FortiOS,
+      cpe: "cpe:2.3:o:fortinet:fortios:7.6.4:*:*:*:*:*:*:*", want: firewall_vpn }
+  - { cve: CVE-2026-118527, vendor: Ivanti, product: Connect Secure, want: firewall_vpn }
+  - { cve: CVE-2026-101358, vendor: GitLab, product: GitLab,
+      cpe: "cpe:2.3:a:gitlab:gitlab:*:*:*:*:*:*:*:*", want: server }
+
+  # -- por las reglas ----------------------------------------------------------------------------
+  - { cve: CVE-2026-95722, vendor: Hewlett Packard Enterprise (HPE),
+      product: Virtual Intranet Access (VIA), want: firewall_vpn }
+  - { cve: CVE-2026-107407, vendor: Citrix NetScaler, product: ADC, want: firewall_vpn }
+  - { cve: CVE-2026-120974, vendor: Arista Networks, product: EOS, want: router }
+  - { cve: CVE-2026-126953, vendor: "Shenzhen Cudy Technology Co., Ltd.", product: TR3000 1.0,
+      want: router }
+  - { cve: CVE-2026-105002, vendor: IBM, product: API Connect,
+      cpe: "cpe:2.3:a:ibm:api_connect:12.1.0.0:*:*:*:*:*:*:*", want: server }
+  - { cve: CVE-2026-102940, vendor: openemr, product: openemr, want: server }
+  - { cve: CVE-2026-114785, vendor: Oracle Corporation, product: Oracle Hyperion Planning,
+      want: server }
+  - { cve: CVE-2026-131240, vendor: Splunk, product: Splunk SOAR, want: server }
+  - { cve: CVE-2025-61625, vendor: Fortinet, product: FortiManager,
+      cpe: "cpe:2.3:o:fortinet:fortimanager:7.6.4:*:*:*:*:*:*:*", want: server }
+  - { cve: CVE-2026-123323, vendor: JetBrains, product: YouTrack, want: server }
+  - { cve: CVE-2025-15716, vendor: Synology, product: DiskStation Manager (DSM), want: server }
+  - { cve: CVE-2026-101282, vendor: Mattermost, product: Mattermost, want: server }
+  - { cve: CVE-2026-112816, vendor: Canonical, product: LXD, want: server }
+  - { cve: CVE-2026-120653, vendor: Joomla! Project, product: Joomla! CMS, want: server }
+  - { cve: CVE-2026-132657, vendor: Wikimedia Foundation, product: MediaWiki, want: server }
+  - { cve: CVE-2026-119520, vendor: Brainstorm Force, product: Spectra, want: server,
+      why: plugin de WordPress }
+  - { cve: CVE-2024-36309, vendor: AMD, product: AMD EPYC™ 9004 Series Processors,
+      want: server }
+  - { cve: CVE-2026-121416, vendor: surrealdb, product: surrealdb, want: database }
+  - { cve: CVE-2026-109487, vendor: Microsoft, product: Microsoft 365 Apps for Enterprise,
+      want: endpoint }
+  - { cve: CVE-2026-121529, vendor: Fortinet, product: FortiClientMac,
+      cpe: "cpe:2.3:a:fortinet:forticlientmac:7.4.7:*:*:*:*:*:*:*", want: endpoint }
+  - { cve: CVE-2026-118696, vendor: JetBrains, product: IntelliJ IDEA, want: endpoint }
+  - { cve: CVE-2026-130434, vendor: Wireshark Foundation, product: Wireshark, want: endpoint }
+  - { cve: CVE-2026-100101, vendor: The Document Foundation, product: LibreOffice,
+      want: endpoint }
+  - { cve: CVE-2026-120572, vendor: Mozilla, product: Firefox, want: endpoint }
+  - { cve: CVE-2026-114021, vendor: Apple, product: macOS, want: endpoint }
+  - { cve: CVE-2025-22436, vendor: Google, product: Android, want: mobile }
+  - { cve: CVE-2026-21141, vendor: Samsung Mobile, product: Samsung Mobile Devices, want: mobile }
+  - { cve: CVE-2026-48183, vendor: Samsung Semiconductor, product: Exynos 1480, want: mobile }
+  - { cve: CVE-2026-113579, vendor: Adobe, product: Adobe Experience Manager as a Cloud Service,
+      want: cloud }
+  - { cve: CVE-2026-122302, vendor: kyverno, product: kyverno, want: cloud }

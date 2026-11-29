@@ -18,7 +18,8 @@ export const levelColor: Record<Level, string> = {
 /** Clases de Tailwind (fondo + texto con contraste suficiente) de cada nivel. */
 export const levelClass: Record<Level, string> = {
   A: "bg-level-a text-level-foreground",
-  B: "bg-level-b text-level-foreground",
+  // En claro, la letra sobre el naranja de B va oscura (`--level-b-foreground`, >= 4,5:1).
+  B: "bg-level-b text-level-b-foreground",
   C: "bg-level-c text-level-foreground",
   none: "bg-level-none text-level-foreground",
 };

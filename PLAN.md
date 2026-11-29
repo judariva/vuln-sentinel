@@ -352,7 +352,8 @@ bitácora. La prueba real es el **siguiente caso en vivo** tras la F1b.
 - **Agente investigador**, para candidatos B y C sin explotación confirmada. Lee el aviso, lee el
   PoC, completa los rangos y el fix, confirma la exposición y deja un expediente con citas.
 - **Redacción**: una llamada con esquema.
-- Con A no interviene.
+- Con A el investigador no interviene: el nivel ya está decidido. El rol de remediación (ADR-0030,
+  ADR-0031) solo completa la ficha de qué hacer y nunca toca el nivel.
 
 **Modelos y precio** ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing);
 mismo precio en Foundry, facturado en CCU:

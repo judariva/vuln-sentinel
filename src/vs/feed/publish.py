@@ -35,11 +35,13 @@ from vs.feed.changes import (
     hour_of,
 )
 from vs.feed.config import FEED_SCHEMA_VERSION, HEAD_TTL_SECONDS, FeedConfig
+from vs.feed.devices import DeviceTypes
 from vs.feed.osv import (
     CHANGE_TYPES,
     alert_id,
     build_record,
     canonical_bytes,
+    product_names,
     sha256_hex,
     ts,
 )
@@ -193,6 +195,7 @@ class FeedPublisher:
         signer: Signer,
         lists: RuleLists = EMPTY_LISTS,
         epss_jump: float | None = None,
+        devices: DeviceTypes | None = None,
     ) -> None:
         if signer.kid != config.key_id:
             raise ValueError(f"el kid del firmante ({signer.kid}) no es el de la configuración")
@@ -201,6 +204,8 @@ class FeedPublisher:
         self.signer = signer
         self.lists = lists
         self.epss_jump = epss_jump
+        # VS-API-2: con la tabla, cada registro lleva `device_type`; sin ella, el de antes.
+        self.devices = devices
         self.stats = PublishStats()
         retention = timedelta(days=config.retention_days)
         self.logs = {
@@ -261,6 +266,10 @@ class FeedPublisher:
         published = (
             datetime.fromisoformat(prev.record["published"].replace("Z", "+00:00")) if prev else now
         )
+        device_type = None
+        if self.devices is not None:
+            vendors, products, cpes = product_names(allowed)
+            device_type = self.devices.classify(assessment.category, vendors, products, cpes)
 
         def build(modified: datetime, changes: list[dict[str, Any]]) -> dict[str, Any]:
             return build_record(
@@ -274,6 +283,7 @@ class FeedPublisher:
                 published=published,
                 modified=modified,
                 lists=self.lists,
+                device_type=device_type,
             )
 
         old_changes = prev.record["database_specific"]["vuln_sentinel"]["changes"] if prev else []

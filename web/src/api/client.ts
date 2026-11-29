@@ -178,6 +178,13 @@ export async function getTodayFlow(signal?: AbortSignal): Promise<FlowInput> {
   }
 }
 
-export function getMetricsDaily(signal?: AbortSignal) {
-  return getJson("/v1/metrics/daily.json", signal, undefined, isMetricsDaily);
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Métricas diarias. Sin rango, los últimos 30 días hasta ayer (lo decide la API); con rango, `from`–`to`. */
+export function getMetricsDaily(signal?: AbortSignal, range?: { from: string; to: string }) {
+  if (range && !(DAY_RE.test(range.from) && DAY_RE.test(range.to))) {
+    return Promise.reject(new ApiError(400, "Rango de días no válido", "http"));
+  }
+  const q = range ? `?from=${range.from}&to=${range.to}` : "";
+  return getJson(`/v1/metrics/daily.json${q}`, signal, undefined, isMetricsDaily);
 }

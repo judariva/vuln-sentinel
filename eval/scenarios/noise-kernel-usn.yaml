@@ -1,0 +1,24 @@
+schema_version: 1
+id: noise-kernel-usn
+title: Ruido de una USN del kernel (CVE del CNA del kernel de Linux, sin CVSS)
+cve: null
+category: noise
+status: pending_capture
+summary: >
+  Caso de ruido del PLAN §7. Una USN de Ubuntu agrupa decenas de CVE del kernel; el CNA del kernel
+  las publica sin CVSS y casi todas caen en impact_class=other. Esperado: level=none, en `all` y
+  nunca en `alerts`. La CVE se elige en la captura (un día de deltaLog con publicaciones del CNA
+  del kernel). La USN en sí no se congela: los registros OSV de Ubuntu son CC-BY-SA y siguen
+  pendientes de revisión legal (ADR-0020); solo se guarda el identificador de la USN como nota.
+capture:
+  - source: cvelistv5
+    url: https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/deltaLog.json
+    what: un día con publicaciones del CNA del kernel; elegir una CVE y congelar su registro
+  - source: epss
+    url: https://api.first.org/data/v1/epss?cve=
+    what: fila de EPSS de la CVE elegida
+covers:
+  rules: [none.impact_other, none.not_exposed]
+  controls: []
+  threats: []
+  screens: [today, live]

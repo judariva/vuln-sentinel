@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetSceneTier, scenesAllowed } from "@/home/useScenes";
 import {
   liteScene,
   sceneForced,
@@ -7,19 +7,12 @@ import {
   SOFTWARE_RENDERER,
   webglTier,
 } from "@/lib/capabilities";
-import { LiveFunnel } from "@/components/funnel/LiveFunnel";
-import { limitParticles, MAX_PARTICLES_LITE, summarizeFunnel, type FunnelParticle } from "@/lib/funnel";
 
 /**
- * T8d: con WebGL por software (sin GPU) se queda el SVG; la escena solo se carga con GPU o si se
- * fuerza con el parámetro de prueba. Y la escena ligera recorta partículas sin tocar las alertas.
+ * T8d: con WebGL por software (sin GPU) las escenas three no se cargan; solo con GPU o si se fuerza
+ * con el parámetro de prueba. Desde VS-FRONT-5 (tramo 3) lo aplican las escenas de la portada y las
+ * miniaturas de los equipos (`home/useScenes.ts`); el embudo R3F de Hoy ya no existe.
  */
-
-const sceneLoaded = vi.hoisted(() => ({ value: false }));
-vi.mock("@/components/funnel/FunnelScene", () => {
-  sceneLoaded.value = true;
-  return { default: () => <div data-testid="funnel-3d" /> };
-});
 
 const DEBUG_RENDERER = 0x9246;
 
@@ -105,25 +98,12 @@ describe("escena ligera", () => {
     expect(liteScene({ innerWidth: 1280, navigator: {} })).toBe(false);
   });
 
-  it("recorta CVE sin nivel, nunca alertas", () => {
-    const none: FunnelParticle[] = Array.from({ length: 400 }, (_, i) => ({ id: `N-${i}`, level: "none" }));
-    const alerts: FunnelParticle[] = [
-      { id: "A-1", level: "A" },
-      { id: "B-1", level: "B" },
-      { id: "C-1", level: "C" },
-    ];
-    const out = limitParticles([...none, ...alerts], MAX_PARTICLES_LITE);
-    expect(out).toHaveLength(MAX_PARTICLES_LITE);
-    expect(out.slice(0, 3).map((p) => p.id)).toEqual(["A-1", "B-1", "C-1"]);
-    // Con más alertas que el tope, se quedan todas.
-    const many = Array.from({ length: 5 }, (_, i) => ({ id: `A-${i}`, level: "A" as const }));
-    expect(limitParticles(many, 2)).toHaveLength(5);
-  });
 });
 
-describe("LiveFunnel según el WebGL", () => {
+describe("escenas three de la portada según el WebGL (VS-FRONT-5)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    resetSceneTier();
     window.history.replaceState({}, "", "/");
   });
 
@@ -135,29 +115,24 @@ describe("LiveFunnel según el WebGL", () => {
     );
   }
 
-  const data = summarizeFunnel("2099-03-01T18:00:00Z", [], [], true);
-  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-  it("con SwiftShader se queda el SVG y el bloque 3D no se pide", async () => {
+  it("con SwiftShader no se cargan (ni las miniaturas)", () => {
     stubCanvas("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)");
-    render(<LiveFunnel data={data} />);
-    await wait(800);
-    expect(screen.getByTestId("funnel-static")).toBeInTheDocument();
-    expect(screen.queryByTestId("funnel-3d")).not.toBeInTheDocument();
-    expect(sceneLoaded.value).toBe(false);
+    expect(scenesAllowed()).toBe(false);
   });
 
-  it("con SwiftShader y `?escena=forzar`, se carga (solo para medir)", async () => {
+  it("con SwiftShader y `?escena=forzar`, sí (solo para medir y capturar)", () => {
     stubCanvas("Google SwiftShader");
     window.history.replaceState({}, "", "/?escena=forzar");
-    render(<LiveFunnel data={data} />);
-    expect(await screen.findByTestId("funnel-3d", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(sceneLoaded.value).toBe(true);
+    expect(scenesAllowed()).toBe(true);
   });
 
-  it("con GPU, se carga sola", async () => {
+  it("con GPU, sí; sin WebGL, nunca", () => {
     stubCanvas("ANGLE (NVIDIA, NVIDIA GeForce RTX 3060, D3D11)");
-    render(<LiveFunnel data={data} />);
-    expect(await screen.findByTestId("funnel-3d", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(scenesAllowed()).toBe(true);
+    resetSceneTier();
+    vi.restoreAllMocks();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((() => null) as never);
+    window.history.replaceState({}, "", "/?escena=forzar");
+    expect(scenesAllowed()).toBe(false);
   });
 });

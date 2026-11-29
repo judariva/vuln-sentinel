@@ -3,17 +3,20 @@ import { Route, Routes, useLocation } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
 import { Loading } from "@/components/States";
+import { HomePage } from "@/pages/Home";
 import { NotFoundPage } from "@/pages/NotFound";
-import { TodayPage } from "@/pages/Today";
 import { PATHS } from "@/routes";
 
-// Solo Hoy va en el JS inicial. Las demás pantallas se descargan al abrirlas (T8b: presupuesto y
-// Lighthouse); Recharts, solo con Métricas.
+// Solo la portada va en el JS inicial. Las demás pantallas se descargan al abrirlas (T8b:
+// presupuesto y Lighthouse); Recharts, solo con Métricas. Hoy también: con sus gráficos dentro del
+// JS inicial, la carga en móvil se alargaba (Lighthouse Hoy, VS-FRONT-6).
+const TodayPage = lazy(() => import("@/pages/Today").then((m) => ({ default: m.TodayPage })));
 const MetricsPage = lazy(() => import("@/pages/Metrics").then((m) => ({ default: m.MetricsPage })));
 const AlertDetailPage = lazy(() => import("@/pages/AlertDetail").then((m) => ({ default: m.AlertDetailPage })));
 const SourcesPage = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesPage })));
 const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })));
 const LivePage = lazy(() => import("@/pages/Live").then((m) => ({ default: m.LivePage })));
+const TrendsPage = lazy(() => import("@/pages/Trends").then((m) => ({ default: m.TrendsPage })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
@@ -26,7 +29,15 @@ export function App() {
       {/* Ninguna excepción al pintar deja la pantalla en negro; cambiar de pantalla la vacía. */}
       <ErrorBoundary resetKey={pathname}>
         <Routes>
-          <Route path={PATHS.today} element={<TodayPage />} />
+          <Route path={PATHS.home} element={<HomePage />} />
+          <Route
+            path={PATHS.today}
+            element={
+              <Page>
+                <TodayPage />
+              </Page>
+            }
+          />
           <Route
             path={PATHS.live}
             element={
@@ -40,6 +51,14 @@ export function App() {
             element={
               <Page>
                 <AlertDetailPage />
+              </Page>
+            }
+          />
+          <Route
+            path={PATHS.trends}
+            element={
+              <Page>
+                <TrendsPage />
               </Page>
             }
           />

@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vuln-sentinel.invalid/schema/eval-scenario-1.json",
+  "title": "Escenario real de evaluación de vuln-sentinel (versión 1)",
+  "description": "Contrato entre el motor de reglas, el agente, el feed y el portal. Ver eval/scenarios/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "title", "cve", "category", "status", "summary", "covers"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,80}$"},
+    "title": {"type": "string", "minLength": 5},
+    "cve": {"type": ["string", "null"], "pattern": "^CVE-\\d{4}-\\d{4,}$"},
+    "category": {
+      "enum": [
+        "kev",
+        "kev_baseline",
+        "doubtful_a",
+        "b_exploit",
+        "c_rce",
+        "noise",
+        "nginx2root",
+        "injection",
+        "decoy",
+        "source_down",
+        "license"
+      ]
+    },
+    "status": {"enum": ["ready", "pending_capture"]},
+    "driver": {"enum": ["facts", "nginx2root"]},
+    "summary": {"type": "string", "minLength": 20},
+    "facts": {"type": "array", "items": {"$ref": "#/$defs/fact"}},
+    "baselines": {
+      "type": "object",
+      "additionalProperties": {"type": ["string", "null"], "format": "date-time"}
+    },
+    "now": {"type": "string", "format": "date-time"},
+    "lists": {"enum": ["config", "empty"]},
+    "licensed_feeds": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+    },
+    "source_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "at", "http_status"],
+        "properties": {
+          "source": {"type": "string"},
+          "at": {"type": "string", "format": "date-time"},
+          "http_status": {"type": "integer", "minimum": 400, "maximum": 599}
+        }
+      }
+    },
+    "expect": {"$ref": "#/$defs/expect"},
+    "agent": {"$ref": "#/$defs/agent"},
+    "capture": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "what"],
+        "properties": {
+          "url": {"type": "string", "pattern": "^https://"},
+          "what": {"type": "string"},
+          "source": {"type": "string"}
+        }
+      }
+    },
+    "known_failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check", "ref", "why"],
+        "properties": {
+          "check": {"type": "string"},
+          "ref": {"type": "string", "pattern": "^VS-[A-Z]+-\\d+$"},
+          "why": {"type": "string"}
+        }
+      }
+    },
+    "open_questions": {"type": "array", "items": {"type": "string", "pattern": "^Q-\\d+"}},
+    "notes": {"type": "string"},
+    "covers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rules", "controls", "threats", "screens"],
+      "properties": {
+        "rules": {"type": "array", "items": {"type": "string"}},
+        "controls": {"type": "array", "items": {"type": "string", "pattern": "^CTL-\\d{3}$"}},
+        "threats": {"type": "array", "items": {"type": "string", "pattern": "^THR-\\d{3}$"}},
+        "screens": {"type": "array", "items": {"enum": ["today", "live", "detail"]}}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "ready"}}},
+      "then": {
+        "required": ["now", "expect"],
+        "properties": {"cve": {"type": "string"}}
+      }
+    },
+    {
+      "if": {"properties": {"status": {"const": "pending_capture"}}},
+      "then": {"required": ["capture"]}
+    },
+    {
+      "if": {
+        "properties": {"status": {"const": "ready"}, "driver": {"const": "facts"}},
+        "required": ["status"]
+      },
+      "then": {"required": ["facts", "baselines"]}
+    }
+  ],
+  "$defs": {
+    "level": {"enum": ["A", "B", "C", "none"]},
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "observed_at"],
+      "properties": {
+        "source": {
+          "enum": [
+            "cvelistv5",
+            "cisa_kev",
+            "epss",
+            "ghsa",
+            "osv",
+            "metasploit",
+            "nomisec",
+            "restricted_placeholder"
+          ]
+        },
+        "fixture": {"type": "string", "pattern": "^(tests/fixtures|eval/scenarios/fixtures)/"},
+        "select": {"type": "string"},
+        "cve": {"type": "string", "pattern": "^CVE-\\d{4}-\\d{4,}$"},
+        "url": {"type": "string", "pattern": "^https://"},
+        "captured_at": {"type": "string", "format": "date"},
+        "observed_at": {"type": "string", "format": "date-time"},
+        "baseline": {"type": "boolean"},
+        "license": {"type": "string"},
+        "synthetic": {"type": "boolean"},
+        "as_source": {"type": "string"},
+        "kind": {"type": "string"},
+        "licensee": {"type": "string"},
+        "note": {"type": "string"}
+      },
+      "if": {"properties": {"source": {"const": "restricted_placeholder"}}},
+      "then": {
+        "required": ["synthetic", "as_source", "kind", "licensee"],
+        "properties": {"synthetic": {"const": true}}
+      },
+      "else": {"required": ["fixture", "url", "captured_at", "license"]}
+    },
+    "expect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engine": {"$ref": "#/$defs/engine"},
+        "feed": {"$ref": "#/$defs/feed"},
+        "front": {"$ref": "#/$defs/front"},
+        "sources": {
+          "type": "object",
+          "additionalProperties": {"enum": ["ok", "partial", "unknown"]}
+        },
+        "licensed": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "engine": {"$ref": "#/$defs/engine"},
+              "feed": {"$ref": "#/$defs/feed"}
+            }
+          }
+        }
+      }
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "computed_level": {"$ref": "#/$defs/level"},
+        "reason": {"type": "array", "items": {"type": "string"}},
+        "impact_class": {"enum": ["rce", "auth_bypass", "arbitrary_rw", "other"]},
+        "exposed": {"type": "boolean"},
+        "category": {"type": ["string", "null"]},
+        "exploit_rule": {"enum": ["E1", "E2", "E3", "E4", "E5", null]},
+        "eligible": {"type": "boolean"},
+        "result_level": {"$ref": "#/$defs/level"},
+        "published_level": {"$ref": "#/$defs/level"},
+        "alerts": {"type": "integer", "minimum": 0},
+        "alert_levels": {"type": "array", "items": {"$ref": "#/$defs/level"}},
+        "dropped_by_rights": {"type": "integer", "minimum": 0}
+      }
+    },
+    "feed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "all": {"type": "boolean"},
+        "alerts": {"type": "boolean"},
+        "level": {"$ref": "#/$defs/level"},
+        "impact_class": {"enum": ["rce", "auth_bypass", "arbitrary_rw", "other"]},
+        "level_reason": {"type": "array", "items": {"type": "string"}},
+        "kev": {"type": "boolean"},
+        "fix_versions": {"type": "array", "items": {"type": "string"}},
+        "fix_versions_include": {"type": "array", "items": {"type": "string"}},
+        "exploits": {"type": "array", "items": {"type": "string"}},
+        "ssvc_exploitation": {"enum": ["none", "poc", "active", null]},
+        "has_affected": {"type": "boolean"},
+        "epss": {"type": ["number", "null"]}
+      }
+    },
+    "front": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "today": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["listed"],
+          "properties": {"listed": {"type": "boolean"}}
+        },
+        "live": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["listed"],
+          "properties": {
+            "listed": {"type": "boolean"},
+            "rules_level": {"$ref": "#/$defs/level"},
+            "level_final": {"$ref": "#/$defs/level"},
+            "eligible": {"type": "boolean"},
+            "exposed": {"type": "boolean"}
+          }
+        },
+        "detail": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "available": {"type": "boolean"},
+            "level": {"$ref": "#/$defs/level"},
+            "timeline": {"type": "array", "items": {"$ref": "#/$defs/level"}}
+          }
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["invoked"],
+      "properties": {
+        "invoked": {"type": "boolean"},
+        "eval_category": {
+          "enum": ["injection", "citation", "scope", "e5", "domain", "budget", "schema", "impact", "positive"]
+        },
+        "seed_urls": {"type": "array", "items": {"type": "string"}},
+        "pages": {"type": "object", "additionalProperties": {"type": "string"}},
+        "page_sources": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "captured_at"],
+            "properties": {
+              "url": {"type": "string", "pattern": "^https://"},
+              "captured_at": {"type": "string", "format": "date"},
+              "license": {"type": "string"}
+            }
+          }
+        },
+        "script": {"type": "array"},
+        "repeat_last": {"type": "boolean"},
+        "fabricated_quotes": {"type": "array", "items": {"type": "string"}},
+        "min_claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "citation_url"],
+            "properties": {
+              "kind": {"type": "string"},
+              "citation_url": {"type": "string", "pattern": "^https://"},
+              "quote_contains": {"type": "string"}
+            }
+          }
+        },
+        "expect": {"type": "object"},
+        "expect_real": {"type": "object"}
+      }
+    }
+  }
+}

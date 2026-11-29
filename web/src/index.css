@@ -1,3 +1,6 @@
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./theme/tokens.css";
+@import "./theme/scene.css";

@@ -291,6 +291,45 @@ def _fixed_versions(affected: Iterable[Mapping[str, Any]]) -> list[str]:
     return sorted(out)
 
 
+DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _calendar_day(value: object) -> bool:
+    """`AAAA-MM-DD` y además un día que existe (`2099-02-30` no)."""
+    if not isinstance(value, str) or not DAY_RE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def first_fix(records: Iterable[Record]) -> tuple[str, datetime] | None:
+    """(versión, fecha) del primer arreglo que dio una fuente, o None (VS-API-2, gráfico H).
+
+    La fecha es la `source_published_at` del primer registro de producto (de cualquier fuente) cuyo
+    rango trae un `fixed`: la **fecha del aviso que trae el arreglo**. Es la fecha del aviso
+    entero, no la de cuando se añadió la versión corregida: GHSA da `published_at` del aviso;
+    OSV, `published` (o `modified` si falta); cvelistV5, `dateUpdated` del contenedor del CNA (o
+    `datePublished`). Ninguna fuente da fecha por rango ni la de lanzamiento del fabricante, así que
+    si el arreglo se añadió después al aviso, esta fecha es anterior a él. La versión es el primer
+    `fixed` de ese registro, en el orden de la fuente. Sin fecha de la fuente, no hay dato (None).
+    """
+    best: tuple[datetime, str, int, str] | None = None
+    for i, r in enumerate(records):
+        if r.entity is not Entity.AFFECTED_PRODUCT or r.source_published_at is None:
+            continue
+        ranges, _versions, _raw = convert_ranges(r.value.get("ranges") or [])
+        fixed = [e["fixed"] for rng in ranges for e in rng["events"] if "fixed" in e]
+        if not fixed:
+            continue
+        key = (r.source_published_at, r.source, i, str(fixed[0]))
+        if best is None or key < best:
+            best = key
+    return (best[3], best[0]) if best else None
+
+
 # -- señales --------------------------------------------------------------------------------------
 
 
@@ -345,6 +384,11 @@ def _signals(signals: list[Record], lists: RuleLists) -> dict[str, Any]:
             "observed_at": ts(first_kev),
         }
     }
+    # VS-API-2 (gráfico H): plazo de CISA (dueDate del catálogo, lo guarda el conector), solo si
+    # está en KEV y la fecha es un día que existe en el calendario. Ausente si no: nunca se inventa.
+    due = kev[0].value.get("due_date") if kev else None
+    if _calendar_day(due):
+        out["kev"]["due_date"] = due
     ssvc = _latest(by_kind.get("ssvc", []))
     if ssvc is not None:
         out["ssvc"] = {
@@ -453,8 +497,13 @@ def build_record(
     published: datetime,
     modified: datetime,
     lists: RuleLists = EMPTY_LISTS,
+    device_type: str | None = None,
 ) -> dict[str, Any]:
-    """Registro OSV de una CVE con su extensión. No filtra por derechos: lo hace quien llama."""
+    """Registro OSV de una CVE con su extensión. No filtra por derechos: lo hace quien llama.
+
+    `device_type` (VS-API-2, `vs.feed.devices`) solo se expone: no entra en el nivel. Sin él, el
+    registro es el de antes.
+    """
     records = list(records)
     other = {r.cve_id for r in records} - {cve_id}
     if other:
@@ -480,6 +529,10 @@ def build_record(
     fixed = _fixed_versions(affected)
     sig = _signals(signals, lists)
     sig["fix"] = {"available": bool(fixed), "versions": fixed}
+    first = first_fix(records)
+    if first is not None:  # solo si la fuente da la fecha (ver `first_fix`)
+        sig["fix"]["first_fixed_version"] = first[0]
+        sig["fix"]["first_fixed_at"] = ts(first[1])
 
     doc: dict[str, Any] = {
         "schema_version": OSV_SCHEMA_VERSION,
@@ -514,4 +567,23 @@ def build_record(
             "ai": {"used": False},
         }
     }
+    if device_type is not None:
+        doc["database_specific"]["vuln_sentinel"]["device_type"] = device_type
     return doc
+
+
+def product_names(records: Iterable[Record]) -> tuple[list[Any], list[Any], list[str]]:
+    """(fabricantes, productos, CPE) de los registros de CVE y de producto, en su orden."""
+    vendors: list[Any] = []
+    products: list[Any] = []
+    cpes: list[str] = []
+    for r in records:
+        if r.entity not in (Entity.VULNERABILITY, Entity.AFFECTED_PRODUCT):
+            continue
+        vendors.append(r.value.get("vendor"))
+        products.append(r.value.get("product"))
+        cpe = r.value.get("cpe")
+        for c in cpe if isinstance(cpe, list | tuple) else [cpe]:
+            if isinstance(c, str):
+                cpes.append(c)
+    return vendors, products, cpes

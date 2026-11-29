@@ -769,7 +769,82 @@ class DayRows:
     signed_today: int = 0
 
 
-def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
+def latest_epss(session: Session, cve_ids: Any) -> dict[str, tuple[Any, Any]]:
+    """`cve_id → (epss, score_date)` de la última señal EPSS `open` de cada CVE.
+
+    La última por `score_date` (el día de la puntuación) y, a igualdad, la última observada. Los
+    valores salen tal cual de JSONB: los valida quien los publica (`vs.feed.today`).
+    """
+    score_date = Signal.value["score_date"].astext
+    stmt = (
+        select(Signal.cve_id, Signal.value)
+        .where(
+            Signal.cve_id.in_(cve_ids),
+            Signal.kind == "epss",
+            Signal.license_class == LicenseClass.OPEN,
+        )
+        .distinct(Signal.cve_id)
+        .order_by(
+            Signal.cve_id,
+            score_date.desc().nulls_last(),
+            Signal.observed_at.desc(),
+            Signal.id.desc(),
+        )
+    )
+    out: dict[str, tuple[Any, Any]] = {}
+    for cve, value in session.execute(stmt):
+        v = value if isinstance(value, dict) else {}
+        out[cve] = (v.get("epss"), v.get("score_date"))
+    return out
+
+
+def _day_product(
+    v: Vulnerability, products: list[AffectedProduct], lists: RuleLists
+) -> tuple[str | None, str | None, str | None, tuple[str, ...]]:
+    """(fabricante, producto, categoría expuesta, CPE) de una CVE para el documento del día.
+
+    Fabricante y producto: los de `vulnerability` y, si faltan, los del primer `affected_product`
+    que los tenga (sin normalizar: lo hace `vs.feed.today`). La categoría, con las listas de las
+    reglas (`producto_expuesto`) sobre la CVE y sus productos, como `assess`; sin listas, la que
+    se guardó con el producto al ingerirlo.
+    """
+    vendor = v.vendor or next((p.vendor for p in products if p.vendor), None)
+    product = v.product or next((p.product for p in products if p.product), None)
+    refs = [ProductRef(v.vendor, v.product)]
+    refs += [ProductRef(p.vendor, p.product, p.cpe, p.purl) for p in products]
+    found = producto_expuesto(refs, lists)
+    category = found.category if found else next((p.category for p in products if p.category), None)
+    cpes = tuple(dict.fromkeys(p.cpe for p in products if p.cpe))
+    return vendor, product, category, cpes
+
+
+def cve_products(
+    session: Session, cve_ids: Iterable[str], lists: RuleLists = EMPTY_LISTS
+) -> dict[str, tuple[str | None, str | None, str | None, tuple[str, ...]]]:
+    """`cve_id → (fabricante, producto, categoría, CPE)` como en el documento del día (`open`)."""
+    ids = sorted(set(cve_ids))
+    if not ids:
+        return {}
+    products: dict[str, list[AffectedProduct]] = {}
+    for p in session.scalars(
+        select(AffectedProduct)
+        .where(AffectedProduct.cve_id.in_(ids), AffectedProduct.license_class == LicenseClass.OPEN)
+        .order_by(AffectedProduct.cve_id, AffectedProduct.id)
+    ):
+        products.setdefault(p.cve_id, []).append(p)
+    return {
+        v.cve_id: _day_product(v, products.get(v.cve_id, []), lists)
+        for v in session.scalars(
+            select(Vulnerability).where(
+                Vulnerability.cve_id.in_(ids), Vulnerability.license_class == LicenseClass.OPEN
+            )
+        )
+    }
+
+
+def load_day(
+    session: Session, start: datetime, end: datetime, lists: RuleLists = EMPTY_LISTS
+) -> DayRows:
     """Hechos del día `[start, end)` para el documento público. Solo clase `open` (CTL-011).
 
     - CVE del día: las que tienen un hecho nuevo guardado ese día, sin contar las fuentes de solo
@@ -782,12 +857,21 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
     - Firmas guardadas en el día, sin contar los propios documentos del día.
     """
     out = DayRows()
-    for source, started, status in session.execute(
-        select(SourceRun.source, SourceRun.started_at, SourceRun.status)
+    for source, started, status, finished, seen, new, error in session.execute(
+        select(
+            SourceRun.source,
+            SourceRun.started_at,
+            SourceRun.status,
+            SourceRun.finished_at,
+            SourceRun.items_seen,
+            SourceRun.items_new,
+            SourceRun.error,
+        )
         .where(SourceRun.started_at >= start, SourceRun.started_at < end)
         .order_by(SourceRun.started_at, SourceRun.id)
     ):
-        out.runs.append(RunOfDay(source, started, status))
+        # `error` solo para su clase (`vs.feed.today.error_class`): el texto nunca se publica.
+        out.runs.append(RunOfDay(source, started, status, finished, seen or 0, new or 0, error))
 
     day_cves = (
         select(FactSeen.cve_id)
@@ -851,12 +935,26 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                 )
             )
         }
+        epss = latest_epss(session, day_cves)
+        products: dict[str, list[AffectedProduct]] = {}
+        for p in session.scalars(
+            select(AffectedProduct)
+            .where(
+                AffectedProduct.cve_id.in_(day_cves),
+                AffectedProduct.license_class == LicenseClass.OPEN,
+            )
+            .order_by(AffectedProduct.cve_id, AffectedProduct.id)
+        ):
+            products.setdefault(p.cve_id, []).append(p)
         for cve, ev in sorted(chosen.items()):
             v = vulns.get(cve)
             if v is None:  # sin registro `open` de la CVE: no sale
                 continue
             modified, sha = records.get(cve, (None, None))
             level = levels.get(cve, "none")
+            score, score_date = epss.get(cve, (None, None))
+            prods = products.get(cve, [])
+            vendor, product, category, cpes = _day_product(v, prods, lists)
             out.cves.append(
                 CveOfDay(
                     cve_id=cve,
@@ -875,6 +973,16 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                     decided_by=decided.get(cve, "rules"),
                     published_at=modified,
                     sha256=sha,
+                    cvss_vector=v.cvss_vector,
+                    epss=score,
+                    epss_date=score_date,
+                    withdrawn=v.withdrawn_at is not None,
+                    baseline=bool(v.baseline),
+                    has_product=bool(v.vendor or v.product or prods),
+                    vendor=vendor,
+                    product=product,
+                    category=category,
+                    cpes=cpes,
                 )
             )
 
@@ -947,6 +1055,7 @@ __all__ = [
     "alert_id",
     "connect",
     "counts",
+    "cve_products",
     "ensure_sources",
     "fact_key",
     "load_records",

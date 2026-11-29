@@ -1,0 +1,705 @@
+/*
+ * Piezas comunes de las escenas vivas (canvas y three), portadas del estilo aprobado (ADR-0037).
+ * Sin valores propios: todo sale de `tokens.css`.
+ *
+ * - `.vs-stage`: la escena (fondo de tarjeta, trazo fino, esquinas de 12 px). El lienzo va con
+ *   `aria-hidden` y ocupa todo el recuadro; el texto va encima, en `.vs-ov`.
+ * - `.vs-lb`: rótulo mono de 11,5 px; `<b>` dentro, cifra en primer plano.
+ * - `.vs-big`: cifra grande centrada con su rótulo.
+ * - `.vs-tip`: detalle al pasar el ratón.
+ * - `.vs-eyebrow`, `.vs-h1`, `.vs-h2`, `.vs-lead`: tipografía de las secciones.
+ */
+
+@layer components {
+  .vs-stage {
+    position: relative;
+    overflow: hidden;
+    max-width: 100%;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .vs-stage > canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .vs-ov {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .vs-lb {
+    position: absolute;
+    font: 11.5px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .vs-lb b {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .vs-big {
+    position: absolute;
+    display: grid;
+    gap: 2px;
+    text-align: center;
+    transform: translate(-50%, -50%);
+  }
+  .vs-big > b {
+    font: 500 34px/1.1 var(--font-family);
+    letter-spacing: -0.03em;
+  }
+  .vs-big > span {
+    font: 11.5px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+  }
+  .vs-tip {
+    position: absolute;
+    pointer-events: none;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--tip);
+    font: 11.5px/1.5 var(--font-mono);
+    white-space: nowrap;
+    transform: translate(-50%, calc(-100% - 12px));
+  }
+  .vs-dot-a {
+    color: var(--lvl-a);
+  }
+  .vs-dot-b {
+    color: var(--lvl-b);
+  }
+  .vs-dot-c {
+    color: var(--lvl-c);
+  }
+  .vs-eyebrow {
+    margin: 0 0 10px;
+    font: 12px/1.4 var(--font-mono);
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+  }
+  .vs-h1 {
+    margin: 0;
+    max-width: 18ch;
+    font-size: clamp(30px, 4.4vw, 52px);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .vs-h2 {
+    margin: 0;
+    max-width: 24ch;
+    font-size: clamp(24px, 2.8vw, 34px);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .vs-lead {
+    max-width: 60ch;
+    margin: 14px 0 0;
+    font-size: clamp(16px, 1.5vw, 18px);
+    color: var(--muted-foreground);
+  }
+
+  /* -- Portada (tramo 2): las piezas de la demo aprobada ------------------------------------------ */
+  .vs-hero-stage {
+    width: 100%;
+    aspect-ratio: 16 / 7;
+    min-height: 320px;
+  }
+  .vs-pipe-stage {
+    width: 100%;
+    aspect-ratio: 16 / 7.2;
+    min-height: 320px;
+  }
+  .vs-globe-stage {
+    aspect-ratio: 1 / 1;
+    max-height: 520px;
+    width: 100%;
+  }
+  .vs-days-stage {
+    /* Ancho explícito: con `aspect-ratio` y `min-height`, el ancho mínimo crecería y desbordaría a 390 px. */
+    width: 100%;
+    aspect-ratio: 16 / 8;
+    min-height: 240px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+  }
+  .vs-chip {
+    position: absolute;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 2px 6px;
+    border: 1px solid var(--hair);
+    border-radius: 5px;
+    background: var(--surface);
+    font: 11px/1.4 var(--font-mono);
+    white-space: nowrap;
+    transform: translate(-50%, -100%);
+  }
+  .vs-chip > i {
+    padding: 0 4px;
+    border-radius: 3px;
+    font-style: normal;
+    font-weight: 600;
+  }
+  /* Relleno de nivel con su letra encima (chips, cuadros de KPI, cabeza de tarjeta). */
+  .vs-lv-a {
+    background: var(--lvl-a);
+    color: var(--lvl-letter);
+  }
+  .vs-lv-b {
+    background: var(--lvl-b);
+    color: var(--lvl-b-letter);
+  }
+  .vs-lv-c {
+    background: var(--lvl-c);
+    color: var(--lvl-letter);
+  }
+  .vs-collbl {
+    position: absolute;
+    font: 11px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    transform: translate(-50%, 0);
+  }
+  .vs-axl {
+    position: absolute;
+    font: 11px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    transform: translate(-50%, 6px);
+  }
+  .vs-note {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    font: 11px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+    pointer-events: none;
+  }
+  .vs-section {
+    padding-block: 56px;
+    border-top: 1px solid var(--hair);
+  }
+  .vs-card {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .vs-card > h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .vs-sub {
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+  }
+  .vs-btn {
+    display: inline-block;
+    padding: 7px 12px;
+    border: 1px solid var(--hair);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--fg);
+    font: inherit;
+    font-size: 15px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .vs-btn:hover {
+    border-color: var(--line);
+  }
+  .vs-btn-primary {
+    border-color: var(--fg);
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .vs-btn[aria-pressed="true"] {
+    border-color: var(--degraded);
+    color: var(--degraded);
+  }
+
+  /* Embudo del problema: barras que se rellenan al llegar (`.vs-in` en el contenedor). */
+  .vs-funnel {
+    display: grid;
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .vs-frow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    align-items: end;
+  }
+  .vs-frow > b {
+    font-size: 22px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  .vs-frow > small {
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .vs-frow .vs-fbar {
+    grid-column: 1 / -1;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .vs-frow .vs-fbar > span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--line-strong);
+    transition: width 1.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .vs-in .vs-frow .vs-fbar > span {
+    width: var(--w);
+  }
+
+  /* Pasos de «cómo funciona» (botones que encienden su estación). */
+  .vs-step {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    padding: 14px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: none;
+    color: var(--fg);
+    text-align: left;
+    cursor: pointer;
+  }
+  .vs-step[aria-pressed="true"] {
+    border-color: var(--signal);
+  }
+  .vs-step > .vs-n {
+    font: 12px/1.4 var(--font-mono);
+    color: var(--muted-foreground);
+  }
+  .vs-step > p {
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .vs-concept {
+    display: inline-block;
+    padding: 2px 6px;
+    border: 1px dashed var(--degraded);
+    border-radius: 4px;
+    font: 11px/1.4 var(--font-mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--degraded);
+  }
+
+  /* KPI con contador y línea de 30 días. */
+  .vs-kpi {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--surface);
+    font-variant-numeric: tabular-nums;
+  }
+  .vs-kpi > small {
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+  }
+  .vs-kpi > b {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 26px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .vs-kpi > em {
+    font-size: 12px;
+    font-style: normal;
+    color: var(--muted-foreground);
+  }
+  .vs-sq {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    font: 600 11px/1 var(--font-mono);
+  }
+  .vs-spark {
+    display: block;
+    width: 100%;
+    height: 30px;
+    margin-top: 6px;
+    overflow: visible;
+  }
+  .vs-spark .vs-l {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-dasharray: 400;
+    stroke-dashoffset: 400;
+    transition: stroke-dashoffset 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .vs-spark .vs-a {
+    opacity: 0;
+    transition: opacity 1s 0.6s;
+  }
+  .vs-in .vs-spark .vs-l {
+    stroke-dashoffset: 0;
+  }
+  .vs-in .vs-spark .vs-a {
+    opacity: 1;
+  }
+
+  /* Barras por tipo de equipo, con su miniatura. */
+  .vs-trows {
+    display: grid;
+    gap: 6px;
+  }
+  .vs-trow {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.3fr) 24px;
+    gap: 12px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .vs-trow .vs-tbar {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--hair);
+  }
+  .vs-trow .vs-tbar > span {
+    width: 0;
+    transition: width 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition-delay: calc(var(--i) * 90ms);
+  }
+  .vs-in .vs-trow .vs-tbar > span {
+    width: var(--w);
+  }
+  .vs-trow > b {
+    font: 500 13px/1 var(--font-mono);
+    text-align: right;
+  }
+
+  /* Estado de las fuentes en 30 días (SVG). */
+  .vs-cell {
+    opacity: 0;
+    transform: translateY(5px);
+    transform-box: fill-box;
+    transition:
+      opacity 0.5s ease,
+      transform 0.5s ease;
+    transition-delay: calc(var(--i) * 16ms);
+  }
+  .vs-in .vs-cell {
+    opacity: 1;
+    transform: none;
+  }
+  .vs-cell.vs-today {
+    stroke: var(--fg);
+    stroke-width: 1.2;
+  }
+  .vs-svgtext {
+    font: 11px var(--font-mono);
+    fill: var(--muted-foreground);
+  }
+
+  /* Tarjeta de alerta con miniatura (portada y Hoy). */
+  .vs-alert {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .vs-alert .vs-thumb {
+    width: 100%;
+    height: 110px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .vs-alert > h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  .vs-alert > p {
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .vs-fix {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--hair);
+    font-size: 13px;
+  }
+  .vs-fix dt {
+    color: var(--muted-foreground);
+  }
+  .vs-fix dd {
+    margin: 0;
+    font: 12.5px/1.6 var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  /* Bloque de la firma. */
+  .vs-verify {
+    display: grid;
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+  .vs-verify > div {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .vs-verify dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 16px;
+    margin: 0;
+    padding: 14px 16px;
+    font-size: 13px;
+  }
+  .vs-verify dt {
+    color: var(--muted-foreground);
+  }
+  .vs-verify dd {
+    margin: 0;
+    font: 12px/1.6 var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  /* -- Hoy (tramo 3) ------------------------------------------------------------------------------ */
+  /* F «estilo Radar»: cifra, rejilla de avisos y pestañas. */
+  .vs-radar {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  .vs-rpanel {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-width: 0;
+    padding: 20px;
+  }
+  .vs-rpanel + .vs-rpanel {
+    border-left: 1px solid var(--hair);
+  }
+  .vs-ratio {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .vs-ratio > b {
+    font: 500 56px/1 var(--font-family);
+    letter-spacing: -0.04em;
+  }
+  .vs-ratio > span {
+    font-size: 20px;
+    color: var(--muted-foreground);
+  }
+  .vs-dots {
+    display: grid;
+    grid-template-columns: repeat(59, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .vs-dots > i {
+    aspect-ratio: 1;
+    border-radius: 1px;
+    background: var(--line);
+    opacity: 0;
+    animation: vs-pop 0.4s ease forwards;
+    animation-delay: calc(var(--d) * 1ms);
+  }
+  /*
+   * Latido de los cuadros encendidos: el brillo es un pseudoelemento con sombra y lo que se anima es
+   * su opacidad (va en el compositor). Animar `filter` repintaba en el hilo principal sin parar y la
+   * página nunca quedaba quieta (Lighthouse tardaba minutos en Hoy).
+   */
+  .vs-dots > i.vs-l {
+    position: relative;
+  }
+  .vs-dots > i.vs-l::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 4px currentColor;
+    opacity: 0;
+    animation: vs-glow 2s ease-in-out 1.4s infinite alternate;
+  }
+  .vs-dots > i.vs-lv-a {
+    color: var(--lvl-a);
+    background: var(--lvl-a);
+  }
+  .vs-dots > i.vs-lv-b {
+    color: var(--lvl-b);
+    background: var(--lvl-b);
+  }
+  .vs-dots > i.vs-lv-c {
+    color: var(--lvl-c);
+    background: var(--lvl-c);
+  }
+  @keyframes vs-pop {
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes vs-glow {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .vs-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .vs-tabs > button {
+    padding: 6px 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .vs-tabs > button[aria-selected="true"] {
+    border-bottom-color: var(--fg);
+    color: var(--fg);
+  }
+  .vs-bars {
+    display: grid;
+    gap: 12px;
+    margin-top: 4px;
+  }
+  .vs-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    font-size: 13.5px;
+  }
+  .vs-bar > b {
+    font: 500 13px/1.4 var(--font-mono);
+  }
+  .vs-bar .vs-t {
+    grid-column: 1 / -1;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--hair);
+  }
+  .vs-bar .vs-t > span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .vs-tone-alert {
+    background: var(--lvl-a);
+  }
+  .vs-tone-unknown {
+    background: var(--unknown);
+  }
+  .vs-tone-signal {
+    background: var(--signal);
+  }
+  /* Grupo de alertas de un nivel (Hoy). */
+  .vs-lvhead {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .vs-lback {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    z-index: 2;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--tip);
+    color: var(--fg);
+    font: 12px/1.4 var(--font-family);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 860px) {
+    .vs-radar {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .vs-rpanel + .vs-rpanel {
+      border-top: 1px solid var(--hair);
+      border-left: 0;
+    }
+  }
+  @media (max-width: 520px) {
+    .vs-trow {
+      grid-template-columns: 48px minmax(0, 1fr) 20px;
+    }
+    .vs-trow .vs-tbar {
+      grid-column: 2 / 4;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vs-frow .vs-fbar > span,
+    .vs-trow .vs-tbar > span,
+    .vs-cell,
+    .vs-spark .vs-l,
+    .vs-spark .vs-a,
+    .vs-bar .vs-t > span {
+      transition: none;
+    }
+    .vs-dots > i {
+      animation: none;
+      opacity: 1;
+    }
+    .vs-dots > i.vs-l::after {
+      animation: none;
+      opacity: 0.6;
+    }
+  }
+}

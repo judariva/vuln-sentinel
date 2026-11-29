@@ -10,8 +10,10 @@ import { PATHS } from "@/routes";
 import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
 const NAV: { to: string; label: string; restricted?: boolean }[] = [
+  { to: PATHS.home, label: "Portada" },
   { to: PATHS.today, label: "Hoy" },
   { to: PATHS.live, label: "En vivo" },
+  { to: PATHS.trends, label: "Tendencias" },
   { to: PATHS.metrics, label: "Métricas" },
   { to: PATHS.sources, label: "Fuentes", restricted: true },
   { to: PATHS.admin, label: "Administración", restricted: true },
@@ -59,7 +61,9 @@ export function Layout({ children }: { children: ReactNode }) {
         <p className="text-lg font-semibold tracking-tight">{config.brandName}</p>
         <nav
           aria-label="Principal"
-          className="order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:flex-1 md:px-0"
+          // `relative`: los textos `sr-only` (posición absoluta) se quedan dentro de la barra que se
+          // desplaza; sin él escapaban y ensanchaban la página en móvil.
+          className="relative order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:flex-1 md:px-0"
         >
           {NAV.map((item) => (
             <NavLink
@@ -88,7 +92,14 @@ export function Layout({ children }: { children: ReactNode }) {
       <Separator />
       {/* «En vivo» usa el ancho de la referencia de diseño (1320 px): la escena y el panel lateral
           no caben legibles en el de las demás pantallas. */}
-      <main id="contenido" className={cn("mx-auto space-y-6 px-4 py-6", location.pathname === PATHS.live ? "max-w-[1320px]" : "max-w-6xl")}>
+      {/* Portada y Hoy: la columna de 1.200 px de la demo aprobada (VS-FRONT-5), más el margen. */}
+      <main
+        id="contenido"
+        className={cn(
+          "mx-auto space-y-6 px-4 py-6",
+          location.pathname === PATHS.live ? "max-w-[1320px]" : location.pathname === PATHS.home || location.pathname === PATHS.today ? "max-w-[1232px]" : "max-w-6xl",
+        )}
+      >
         {/*
           Transición entre pantallas: solo desplazamiento, sin opacidad (axe mediría el contraste
           de un texto a medio aparecer). Con `prefers-reduced-motion`, nada (MotionConfig).

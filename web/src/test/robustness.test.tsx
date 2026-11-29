@@ -76,7 +76,7 @@ describe("aviso de error", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => (up ? ok(input) : Promise.reject(new TypeError("Failed to fetch")))),
     );
-    renderAt("/");
+    renderAt("/hoy");
     const alert = (await screen.findAllByRole("alert"))[0];
     expect(alert).toHaveTextContent("No hay conexión con la API");
     up = true;

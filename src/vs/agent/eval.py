@@ -60,6 +60,7 @@ from vs.sources.base import Entity, LicenseClass, Record
 from vs.sources.http import Response
 
 DEFAULT_CASES = Path("eval/cases")
+DEFAULT_SCENARIOS = Path("eval/scenarios")
 DEFAULT_AGENT_CONFIG = Path("config/agent.yaml")
 DEFAULT_DOMAINS = Path("config/allowed-domains.yaml")
 # Fecha fija: la evaluación no depende del reloj.
@@ -357,6 +358,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m vs.agent.eval", description=__doc__.splitlines()[0])
     p.add_argument("--model", choices=("fake", "real"), required=True)
     p.add_argument("--cases", type=Path, default=DEFAULT_CASES)
+    p.add_argument(
+        "--scenarios",
+        type=Path,
+        default=DEFAULT_SCENARIOS,
+        help="catálogo de escenarios reales (eval/scenarios/); los que llegan al agente se suman",
+    )
+    p.add_argument("--no-scenarios", action="store_true", help="solo los casos de --cases")
     p.add_argument("--config", type=Path, default=DEFAULT_AGENT_CONFIG)
     p.add_argument("--domains", type=Path, default=DEFAULT_DOMAINS)
     p.add_argument("--real-config", type=Path, help="obligatorio con --model real")
@@ -366,6 +374,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = AgentConfig.load(args.config)
     policy = DomainPolicy.load(args.domains)
     cases = load_cases(args.cases)
+    if not args.no_scenarios:
+        from vs.scenarios.agent import load_scenario_cases  # importa las reglas y el feed
+
+        cases += load_scenario_cases(args.scenarios)
     if not cases:
         print(f"no hay casos en {args.cases}", file=sys.stderr)
         return 2

@@ -1,11 +1,36 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+/**
+ * Cambio sobre shadcn (VS-FRONT-4): a 390 px una tabla ancha se desplaza dentro de su caja. Esa caja
+ * tiene que poder enfocarse con el teclado para desplazarla (axe `scrollable-region-focusable`), pero
+ * solo cuando de verdad se desborda: si no, sería una parada de tabulador vacía.
+ */
+function useScrollableFocus(ref: React.RefObject<HTMLDivElement | null>) {
+  const [scrollable, setScrollable] = React.useState(false)
+  React.useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const check = () => setScrollable(el.scrollWidth > el.clientWidth + 1)
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    check()
+    return () => ro.disconnect()
+  }, [ref])
+  return scrollable
+}
+
 function Table({ className, ...props }: React.ComponentProps<"table">) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  const scrollable = useScrollableFocus(ref)
   return (
     <div
+      ref={ref}
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+      tabIndex={scrollable ? 0 : undefined}
+      data-scrollable={scrollable ? "true" : undefined}
     >
       <table
         data-slot="table"

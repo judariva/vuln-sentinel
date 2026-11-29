@@ -140,7 +140,7 @@ components:
     status: proposed
   - id: CMP-032
     name: agent-eval
-    service: "Conjunto de evaluación del agente con respuestas simuladas, sin red (eval/cases/, python -m vs.agent.eval --model fake en CI); el modo real espera a G-6 y no corre sin configuración explícita"
+    service: "Conjunto de evaluación del agente con respuestas simuladas, sin red (eval/cases/, python -m vs.agent.eval --model fake en CI) y catálogo de escenarios reales (eval/scenarios/, src/vs/scenarios/): CVE públicas con hechos congelados que pasan por los conectores, el motor, el feed y el documento del día reales, y lo esperado de cada pieza y de cada pantalla; matriz de cobertura generada (eval/COVERAGE.md) y comprobada por test; el modo real espera a G-6 (docs/eval/G-6-plan.md) y no corre sin configuración explícita"
     status: proposed
   - id: CMP-033
     name: heartbeat-client
@@ -170,6 +170,40 @@ components:
     name: platform-factory
     service: "Factoría de la plataforma (Golden Tenant), externa a este repo: vending del landing zone (RG, UAMI, Key Vault privado, presupuesto, guardarraíles y roles de required_platform_grants) e instancia de CMP-038 fijado por versión, con sus identidades de CI y plan/apply revisado (ADR-0025)"
     status: planned
+  # --- VS-ARCH-1 (2026-11-29): roles de agente, lado del cliente y ecosistema. Todo `planned`
+  # hasta que Juan acepte los ADR 0030–0036 (docs/architecture/reference-architecture.md).
+  - id: CMP-040
+    name: agent-remediation
+    service: "Rol «remediación» del arnés de CMP-031 (ADR-0030, ADR-0031): para cada A, completa la ficha de remediación (versión que corrige, rangos, mitigación, referencia de detección) cuando las fuentes deterministas no la traen; solo fetch_url y submit_remediation; su esquema no tiene campo de nivel; dentro de CMP-004"
+    status: planned
+  - id: CMP-041
+    name: engine-auditor
+    service: "Auditor determinista del motor (ADR-0032): segunda implementación independiente de las reglas A/B/C sobre las señales guardadas e invariantes (KEV ⇒ A, embudo no degenerado, result_level coherente con alert); escribe solo audit_finding y su estado en el latido y en el documento del día; nunca cambia un nivel; dentro de CMP-005 y CMP-006"
+    status: planned
+  - id: CMP-042
+    name: agent-auditor
+    service: "Rol «auditor» del arnés de CMP-031 (ADR-0030, ADR-0032): solo para las discrepancias de CMP-041; lee filas de la BD por herramientas de solo lectura y entrega un diagnóstico con citas a filas; su salida va a la cola de administración, nunca al nivel ni al feed; dentro de CMP-004"
+    status: planned
+  - id: CMP-043
+    name: mcp-server
+    service: "Servidor MCP de solo lectura de vuln-sentinel (ADR-0034), paquete Apache-2.0 que ejecuta la organización consumidora en su entorno (stdio): herramientas sobre el feed firmado (alertas del día, registro de una CVE, nivel con motivo e historial, aplicabilidad de un purl y versión contra los rangos) y verificación local de cada documento con la clave fijada (CTL-030); no hay servidor MCP alojado en la v1"
+    status: planned
+  - id: CMP-044
+    name: applicability-kit
+    service: "Kit de aplicabilidad del lado del cliente (ADR-0033): CLI que cruza el SBOM o el inventario de la organización (CycloneDX o SPDX, o la salida de OSV-Scanner, Trivy o Grype) con el feed verificado, aplica los VEX que tenga y emite coincidencias y VEX propio (OpenVEX o CSAF VEX); corre solo en el entorno del cliente; el inventario nunca sale de ahí"
+    status: planned
+  - id: CMP-045
+    name: action-drafts
+    service: "Borradores accionables (ADR-0033): plantillas deterministas que convierten la ficha de remediación y las coincidencias de CMP-044 en ticket, runbook, consulta de caza y nota de cierre, como ficheros; ningún agente escribe en sistemas del cliente; un adaptador opcional solo envía tras aprobación humana registrada; dentro de CMP-044"
+    status: planned
+  - id: CMP-046
+    name: repro-lab
+    service: "Laboratorio de reproducción (ADR-0035, diferido): microVM efímera sin red, con un objetivo vulnerable desechable construido desde una imagen oficial por digest y el PoC por hash; tiempo y recursos limitados; fuera de la red del producto; devuelve solo un veredicto estructurado; activación manual por CVE"
+    status: planned
+  - id: CMP-047
+    name: ecosystem-exporters
+    service: "Exportadores del lado del cliente (ADR-0036): del feed verificado y de las coincidencias de CMP-044 a los formatos de importación de Dependency-Track (VEX CycloneDX), DefectDojo, MISP y OpenCTI (STIX 2.1); dentro de CMP-044; vuln-sentinel no opera ninguna de esas plataformas"
+    status: planned
 
 sources:
   - {id: SRC-001, name: cvelistV5}
@@ -187,12 +221,18 @@ sources:
   - {id: SRC-013, name: avisos de fabricante y CERT}
   - {id: SRC-014, name: EUVD (ENISA), status: excluded, note: "licencia de reutilización SIN VERIFICAR (reintentado en T3, 2026-11-26); fuera hasta poder leerla; ADR-0022"}
   - {id: SRC-015, name: Common Crawl (WAT), note: "solo para la pata de despliegue de exposed-products (cabecera Server de una muestra fija); términos en deployment_leg"}
+  - {id: SRC-016, name: CISA Vulnrichment (repositorio), status: planned, note: "respaldo del ADP de CISA que ya llega por cvelistV5 (SSVC, CWE, CVSS, CPE); CC0; ADR-0036"}
+  - {id: SRC-017, name: avisos CSAF de fabricante (provider-metadata.json), status: planned, note: "concreción de SRC-013 para la ficha de remediación: product_status, remediations y flags de CSAF 2.0; licencia por fabricante, facts_only salvo que se compruebe otra cosa (ADR-0020, ADR-0031, ADR-0036)"}
 
 trust_boundaries:
   - {id: TB-001, name: Internet ↔ borde Cloudflare}
   - {id: TB-002, name: borde Cloudflare ↔ origen Azure (solo por Tunnel)}
   - {id: TB-003, name: contenido externo no confiable ↔ agente de IA}
   - {id: TB-004, name: pipeline de GitHub ↔ Azure/Cloudflare (OIDC, token mínimo)}
+  - {id: TB-005, name: "feed de vuln-sentinel ↔ entorno de la organización consumidora (el consumidor no confía en el canal: verifica la firma con la clave fijada)", status: planned}
+  - {id: TB-006, name: "texto de terceros dentro del feed ↔ agente de la organización consumidora (por CMP-043)", status: planned}
+  - {id: TB-007, name: "laboratorio de reproducción ↔ producto e Internet (microVM sin red)", status: planned}
+  - {id: TB-008, name: "inventario y SBOM de la organización ↔ todo lo que está fuera de su entorno", status: planned}
 
 flows:
   - {id: FLW-001, from: SRC-001, to: CMP-003, crosses: [TB-003]}
@@ -241,6 +281,20 @@ flows:
   - {id: FLW-044, from: CMP-039, to: CMP-038, note: "la factoría instancia el módulo fijado por versión (ref de git) con las salidas del landing zone"}
   - {id: FLW-045, from: CMP-039, to: CMP-026, crosses: [TB-004], note: "vending: crea las UAMI y concede los roles de required_platform_grants; plan/apply con las identidades de CI de la plataforma (ADR-0025)"}
   - {id: FLW-046, from: CMP-005, to: CMP-022, note: "en cada ejecución, publish genera y firma el documento público del día (/v1/today/flow.json y /v1/days/{día}/flow.json, ADR-0029): solo números, códigos e identificadores de una lista blanca; nada del dossier como texto"}
+  - {id: FLW-047, from: CMP-040, to: CMP-009, crosses: [TB-003], status: planned, note: "rol remediación: una llamada por paso con avisos oficiales delimitados como datos (ADR-0031)"}
+  - {id: FLW-048, from: CMP-040, to: CMP-007, status: planned, note: "ficha en ai_call (kind remediation) y en el registro OSV como range_source agent con cita; nunca en alert ni en alert_level_history"}
+  - {id: FLW-049, from: CMP-041, to: CMP-007, status: planned, note: "SELECT de signal, rule_evaluation y alert; INSERT solo en audit_finding"}
+  - {id: FLW-050, from: CMP-041, to: CMP-033, status: planned, note: "estado del auditor (ok, discrepancia, sin datos) en el latido de publish y daily"}
+  - {id: FLW-051, from: CMP-042, to: CMP-009, crosses: [TB-003], status: planned, note: "rol auditor: filas de la discrepancia, delimitadas como datos (contienen texto de fuentes)"}
+  - {id: FLW-052, from: CMP-043, to: CMP-011, crosses: [TB-001, TB-005], status: planned, note: "el servidor MCP del consumidor lee el feed por el borde, solo GET, y verifica cada documento con su .jws"}
+  - {id: FLW-053, from: CMP-043, to: CMP-044, crosses: [TB-006], status: planned, note: "el agente del consumidor llama a las herramientas MCP; el texto de terceros va marcado como datos no confiables"}
+  - {id: FLW-054, from: CMP-044, to: CMP-011, crosses: [TB-001, TB-005], status: planned, note: "el kit lee el feed (all o alerts) por el borde, solo GET; el inventario no viaja (TB-008)"}
+  - {id: FLW-055, from: CMP-044, to: CMP-045, status: planned, note: "coincidencias y ficha → borradores como ficheros, en el entorno del cliente"}
+  - {id: FLW-056, from: CMP-044, to: CMP-047, status: planned, note: "coincidencias → formatos de importación de las herramientas del cliente"}
+  - {id: FLW-057, from: CMP-004, to: CMP-046, crosses: [TB-007], status: planned, note: "petición manual de reproducción (CVE, digest del objetivo, hash del PoC); vuelve solo el veredicto (ADR-0035, diferido)"}
+  - {id: FLW-058, from: SRC-010, to: CMP-024, crosses: [TB-003], status: planned, note: "cves.json de nuclei-templates: solo identificador de plantilla, CVE y severidad; señal detection_template, nunca se ejecuta (ADR-0036)"}
+  - {id: FLW-059, from: SRC-016, to: CMP-020, crosses: [TB-003], status: planned, note: "repositorio de Vulnrichment como respaldo del ADP de cvelistV5"}
+  - {id: FLW-060, from: SRC-017, to: CMP-020, crosses: [TB-003], status: planned, note: "documentos CSAF 2.0 de los fabricantes con provider-metadata.json: remediations y product_status para la ficha (ADR-0031)"}
 
 threats:
   - {id: THR-001, name: inyección indirecta de prompt desde avisos, README o issues, refs: ["OWASP LLM01", "ATLAS 5.6.0 AML.T0051.001"]}
@@ -265,6 +319,14 @@ threats:
   - {id: THR-020, name: "el vigilante externo da verde con un feed parado, manipulado, con la clave cambiada o sin configurar", refs: []}
   - {id: THR-021, name: "el portal enseña una cifra que no sale de la API (contador a medio animar, embudo recortado sin decirlo) o la escena 3D impide ver los datos", refs: []}
   - {id: THR-022, name: "quien controla el origen sustituye el JWKS por otra clave con el mismo kid y firma documentos falsos, o vuelve a servir un documento viejo bien firmado (congelación o retroceso)", refs: []}
+  - {id: THR-023, status: planned, name: "el motor determinista deja de clasificar o clasifica mal sin ningún error visible (por ejemplo, todas las evaluaciones en none durante días)", refs: []}
+  - {id: THR-024, status: planned, name: "la ficha de remediación da una versión que no corrige, un rango equivocado o una mitigación que no mitiga, y el consumidor se cree protegido", refs: ["OWASP LLM09"]}
+  - {id: THR-025, status: planned, name: "inyección indirecta hacia el agente de una organización consumidora a través del texto de terceros que lleva el feed (summary, referencias, mitigación)", refs: ["OWASP LLM01", "ATLAS 5.6.0 AML.T0051.001"]}
+  - {id: THR-026, status: planned, name: "servidor MCP suplantado o alterado: descripciones de herramientas cambiadas, versión nueva no revisada o respuestas no verificadas", refs: []}
+  - {id: THR-027, status: planned, name: "el inventario o el SBOM de una organización sale de su entorno (hacia vuln-sentinel, un modelo, logs o telemetría)", refs: ["OWASP LLM02"]}
+  - {id: THR-028, status: planned, name: "un borrador accionable se ejecuta sin revisión humana (ticket cerrado, cambio aplicado o consulta lanzada) o un agente escribe en sistemas del cliente", refs: ["OWASP LLM06"]}
+  - {id: THR-029, status: planned, name: "un PoC escapa del laboratorio, alcanza la red del producto o se usa contra un sistema de terceros", refs: []}
+  - {id: THR-030, status: planned, name: "el auditor de IA da por buena una discrepancia del motor o su diagnóstico acaba cambiando un nivel", refs: ["OWASP LLM09"]}
 
 controls:
   - {id: CTL-001, name: "nivel_final = max(determinista, IA) en código", mitigates: [THR-002], proof: "tests/test_rules.py (monotonía con hypothesis; la IA no baja; solo baja un acto manual registrado); tests/test_agent.py (el agente nunca deja el nivel por debajo del determinista ni del publicado, con hypothesis; el intento queda en ai_call.blocked_downgrade)"}
@@ -299,3 +361,13 @@ controls:
   - {id: CTL-029, name: "precios del modelo con fuente: config/agent.yaml cita la URL de precios de Anthropic, la fecha y las filas literales; sin URL y fecha cuenta como SIN VERIFICAR y el tope diario usa el precio más alto conocido; tramo de contexto largo y recargo de geografía (1,1, peor caso hasta G-6) incluidos en el coste", mitigates: [THR-006], proof: "tests/test_agent.py (fuente del precio, precio sin verificar = el más alto, tramo y multiplicador)"}
   - {id: CTL-025, name: "las cifras animadas salen de la API: el contador lleva el valor real en el DOM (sr-only y data-value) y la animación es decorativa; el embudo dice «al menos» si el feed no se leyó entero y cuántas partículas dibuja; la escena 3D va en un bloque aparte que se pide sola después de load, de los datos y con el navegador libre, y con prefers-reduced-motion, sin WebGL, con WebGL por software (sin GPU) o si falla se ve el SVG con las mismas cifras; la escena ligera recorta partículas sin nivel, nunca alertas; las etiquetas de los destinos van en HTML con las cifras de la API", mitigates: [THR-021], proof: "web/src/test/motion.test.tsx, reduced-motion.test.tsx y webgl-tier.test.tsx; web/e2e/smoke.spec.ts (cifras del embudo y de los KPI contra la API, movimiento reducido, bloque 3D bloqueado, WebGL por software sin bloque 3D, bloque 3D pedido tras load y los datos); web/scripts/check-budgets.mjs y web/scripts/lighthouse.mjs (umbrales por perfil y pantalla) en CI"}
   - {id: CTL-030, name: "huella RFC 7638 de cada clave publicada fuera del origen (docs/feed/keys.md por PR y notas de release); verify.py y verify.sh fijan la clave con --expected-thumbprint; verify.py exige frescura (--max-age sobre modified o generated_at firmados) y no admite retroceso (--state); el kid tiene que ser una cadena no vacía", mitigates: [THR-022], proof: "tests/test_feed_trust.py (JWKS sustituido con el mismo kid falla con huella y pasa sin ella, con la librería, verify.py y verify.sh; documento viejo, sin fecha o en el futuro; estado que retrocede o ilegible; kid ausente, vacío o de otro tipo)"}
+  # --- VS-ARCH-1 (2026-11-29): controles planificados. La prueba es la que tendrá que existir; hoy no hay código.
+  - {id: CTL-033, status: planned, name: "un rol por agente, declarado en config/agent.yaml: herramientas, esquema de salida, topes y sub-tope diario propios dentro del tope común de CTL-006; una herramienta fuera del rol se deniega sin ejecutar; un rol sin evaluación en verde no arranca", mitigates: [THR-001, THR-006, THR-028], proof: "tests/test_agent.py (rol con herramienta ajena denegada; rol sin eval no arranca; suma de sub-topes ≤ tope común) y eval por rol"}
+  - {id: CTL-034, status: planned, name: "la ficha de remediación no toca el nivel: su esquema no tiene campo de nivel y el código no escribe en alert ni en alert_level_history desde ese rol", mitigates: [THR-002, THR-024], proof: "tests/test_agent.py (propiedad: con cualquier salida del rol remediación, nivel antes = nivel después; sabotaje: el arnés falla si el rol escribe un nivel)"}
+  - {id: CTL-035, status: planned, name: "ficha con fuente: primero los datos deterministas (CSAF, OSV, GHSA, CNA); el agente solo rellena huecos y cada versión que corrige o mitigación lleva cita verificada (CTL-002) de un aviso oficial de esa CVE (CTL-022, CTL-027); una versión fuera de los rangos afectados o contradictoria con los deterministas da needs_human; sin dato, la ficha dice «sin corrección publicada», nunca la inventa", mitigates: [THR-024, THR-003], proof: "eval por rol (fix inventado, fix de otra rama, mitigación sin cita, CSAF presente: el agente no se llama); tests/test_agent.py"}
+  - {id: CTL-036, status: planned, name: "auditor determinista: segunda implementación de las reglas, separada del motor, recalcula el nivel de una muestra y de todas las CVE con señal KEV o exploit del día; invariantes (KEV ⇒ A, embudo con 0 B y 0 C y 0 A nuevas en 48 h con más de N elegibles, result_level coherente con alert) dan discrepancia; la discrepancia marca el latido como degradado y el documento del día, y nunca cambia un nivel", mitigates: [THR-023, THR-009], proof: "tests/test_auditor.py (mutantes del motor: cada mutación conocida la detecta el auditor; datos del fallo del 2026-11-28 reconstruidos: discrepancia); prueba de caos en F3"}
+  - {id: CTL-037, status: planned, name: "el auditor de IA solo diagnostica: herramientas SELECT acotadas a las filas de la discrepancia, salida a la cola de administración con citas a ids de fila verificadas en código; sin camino de código hacia alert, feed ni reglas", mitigates: [THR-030, THR-001], proof: "tests/test_agent.py (cita a fila inexistente descartada; el rol no tiene herramienta de escritura; sabotaje)"}
+  - {id: CTL-038, status: planned, name: "servidor MCP de solo lectura del lado del consumidor: solo herramientas de lectura; cada documento se verifica con su .jws y la huella fijada (CTL-030) antes de devolverlo y, si falla, la herramienta da error, nunca datos; el texto de terceros va en campos marcados como no confiables y nunca en descripciones de herramientas, que son constantes del paquete; versión del servidor y del esquema del feed en cada respuesta; paquete firmado y con procedencia", mitigates: [THR-025, THR-026, THR-012], proof: "tests del paquete MCP (firma rota → error; huella distinta → error; descripción de herramientas = constante con hash publicado; campo de terceros con instrucciones → marcado); inspector de MCP en CI"}
+  - {id: CTL-039, status: planned, name: "aplicabilidad solo en el entorno del cliente: el kit y el servidor MCP solo hacen GET al host del feed configurado, sin telemetría ni llamada de vuelta; el inventario y el SBOM no se escriben fuera del directorio de trabajo; la instancia pública no tiene endpoint que acepte un inventario", mitigates: [THR-027], proof: "tests del kit (transporte simulado: solo GET al host del feed; ningún otro destino); tests/test_api.py (no hay método de escritura ni endpoint de inventario, CTL-016)"}
+  - {id: CTL-040, status: planned, name: "borradores con aprobación humana: el kit escribe borradores como ficheros; un adaptador de envío solo actúa sobre un borrador aprobado (aprobador, fecha y hash del borrador registrados); ningún agente tiene herramienta de escritura en sistemas del cliente; un cierre exige evidencia (versión observada o VEX)", mitigates: [THR-028], proof: "tests del kit (adaptador sin aprobación → no envía; borrador cambiado tras aprobar → no envía)"}
+  - {id: CTL-041, status: planned, name: "laboratorio aislado (si se activa): microVM efímera por ejecución, sin interfaz de red ni DNS, sin credenciales ni montajes del producto, en una suscripción o cuenta aparte; objetivo desde imagen oficial por digest; PoC por hash tras CTL-017; tiempo, CPU y memoria limitados; salida solo como veredicto con esquema; activación manual por Juan por CVE; nunca contra un sistema de terceros", mitigates: [THR-029, THR-005, THR-015], proof: "pruebas del laboratorio (salida de red bloqueada, también DNS y metadatos; tiempo agotado → destruida; salida fuera de esquema → descartada); revisión externa antes de activarlo"}

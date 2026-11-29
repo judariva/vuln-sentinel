@@ -10,6 +10,8 @@ export interface TodayAlert {
 
 export interface TodaySummary {
   day: string;
+  /** Hora del documento de la API: el «ahora» de los gráficos (nunca el reloj del navegador). */
+  generatedAt: string;
   byLevel: Record<"A" | "B" | "C", TodayAlert[]>;
   changes: ChangeEntry[];
 }
@@ -41,5 +43,5 @@ export function summarizeToday(
     if (item.level !== "none") byLevel[item.level].push(item);
   }
   for (const lv of ALERT_LEVELS) byLevel[lv].sort((a, b) => b.lastChange.localeCompare(a.lastChange));
-  return { day, byLevel, changes };
+  return { day, generatedAt, byLevel, changes };
 }

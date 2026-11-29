@@ -28,6 +28,26 @@ SELECT
     count(*) FILTER (WHERE result_level = 'C')                                          AS level_c
 FROM ev;
 
+-- name: alerted_cves
+-- Las CVE que cuenta funnel.alerted, con su nivel: la misma evaluación del día (elegible de nivel
+-- más alto y, a igualdad, la última). job-daily las desglosa por fabricante y por tipo de equipo
+-- (alerts.by_vendor y alerts.by_device_type, VS-API-2), así cada desglose suma lo mismo que el
+-- embudo.
+WITH ev AS (
+    SELECT DISTINCT ON (cve_id) cve_id, result_level
+    FROM rule_evaluation
+    WHERE evaluated_at >= CAST(:day AS date) AND evaluated_at < CAST(:day AS date) + 1
+    ORDER BY cve_id,
+             eligible DESC,
+             CASE result_level WHEN 'A' THEN 3 WHEN 'B' THEN 2 WHEN 'C' THEN 1 ELSE 0 END DESC,
+             evaluated_at DESC,
+             id DESC
+)
+SELECT cve_id, CAST(result_level AS text) AS level
+FROM ev
+WHERE result_level IN ('A', 'B', 'C')
+ORDER BY cve_id;
+
 -- name: detection_time_by_level
 -- Tiempo de detección: desde que la fuente publicó el hecho que provocó el nivel hasta que
 -- vuln-sentinel lo alcanzó. Si la señal no tiene hora (KEV), se usa la publicación de la CVE.

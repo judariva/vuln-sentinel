@@ -1,0 +1,6 @@
+# Falsos positivos de gitleaks, por huella exacta (commit:fichero:regla:línea). Cada línea lleva el
+# motivo. Un secreto real nunca se añade aquí: se rota y se saca del historial.
+#
+# ID público del rol integrado de Azure «Key Vault Secrets User» (4633458b-…), no un secreto.
+# Documentado en https://learn.microsoft.com/azure/role-based-access-control/built-in-roles
+7cfb0bb21c797cc7854ae7a7950921c05b9560a6:infra/modules/keyvault.bicep:generic-api-key:34

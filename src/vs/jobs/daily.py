@@ -3,7 +3,8 @@
     python -m vs.jobs.daily [AAAA-MM-DD ...]
 
 Sin argumentos recalcula ayer (el día que se cierra) y hoy (parcial, para que el portal no espere
-al día siguiente). Es idempotente: se puede ejecutar cada hora.
+al día siguiente). Es idempotente: se puede ejecutar cada hora. Con las listas de las reglas y la
+tabla de `config/device-types.yaml` desglosa las alertas por fabricante y tipo de equipo.
 """
 
 from __future__ import annotations
@@ -43,9 +44,10 @@ def run(
     days = days_from_args(args, clock().date())
     engine = connect(settings.require_db())
     queries = load_queries()
+    lists, devices = settings.lists(), settings.device_types()
     for day in days:
         with Session(engine) as session, session.begin():
-            rows = compute_day(session, day, queries)
+            rows = compute_day(session, day, queries, lists, devices)
             save_day(session, day, rows)
         log(
             "metric_daily",

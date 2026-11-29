@@ -1,281 +1,404 @@
-import { Activity, Gauge, Radar } from "lucide-react";
-import { Link } from "react-router";
-import { getAlertsLatest, getAllChanges } from "@/api/client";
-import type { LatestAlert } from "@/api/types";
-import { LiveFunnel } from "@/components/funnel/LiveFunnel";
-import { LevelBadge } from "@/components/LevelBadge";
-import { BentoCard, BentoGrid } from "@/components/magicui/bento-grid";
-import { formatCount, NumberTicker } from "@/components/magicui/number-ticker";
+import { useMemo } from "react";
+import { Link, useLocation } from "react-router";
+import { getAlertsLatest, getAllChanges, getTodayFlow } from "@/api/client";
+import type { VulnRecord } from "@/api/types";
+import { AlertCard, type AlertDetailFields } from "@/components/AlertCard";
 import { LoadError, Loading } from "@/components/States";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Simulated } from "@/components/Simulated";
+import { config } from "@/config";
+import { FLOW_DEVICE_TYPES, type FlowDeviceType } from "@/engine/contract";
+import type { FlowInput } from "@/engine/adapter";
+import { exampleFlow11 } from "@/fixtures/todayFlow11";
+import { BlockTree } from "@/hoy/BlockTree";
+import { SIMULATED_OPEN, SIMULATED_TABS, SIMULATED_TREE, blockTree, fTabs, openRows, type OpenRow } from "@/hoy/data";
+import { OpenLines } from "@/hoy/OpenLines";
+import { Radar, type RadarTab } from "@/hoy/Radar";
+import { simulatedDay } from "@/home/simulated";
 import { useApi } from "@/hooks/useApi";
-import { changeLabel, utcTime } from "@/lib/format";
-import { alertCount, summarizeFunnel, type FunnelData } from "@/lib/funnel";
-import { summarizeToday, type TodaySummary } from "@/lib/today";
-import { ALERT_LEVELS, levelClass, levelLabel } from "@/theme/tokens";
+import { LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
+import { utcTime } from "@/lib/format";
+import { loadRecords, MAX_RECORDS } from "@/lib/records";
+import { summarizeToday } from "@/lib/today";
+import { PATHS } from "@/routes";
 
-/** Hoy se vuelve a pedir cada 5 minutos: así se ven entrar alertas y cambiar niveles. */
+/**
+ * Hoy (VS-FRONT-5, tramo 3; ESTILO §5): abre con F («N de M» y la rejilla de todos los avisos),
+ * sigue con las alertas del día en tarjetas con su equipo, H (cuánto llevan abiertas) y L (dónde
+ * cae el trabajo). Construida desde el contrato de la API (D-8):
+ *
+ * - Con el documento del día, TODO sale de `/v1/today/flow.json` (D-6): el mismo número y las
+ *   mismas alertas que la portada y En vivo.
+ * - Sin él, las alertas siguen saliendo del feed de alertas (son hechos firmados y no se esconden),
+ *   pero no hay número del día: F y L salen simulados y lo dicen.
+ *
+ * Los registros firmados (`/v1/vulns/{id}.json`) dan a cada tarjeta y a H el arreglo, el plazo de
+ * KEV y las fechas. Con `?ejemplo`, el documento de ejemplo 1.1.0.
+ */
+
 const REFRESH_MS = 5 * 60_000;
+const LEVELS: AlertLevel[] = ["A", "B", "C"];
 
-interface TodayData {
-  summary: TodaySummary;
-  latest: LatestAlert[];
+type Mode = "real" | "example" | "feed";
+
+/** Sin documento del día: las alertas del feed, como `DayAlert` (sin tipo ni nota: los da el registro). */
+async function loadFeedAlerts(signal: AbortSignal): Promise<{ day: string; generatedAt: string; alerts: DayAlert[] }> {
+  const [changes, latest] = await Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)]);
+  const s = summarizeToday(changes.generatedAt || latest.generated_at, changes.entries, latest.alerts);
+  const alerts = LEVELS.flatMap((lv) =>
+    s.byLevel[lv].map((a) => ({ id: a.id, level: lv, source: "feed", observedAt: a.lastChange, publishedAt: null, vendor: null, product: null, device: null, cvss: null, epss: null })),
+  );
+  return { day: s.day, generatedAt: s.generatedAt, alerts };
 }
 
-async function loadToday(signal: AbortSignal): Promise<TodayData> {
-  const [changes, latest] = await Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)]);
-  return {
-    summary: summarizeToday(changes.generatedAt || latest.generated_at, changes.entries, latest.alerts),
-    latest: latest.alerts,
-  };
+/** Completa una alerta del feed con su registro: fabricante, producto y tipo (si el registro lo trae). */
+function withRecord(a: DayAlert, rec: VulnRecord | "error" | undefined): DayAlert {
+  if (!rec || rec === "error") return a;
+  const named = rec.affected?.find((x) => x.database_specific?.vendor || x.database_specific?.product)?.database_specific;
+  const dt = rec.database_specific.vuln_sentinel.device_type;
+  const device = (FLOW_DEVICE_TYPES as readonly string[]).includes(dt ?? "") ? (dt as FlowDeviceType) : a.device;
+  return { ...a, vendor: a.vendor ?? named?.vendor ?? null, product: a.product ?? named?.product ?? null, device, publishedAt: a.publishedAt ?? rec.published };
+}
+
+function detailOf(rec: VulnRecord | "error" | undefined): AlertDetailFields | "unknown" {
+  if (!rec || rec === "error") return "unknown";
+  const s = rec.database_specific.vuln_sentinel.signals;
+  const summary = rec.summary ? (rec.summary.length > 180 ? `${rec.summary.slice(0, 179)}…` : rec.summary) : null;
+  return { fix: s.fix.available && s.fix.versions.length ? s.fix.versions.join(", ") : null, meanwhile: s.mitigation?.[0]?.text ?? null, summary };
 }
 
 export function TodayPage() {
-  const state = useApi("today", loadToday, REFRESH_MS);
+  const { search } = useLocation();
+  const example = new URLSearchParams(search).has("ejemplo");
   return (
-    <section aria-labelledby="hoy-titulo" className="space-y-6">
-      <h1 id="hoy-titulo" className="text-2xl font-semibold tracking-tight">
-        Hoy
-      </h1>
-      {state.status === "loading" && <Loading />}
-      {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
-      {state.status === "ok" && <TodayView summary={state.data.summary} latest={state.data.latest} />}
+    <section aria-labelledby="hoy-titulo" className="space-y-10 pb-8">
+      {example ? <TodayExample /> : <TodayReal />}
     </section>
   );
 }
 
-export function TodayView({ summary, latest = [] }: { summary: TodaySummary; latest?: LatestAlert[] }) {
+function TodayExample() {
+  const { doc, solutions } = useMemo(() => exampleFlow11(), []);
+  const day = useMemo(() => dayFromFlow(doc), [doc]);
+  const details = new Map(Object.entries(solutions).map(([id, s]) => [id, { fix: s.fix, meanwhile: s.mitigation, summary: null } as AlertDetailFields]));
+  return <TodayView day={day} mode="example" recs={null} details={details} />;
+}
+
+function TodayReal() {
+  const flow = useApi<FlowInput>("today-flow", getTodayFlow, REFRESH_MS);
+  if (flow.status === "loading") return <Header day={null} mode="real" />;
+  if (flow.status === "ok" && flow.data.status === "ok") return <TodayFromFlow day={dayFromFlow(flow.data.doc)} />;
+  return <TodayFromFeed why={flow.status === "ok" && flow.data.status === "absent" ? "absent" : "error"} />;
+}
+
+function useRecords(alerts: DayAlert[]) {
+  const ids = alerts.slice(0, MAX_RECORDS).map((a) => a.id);
+  return useApi(`today-records:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve(new Map<string, VulnRecord | "error">())), REFRESH_MS);
+}
+
+function TodayFromFlow({ day }: { day: Day }) {
+  const recs = useRecords(day.alerts);
+  return <TodayView day={day} mode="real" recs={recs.status === "ok" ? recs.data : null} recsError={recs.status === "error" ? recs.retry : undefined} />;
+}
+
+function TodayFromFeed({ why }: { why: "absent" | "error" }) {
+  const feed = useApi("today-feed", loadFeedAlerts, REFRESH_MS);
+  const alerts = feed.status === "ok" ? feed.data.alerts : [];
+  const recs = useRecords(alerts);
+  if (feed.status === "loading") return <Header day={null} mode="feed" />;
+  if (feed.status === "error") return <LoadError error={feed.error} onRetry={feed.retry} />;
+  const r = recs.status === "ok" ? recs.data : null;
+  // Sin documento del día no hay número del día: F y L, simulados. Las alertas son las del feed.
+  const sim = simulatedDay(new Date(feed.data.generatedAt));
+  const day: Day = { ...sim, day: feed.data.day, generatedAt: feed.data.generatedAt, alerts: feed.data.alerts.map((a) => withRecord(a, r?.get(a.id))) };
+  return <TodayView day={day} mode="feed" recs={r} why={why} recsError={recs.status === "error" ? recs.retry : undefined} />;
+}
+
+// -- vista ----------------------------------------------------------------------------------------------
+
+const longDay = (iso: string) =>
+  new Date(iso)
+    .toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    .replace(",", "")
+    .replace(/^./, (c) => c.toUpperCase());
+
+function Header({ day, mode, why }: { day: Day | null; mode: Mode; why?: "absent" | "error" }) {
+  return (
+    <header className="space-y-3">
+      <p className="vs-eyebrow">
+        {day ? `${longDay(day.generatedAt)} · ${utcTime(day.generatedAt)} UTC` : "Hoy"}
+        {mode === "example" ? (
+          <span data-testid="example-tag" className="ml-2 rounded border border-dashed border-muted-foreground px-1.5">
+            datos de ejemplo
+          </span>
+        ) : null}
+      </p>
+      <h1 id="hoy-titulo" className="vs-h1">
+        Hoy
+      </h1>
+      {mode === "feed" ? (
+        <p role="status" data-testid="flow-missing" className="max-w-[62ch] text-sm text-muted-foreground">
+          {why === "error" ? "El documento del día no se pudo leer: su estado es desconocido." : "La API aún no publica el documento del día (/v1/today/flow.json)."} Las
+          alertas salen del feed de alertas; el recuento del día y el reparto por tipo y fabricante, simulados.
+        </p>
+      ) : null}
+      {!day && mode !== "feed" ? <Loading label="Cargando el documento del día…" /> : null}
+    </header>
+  );
+}
+
+function TodayView({
+  day,
+  mode,
+  recs,
+  details,
+  why,
+  recsError,
+}: {
+  day: Day;
+  mode: Mode;
+  recs: Map<string, VulnRecord | "error"> | null;
+  details?: Map<string, AlertDetailFields>;
+  why?: "absent" | "error";
+  recsError?: () => void;
+}) {
+  const fromDoc = mode !== "feed";
+  // Con documento, el número del día; sin él, las del feed (no hay otro número).
+  const count = fromDoc ? day.alerted : day.alerts.length;
+  const tabs = useMemo((): RadarTab[] => {
+    const t = fromDoc ? fTabs(day) : null;
+    const listedNote = day.complete ? undefined : `De las ${day.listed.length.toLocaleString("es-ES")} CVE que lista el documento (va recortado).`;
+    return [
+      t?.motivo
+        ? { key: "motivo", label: "Por qué se descartan", bars: t.motivo, of: day.total, simulated: null }
+        : { key: "motivo", label: "Por qué se descartan", bars: SIMULATED_TABS.motivo, of: 1180, simulated: "discard_counts (flow 1.1.0)" },
+      t?.fab
+        ? { key: "fab", label: "Por fabricante", bars: t.fab.bars, of: t.fab.of, simulated: null, note: listedNote }
+        : { key: "fab", label: "Por fabricante", bars: SIMULATED_TABS.fab.bars, of: SIMULATED_TABS.fab.of, simulated: "cves[].vendor (flow 1.1.0)" },
+      t?.tipo
+        ? { key: "tipo", label: "Por tipo de equipo", bars: t.tipo, of: day.total, simulated: null }
+        : { key: "tipo", label: "Por tipo de equipo", bars: SIMULATED_TABS.tipo, of: 1180, simulated: "device_type_counts (flow 1.1.0)" },
+    ];
+  }, [day, fromDoc]);
+  const levels = useMemo(() => day.alerts.map((a) => a.level), [day]);
+  const now = Date.parse(day.generatedAt);
+  const open = useMemo(() => {
+    if (mode === "example") return { rows: exampleOpen(day.alerts), simulated: false };
+    const r = openRows(day.alerts, recs, now);
+    return r.rows.length ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord } : { rows: SIMULATED_OPEN, simulated: true };
+  }, [day, recs, mode, now]);
+  const tree = useMemo(() => {
+    const t = fromDoc ? blockTree(day) : null;
+    return t ? { tree: t.tree, of: t.of, simulated: false } : { tree: SIMULATED_TREE, of: 1180, simulated: true };
+  }, [day, fromDoc]);
+  const detail = (id: string): AlertDetailFields | "unknown" | null => {
+    if (details) return details.get(id) ?? "unknown";
+    if (!recs) return null;
+    return detailOf(recs.get(id));
+  };
   return (
     <>
-      <p className="text-muted-foreground">
-        Alertas con cambios el {summary.day} (UTC), agrupadas por su nivel actual.
-      </p>
-      {/* Bento (T8c): embudo en 3 columnas con los KPI al lado; A, B y C debajo, cada una bajo su
-          plataforma; los cambios del día a lo ancho. */}
-      <BentoGrid className="lg:grid-cols-4">
-          <FunnelTile latest={latest} changes={summary.changes.length} />
-          {ALERT_LEVELS.map((lv) => {
-            const items = summary.byLevel[lv];
+      <Header day={day} mode={mode} why={why} />
+
+      {/* F · «N de M» */}
+      <div data-chart="radar" data-status={fromDoc ? (mode === "example" ? "example" : "real") : "simulated"}>
+        <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : ["A", "A", "B", "B", "C", "C"]} tabs={tabs} simulated={!fromDoc} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          {fromDoc ? (
+            <>
+              {mode === "example" ? "Datos de ejemplo · " : "Fuente: "}
+              <code className="font-mono">{mode === "example" ? "fixtures/todayFlow11.ts" : "/v1/today/flow.json"}</code> · counts.ingested y discard_counts del día
+              entero.
+            </>
+          ) : (
+            "Simulado: sin documento del día no hay recuento del día."
+          )}
+        </p>
+      </div>
+
+      {/* Las alertas, por nivel, con su equipo */}
+      <section aria-labelledby="hoy-alertas" className="vs-section">
+        <p className="vs-eyebrow">Lo que pide actuar</p>
+        <h2 id="hoy-alertas" className="vs-h2">
+          {count === 0 ? "Ninguna alerta hoy" : count === 1 ? "Una alerta" : `${count.toLocaleString("es-ES")} alertas, ordenadas por urgencia`}
+        </h2>
+        <p className="vs-lead">
+          {mode === "feed"
+            ? "Del feed de alertas (sin documento del día). El arreglo y qué hacer mientras tanto salen de la ficha firmada de cada una."
+            : mode === "example"
+              ? "Fabricantes y productos ficticios del documento de ejemplo."
+              : "Del documento del día. El arreglo y qué hacer mientras tanto salen de la ficha firmada de cada una."}
+        </p>
+        {recsError ? (
+          <p role="status" className="mt-3 text-sm">
+            <span aria-hidden="true">! </span>No se pudieron leer las fichas de las alertas: su arreglo es desconocido.{" "}
+            <button type="button" className="underline underline-offset-4" onClick={recsError}>
+              Reintentar
+            </button>
+          </p>
+        ) : null}
+        <div className="mt-6 space-y-8">
+          {LEVELS.map((lv) => {
+            const items = day.alerts.filter((a) => a.level === lv);
             return (
-              <BentoCard
-                key={lv}
-                data-testid={`level-${lv}`}
-                headingId={`hoy-nivel-${lv}`}
-                name={
-                  <>
-                    <LevelBadge level={lv} />
-                    <span>
-                      <NumberTicker value={items.length} /> {items.length === 1 ? "alerta" : "alertas"}
-                    </span>
-                  </>
-                }
-                description={levelLabel[lv]}
-              >
+              <div key={lv} data-testid={`level-${lv}`} aria-labelledby={`hoy-nivel-${lv}`} role="region">
+                <h3 id={`hoy-nivel-${lv}`} className="vs-lvhead">
+                  <span className={`vs-lv-${lv.toLowerCase()} grid size-6 place-items-center rounded-[5px] font-mono text-xs font-semibold`}>{lv}</span>
+                  {LEVEL_TEXT[lv]} · {items.length} {items.length === 1 ? "alerta" : "alertas"}
+                </h3>
                 {items.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Ninguna hoy.</p>
                 ) : (
-                  <ul className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {items.map((a) => (
-                      // La clave lleva el nivel: si una alerta cambia de nivel en un refresco, entra
-                      // de nuevo en su tarjeta (animación CSS, sin coste en el hilo principal).
-                      <li
-                        key={`${lv}-${a.id}`}
-                        className="space-y-1 motion-safe:animate-in motion-safe:slide-in-from-left-2 motion-safe:duration-500"
-                      >
-                        <Link to={`/alertas/${a.id}`} className="font-mono text-sm underline underline-offset-4">
-                          {a.id}
-                        </Link>
-                        <div className="flex flex-wrap gap-1">
-                          {a.types.map((t) => (
-                            <Badge key={t} variant="outline">
-                              {changeLabel(t)}
-                            </Badge>
-                          ))}
-                        </div>
-                      </li>
+                      <AlertCard key={`${lv}-${a.id}`} alert={a} detail={detail(a.id)} />
                     ))}
-                  </ul>
+                  </div>
                 )}
-              </BentoCard>
+              </div>
             );
           })}
-
-          <BentoCard
-            className="md:col-span-3 lg:col-span-4"
-            headingId="hoy-cambios"
-            Icon={Activity}
-            name={
-              <>
-                Cambios del día
-                <Badge variant="secondary" className="font-mono">
-                  <NumberTicker value={summary.changes.length} />
-                </Badge>
-              </>
-            }
-            description="Del feed de alertas, del más reciente al más antiguo."
-          >
-            <Table>
-              <TableCaption className="sr-only">Cambios del feed de alertas el {summary.day}</TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">Hora (UTC)</TableHead>
-                  <TableHead scope="col">Alerta</TableHead>
-                  <TableHead scope="col">Cambio</TableHead>
-                  <TableHead scope="col">Nivel</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {summary.changes.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-muted-foreground">
-                      Sin cambios hoy.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  summary.changes.map((c) => (
-                    <TableRow key={`${c.id}-${c.modified}`}>
-                      <TableCell className="font-mono">{utcTime(c.modified)}</TableCell>
-                      <TableCell>
-                        <Link to={`/alertas/${c.id}`} className="font-mono underline underline-offset-4">
-                          {c.id}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{changeLabel(c.type)}</TableCell>
-                      <TableCell>
-                        <LevelBadge level={c.level} />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </BentoCard>
-        </BentoGrid>
-    </>
-  );
-}
-
-/**
- * Reparto del día por nivel: una barra apilada (decorativa, `aria-hidden`) y su leyenda con las
- * mismas cifras en texto. Las alertas tienen un ancho mínimo para que se vean junto a cientos de
- * CVE sin nivel; el texto lleva siempre la cifra exacta.
- */
-function LevelShare({ data }: { data: FunnelData }) {
-  const levels = [...ALERT_LEVELS, "none"] as const;
-  return (
-    <div className="mt-6 space-y-2" data-testid="funnel-share">
-      <p className="text-sm text-muted-foreground">Reparto por nivel</p>
-      <div aria-hidden="true" className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full">
-        {levels.map((lv) =>
-          data.counts[lv] > 0 ? (
-            <div
-              key={lv}
-              className={`${levelClass[lv]} ${lv === "none" ? "opacity-40" : ""}`}
-              style={{ flexGrow: data.counts[lv], flexBasis: lv === "none" ? 0 : "0.75rem" }}
-            />
-          ) : null,
-        )}
-      </div>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
-        {levels.map((lv) => (
-          <li key={lv}>
-            {lv === "none" ? "sin nivel" : lv} {formatCount(data.counts[lv])}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-async function loadFunnel(signal: AbortSignal) {
-  return getAllChanges("all", signal);
-}
-
-/**
- * Embudo del día: su propia petición (feed completo). Se monta cuando los datos de Hoy ya están
- * pintados y, si falla, solo falla esta tarjeta.
- */
-function FunnelTile({ latest, changes }: { latest: LatestAlert[]; changes: number }) {
-  const state = useApi("today-funnel", loadFunnel, REFRESH_MS);
-  const data: FunnelData | null =
-    state.status === "ok"
-      ? summarizeFunnel(state.data.generatedAt, state.data.entries, latest, state.data.complete)
-      : null;
-  return (
-    <>
-      <BentoCard
-        className="md:col-span-3"
-        data-testid="funnel"
-        data-total={data?.total}
-        data-complete={data ? String(data.complete) : undefined}
-        headingId="hoy-embudo"
-        Icon={Radar}
-        name="Embudo del día"
-        description="Cada CVE con cambios hoy en el feed completo entra en el embudo; las que acaban en A, B o C caen sobre su tarjeta."
-      >
-        {/* Alto fijo: lo que hay debajo (las tarjetas) no salta cuando llega el embudo. */}
-        <div className="flex h-[22rem] flex-col">
-          {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
-          {data && (
-            <>
-              <div className="min-h-0 flex-1">
-                <LiveFunnel data={data} />
-              </div>
-              {data.particles.length < data.total ? (
-                <p className="text-xs text-muted-foreground">
-                  Se dibujan {formatCount(data.particles.length)} de {formatCount(data.total)} (todas las alertas).
-                </p>
-              ) : null}
-              {!data.complete ? (
-                <p className="text-xs text-muted-foreground">El feed tenía más páginas: la cifra es un mínimo.</p>
-              ) : null}
-            </>
-          )}
+          {mode !== "feed" && day.alerts.length < day.alerted ? (
+            <p className="text-sm text-muted-foreground">
+              El documento lista {day.alerts.length} de las {day.alerted} alertas del día; el resto, en{" "}
+              <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
+                el feed de alertas
+              </a>
+              .
+            </p>
+          ) : null}
+          {day.alerts.length > MAX_RECORDS && mode !== "example" ? (
+            <p className="text-sm text-muted-foreground">Fichas leídas: las {MAX_RECORDS} más urgentes. Las demás, en su enlace.</p>
+          ) : null}
         </div>
-      </BentoCard>
-      <BentoCard
-        className="md:col-span-3 lg:col-span-1 lg:row-span-2"
-        data-testid="funnel-kpi"
-        headingId="hoy-kpi"
-        Icon={Gauge}
-        name="El día en cifras"
-      >
-        <dl className="grid grid-cols-2 gap-5 text-sm sm:grid-cols-4 lg:grid-cols-1 lg:gap-7">
-          <div>
-            <dt className="text-muted-foreground">CVE con cambios hoy</dt>
-            <dd className="text-4xl font-semibold tabular-nums">
-              {data ? (
-                <>
-                  {data.complete ? "" : "≥ "}
-                  <NumberTicker value={data.total} />
-                </>
-              ) : (
-                "—"
+      </section>
+
+      {/* H · Cuánto llevan abiertas */}
+      <section aria-labelledby="hoy-abiertas" className="vs-section">
+        <p className="vs-eyebrow">Cuánto llevan abiertas</p>
+        <h2 id="hoy-abiertas" className="vs-h2">
+          Lo que lleva días con arreglo sin aplicar
+        </h2>
+        <p className="vs-lead">
+          Cada alerta abierta como una línea de tiempo: cuándo se publicó, cuándo salió el aviso con el arreglo y cuánto tiempo lleva
+          disponible sin aplicar. En las de CISA KEV, el plazo que marca.
+        </p>
+        <div className="relative mt-6" data-chart="abiertas" data-status={open.simulated ? "simulated" : mode === "example" ? "example" : "real"}>
+          <OpenLines rows={open.rows} />
+          {open.simulated ? <Simulated missing="las fichas de las alertas de hoy">alertas de un día normal</Simulated> : null}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {open.simulated
+            ? "Simulado: no hay fichas de alertas de hoy que leer."
+            : mode === "example"
+              ? "Datos de ejemplo."
+              : `Fuente: /v1/vulns/{id}.json · publicación, signals.fix.first_fixed_at (fecha del aviso que trae el arreglo, no la del arreglo) y signals.kev.due_date. ${
+                  "withFixDate" in open && open.withFixDate === 0 ? "Ninguna ficha trae aún la fecha del arreglo: va en gris discontinuo." : ""
+                }`}
+        </p>
+        <OpenTable rows={open.rows} />
+      </section>
+
+      {/* L · Dónde cae el trabajo */}
+      <section aria-labelledby="hoy-bloques" className="vs-section">
+        <p className="vs-eyebrow">Dónde cae el trabajo</p>
+        <h2 id="hoy-bloques" className="vs-h2">
+          Los avisos de hoy por tipo de equipo y fabricante
+        </h2>
+        <p className="vs-lead">El tamaño es la cantidad. Los bloques con alerta laten en su color.</p>
+        <div className="relative mt-6" data-chart="bloques" data-status={tree.simulated ? "simulated" : mode === "example" ? "example" : "real"}>
+          <BlockTree tree={tree.tree} />
+          {tree.simulated ? <Simulated missing="cves[].device_type y cves[].vendor (flow 1.1.0)">reparto de un día normal</Simulated> : null}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {tree.simulated
+            ? "Simulado: falta el tipo de equipo y el fabricante de cada aviso."
+            : `${mode === "example" ? "Datos de ejemplo" : "Fuente: /v1/today/flow.json"} · cves[].device_type y cves[].vendor de ${tree.of.toLocaleString("es-ES")} avisos${
+                day.complete ? "" : " listados (el documento va recortado)"
+              }.`}
+        </p>
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer text-muted-foreground">Ver los datos</summary>
+          <table className="mt-2 w-full text-left font-mono text-xs">
+            <caption className="sr-only">Avisos de hoy por tipo de equipo y fabricante</caption>
+            <thead>
+              <tr>
+                <th scope="col">Tipo</th>
+                <th scope="col">Fabricante</th>
+                <th scope="col">Avisos</th>
+                <th scope="col">Alerta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tree.tree.flatMap((t) =>
+                t.vendors.map((v) => (
+                  <tr key={`${t.type}-${v.name}`} className="border-t">
+                    <td>{t.label}</td>
+                    <td>{v.name}</td>
+                    <td>{v.n}</td>
+                    <td>{v.alert ? `${v.level} · ${v.alert}` : "—"}</td>
+                  </tr>
+                )),
               )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Acaban en alerta (A, B o C)</dt>
-            <dd className="text-4xl font-semibold tabular-nums">
-              {data ? <NumberTicker value={alertCount(data)} /> : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Sin nivel (solo al resumen diario)</dt>
-            <dd className="text-4xl font-semibold tabular-nums">
-              {data ? <NumberTicker value={data.counts.none} /> : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Cambios del feed de alertas</dt>
-            <dd className="text-4xl font-semibold tabular-nums">
-              <NumberTicker value={changes} />
-            </dd>
-          </div>
-        </dl>
-        {data && data.total > 0 ? <LevelShare data={data} /> : null}
-      </BentoCard>
+            </tbody>
+          </table>
+        </details>
+      </section>
+
+      <p className="text-sm">
+        <Link className="underline underline-offset-4" to={PATHS.home}>
+          ← Portada
+        </Link>
+      </p>
     </>
+  );
+}
+
+/** En el ejemplo no hay fichas: fechas fijas por semilla, con la misma forma que las reales. */
+function exampleOpen(alerts: DayAlert[]): OpenRow[] {
+  let s = 31;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  return alerts.slice(0, 8).map((a) => {
+    const pub = -Math.round(2 + rnd() * 14);
+    const fixed = rnd() < 0.75;
+    return {
+      id: a.id,
+      level: a.level,
+      name: a.product ?? a.id,
+      pub,
+      fix: fixed ? Math.min(0, pub + Math.round(rnd() * 5)) : null,
+      due: a.level === "A" ? Math.round(1 + rnd() * 18) : null,
+    };
+  });
+}
+
+function OpenTable({ rows }: { rows: OpenRow[] }) {
+  const d = (n: number) => (n === 0 ? "hoy" : n < 0 ? `hace ${-n} d` : `en ${n} d`);
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer text-muted-foreground">Ver los datos</summary>
+      <table className="mt-2 w-full text-left font-mono text-xs">
+        <caption className="sr-only">Cuánto llevan abiertas las alertas de hoy</caption>
+        <thead>
+          <tr>
+            <th scope="col">Alerta</th>
+            <th scope="col">Nivel</th>
+            <th scope="col">Publicada</th>
+            <th scope="col">Aviso con arreglo</th>
+            <th scope="col">Plazo KEV</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-t">
+              <td>{r.name}</td>
+              <td>{r.level}</td>
+              <td>{d(r.pub)}</td>
+              <td>{r.fix === null ? "sin arreglo" : r.fix === "unknown" ? "hay arreglo; fecha desconocida" : d(r.fix)}</td>
+              <td>{r.due === null ? "—" : d(r.due)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
   );
 }

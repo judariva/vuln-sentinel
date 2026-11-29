@@ -224,6 +224,18 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         )
         == 2
     )
+    # VS-API-2: las mismas dos A, por fabricante y por tipo de equipo (gráficos Q y P).
+    breakdown = dict(
+        rows(
+            db_url,
+            "SELECT metric || '|' || dimension, value FROM metric_daily"
+            " WHERE day = '2026-11-26' AND metric LIKE 'alerts.by_%'",
+        )
+    )
+    assert breakdown == {
+        "alerts.by_vendor|A:digital agency": 2,
+        "alerts.by_device_type|A:server": 2,
+    }
 
     # Investigación: apagada por defecto.
     assert investigate.run(s) == 0
@@ -274,11 +286,61 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     }
     flow = json.loads((feed / "v1/today/flow.json").read_bytes())
     jsonschema.Draft202012Validator(
-        json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(encoding="utf-8"))
+        json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text(encoding="utf-8"))
     ).validate(flow)
-    assert flow["day"] == "2026-11-26"
+    assert flow["day"] == "2026-11-26" and flow["schema_version"] == "1.1.0"
     levels = {c["id"]: c["level_final"] for c in flow["cves"]}
     assert levels[f"VS-{NEW_KEV_KNOWN}"] == "A" and levels[f"VS-{NEW_KEV_UNKNOWN}"] == "A"
+    # 1.1.0 de punta a punta desde PostgreSQL: motivo, CVSS desde el vector guardado.
+    by_id = {c["id"]: c for c in flow["cves"]}
+    for ident, c in by_id.items():
+        assert (c["discard_reason"] == "alerted") == (levels[ident] != "none"), ident
+    old = by_id[f"VS-{KNOWN_IN_KEV}"]
+    assert old["discard_reason"] == "not_eligible_baseline"
+    assert (old["cvss_version"], old["cvss_score"]) == ("3.1", 9.8)
+    assert (old["vendor"], old["product"], old["device_type"]) == (
+        "juniper networks",
+        "session smart conductor",
+        "router",
+    )
+    known = by_id[f"VS-{NEW_KEV_KNOWN}"]
+    assert (known["cvss_version"], known["cvss_score"]) == ("4.0", 5.1)
+    assert (known["vendor"], known["product"], known["device_type"]) == (
+        "digital agency",
+        "genai web",
+        "server",
+    )
+    assert all(c["epss"] is None and c["epss_date"] is None for c in flow["cves"])  # sin EPSS
+    assert sum(flow["discard_counts"].values()) == flow["counts"]["ingested"]
+    assert sum(flow["device_type_counts"].values()) == flow["counts"]["ingested"]
+    # VS-API-3: la métrica diaria por tipo sale de lo mismo que `counts.ingested` (radar P).
+    ingested = dict(
+        rows(
+            db_url,
+            "SELECT dimension, value FROM metric_daily"
+            " WHERE day = '2026-11-26' AND metric = 'ingested.by_device_type'",
+        )
+    )
+    assert ingested == {k: v for k, v in flow["device_type_counts"].items() if v}
+    assert sum(ingested.values()) == flow["counts"]["ingested"]
+    # Lecturas de fuente del día, con hora y volumen, sin el texto del error.
+    runs_of_day = flow["source_runs"]
+    assert {r["source"] for r in runs_of_day} == {"cvelistv5", "cisa_kev"}
+    assert len(runs_of_day) == scalar(db_url, "SELECT count(*) FROM source_run")
+    assert all(r["status"] == "ok" and r["error_class"] is None for r in runs_of_day)
+    assert all(r["finished_at"] and r["finished_at"] >= r["started_at"] for r in runs_of_day)
+    assert sum(r["items_seen"] for r in runs_of_day) == scalar(
+        db_url, "SELECT sum(items_seen) FROM source_run"
+    )
+    # El registro OSV que firmó publish lleva el mismo tipo de equipo.
+    record = json.loads(body)
+    assert record["database_specific"]["vuln_sentinel"]["device_type"] == "server"
+    # dueDate de KEV de punta a punta: catálogo → conector → signal (JSONB) → registro firmado.
+    template_due = json.loads(fixture_bytes("cisa-kev", "kev.json"))["vulnerabilities"][0][
+        "dueDate"
+    ]
+    kev_signal = record["database_specific"]["vuln_sentinel"]["signals"]["kev"]
+    assert kev_signal["cisa"] is True and kev_signal["due_date"] == template_due
     assert all(c["agent"] is None for c in flow["cves"])  # IA apagada
     assert {s["name"] for s in flow["sources"]} == {"cvelistv5", "cisa_kev"}
     states = {c["id"]: c["state"] for c in flow["controls"]}

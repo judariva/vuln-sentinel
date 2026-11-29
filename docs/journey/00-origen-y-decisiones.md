@@ -34,7 +34,7 @@ público: cada decisión tiene su ADR y cada control, su amenaza y su prueba.
 | D10 | El portal es un consumidor más de la API pública; la administración va detrás de Access |
 | D11 | Las métricas salen de la base de datos del producto; la telemetría solo dice si está vivo |
 | D12 | La arquitectura se documenta como datos con IDs estables, analizables por terceros |
-| D13 | Un solo agente de IA, el investigador, para los candidatos sin explotación confirmada. Redactar es una llamada simple |
+| D13 | Un solo agente de IA, el investigador, para los candidatos sin explotación confirmada. Redactar es una llamada simple. **Reformulada el 2026-11-29 (ADR-0030):** un rol por agente acotado sobre un solo arnés; tres roles (investigador, remediación, auditor) |
 | D14 | El agente solo lee, sobre dominios permitidos y con topes. Cada afirmación lleva su cita verificada. Solo puede subir el nivel. Un conjunto de evaluación lo mide en CI |
 | D15 | El chat sobre el feed queda fuera de la v1 |
 | D16 | Esta bitácora: qué se decidió, qué falló y las métricas de cada fase, sin datos privados |

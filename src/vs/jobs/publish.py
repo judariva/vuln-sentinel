@@ -139,6 +139,7 @@ def flow_documents(
     caduca al final del día siguiente (retención: el día en curso y el anterior).
     """
     kinds, max_steps, cap = doc_kinds_and_budget(settings)
+    devices = pub.devices if pub.devices is not None else settings.device_types()
     today = now.date()
     days = [today]
     yesterday = today - timedelta(days=1)
@@ -147,7 +148,7 @@ def flow_documents(
     out: list[tuple[Document, datetime | None]] = []
     for day in days:
         start, end = day_bounds(day)
-        rows = load_day(session, start, min(end, now))
+        rows = load_day(session, start, min(end, now), pub.lists)
         doc = build_today_flow(
             DayInputs(
                 day=day,
@@ -163,6 +164,7 @@ def flow_documents(
                 max_steps=max_steps,
                 cap_usd=cap,
                 doc_kinds=kinds,
+                devices=devices,
             )
         )
         expires = end + timedelta(days=1)
@@ -313,7 +315,7 @@ def run(
             session, int(state.get("run_id", 0)), max_run, int(state.get("history_id", 0))
         )
         backfill = unsigned_record_ids(session, BACKFILL_LIMIT)
-        pub = FeedPublisher(audience, feed_cfg, signer, lists)
+        pub = FeedPublisher(audience, feed_cfg, signer, lists, devices=settings.device_types())
         # Lo tocado (para comparar con lo publicado), todo lo que tiene nivel (alerts/latest.json)
         # y los registros que aún no tienen firma guardada.
         pub.restore(

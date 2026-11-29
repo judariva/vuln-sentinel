@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from pathlib import Path
 from urllib.parse import quote
 
+import jsonschema
 from fastapi.testclient import TestClient
 
 from tests.portal_fixture import (
@@ -16,6 +18,7 @@ from tests.portal_fixture import (
     CVE_C,
     NOW,
     VOLUME_LEVELS,
+    VOLUME_PRODUCTS,
     VOLUME_SHOTS,
     compressible,
     is_api,
@@ -23,8 +26,11 @@ from tests.portal_fixture import (
     volume_batches,
     volume_cve,
 )
-from tests.test_feed import CVE_EXPOSED
+from tests.test_feed import CVE_EXPOSED, CVE_OTHER
 from vs.feed.osv import alert_id
+from vs.feed.sign import verify_detached
+
+ROOT = Path(__file__).resolve().parents[1]
 
 # Partículas del día en el montaje base: 1001 (A), 1002 (none), 1003 (none en público), 1004 (C)
 # y 1005 (B).
@@ -134,3 +140,89 @@ def test_volume_fixture_has_hundreds_of_changes_and_few_alerts():
 
 def test_volume_zero_is_the_base_fixture():
     assert len(all_changes_today(TestClient(make_app(0)))) == BASE_TODAY
+
+
+# -- VS-API-2: lo que publica publish.py, también en el fixture ---------------------------------
+
+FEED_SCHEMA = json.loads((ROOT / "schema" / "feed-1.0.0.json").read_text("utf-8"))
+FLOW_SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text("utf-8"))
+
+
+def test_head_carries_modified_and_sources_like_publish():
+    client = TestClient(make_app())
+    for feed in ("all", "alerts"):
+        head = json.loads(client.get(f"/v1/feed/{feed}/changes").content)
+        jsonschema.Draft202012Validator({**FEED_SCHEMA, "$ref": "#/$defs/changes_page"}).validate(
+            head
+        )
+        assert head["modified"].startswith("2099-03-01")
+        names = {s["name"]: s["status"] for s in head["sources"]}
+        assert names == dict.fromkeys(
+            ("cisa-kev", "cvelistv5", "epss", "exploits", "ghsa", "osv"), "ok"
+        )  # GHSA cayó a media mañana y volvió: hoy está `ok`, sin la fuente restringida
+
+
+def test_records_carry_the_new_optional_fields():
+    client = TestClient(make_app())
+    rec = json.loads(client.get(f"/v1/vulns/{alert_id(CVE_EXPOSED)}.json").content)
+    jsonschema.Draft202012Validator(FEED_SCHEMA).validate(rec)
+    ext = rec["database_specific"]["vuln_sentinel"]
+    assert ext["device_type"] == "server"
+    assert ext["signals"]["kev"]["due_date"] == "2099-03-22"
+    assert ext["signals"]["fix"]["first_fixed_version"] == "1.4.2"
+    assert ext["signals"]["fix"]["first_fixed_at"].startswith("2099-03-01")
+
+
+def test_without_flow_the_day_document_is_absent_as_in_main():
+    # La prueba de humo del portal en `main` comprueba «En vivo sin documento del día».
+    client = TestClient(make_app())
+    assert client.get("/v1/today/flow.json").status_code == 404
+
+
+def test_with_flow_the_day_document_is_signed_and_matches_the_feed():
+    client = TestClient(make_app(flow=True))
+    body = client.get("/v1/today/flow.json")
+    jws = client.get("/v1/today/flow.json.jws")
+    assert body.status_code == 200 and jws.status_code == 200
+    keys = client.get("/.well-known/vuln-sentinel/keys.json").json()
+    assert verify_detached(jws.text, body.content, keys)
+    assert client.get("/v1/days/2099-03-01/flow.json").content == body.content
+    doc = body.json()
+    jsonschema.Draft202012Validator(FLOW_SCHEMA).validate(doc)
+    assert doc["schema_version"] == "1.1.0" and doc["day"] == "2099-03-01"
+
+    latest = json.loads(client.get("/v1/feed/alerts/latest.json").content)
+    alerts = {a["id"]: a["level"] for a in latest["alerts"]}
+    levels = {c["id"]: c["level_final"] for c in doc["cves"]}
+    assert {k: v for k, v in levels.items() if v != "none"} == alerts
+    assert len(levels) == BASE_TODAY
+    by_id = {c["id"]: c for c in doc["cves"]}
+    assert by_id[alert_id(CVE_EXPOSED)]["discard_reason"] == "alerted"
+    assert by_id[alert_id(CVE_EXPOSED)]["device_type"] == "server"
+    assert by_id[alert_id(CVE_EXPOSED)]["cvss_score"] == 9.8
+    assert by_id[alert_id(CVE_EXPOSED)]["epss"] == 0.42
+    assert by_id[alert_id(CVE_OTHER)]["discard_reason"] == "not_exposed"
+    assert sum(doc["device_type_counts"].values()) == doc["counts"]["ingested"]
+
+    ghsa = [r for r in doc["source_runs"] if r["source"] == "ghsa"]
+    assert [r["status"] for r in ghsa] == ["ok", "unknown", "ok"]
+    assert [r["error_class"] for r in ghsa] == [None, "network", None]
+    assert b"ghsa.invalid" not in body.content and b"NetworkError" not in body.content
+    assert not any(r["source"] == "synthetic-restricted" for r in doc["source_runs"])
+
+
+def test_volume_flow_has_a_plausible_device_map():
+    client = TestClient(make_app(VOLUME_SHOTS, flow=True))
+    doc = client.get("/v1/today/flow.json").json()
+    jsonschema.Draft202012Validator(FLOW_SCHEMA).validate(doc)
+    counts = doc["device_type_counts"]
+    assert doc["counts"]["ingested"] == BASE_TODAY + VOLUME_SHOTS
+    assert sum(counts.values()) == doc["counts"]["ingested"]
+    assert counts["unknown"] / doc["counts"]["ingested"] <= 0.6
+    assert {k for k, v in counts.items() if v} >= {"router", "server", "database", "endpoint",
+                                                    "mobile", "cloud", "firewall_vpn"}  # fmt: skip
+    assert {p.lower() for p in VOLUME_PRODUCTS} >= {
+        c["product"]
+        for c in doc["cves"]
+        if c["id"] >= "VS-CVE-2099-2000" and c["level_final"] == "none"
+    }
