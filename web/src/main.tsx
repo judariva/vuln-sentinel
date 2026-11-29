@@ -1,3 +1,4 @@
+// Prueba VS-CI-1 (no fusionar): cambio de front.
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
