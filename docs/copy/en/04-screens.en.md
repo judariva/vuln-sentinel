@@ -21,14 +21,14 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `nav.theme.dark` | Switch to dark theme |
 | `level.A.name` | A · Exploited |
 | `level.B.name` | B · Public exploit |
-| `level.C.name` | C · Takeover, no exploit yet |
+| `level.C.name` | C · Takeover, no known exploit |
 | `level.none.name` | No alert |
-| `level.A.action` | Update today |
-| `level.B.action` | Update this week |
+| `level.A.action` | Act today |
+| `level.B.action` | Act this week |
 | `level.C.action` | Plan the update |
 | `level.A.short` | Used in real attacks. |
-| `level.B.short` | Anyone can use it. |
-| `level.C.short` | No exploit yet, but it would give control of the system. |
+| `level.B.short` | A public exploit is available. |
+| `level.C.short` | No known public exploit, but it would give control. |
 | `level.changes` | {n} level changes |
 | `discard.title` | Why no alert |
 | `discard.alerted` | Alerted |
@@ -51,7 +51,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `source.ok` | Up |
 | `source.partial` | Partial |
 | `source.unknown` | No data |
-| `source.unknown.short` | N/D |
+| `source.unknown.short` | NO DATA |
 | `source.late` | (delayed: the source had no data) |
 | `data.example.badge` | Example data |
 | `data.example.on` | View with example data |
@@ -60,7 +60,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `data.simulated.badge` | Simulated |
 | `data.simulated.until` | Simulated until the API publishes this series. |
 | `data.minimum` | The feed had more pages: this is a minimum. |
-| `data.planned` | Planned items look planned: dashed grey, never active. |
+| `data.planned` | Planned items appear in dashed gray. |
 
 ## States and errors
 
@@ -202,7 +202,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `trends.days.title` | Alerts per day and level, last 30 days |
 | `trends.days.caption` | Alerts per level each day. Days with no data are marked at the base. |
 | `trends.days.demo` | The API has no day with alerts yet: this is example data. |
-| `trends.year.title` | Alerts per month |
+| `trends.year.title` | A year of alerts |
 | `trends.year.caption` | Alerts per day over the last 12 months, and days with an A. Dashed: no data. |
 | `trends.year.withA` / `.noData` | Days with A · No-data days |
 | `trends.year.demo` | No day with data yet: this year is example data. |
@@ -230,7 +230,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `alert.do.title` | What to do |
 | `alert.do.update` | Update {product} to {version} or later. {timeframe}. |
 | `alert.do.noFix` | No fixed version published yet. Follow the vendor advisory. |
-| `alert.do.kevDue` | KEV due date: {date} (CISA, US federal agencies). |
+| `alert.do.kevDue` | KEV due date: {date} (CISA, US federal civilian agencies). |
 | `alert.reasons.title` | Why it has this level |
 | `alert.products.title` | Products and ranges |
 | `alert.products.caption` | Affected products and version ranges |

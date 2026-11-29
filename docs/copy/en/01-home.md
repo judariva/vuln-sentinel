@@ -9,7 +9,7 @@ English adaptation of [01-portada.md](../01-portada.md). Same sections, same fig
 |---|---|---|
 | Eyebrow | Vulnerability monitoring · updated at `{hh:mm}` | 60 |
 | **H1** | **Exploited vulnerabilities: what to prioritize today** | 60 |
-| Lead | Of ~530 new CVEs a day, we flag the ones to review first: those being exploited and those with a public exploit in internet-facing products. With the evidence and the fixed version. | 220 |
+| Lead | Of ~530 new CVEs a day, we flag the ones to review first: those being exploited and those with a public exploit in internet-facing products. Each alert links to its evidence and lists the fixed version when available. | 220 |
 | Primary button | See today's alerts | 20 |
 | Secondary button | Use the feed | 20 |
 | Link | How to verify the signature | 30 |
@@ -29,9 +29,9 @@ its status.
 | Piece | Text | Max |
 |---|---|---|
 | Eyebrow | The problem | 20 |
-| H2 | Too many advisories, and the exploited ones get lost | 70 |
-| Data | **16,006** CVEs in 30 days · **~530** a day · **29** exploited | — |
-| Text | Each source publishes on its own schedule, format and scale. The fixed version, if present, is usually at the end of the advisory. Prioritizing by arrival or by CVSS delays what is already being used in attacks. | 260 |
+| H2 | Which vulnerabilities should you patch first? | 70 |
+| Data | **16,006** CVEs in 30 days · **~530** a day · **29** in CISA KEV | — |
+| Text | Sources publish on different schedules, in different formats and scales, and some advisories don't list a fixed version. Prioritizing by arrival or by CVSS delays what is already being used in attacks. | 260 |
 
 Chart caption: "Last 30 days · cvelistV5 and CISA KEV". Until the live series covers 30 days:
 "Measured on 2026-11-29".
@@ -42,9 +42,9 @@ Chart caption: "Last 30 days · cvelistV5 and CISA KEV". Until the live series c
 |---|---|---|
 | Eyebrow | Severity vs. exploitation | 40 |
 | H2 | A high CVSS score doesn't tell you it's being exploited | 70 |
-| Text | CVSS measures how bad an attack would be. KEV tells you it's already happening. Different questions. | 140 |
+| Text | CVSS rates a vulnerability's severity. CISA KEV lists vulnerabilities with known exploitation. | 140 |
 
-| CVSS base | CVEs (30 days) | Exploited (KEV) | % exploited |
+| CVSS base | CVEs (30 days) | In CISA KEV | % in KEV |
 |---|---|---|---|
 | Critical (9–10) | 1,394 | 15 | 1.1% |
 | High (7–8.9) | 6,391 | 9 | 0.14% |
@@ -55,8 +55,8 @@ Chart caption: "Last 30 days · cvelistV5 and CISA KEV". Until the live series c
 
 | For | Text | Max |
 |---|---|---|
-| Decision-makers | Patching everything rated CVSS 7 or higher means 7,785 CVEs a month. Only 24 were exploited. | 120 |
-| Technical teams | 5 of the 29 exploited CVEs (17%) had a medium score. A CVSS ≥ 7 cutoff misses them. | 120 |
+| Decision-makers | Patching everything rated CVSS 7 or higher means 7,785 CVEs a month. Only 24 were in CISA KEV. | 120 |
+| Technical teams | 5 of the 29 CVEs in KEV (17%) had a medium score. A CVSS ≥ 7 cutoff misses them. | 120 |
 
 ## 4 · How it works
 
@@ -76,9 +76,9 @@ Animation button: "Simulate a source with no data" (max 32).
 
 | Level | Title | Text (decision-makers) | Detail (technical, collapsible) | Max |
 |---|---|---|---|---|
-| A | Exploited | Used in real attacks. **Update today.** | In CISA KEV, SSVC `exploitation = active`, or an official exploitation advisory (verified citation). | 60 |
-| B | Public exploit | Anyone can use it. **Update this week.** | Public exploit or PoC + code execution, authentication bypass or arbitrary read/write + internet-facing product. | 60 |
-| C | Takeover, no exploit yet | No exploit yet, but it would give control of the system. **Plan the update.** | Unauthenticated remote code execution (`AV:N/PR:N/UI:N`) in an internet-facing product. | 90 |
+| A | Exploited | Used in real attacks. **Act today.** | In CISA KEV, SSVC `exploitation = active`, or an official exploitation advisory (verified citation). | 60 |
+| B | Public exploit | A public exploit is available. **Act this week.** | Public exploit or PoC + code execution, authentication bypass or arbitrary read/write + internet-facing product. | 60 |
+| C | Takeover, no known exploit | No known public exploit, but it would give control of the system. **Plan the update.** | Unauthenticated remote code execution (`AV:N/PR:N/UI:N`) in an internet-facing product. | 90 |
 
 ## 5 · Today in numbers
 
@@ -111,7 +111,7 @@ Animation button: "Simulate a source with no data" (max 32).
 
 | Line | Content | Example | Max |
 |---|---|---|---|
-| 1 | Level · timeframe | A · Exploited · Update today | 40 |
+| 1 | Level · timeframe | A · Exploited · Act today | 40 |
 | 2 | Vendor and product | Orbit Gateway VPN (fictional) | 50 |
 | 3 | What to do | Update to 7.2.4 or later. | 80 |
 | 4 | Why | In CISA KEV since 2026-11-28. KEV due date: 2026-12-19. | 90 |
@@ -132,7 +132,7 @@ No fixed version: "No fixed version published yet. Follow the vendor advisory." 
 |---|---|---|
 | Eyebrow | Signature | 20 |
 | H2 | How to know the alert is ours | 50 |
-| Text | Every publication is signed with a key only vuln-sentinel holds. The public key is open to all. With it, anyone can confirm we published it and that nobody has changed it since. | 220 |
+| Text | Every publication is signed with a key only vuln-sentinel holds. With the public key, its thumbprint pinned from the repository, anyone can confirm we published it and that nobody has changed it. | 220 |
 | Why it matters | An alert says "update to this version". You need to trust who's saying it. | 100 |
 
 | Field | Value |

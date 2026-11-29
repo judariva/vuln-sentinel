@@ -9,8 +9,8 @@ source provides it, the fixed version. OSV format, ES256 signatures, Apache-2.0 
 |---|---|
 | CVEs published | 16,006 |
 | CVSS 7 or higher | 7,785 |
-| Exploited (in CISA KEV) | 29 |
-| Exploited with a medium CVSS (4–6.9) | 5 of 29 |
+| In CISA KEV (known exploited) | 29 |
+| In KEV with a medium CVSS (4–6.9) | 5 of 29 |
 
 Source: cvelistV5 and KEV catalog 2026.11.27, measured on 2026-11-29
 ([method](docs/copy/01-portada.md#cifras-fijas-de-esta-página)).
@@ -21,9 +21,10 @@ Source: cvelistV5 and KEV catalog 2026.11.27, measured on 2026-11-29
 |---|---|---|
 | **A · Exploited** | In CISA KEV, SSVC `exploitation = active`, or an official exploitation advisory | Today |
 | **B · Public exploit** | Public exploit or PoC + serious impact (code execution, authentication bypass or arbitrary read/write) + internet-facing product | This week |
-| **C · Takeover, no exploit yet** | Unauthenticated remote code execution in an internet-facing product | Plan |
+| **C · Takeover, no known exploit** | Unauthenticated remote code execution in an internet-facing product, no known public exploit | Plan |
 
-The rules are deterministic and public. AI doesn't decide the level and never lowers it.
+Deterministic, public rules set the level. AI can only raise it, with verified evidence; it can
+never lower it.
 Details: [how it works](docs/copy/03-como-funciona.md) (Spanish).
 
 ## Using the feed
@@ -69,7 +70,7 @@ Version **v0.1.x**, in private production while it's validated. Phases and evide
 | AI | Agent and citation verifier, evaluated in CI | In production for B and C |
 | Distribution | Daily digest | RSS/Atom of approved alerts |
 
-## Run it locally in 5 minutes
+## Run locally with Docker
 
 With Docker and Docker Compose, no accounts or secrets:
 

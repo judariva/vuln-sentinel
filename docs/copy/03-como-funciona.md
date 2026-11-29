@@ -65,8 +65,8 @@ Respuesta corta: **el nivel lo decide la evidencia de explotación, no la nota C
 |---|---|---|
 | **A · Explotada** | Está en CISA KEV, **o** SSVC `exploitation = active`, **o** un aviso oficial dice «explotada» y el verificador comprueba la cita | Hoy |
 | **B · Exploit público** | No es A **y** el producto está en la lista de expuestos **y** el impacto es grave **y** hay un exploit público de ese impacto | Esta semana |
-| **C · Toma de control sin exploit** | No es A ni B **y** el producto está en la lista de expuestos **y** es ejecución remota de código sin credenciales **y** no hay exploit | Planificar |
-| Sin alerta | Lo demás. Va al feed con su nivel y al resumen diario | — |
+| **C · Toma de control sin exploit** | No es A ni B **y** el producto está en la lista de expuestos **y** es ejecución remota de código sin credenciales **y** no hay exploit público conocido | Planificar |
+| Sin alerta | Lo demás. Va al feed y al resumen diario, sin alerta | — |
 
 El nivel **solo sube**. Bajarlo exige una decisión manual, que queda registrada.
 

@@ -15,7 +15,7 @@ cifras → lo que importa hoy → firma → estándares → hoja de ruta → pie
 |---|---|---|
 | Antetítulo | Vigilancia de vulnerabilidades · actualizado a las `{hh:mm}` `[V4]` | 60 |
 | **H1** | **Vulnerabilidades explotadas: qué priorizar hoy** | 60 |
-| Entradilla | De ~530 CVE nuevas al día, destacamos las que hay que revisar primero: las explotadas y las que tienen un exploit público en productos expuestos a Internet. Con la evidencia y la versión corregida. | 220 |
+| Entradilla | De ~530 CVE nuevas al día, destacamos las que hay que revisar primero: las explotadas y las que tienen un exploit público en productos expuestos a Internet. Cada alerta trae su evidencia y, si existe, la versión corregida. | 220 |
 | Botón principal | Ver lo de hoy | 20 |
 | Botón secundario | Usar el feed | 20 |
 | Enlace | Cómo comprobar la firma | 30 |
@@ -40,12 +40,12 @@ Estados de la tira:
 | Pieza | Texto | Máx. |
 |---|---|---|
 | Antetítulo | El problema | 20 |
-| H2 | Demasiados avisos, y lo explotado se pierde entre ellos | 70 |
-| Bloque de datos | **16.006** CVE en 30 días `[C1]` · **~530** al día `[C2]` · **29** explotadas `[C3]` | — |
-| Texto | Cada fuente publica a su ritmo, con su formato y su escala. La versión corregida, si aparece, suele ir al final del aviso. Priorizar por orden de llegada o por nota CVSS retrasa lo que ya se está usando en ataques. | 260 |
+| H2 | ¿Qué vulnerabilidades hay que parchear primero? | 70 |
+| Bloque de datos | **16.006** CVE en 30 días `[C1]` · **~530** al día `[C2]` · **29** en CISA KEV `[C3]` | — |
+| Texto | Cada fuente publica a su ritmo, con su formato y su escala, y no todas indican la versión corregida. Priorizar por orden de llegada o por nota CVSS retrasa lo que ya se está usando en ataques. | 260 |
 
-**Gráfico:** embudo de 30 días, de CVE publicadas a explotadas (16.006 → 683 en productos
-expuestos → 29 explotadas). Rótulo: «Últimos 30 días · cvelistV5 y CISA KEV». Mientras la serie viva
+**Gráfico:** embudo de 30 días, de CVE publicadas a CVE en KEV (16.006 → 683 en productos
+expuestos → 29 en KEV). Rótulo: «Últimos 30 días · cvelistV5 y CISA KEV». Mientras la serie viva
 no tenga 30 días: «Medido el 29-11-2026».
 
 ---
@@ -56,11 +56,11 @@ no tenga 30 días: «Medido el 29-11-2026».
 |---|---|---|
 | Antetítulo | Gravedad frente a explotación | 40 |
 | H2 | Una nota CVSS alta no dice si se está explotando | 70 |
-| Texto | CVSS mide lo grave que sería un ataque. KEV dice si ya está ocurriendo. Son preguntas distintas. | 140 |
+| Texto | CVSS mide la gravedad de una vulnerabilidad. CISA KEV recoge las que tienen explotación conocida. | 140 |
 
-**Tabla y gráfico** (barras por banda CVSS; en cada barra, en rojo, las explotadas):
+**Tabla y gráfico** (barras por banda CVSS; en cada barra, en rojo, las que están en KEV):
 
-| CVSS base | CVE (30 días) | Explotadas (KEV) | % explotadas |
+| CVSS base | CVE (30 días) | En CISA KEV | % en KEV |
 |---|---|---|---|
 | Crítica (9–10) | 1.394 | 15 | 1,1 % |
 | Alta (7–8,9) | 6.391 | 9 | 0,14 % |
@@ -73,8 +73,8 @@ Fuente `[C4]`. Dos lecturas, una por público:
 
 | Para | Texto | Máx. |
 |---|---|---|
-| Quien decide | Parchear todo lo que tiene CVSS 7 o más son 7.785 CVE en un mes. Solo 24 estaban explotadas. | 120 |
-| Equipo técnico | 5 de las 29 explotadas (17 %) tenían CVSS medio. Un corte en CVSS ≥ 7 no las ve. | 120 |
+| Quien decide | Parchear todo lo que tiene CVSS 7 o más son 7.785 CVE en un mes. Solo 24 estaban en CISA KEV. | 120 |
+| Equipo técnico | 5 de las 29 CVE en KEV (17 %) tenían CVSS medio. Un corte en CVSS ≥ 7 no las ve. | 120 |
 
 ---
 
@@ -98,9 +98,9 @@ Botón de la animación: «Simular una fuente sin datos» (máx. 32).
 
 | Nivel | Título | Texto (quien decide) | Detalle (equipo técnico, desplegable) | Máx. texto |
 |---|---|---|---|---|
-| A | Explotada | Se está usando en ataques. **Actualiza hoy.** | En CISA KEV, SSVC `exploitation = active` o aviso oficial de explotación (cita comprobada). | 60 |
-| B | Exploit público | Cualquiera puede usarla. **Actualiza esta semana.** | Exploit o PoC público + ejecución de código, salto de autenticación o lectura/escritura arbitraria + producto expuesto a Internet. | 60 |
-| C | Toma de control sin exploit | Aún no hay exploit, pero daría el control del equipo. **Planifica la actualización.** | Ejecución remota de código sin credenciales (`AV:N/PR:N/UI:N`) en un producto expuesto a Internet. | 90 |
+| A | Explotada | Se está usando en ataques. **Actúa hoy.** | En CISA KEV, SSVC `exploitation = active` o aviso oficial de explotación (cita comprobada). | 60 |
+| B | Exploit público | Hay un exploit publicado. **Actúa esta semana.** | Exploit o PoC público + ejecución de código, salto de autenticación o lectura/escritura arbitraria + producto expuesto a Internet. | 60 |
+| C | Toma de control sin exploit | Sin exploit público conocido, pero daría el control del equipo. **Planifica la actualización.** | Ejecución remota de código sin credenciales (`AV:N/PR:N/UI:N`) en un producto expuesto a Internet. | 90 |
 
 ---
 
@@ -141,7 +141,7 @@ Textos de estado:
 
 | Línea | Contenido | Ejemplo | Máx. |
 |---|---|---|---|
-| 1 | Nivel · plazo | A · Explotada · Actualiza hoy | 40 |
+| 1 | Nivel · plazo | A · Explotada · Actúa hoy | 40 |
 | 2 | Fabricante y producto | Orbit Gateway VPN (ficticio) | 50 |
 | 3 | Qué hacer | Actualiza a 7.2.4 o posterior. | 80 |
 | 4 | Por qué | En CISA KEV desde el 28-11. Fecha límite de KEV: 19-12. | 90 |
@@ -167,7 +167,7 @@ Estados:
 |---|---|---|
 | Antetítulo | Firma | 20 |
 | H2 | Cómo saber que la alerta es nuestra | 50 |
-| Texto | Cada publicación va firmada con una clave que solo tiene vuln-sentinel. La clave pública está a la vista. Con ella, cualquiera comprueba que la publicamos nosotros y que nadie la ha cambiado. | 220 |
+| Texto | Cada publicación va firmada con una clave que solo tiene vuln-sentinel. Con la clave pública, y su huella fijada desde el repositorio, cualquiera comprueba que la publicamos nosotros y que nadie la ha cambiado. | 220 |
 | Por qué importa | Una alerta dice «actualiza a tal versión». Tienes que poder fiarte de quién lo dice. | 100 |
 
 Recuadro de la firma:
@@ -245,7 +245,7 @@ está bien» si una fuente no responde.
 |---|---|---|
 | C1 | 16.006 CVE (30-10 a 29-11-2026) | cvelistV5, medido el 29-11-2026 |
 | C2 | ~530 al día | C1 / 30 |
-| C3 | 29 explotadas | Catálogo KEV 2026.11.27 cruzado con C1 |
+| C3 | 29 en CISA KEV | Catálogo KEV 2026.11.27 cruzado con C1 |
 | C4 | Tabla CVSS frente a KEV | Mismas 16.006. Nota base CVSS del CNA en la versión más alta (4.0 > 3.1 > 3.0); si no hay, la del ADP de CISA. Medido el 29-11-2026 |
 
 ## Pendiente

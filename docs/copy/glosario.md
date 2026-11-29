@@ -10,16 +10,16 @@ La columna **No usar** lista los sinónimos que confunden o suenan a marketing.
 |---|---|---|---|---|---|
 | Nivel A | **A · Explotada** | **A · Exploited** | Se está usando en ataques reales: está en CISA KEV, SSVC dice `active` o un aviso oficial lo confirma (cita comprobada). | `level: "A"` | crítica, zero-day, «en el mundo real» |
 | Nivel B | **B · Exploit público** | **B · Public exploit** | Hay un exploit o PoC público, el impacto es grave y el producto suele estar expuesto a Internet. | `level: "B"` | alta, peligrosa |
-| Nivel C | **C · Toma de control sin exploit** | **C · Takeover, no exploit yet** | Permite ejecutar código sin credenciales en un producto expuesto a Internet; aún no hay exploit. | `level: "C"` | media, teórica |
+| Nivel C | **C · Toma de control sin exploit** | **C · Takeover, no known exploit** | Permite ejecutar código sin credenciales en un producto expuesto a Internet; sin exploit público conocido. | `level: "C"` | media, teórica |
 | Sin alerta | **Sin alerta** | **No alert** | Está en el feed con su nivel, pero no cumple A, B ni C. | `level: "none"` | descartada (ver «motivo de descarte»), ignorada, irrelevante |
 | Plazo nuestro | **Plazo**: hoy · esta semana · planificar | **Timeframe**: today · this week · plan | Recomendación de vuln-sentinel según el nivel. No obliga a nadie. | — | SLA, obligatorio |
-| Plazo de CISA | **Fecha límite de KEV** | **KEV due date** | Fecha que CISA fija a las agencias federales de EE. UU. (BOD 22-01). Para el resto, referencia. | `signals.kev.due_date` | plazo (a secas), deadline obligatorio |
+| Plazo de CISA | **Fecha límite de KEV** | **KEV due date** | Fecha que CISA fija a las agencias federales civiles de EE. UU. (BOD 22-01). Para el resto, referencia. | `signals.kev.due_date` | plazo (a secas), deadline obligatorio |
 
 ## Evidencia
 
 | Concepto | es | en | Qué significa | API | No usar |
 |---|---|---|---|---|---|
-| Explotación confirmada | **explotada** | **exploited** | En KEV o con SSVC `active`. Solo eso. | `signals.kev.cisa`, `signals.ssvc.exploitation` | activa, «se explota» sin fuente, in the wild |
+| Explotación conocida | **explotada** | **exploited** | En KEV, con SSVC `active` o con aviso oficial comprobado. Solo eso. Es explotación **conocida**: no todas las CVE explotadas están en KEV, así que una cifra de KEV se rotula «en CISA KEV», no «explotadas». | `signals.kev.cisa`, `signals.ssvc.exploitation` | activa, «se explota» sin fuente, in the wild |
 | Exploit público | **exploit público** | **public exploit** | Código publicado que aprovecha la CVE: Metasploit, Exploit-DB, autor de confianza o SSVC `poc`. | `signals.exploits[].rule` (E1–E5) | arma, ataque disponible |
 | PoC | **PoC** (prueba de concepto) | **PoC** (proof of concept) | Solo en la capa técnica. En la frase para no técnicos se dice «exploit público». | `signals.ssvc.exploitation: "poc"` | — |
 | PoC sin verificar | **PoC sin verificar** | **Unverified PoC** | Repositorio que no cumple E1–E5. Se muestra, no sube el nivel. | `signals.exploits[].status: "poc_unverified"` | falso, fake |
@@ -99,7 +99,8 @@ Etiqueta de la web: **Por qué no alerta** / **Why no alert**. El término inter
 
 ## Reglas de uso
 
-1. En la frase para no técnicos: nivel, qué hacer y plazo. «A · Explotada. Actualiza hoy a 2.4.1.»
+1. En la frase para no técnicos: nivel, qué hacer y plazo. «A · Explotada. Actúa hoy: actualiza a
+   2.4.1.» «Actualiza» solo cuando hay versión corregida; si no, «actúa» y el aviso del fabricante.
 2. El detalle técnico (PoC, vector CVSS, EPSS, regla E1–E5) va debajo, desplegable.
 3. Las siglas se escriben completas la primera vez en cada página: «CISA KEV (catálogo de
    vulnerabilidades explotadas)».

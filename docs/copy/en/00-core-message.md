@@ -32,7 +32,7 @@ signed and in OSV format.
 |---|---|
 | CVEs published | **16,006** `[V1]` |
 | Daily average | **~530** `[V2]` |
-| Exploited (in CISA KEV) | **29**, 1.8 per 1,000 `[V3]` |
+| In CISA KEV (known exploited) | **29**, 1.8 per 1,000 `[V3]` |
 | In products that are usually internet-facing | **683** (4.3%) |
 
 ---
@@ -41,7 +41,7 @@ signed and in OSV format.
 
 - **~530 new CVEs a day.** You have to decide which to review first.
 - **A CVSS score does not confirm active exploitation.** In 30 days, 29 of 16,006 CVEs were
-  exploited.
+  listed in CISA KEV (known exploitation).
 - **Sources don't always state the fixed version**, and each uses its own format and scale.
 
 Prioritizing only by publication date or by CVSS can delay the review of an exploited CVE.
@@ -62,8 +62,8 @@ Prioritizing only by publication date or by CVSS can delay the review of an expl
 |---|---|---|
 | **A · Exploited** | In CISA KEV, SSVC `exploitation = active`, or an official advisory confirms exploitation (verified citation) | Today |
 | **B · Public exploit** | Public exploit or PoC (Metasploit, Exploit-DB, trusted author or SSVC `poc`) + RCE, authentication bypass or arbitrary read/write (never DoS only) + product on the internet-facing list | This week |
-| **C · Takeover, no exploit yet** | Unauthenticated RCE (`AV:N/PR:N/UI:N`) in a product on the internet-facing list, no known exploit | Plan |
-| Everything else | In the feed with its level and in the daily digest. No alert | — |
+| **C · Takeover, no known exploit** | Unauthenticated RCE (`AV:N/PR:N/UI:N`) in a product on the internet-facing list, no known public exploit | Plan |
+| Everything else | In the feed and daily digest, without an alert | — |
 
 ### Who decides the level
 
@@ -94,7 +94,7 @@ The record shows both, separately.
 | **CWE** (MITRE) | A catalog of weakness types: command injection, authentication bypass, overflow… | Separates what gives an attacker control from what only takes a service down (DoS). A DoS-only CVE never reaches B. | **Yes**, together with the CVSS vector. |
 | **CVSS 3.x and 4.0** (FIRST) | A 0–10 severity score and a vector describing how the attack works. | **We never use the score.** We use the vector: "over the network, no credentials, no user action" (`AV:N/PR:N/UI:N`) is a condition for C. | The vector, yes; the score, never. |
 | **EPSS** (FIRST) | Probability (0–100%) that a CVE is exploited in the next 30 days. | Shown in the record as context. | No. |
-| **OSV Schema 1.9** (OpenSSF) | An open format for vulnerabilities with packages and version ranges. | The feed format. Tools that read OSV understand the standard fields; ours go in extra fields. | No. |
+| **OSV Schema 1.9** (OpenSSF) | An open format for vulnerabilities with packages and version ranges. | The feed format. OSV tools read the standard fields (package and version ranges). Vendor products and our own data go in extra fields, which a generic tool may ignore. | No. |
 | **JWS, ES256, JWKS** (IETF: RFC 7515, 7797, 7518, 7517) | The web's standard digital signature and the way to publish the key. | We sign every document. The public key is at `/.well-known/vuln-sentinel/keys.json`. | No. |
 | **SLSA v1, SPDX 2.3** (OpenSSF · Linux Foundation) | Build provenance and a component list. | For the service image: you can check it was built from this repository and what's inside. | No. |
 | **OWASP Top 10 for LLM 2025, MITRE ATLAS 5.6.0** | Catalogs of attacks on AI systems, such as prompt injection. | Each possible attack on the agent has a control and a CI test. | No. |

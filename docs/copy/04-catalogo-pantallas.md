@@ -46,12 +46,12 @@ Reglas:
 | `level.B.name` | Insignia y títulos | B · Exploit público | 22 | — |
 | `level.C.name` | Insignia y títulos | C · Toma de control sin exploit | 34 | — |
 | `level.none.name` | Insignia | Sin alerta | 14 | Sin nivel |
-| `level.A.action` | Tarjeta, línea 1 | Actualiza hoy | 20 | — |
-| `level.B.action` | Tarjeta, línea 1 | Actualiza esta semana | 26 | — |
+| `level.A.action` | Tarjeta, línea 1 | Actúa hoy | 20 | — |
+| `level.B.action` | Tarjeta, línea 1 | Actúa esta semana | 26 | — |
 | `level.C.action` | Tarjeta, línea 1 | Planifica la actualización | 30 | — |
 | `level.A.short` | Tarjeta de nivel, texto | Se está usando en ataques. | 60 | — |
-| `level.B.short` | Tarjeta de nivel, texto | Cualquiera puede usarla. | 60 | — |
-| `level.C.short` | Tarjeta de nivel, texto | Aún no hay exploit, pero daría el control del equipo. | 60 | — |
+| `level.B.short` | Tarjeta de nivel, texto | Hay un exploit publicado. | 60 | — |
+| `level.C.short` | Tarjeta de nivel, texto | Sin exploit público conocido, pero daría el control. | 60 | — |
 | `level.changes` | Insignia con cambios de nivel | {n} cambios de nivel | 24 | — |
 
 ### Motivos de descarte (`discard_reason`)
@@ -89,7 +89,7 @@ Reglas:
 | `source.ok` | Estado | Responde | 12 | ok |
 | `source.partial` | Estado | Parcial | 12 | partial |
 | `source.unknown` | Estado | Sin datos | 12 | UNKNOWN |
-| `source.unknown.short` | Etiqueta corta en la escena | SIN | 4 | UNK |
+| `source.unknown.short` | Etiqueta corta en la escena | SIN DATOS | 9 | UNK |
 | `source.late` | Junto a un dato que llegó tarde | (con retraso: la fuente estuvo sin datos) | 50 | (atrasada: la fuente estuvo en UNKNOWN) |
 
 ### Datos que no son reales
@@ -103,7 +103,7 @@ Reglas:
 | `data.simulated.badge` | Etiqueta en el bloque | Simulado | 14 | — |
 | `data.simulated.until` | Pie de una serie simulada | Simulado hasta que la API publique esta serie. | 60 | Simulado hasta que la API publique |
 | `data.minimum` | Pie, cuando el feed tenía más páginas | El feed tenía más páginas: la cifra es un mínimo. | 60 | = |
-| `data.planned` | Leyenda de la escena | Lo previsto se ve como previsto: en gris discontinuo, nunca como activo. | 80 | Lo que no opera hoy o no tiene dato sale en gris discontinuo o como desconocido: nunca activo. |
+| `data.planned` | Leyenda de la escena | Lo previsto sale en gris discontinuo. | 80 | Lo que no opera hoy o no tiene dato sale en gris discontinuo o como desconocido: nunca activo. |
 
 ---
 
@@ -255,7 +255,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `trends.days.title` | Gráfico | Alertas por día y nivel, últimos 30 días | 50 | = |
 | `trends.days.caption` | Pie | Alertas de cada nivel por día. Los días sin dato, marcados en la base. | 80 | = |
 | `trends.days.demo` | Sin datos aún | La API aún no tiene ningún día con alertas: la serie es de ejemplo. | 80 | … la serie es la de la demo. |
-| `trends.year.title` | Gráfico | Alertas por mes | 30 | = |
+| `trends.year.title` | Gráfico (calendario de 12 meses, un cuadro por día) | Un año de alertas | 30 | Alertas por mes |
 | `trends.year.caption` | Pie | Alertas por día de los últimos 12 meses, y días con alguna A. Discontinuo: sin dato. | 100 | alertas por día de los últimos 12 meses y días con alguna de nivel A; hueco discontinuo = sin dato |
 | `trends.year.withA` / `.noData` | Leyenda | Días con A · Días sin dato | 16 | = |
 | `trends.year.demo` | Sin datos | Aún no hay ningún día con dato: el año es de ejemplo. | 60 | … el año es el de la demo. |
@@ -285,7 +285,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `alert.do.title` | Bloque nuevo, arriba | Qué hacer | 16 | — |
 | `alert.do.update` | Con versión | Actualiza {producto} a {versión} o posterior. {plazo}. | 120 | — |
 | `alert.do.noFix` | Sin versión | Sin versión corregida publicada. Sigue el aviso del fabricante. | 80 | sin versión corregida conocida |
-| `alert.do.kevDue` | Con fecha de KEV | Fecha límite de KEV: {fecha} (CISA, agencias federales de EE. UU.). | 90 | — |
+| `alert.do.kevDue` | Con fecha de KEV | Fecha límite de KEV: {fecha} (CISA, agencias federales civiles de EE. UU.). | 90 | — |
 | `alert.reasons.title` | Bloque | Por qué tiene este nivel | 30 | Motivos del nivel |
 | `alert.products.title` | Bloque | Productos y rangos | 30 | = |
 | `alert.products.caption` | Título de tabla | Productos afectados y rangos de versiones | 50 | = |

@@ -9,8 +9,8 @@ cuando la fuente la da, la versión corregida. Formato OSV, firma ES256, código
 |---|---|
 | CVE publicadas | 16.006 |
 | Con CVSS 7 o más | 7.785 |
-| Explotadas (en CISA KEV) | 29 |
-| Explotadas con CVSS medio (4–6,9) | 5 de 29 |
+| En CISA KEV (explotación conocida) | 29 |
+| En KEV con CVSS medio (4–6,9) | 5 de 29 |
 
 Fuente: cvelistV5 y catálogo KEV 2026.11.27, medido el 29-11-2026
 ([método](docs/copy/01-portada.md#cifras-fijas-de-esta-página)).
@@ -21,9 +21,10 @@ Fuente: cvelistV5 y catálogo KEV 2026.11.27, medido el 29-11-2026
 |---|---|---|
 | **A · Explotada** | En CISA KEV, SSVC `exploitation = active` o aviso oficial de explotación | Hoy |
 | **B · Exploit público** | Exploit o PoC público + impacto grave (ejecución de código, salto de autenticación o lectura/escritura arbitraria) + producto expuesto a Internet | Esta semana |
-| **C · Toma de control sin exploit** | Ejecución remota de código sin credenciales en un producto expuesto a Internet | Planificar |
+| **C · Toma de control sin exploit** | Ejecución remota de código sin credenciales en un producto expuesto a Internet, sin exploit público conocido | Planificar |
 
-Las reglas son deterministas y públicas. La IA no decide el nivel y nunca lo baja.
+Las reglas, deterministas y públicas, fijan el nivel. La IA solo puede subirlo, con evidencia
+comprobada; nunca bajarlo.
 Detalle: [cómo funciona](docs/copy/03-como-funciona.md).
 
 ## Usar el feed
@@ -69,7 +70,7 @@ Versión **v0.1.x**, en producción privada mientras se valida. Fases y evidenci
 | IA | Agente y verificador de citas, evaluados en CI | En producción para B y C |
 | Difusión | Resumen diario | RSS/Atom de alertas aprobadas |
 
-## Probar en local en 5 minutos
+## Probar en local con Docker
 
 Con Docker y Docker Compose, sin cuentas ni secretos:
 

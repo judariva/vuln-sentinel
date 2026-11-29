@@ -34,7 +34,7 @@ firmado y usa el formato OSV.
 |---|---|
 | CVE publicadas | **16.006** `[V1]` |
 | Media diaria | **~530** `[V2]` |
-| Explotadas (en CISA KEV) | **29**, 1,8 de cada 1.000 `[V3]` |
+| En CISA KEV (explotación conocida) | **29**, 1,8 de cada 1.000 `[V3]` |
 | En productos que suelen estar expuestos a Internet | **683** (4,3 %) |
 
 ---
@@ -42,7 +42,7 @@ firmado y usa el formato OSV.
 ## Por qué hace falta priorizar
 
 - **~530 CVE nuevas al día.** Hay que decidir cuáles revisar primero.
-- **La nota CVSS no confirma explotación activa.** En 30 días se explotaron 29 de 16.006 CVE.
+- **La nota CVSS no confirma explotación activa.** En 30 días, 29 de 16.006 CVE estaban en CISA KEV (explotación conocida).
 - **Las fuentes no siempre indican la versión corregida**, y cada una usa su formato y su escala.
 
 Priorizar solo por fecha de publicación o por CVSS puede retrasar la revisión de una CVE explotada.
@@ -63,8 +63,8 @@ Priorizar solo por fecha de publicación o por CVSS puede retrasar la revisión 
 |---|---|---|
 | **A · Explotada** | En CISA KEV, SSVC `exploitation = active` o aviso oficial de explotación (cita comprobada) | Hoy |
 | **B · Exploit público** | Exploit o PoC público (Metasploit, Exploit-DB, autor de confianza o SSVC `poc`) + RCE, salto de autenticación o lectura/escritura arbitraria (nunca solo DoS) + producto de la [lista de expuestos](../../config/exposed-products.yaml) | Esta semana |
-| **C · Toma de control sin exploit** | RCE sin autenticación (`AV:N/PR:N/UI:N`) en un producto de la lista de expuestos, sin exploit conocido | Planificar |
-| Resto | En el feed con su nivel y en el resumen diario. Sin alerta | — |
+| **C · Toma de control sin exploit** | RCE sin autenticación (`AV:N/PR:N/UI:N`) en un producto de la lista de expuestos, sin exploit público conocido | Planificar |
+| Resto | En el feed y en el resumen diario, sin alerta | — |
 
 ### Quién decide el nivel
 
@@ -81,7 +81,7 @@ Un nivel solo baja por una decisión manual, que queda registrada.
 | Plazo | Qué es | Quién lo fija | A quién obliga |
 |---|---|---|---|
 | **Plazo de vuln-sentinel** (hoy · esta semana · planificar) | Recomendación según el nivel | vuln-sentinel | A nadie. Es una recomendación para cualquier organización |
-| **Fecha límite de KEV** (`dueDate`) | Fecha en que hay que haber corregido una CVE del catálogo KEV | CISA, por la directiva [BOD 22-01](https://www.cisa.gov/news-events/directives/bod-22-01-reducing-significant-risk-known-exploited-vulnerabilities) | Solo a las agencias federales de EE. UU. Para el resto es una referencia |
+| **Fecha límite de KEV** (`dueDate`) | Fecha en que hay que haber corregido una CVE del catálogo KEV | CISA, por la directiva [BOD 22-01](https://www.cisa.gov/news-events/directives/bod-22-01-reducing-significant-risk-known-exploited-vulnerabilities) | Solo a las agencias federales civiles de EE. UU. Para el resto es una referencia |
 
 La ficha muestra los dos por separado.
 
@@ -95,7 +95,7 @@ La ficha muestra los dos por separado.
 | **CWE** (MITRE) | Catálogo de tipos de fallo: inyección de comandos, salto de autenticación, desbordamiento… | Separa lo que da control al atacante de lo que solo tumba el servicio (DoS). Una CVE que solo es DoS nunca llega a B. | **Sí**, junto con el vector CVSS: decide si el impacto basta para B o C. |
 | **CVSS 3.x y 4.0** (FIRST) | Una nota de gravedad de 0 a 10 y un vector que describe cómo se ataca. | **La nota no la usamos.** Usamos el vector: «por red, sin credenciales y sin que el usuario haga nada» (`AV:N/PR:N/UI:N`) es condición de C. | El vector sí; la nota, nunca. |
 | **EPSS** (FIRST) | Probabilidad, de 0 a 100 %, de que una CVE se explote en los próximos 30 días. | Se muestra en la ficha como contexto. | No. |
-| **OSV Schema 1.9** (OpenSSF) | Formato abierto para describir vulnerabilidades con paquetes y rangos de versiones. | Es el formato del feed. Las herramientas que ya leen OSV entienden los campos estándar; lo nuestro va en campos extra. | No. |
+| **OSV Schema 1.9** (OpenSSF) | Formato abierto para describir vulnerabilidades con paquetes y rangos de versiones. | Es el formato del feed. Las herramientas OSV leen los campos estándar (paquete y rangos de versiones). Los productos de fabricante y nuestros datos van en campos extra, que una herramienta genérica puede ignorar. | No. |
 | **JWS, ES256 y JWKS** (IETF: RFC 7515, 7797, 7518, 7517) | La firma digital estándar de la web y la forma de publicar la clave para comprobarla. | Firmamos cada documento. La clave pública está en `/.well-known/vuln-sentinel/keys.json`. | No. |
 | **SLSA v1 y SPDX 2.3** (OpenSSF · Linux Foundation) | Un certificado de cómo se construyó el software y la lista de sus componentes. | Para la imagen del servicio: se puede comprobar que sale de este repositorio y qué lleva dentro. | No. |
 | **OWASP Top 10 LLM 2025 y MITRE ATLAS 5.6.0** | Catálogos de ataques contra sistemas de IA, como la inyección de instrucciones. | Cada ataque posible contra el agente tiene su control y una prueba en CI. | No. |
