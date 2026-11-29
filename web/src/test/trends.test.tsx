@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { exampleFlow } from "@/fixtures/todayFlow";
+import { exampleTrendRows } from "@/fixtures/trendsExample";
 import { addDays, dailyAlerts, sankeyFromFlow, series, yearGrid } from "@/lib/trends";
 import { METRICS, fakeFetch } from "./data";
 
@@ -57,14 +58,22 @@ describe("pantalla Tendencias", () => {
     );
   }
 
-  it("pide el año que acaba el «ayer» de la API; Q y P van como previsto", async () => {
+  it("pide el año que acaba el «ayer» de la API; Q, P y O sin su dato salen «simulado», nunca vacíos", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/metrics/daily.json": METRICS }, calls)));
     renderAt("/tendencias");
     expect(await screen.findByTestId("waves-summary")).toHaveTextContent("al 2099-02-28: A 1 · B 0 · C 2");
     expect(calls).toContain("/v1/metrics/daily.json?from=2098-03-02&to=2099-02-28");
-    expect(within(screen.getByRole("figure", { name: /Fabricantes que suben/ })).getByTestId("planned-tag")).toBeInTheDocument();
-    expect(within(screen.getByRole("figure", { name: /Riesgo por tipo de equipo/ })).getByTestId("chart-planned")).toHaveTextContent("device_type");
+    for (const name of [/Ranking de fabricantes/, /Radar por tipo de equipo/]) {
+      const fig = screen.getByRole("figure", { name });
+      expect(fig).toHaveAttribute("data-status", "simulated");
+      expect(within(fig).getAllByTestId("simulated-tag").length).toBeGreaterThan(0);
+      expect(within(fig).queryByTestId("chart-planned")).toBeNull();
+    }
+    expect(within(screen.getByRole("figure", { name: /Radar/ })).getByTestId("pending-metric")).toHaveTextContent("Simulado hasta que la API publique alerts.by_device_type (PR #33)");
+    expect(within(screen.getByRole("figure", { name: /Ranking/ })).getByTestId("pending-metric")).toHaveTextContent("alerts.by_vendor (PR #33)");
+    expect(await screen.findByTestId("sankey-summary")).toHaveTextContent("demo");
+    expect(screen.getByRole("figure", { name: /Flujo de fuentes/ })).toHaveAttribute("data-status", "simulated");
   });
 
   it("con ?ejemplo no llama a la API y todo va rotulado", async () => {
@@ -73,8 +82,25 @@ describe("pantalla Tendencias", () => {
     renderAt("/tendencias?ejemplo");
     expect(await screen.findByTestId("example-tag")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
-    for (const id of ["ondas", "anio", "flujo"]) {
+    // El ejemplo trae también alerts.by_vendor y alerts.by_device_type (C-1): Q y P salen «ejemplo».
+    for (const id of ["ondas", "anio", "ranking", "radar", "flujo"]) {
       expect(document.querySelector(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
+    }
+    expect(screen.queryAllByTestId("pending-metric")).toHaveLength(0);
+  });
+
+  it("el fixture de ejemplo: ~10 % de días con A, y los desgloses suman funnel.alerted por nivel", () => {
+    const rows = exampleTrendRows();
+    const days = new Set(rows.map((r) => r.day));
+    const withA = new Set(rows.filter((r) => r.metric === "funnel.alerted" && r.dimension === "A" && r.value > 0).map((r) => r.day));
+    expect(withA.size / days.size).toBeGreaterThan(0.06);
+    expect(withA.size / days.size).toBeLessThan(0.15);
+    for (const metric of ["alerts.by_vendor", "alerts.by_device_type"]) {
+      for (const lv of ["A", "B", "C"]) {
+        const total = rows.filter((r) => r.metric === "funnel.alerted" && r.dimension === lv).reduce((n, r) => n + r.value, 0);
+        const split = rows.filter((r) => r.metric === metric && r.dimension.startsWith(`${lv}:`)).reduce((n, r) => n + r.value, 0);
+        expect(split).toBe(total);
+      }
     }
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { getAlertsLatest, getAllChanges, getChangesHead, getTodayFlow, getVuln } from "@/api/client";
 import type { ChangeEntry, VulnRecord } from "@/api/types";
@@ -19,10 +19,12 @@ import { cn } from "@/lib/utils";
 import { PATHS } from "@/routes";
 import { levelClass } from "@/theme/tokens";
 import { ChartFrame } from "@/charts/ChartFrame";
-import { Heartbeat } from "@/charts/Heartbeat";
-import { Pulse24 } from "@/charts/Pulse24";
+import { Clock24 } from "@/charts/Clock24";
+import { DataTable } from "@/charts/DataTable";
+import { SourceBeat } from "@/charts/SourceBeat";
 import { formatCount } from "@/components/magicui/number-ticker";
-import { heartbeatFromFlow, heartbeatFromHead, pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
+import { beatsFromFlow, beatsFromHead, clockFrom, funnelFromFeed, funnelFromFlow, funnelSimulated, type FunnelK as FunnelKData } from "@/lib/liveCharts";
+import { pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
 
 /**
  * «En vivo» (ADR-0028/0029): la tubería de hoy, control a control. Convive con Hoy y su embudo 3D
@@ -33,6 +35,12 @@ import { heartbeatFromFlow, heartbeatFromHead, pulseFromFeed, pulseFromFlow, typ
  * de cada una desde su registro firmado. El resto de estaciones sale «previsto», nunca «activo».
  * Con `?ejemplo`, el documento de ejemplo del contrato, rotulado.
  */
+
+/**
+ * K lleva three: se carga en diferido (D-1.3), después del texto y de los datos de la pantalla.
+ * `npm run budget` lo suma a En vivo («En vivo con su 3D»).
+ */
+const FunnelK = lazy(() => import("@/charts/FunnelK").then((m) => ({ default: m.FunnelK })));
 
 const REFRESH_MS = 5 * 60_000;
 const TOUR_KEY = "vs-hoy-recorrido-v1";
@@ -74,7 +82,8 @@ async function loadReal(signal: AbortSignal): Promise<LiveData> {
 }
 
 function loadExample(): Promise<LiveData> {
-  const { doc, solutions } = exampleFlow();
+  // Con una fuente sin respuesta un rato: el ejemplo enseña cómo sale lo desconocido (fail-closed).
+  const { doc, solutions } = exampleFlow({ down: true });
   return Promise.resolve({
     flow: { status: "ok", doc, example: true },
     flowDoc: doc,
@@ -100,47 +109,106 @@ export function LivePage() {
   );
 }
 
-// -- J y B: latido de las fuentes y pulso de 24 h (VS-FRONT-4, tramo 4) -------------------------
+// -- K · embudo 3D (VS-FRONT-5, tramo 4) --------------------------------------------------------
+
+/** Mismo número del día que el resto de la pantalla (D-6): `flow.json` y, sin él, el feed completo. */
+function funnelOf(data: LiveData): FunnelKData {
+  if (data.flowDoc) return funnelFromFlow(data.flowDoc);
+  if (data.dayLevels) return funnelFromFeed(data.dayLevels.total, data.dayLevels.counts);
+  return funnelSimulated();
+}
+
+const FRAME_BARE = "border-0 bg-transparent p-0";
+
+function FunnelSection({ data }: { data: LiveData }) {
+  const k = funnelOf(data);
+  const example = !!data.example;
+  const status = example ? "example" : k.via === "simulated" || k.simulatedStages.length ? "simulated" : "real";
+  return (
+    <ChartFrame
+      id="embudo"
+      className={FRAME_BARE}
+      title="Embudo del día"
+      data={
+        k.via === "flow"
+          ? "recuento por etapa y alertas por nivel del documento del día"
+          : k.via === "feed"
+            ? "CVE con cambios hoy y su nivel, del feed completo; las dos etapas del medio no las da esta vía"
+            : "ninguna vía respondió: la escena de la demo"
+      }
+      source={example ? "fixtures/todayFlow.ts" : k.via === "flow" ? "/v1/today/flow.json" : k.via === "feed" ? "/v1/feed/all/changes" : "—"}
+      status={status}
+      missing={status === "simulated" ? "recuento por etapa del día (/v1/today/flow.json)" : undefined}
+    >
+      <Suspense
+        fallback={
+          <div className="vs-stage aspect-[16/7] min-h-[320px] w-full" data-testid="funnel-k-loading">
+            <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
+              cargando la escena…
+            </span>
+          </div>
+        }
+      >
+        <FunnelK data={k} />
+      </Suspense>
+      <DataTable
+        caption="Recuento por etapa del embudo del día"
+        head={["Etapa", "Avisos", "Dato"]}
+        rows={[
+          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), k.simulatedStages.includes(i) ? "simulado" : "real"]])),
+          ...(["A", "B", "C"] as const).map((l) => [`Nivel ${l}`, formatCount(k.out[l]), k.via === "simulated" ? "simulado" : "real"]),
+        ]}
+      />
+    </ChartFrame>
+  );
+}
+
+// -- J y B: latido de las fuentes y reloj de 24 h (VS-FRONT-5, tramo 4) -------------------------
+
+const hhmmUtc = (iso: string) => `${iso.slice(11, 16)} UTC`;
 
 function LiveCharts({ data }: { data: LiveData }) {
   const example = !!data.example;
   const beat = data.flowDoc
-    ? heartbeatFromFlow(data.flowDoc)
+    ? beatsFromFlow(data.flowDoc)
     : data.head.status === "ok" && data.head.sources
-      ? heartbeatFromHead(data.head.generatedAt, data.head.sources)
+      ? beatsFromHead(data.head.generatedAt, data.head.sources)
       : null;
+  const clock = data.pulse ? clockFrom(data.pulse, data.flowDoc) : null;
   return (
-    <div className="grid gap-4 lg:grid-cols-2" data-testid="live-charts">
+    <div className="grid gap-10" data-testid="live-charts">
       <ChartFrame
         id="latido"
+        className={FRAME_BARE}
         title="Latido de las fuentes"
         data={
           beat?.via === "flow"
-            ? "estado de cada fuente hoy, sus ventanas en UNKNOWN y sus lecturas"
-            : "estado actual de cada fuente y desde cuándo; lo anterior no lo publica esta vía"
+            ? beat.simulatedRuns
+              ? "estado de cada fuente hoy y sus tramos sin respuesta; la hora y el volumen de cada lectura, simulados"
+              : "cada lectura de cada fuente con su hora y lo que trajo, y sus tramos sin respuesta"
+            : "estado actual de cada fuente y desde cuándo; las lecturas, simuladas"
         }
-        source={example ? "fixtures/todayFlow.ts" : (beat?.source ?? "/v1/feed/all/changes (cabeza)")}
+        source={example ? "fixtures/todayFlow.ts" : beat?.via === "flow" ? "/v1/today/flow.json" : "/v1/feed/all/changes (cabeza)"}
         status={example ? "example" : "real"}
+        missing={beat?.simulatedRuns ? "source_runs" : undefined}
       >
         {beat ? (
           <div className="space-y-2">
-            <Heartbeat data={beat} />
+            <SourceBeat data={beat} />
             <ul className="sr-only">
-              {beat.beats.map((b) => (
+              {beat.rows.map((b) => (
                 <li key={b.name}>
                   {b.name}: {b.ok ? "OK" : `${b.status}, desconocido`}
-                  {b.unknown.length ? `; ${b.unknown.length} ventana(s) en UNKNOWN hoy` : ""}
+                  {b.downSince ? ` desde las ${hhmmUtc(b.downSince)}` : ""}
+                  {b.down.length ? `; ${b.down.length} tramo(s) sin respuesta en el periodo` : ""}
                 </li>
               ))}
             </ul>
-            {beat.via === "head" ? (
-              <p className="text-xs text-muted-foreground">
-                Sin documento del día solo se sabe el estado actual y desde cuándo: lo anterior va en punteado. Hora y volumen de cada
-                lectura: previsto (la API aún no lo publica).
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">Hora y volumen de cada lectura: previsto (el documento da el número de lecturas, no cuándo).</p>
-            )}
+            <DataTable
+              caption="Estado de cada fuente"
+              head={["Fuente", "Estado", "Tramos sin respuesta", "Lecturas"]}
+              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : `${b.status} (desconocido)`, String(b.down.length), b.runs ? String(b.runs.length) : "simulado"])}
+            />
           </div>
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
@@ -150,24 +218,33 @@ function LiveCharts({ data }: { data: LiveData }) {
       </ChartFrame>
       <ChartFrame
         id="pulso"
-        title="Pulso del día"
+        className={FRAME_BARE}
+        title="Pulso de las 24 horas"
         data={
           data.pulse?.via === "flow"
-            ? "CVE del documento del día por hora en que se observaron, y las que acabaron en A, B o C"
+            ? "avisos del documento del día por hora en que se observaron, y las alertas en su hora"
             : "CVE con cambios en cada hora del día (UTC) en el feed completo, y las que tenían nivel"
         }
         source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? "/v1/feed/all/changes")}
         status={example ? "example" : "real"}
       >
-        {data.pulse ? (
+        {clock ? (
           <div className="space-y-2">
-            <Pulse24 data={data.pulse} />
+            <Clock24 data={clock} />
             <p className="text-xs text-muted-foreground" data-testid="pulse-summary">
-              {formatCount(data.pulse.hours.reduce((n, h) => n + h.n, 0))} avisos y{" "}
-              {formatCount(data.pulse.hours.reduce((n, h) => n + h.alerts.length, 0))} con nivel A, B o C el {data.pulse.day} (UTC). Las
-              horas que aún no han llegado, en discontinuo.
-              {data.pulse.complete ? "" : " La vía no se leyó entera: las cifras son un mínimo."}
+              {formatCount(clock.total)} avisos y {formatCount(clock.levels.A + clock.levels.B + clock.levels.C)} con nivel A, B o C el {clock.day} (UTC). El reloj enseña
+              las últimas 24 h, con «ahora» arriba; las horas sin dato (antes de las 00:00 UTC), en discontinuo.
+              {clock.complete ? "" : " La vía no se leyó entera: las cifras son un mínimo."}
             </p>
+            <DataTable
+              caption="Avisos y alertas por hora, últimas 24 horas"
+              head={["Hora (UTC)", "Avisos", "Alertas"]}
+              rows={clock.slots.map((s) => [
+                `${String(s.hour).padStart(2, "0")} h`,
+                s.v === null ? "sin dato" : formatCount(s.v),
+                s.v === null ? "—" : clock.windowAlerts.filter((a) => a.hour === s.hour).map((a) => `${a.level} ${a.id}`).join(", ") || "—",
+              ])}
+            />
           </div>
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
@@ -339,6 +416,8 @@ function LiveView({ data }: { data: LiveData }) {
       </div>
 
       {data.flow.status !== "ok" ? <FlowNotice flow={data.flow} /> : null}
+
+      <FunnelSection data={data} />
 
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card aria-label="Tubería de hoy, control a control" className="relative overflow-hidden">
