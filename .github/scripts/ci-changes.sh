@@ -4,6 +4,7 @@
 #   terraform, web, lighthouse   true | false
 #   lh_runs, lh_confirm          pasadas de Lighthouse y de confirmación
 #   lh_timeout                   minutos por pantalla
+#   lh_fail_fast, lh_forced      1 | 0 (VS_PERF_FAIL_FAST y VS_PERF_FORCED)
 #
 # Reglas (la tabla completa está en docs/ci/pipeline.md):
 # - En un PR solo se mira lo que cambia el PR: el commit de fusión que prepara GitHub contra su
@@ -53,16 +54,22 @@ else
   all
 fi
 
+# PR y cola: 1 pasada (3 si no llega), para en el primer fallo y sin la medida forzada de Hoy (solo
+# dato). main, noche y a mano: mediana de 3, todo medido.
 case "$event" in
   pull_request | merge_group)
     lh_runs=1
     lh_confirm=3
     lh_timeout=8
+    lh_fail_fast=1
+    lh_forced=0
     ;;
   *)
     lh_runs=3
     lh_confirm=3
     lh_timeout=15
+    lh_fail_fast=0
+    lh_forced=1
     ;;
 esac
 
@@ -73,4 +80,6 @@ esac
   echo "lh_runs=${lh_runs}"
   echo "lh_confirm=${lh_confirm}"
   echo "lh_timeout=${lh_timeout}"
+  echo "lh_fail_fast=${lh_fail_fast}"
+  echo "lh_forced=${lh_forced}"
 } >> "$out"

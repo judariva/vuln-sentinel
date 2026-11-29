@@ -47,10 +47,10 @@ a medir todas las pantallas con la mediana de 3.
 Una pantalla por job (8 en paralelo), móvil y escritorio en cada una, con los **mismos umbrales**
 (`THRESHOLDS` en `web/scripts/lighthouse.mjs`) en todos los casos.
 
-| Evento | Pasadas | Si no llega al umbral | Tope por pantalla |
-|---|---|---|---|
-| PR, cola de fusión | 1 | completa hasta 3 y vale la mediana | 8 min |
-| `main`, noche, a mano | mediana de 3 | — | 15 min |
+| Evento | Pasadas | Si no llega al umbral | Hoy con escena forzada (dato) | Tope por pantalla |
+|---|---|---|---|---|
+| PR, cola de fusión | 1 | completa hasta 3, vale la mediana y, si falla, para ahí | no | 8 min |
+| `main`, noche, a mano | mediana de 3 | sigue y mide todo | sí | 15 min |
 
 Cada pasada tiene además un tope de 150 s (`VS_PERF_PASS_TIMEOUT_S`): una página que nunca se
 queda quieta falla con su nombre, en vez de agotar el job.
