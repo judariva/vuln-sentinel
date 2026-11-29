@@ -13,6 +13,7 @@ Cómo se valida un cambio antes de llegar a `main` (VS-CI-1). Los workflows est�
   siempre (`lighthouse` es el agregado de la matriz y pasa si la matriz se salta).
 
 Así, un PR solo de documentación no espera a Lighthouse, y un fallo en cualquier job bloquea.
+(Prueba VS-CI-1: cambio solo de docs.)
 
 ## Qué dispara qué
 
