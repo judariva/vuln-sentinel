@@ -1,6 +1,19 @@
 import { Group, OrthographicCamera, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D } from "three";
-import { prefersReducedMotion } from "@/lib/capabilities";
+import { prefersReducedMotion, sceneForced, webglTier, type WebGLTier } from "@/lib/capabilities";
 import { readColors, type StageColors } from "./colors";
+
+let tierCache: WebGLTier | undefined;
+/**
+ * Sin GPU (WebGL por software, p. ej. SwiftShader) animar las escenas satura la CPU: la página
+ * nunca queda quieta y va lenta. Como con `prefers-reduced-motion`, se pinta un fotograma quieto y
+ * completo. `?escena=forzar` (medida de prueba) mantiene la animación.
+ */
+export function stillByDefault(): boolean {
+  if (prefersReducedMotion()) return true;
+  if (sceneForced()) return false;
+  tierCache ??= webglTier();
+  return tierCache === "software";
+}
 
 /**
  * Motor de escenas three.js del portal (VS-FRONT-5, ADR-0037). Porta el `mkStage` de la demo
@@ -227,7 +240,7 @@ export function createStage(
     root,
     cam,
     colors: readColors(),
-    still: prefersReducedMotion(),
+    still: stillByDefault(),
     get time() {
       return s.t;
     },
