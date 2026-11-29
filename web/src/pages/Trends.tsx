@@ -10,7 +10,9 @@ import { RadarP } from "@/charts/RadarP";
 import { WavesE } from "@/charts/WavesE";
 import { YearN } from "@/charts/YearN";
 import { formatCount } from "@/components/magicui/number-ticker";
-import { LoadError, Loading } from "@/components/States";
+import { LoadError } from "@/components/States";
+import { Skeleton } from "@/components/ui/skeleton";
+import { STAGE_WIDE, YEAR_HEIGHT } from "@/charts/fx";
 import type { TodayFlow } from "@/engine/contract";
 import { exampleTrendRows, EXAMPLE_TREND_TO } from "@/fixtures/trendsExample";
 import { exampleFlow } from "@/fixtures/todayFlow";
@@ -81,21 +83,16 @@ export function TrendsPage() {
 function TrendsReal() {
   const year = useApi("trends-year", loadYear);
   const flow = useApi("trends-flow", loadFlow);
-  const yearBody = (f: (t: Trend) => ReactNode) => (
-    <>
-      {year.status === "loading" && <Loading />}
-      {year.status === "error" && <LoadError error={year.error} onRetry={year.retry} />}
-      {year.status === "ok" && f(year.data)}
-    </>
-  );
   return (
     <div className="grid gap-14">
-      {yearBody((t) => <Series t={t} source={METRICS} example={false} />)}
+      {year.status === "loading" && <SeriesWaiting source={METRICS} />}
+      {year.status === "error" && <LoadError error={year.error} onRetry={year.retry} />}
+      {year.status === "ok" && <Series t={year.data} source={METRICS} example={false} />}
       <FlowFrame
         status={flow.status === "ok" && flow.data.status === "ok" ? "real" : "simulated"}
         source={flow.status === "ok" && flow.data.status === "ok" ? "/v1/today/flow.json" : "/v1/today/flow.json (sin documento)"}
       >
-        {flow.status === "loading" && <Loading />}
+        {flow.status === "loading" && <ChartWaiting label="Cargando el flujo de hoy…" />}
         {flow.status === "error" && <LoadError error={flow.error} onRetry={flow.retry} />}
         {flow.status === "ok" && flow.data.status === "error" ? (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
@@ -122,6 +119,54 @@ function TrendsExample() {
   );
 }
 
+/** Título, frase de datos y métrica de cada serie: los mismos en el gráfico y en su espera. */
+const SERIES = {
+  ondas: { title: "Ondas de 30 días", data: "alertas de cada nivel por día; los días sin dato, marcados en la base", metric: "funnel.alerted" },
+  anio: { title: "Un año de alertas", data: "alertas por día de los últimos 12 meses y días con alguna de nivel A; hueco discontinuo = sin dato", metric: "funnel.alerted" },
+  ranking: { title: "Ranking de fabricantes", data: "alertas por fabricante y semana, las 8 últimas; puesto de cada uno", metric: "alerts.by_vendor" },
+  radar: { title: "Radar por tipo de equipo", data: "alertas por tipo de equipo, últimos 30 días frente a los 30 anteriores; avisos revisados por tipo, simulados", metric: "alerts.by_device_type" },
+} as const;
+type SeriesId = keyof typeof SERIES;
+const SERIES_IDS = Object.keys(SERIES) as SeriesId[];
+
+/** Props comunes del recuadro de una serie. */
+const frame = (id: SeriesId, source: string) => ({ id, className: BARE, title: SERIES[id].title, data: SERIES[id].data, source: `${source} (${SERIES[id].metric})` });
+
+/**
+ * Espera de un gráfico con su tamaño definitivo (VS-FRONT-6, CLS): el recuadro, la línea del resumen
+ * y la de «Ver los datos». Al llegar los datos no se mueve nada de lo que hay debajo.
+ */
+function ChartWaiting({ year = false, label }: { year?: boolean; label?: string }) {
+  return (
+    <>
+      <div className={year ? "vs-stage w-full" : STAGE_WIDE} style={year ? { height: YEAR_HEIGHT } : undefined}>
+        {label ? (
+          <span role="status" className="sr-only">
+            {label}
+          </span>
+        ) : null}
+        <span className="vs-lb" style={{ left: 12, bottom: 10 }} aria-hidden="true">
+          cargando…
+        </span>
+      </div>
+      <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="h-5 w-28" />
+    </>
+  );
+}
+
+function SeriesWaiting({ source }: { source: string }) {
+  return (
+    <>
+      {SERIES_IDS.map((id, i) => (
+        <ChartFrame key={id} {...frame(id, source)} busy>
+          <ChartWaiting year={id === "anio"} label={i === 0 ? "Cargando las series del año…" : undefined} />
+        </ChartFrame>
+      ))}
+    </>
+  );
+}
+
 /** Estado del recuadro: «simulado» manda sobre «ejemplo» (lo que no da la API no es ejemplo de nada). */
 const st = (simulated: boolean, example: boolean): ChartStatus => (simulated ? "simulated" : example ? "example" : "real");
 
@@ -135,7 +180,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
   const yData = y.days.filter((d) => d.v !== null);
   return (
     <>
-      <ChartFrame id="ondas" className={BARE} title="Ondas de 30 días" data="alertas de cada nivel por día; los días sin dato, marcados en la base" source={`${source} (funnel.alerted)`} status={st(e.simulated, example)} missing={e.simulated ? "funnel.alerted" : undefined}>
+      <ChartFrame {...frame("ondas", source)} status={st(e.simulated, example)} missing={e.simulated ? "funnel.alerted" : undefined}>
         <WavesE data={e} />
         <p className="text-xs text-muted-foreground" data-testid="waves-summary">
           {e.simulated
@@ -148,7 +193,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
           rows={e.days.map((d) => [d.day, ...(d.v ? [d.v.A, d.v.B, d.v.C].map(String) : ["sin dato", "", ""])])}
         />
       </ChartFrame>
-      <ChartFrame id="anio" className={BARE} title="Un año de alertas" data="alertas por día de los últimos 12 meses y días con alguna de nivel A; hueco discontinuo = sin dato" source={`${source} (funnel.alerted)`} status={st(y.simulated, example)} missing={y.simulated ? "funnel.alerted" : undefined}>
+      <ChartFrame {...frame("anio", source)} status={st(y.simulated, example)} missing={y.simulated ? "funnel.alerted" : undefined}>
         <YearN data={y} />
         <p className="text-xs text-muted-foreground" data-testid="year-summary">
           {y.simulated
@@ -161,7 +206,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
           rows={months(y.days)}
         />
       </ChartFrame>
-      <ChartFrame id="ranking" className={BARE} title="Ranking de fabricantes" data="alertas por fabricante y semana, las 8 últimas; puesto de cada uno" source={`${source} (alerts.by_vendor)`} status={st(q.simulated, example)}>
+      <ChartFrame {...frame("ranking", source)} status={st(q.simulated, example)}>
         <BumpQ data={q} />
         {q.simulated ? <PendingNote metric="alerts.by_vendor" /> : null}
         <DataTable
@@ -170,7 +215,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
           rows={q.vendors.map((v, vi) => [v, ...q.rank.map((r, wk) => `${r[vi] + 1}.º (${Math.round(q.score[vi][wk])})`)])}
         />
       </ChartFrame>
-      <ChartFrame id="radar" className={BARE} title="Radar por tipo de equipo" data="alertas por tipo de equipo, últimos 30 días frente a los 30 anteriores; avisos revisados por tipo, simulados" source={`${source} (alerts.by_device_type)`} status={st(p.simulatedAlerts, example)}>
+      <ChartFrame {...frame("radar", source)} status={st(p.simulatedAlerts, example)}>
         <RadarP data={p} />
         {p.simulatedAlerts ? <PendingNote metric="alerts.by_device_type" /> : null}
         <p className="text-xs text-muted-foreground">Los avisos revisados por tipo de equipo van siempre simulados: la API no publica esa serie.</p>

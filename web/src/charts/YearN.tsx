@@ -2,7 +2,7 @@ import { Simulated } from "@/components/Simulated";
 import type { Year } from "@/lib/trendCharts";
 import { mono } from "./canvasFont";
 import { cssVars } from "./cssVars";
-import { ease } from "./fx";
+import { ease, YEAR_HEIGHT } from "./fx";
 import { LiveCanvas, type Hover } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
 
@@ -140,7 +140,7 @@ export function YearN({ data }: { data: Year }) {
   };
 
   return (
-    <div className="vs-stage w-full" style={{ height: "clamp(220px, 24vw, 300px)" }}>
+    <div className="vs-stage w-full" style={{ height: YEAR_HEIGHT }}>
       <LiveCanvas testId="year-grid" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 2.4 }} />
       {data.simulated ? (
         <span className="absolute top-2 left-3">

@@ -116,6 +116,35 @@ describe("motor three", () => {
     expect(screen.getByTestId("escena").querySelector("canvas")).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("se monta por pasos: el trabajo previo va en lotes y nada se pinta hasta acabarlo (VS-FRONT-6)", async () => {
+    let left = 3;
+    const order: string[] = [];
+    const build = (s: import("@/three/stage").Stage) => {
+      s.prewarm = () => {
+        order.push(`lote:${renders.n}`);
+        left -= 1;
+        return left === 0;
+      };
+    };
+    render(<Stage3D build={build} testId="escena" />);
+    // Nada en la misma tarea del montaje de React: ni lotes ni fotograma.
+    expect(order).toEqual([]);
+    // Al arrancar pide un fotograma (en jsdom el recuadro no tiene tamaño y lo pinta el bucle).
+    await vi.waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
+    expect(order).toEqual(["lote:0", "lote:0", "lote:0"]);
+    frames(1);
+    expect(renders.n).toBe(1);
+  });
+
+  it("si se desmonta a mitad del montaje, no pinta ni avisa de error", async () => {
+    const build = vi.fn();
+    const { unmount } = render(<Stage3D build={build} testId="escena" />);
+    unmount();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(build).not.toHaveBeenCalled();
+    expect(renders.n).toBe(0);
+  });
+
   it("los rótulos se escriben como texto, nunca como HTML", () => {
     const ov = document.createElement("div");
     addLabel(ov, "<img src=x onerror=alert(1)>", { strong: "A" });

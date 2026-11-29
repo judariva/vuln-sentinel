@@ -2,7 +2,7 @@ import { Simulated } from "@/components/Simulated";
 import type { Waves30 } from "@/lib/trendCharts";
 import { mono } from "./canvasFont";
 import { withAlpha } from "./cssVars";
-import { ease } from "./fx";
+import { ease, STAGE_WIDE } from "./fx";
 import { LiveCanvas, type Hover } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
 
@@ -165,7 +165,7 @@ export function WavesE({ data }: { data: Waves30 }) {
   };
 
   return (
-    <div className="vs-stage aspect-[16/7] min-h-[320px] w-full">
+    <div className={STAGE_WIDE}>
       <LiveCanvas testId="waves" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 1.8 }} />
       <div className="vs-ov" aria-hidden="true">
         <span className="vs-lb" style={{ left: 52, bottom: 10 }}>

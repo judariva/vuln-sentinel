@@ -313,7 +313,12 @@ function makeBuild(data: FunnelData): Build {
 
     cam.position.set(0, 3.6, 15.5);
     cam.lookAt(0, -0.3, 0);
-    if (stage.still) for (let i = 0; i < 300; i++) step(0.03);
+    // Fotograma quieto: 300 pasos adelantados, en lotes de 30 (cada lote, una tarea corta; VS-FRONT-6).
+    let warm = stage.still ? 300 : 0;
+    stage.prewarm = () => {
+      for (let i = 0; i < 30 && warm > 0; i++, warm--) step(0.03);
+      return warm === 0;
+    };
     let kt = 0;
     stage.update = (dt) => {
       step(dt);

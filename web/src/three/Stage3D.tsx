@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type DependencyList, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { createStage, startStage, type Stage, type StageOptions } from "./stage";
+import { yieldToMain } from "@/lib/capabilities";
+import { createStage, startStage, stillByDefault, type Stage, type StageOptions } from "./stage";
 
 /**
  * Escena three.js en React (VS-FRONT-5). Este módulo importa three: quien lo use se carga con
@@ -32,17 +33,33 @@ export function useStage(build: Build, options: StageOptions = {}, deps: Depende
     let alive = true;
     let stage: Stage | null = null;
     let cleanup: void | (() => void);
-    try {
-      stage = createStage(host, canvas, overlay, optsRef.current, (e) => alive && setFailed(e));
-      cleanup = buildRef.current(stage);
-      startStage(stage);
-    } catch (err) {
-      // Sin WebGL o la escena falla al montarse: lo dice su recuadro; el dato sigue en HTML. El
-      // aviso se da fuera del efecto (WebGL es un sistema externo que acaba de fallar).
+    // Montaje por pasos, cada uno en su tarea (VS-FRONT-6, TBT de En vivo): medir el WebGL, abrir
+    // el contexto, construir, adelantar el fotograma quieto en lotes, compilar los shaders y pintar.
+    // Entre paso y paso se cede el hilo: ninguno es una tarea larga que bloquee la página.
+    const mount = async () => {
+      stillByDefault();
+      await yieldToMain();
+      if (!alive) return;
+      const s = createStage(host, canvas, overlay, optsRef.current, (e) => alive && setFailed(e));
+      stage = s;
+      await yieldToMain();
+      if (!alive) return;
+      cleanup = buildRef.current(s);
+      while (s.prewarm && !s.prewarm()) {
+        await yieldToMain();
+        if (!alive) return;
+      }
+      await yieldToMain();
+      if (!alive) return;
+      await s.compile();
+      if (!alive) return;
+      startStage(s);
+    };
+    mount().catch((err: unknown) => {
+      // Sin WebGL o la escena falla al montarse: lo dice su recuadro; el dato sigue en HTML.
       console.error("No se pudo montar una escena 3D", err);
-      const error = err instanceof Error ? err : new Error(String(err));
-      queueMicrotask(() => alive && setFailed(error));
-    }
+      if (alive) setFailed(err instanceof Error ? err : new Error(String(err)));
+    });
     return () => {
       alive = false;
       try {

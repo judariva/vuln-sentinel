@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { Simulated } from "@/components/Simulated";
 import type { FlowGraph, FlowNode } from "@/lib/trendCharts";
 import { mono, sans } from "./canvasFont";
-import { ease } from "./fx";
+import { ease, STAGE_WIDE } from "./fx";
 import { LiveCanvas, type Hover } from "./LiveCanvas";
 import type { Palette } from "./palette";
 import type { Frame } from "./useLiveCanvas";
@@ -198,7 +198,7 @@ export function FlowO({ data }: { data: FlowGraph }) {
   };
 
   return (
-    <div className="vs-stage aspect-[16/7] min-h-[320px] w-full" onPointerLeave={() => (hoverId.current = null)}>
+    <div className={STAGE_WIDE} onPointerLeave={() => (hoverId.current = null)}>
       <LiveCanvas testId="sankey" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 1.8 }} />
       {data.via === "simulated" ? (
         <Simulated missing="el documento del día (/v1/today/flow.json)">el flujo de la demo</Simulated>

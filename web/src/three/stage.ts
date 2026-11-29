@@ -67,6 +67,14 @@ export interface Stage {
   place: (() => void) | null;
   /** Aplica `colors` a los materiales tras cambiar el tema. */
   recolor: (() => void) | null;
+  /**
+   * Trabajo previo al primer fotograma (p. ej. adelantar las partículas del fotograma quieto), en
+   * lotes cortos: hace un lote y devuelve `true` cuando ya no queda nada. `useStage` cede el hilo
+   * entre lote y lote para no hacer una tarea larga.
+   */
+  prewarm: (() => boolean) | null;
+  /** Compila los shaders de la escena sin bloquear (si el navegador lo permite) antes de pintar. */
+  compile(): Promise<void>;
   /** De coordenadas de `root` a píxeles CSS del recuadro: `[x, y, profundidad]`. */
   project(v: Vector3): [number, number, number];
   resize(): void;
@@ -79,6 +87,8 @@ export const MAX_ERRORS = 3;
 const FRAME_MS = 1000 / 30;
 
 interface Live extends Stage {
+  /** Hasta `startStage` no se pinta: la escena aún se está construyendo. */
+  started: boolean;
   visible: boolean;
   dirty: boolean;
   errors: number;
@@ -94,7 +104,7 @@ let io: IntersectionObserver | null = null;
 let mo: MutationObserver | null = null;
 
 function paint(s: Live, dt: number) {
-  if (s.stopped) return;
+  if (s.stopped || !s.started) return;
   try {
     if (!s.still && s.update && dt > 0) {
       s.t += dt;
@@ -129,7 +139,7 @@ function loop(now: number) {
 }
 
 function needsLoop() {
-  for (const s of live) if (s.visible && !s.stopped && (s.dirty || (!s.still && s.update))) return true;
+  for (const s of live) if (s.started && s.visible && !s.stopped && (s.dirty || (!s.still && s.update))) return true;
   return false;
 }
 
@@ -247,6 +257,19 @@ export function createStage(
     update: null,
     place: null,
     recolor: null,
+    prewarm: null,
+    async compile() {
+      // `compileAsync` (three ≥ r158) usa KHR_parallel_shader_compile si lo hay: el primer
+      // fotograma ya no espera a enlazar los programas en la misma tarea.
+      const r = renderer as WebGLRenderer & { compileAsync?: (o: Object3D, c: typeof cam) => Promise<unknown> };
+      if (typeof r.compileAsync !== "function") return;
+      try {
+        await r.compileAsync(world, cam);
+      } catch {
+        /* se compilará al pintar el primer fotograma */
+      }
+    },
+    started: false,
     visible: typeof IntersectionObserver === "undefined",
     dirty: true,
     errors: 0,
@@ -308,6 +331,7 @@ export function createStage(
 
 /** Arranca el bucle tras construir la escena (lo llama `useStage`). */
 export function startStage(s: Stage) {
+  (s as Live).started = true;
   s.resize();
   wake();
 }

@@ -72,6 +72,26 @@ describe("pantalla En vivo", () => {
     expect(calls.every((u) => u.startsWith("/v1/"))).toBe(true);
   });
 
+  it("el título y la entradilla salen sin esperar a la API (LCP, VS-FRONT-6)", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    renderAt("/en-vivo");
+    expect(await screen.findByRole("heading", { level: 1, name: "Hoy en vivo" })).toBeInTheDocument();
+    expect(screen.getByText(/Las CVE del día cruzan la tubería/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recorrido (4 pasos)" })).toBeInTheDocument();
+    expect(screen.queryByTestId("flow-notice")).toBeNull();
+  });
+
+  it("«Recorrido» de la cabecera abre el recorrido desde el paso 1", async () => {
+    window.localStorage.setItem("vs-hoy-recorrido-v1", "1");
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": CHANGES, "/v1/feed/all/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST }, [])));
+    renderAt("/en-vivo");
+    await screen.findByTestId("flow-notice");
+    expect(within(screen.getByTestId("detail")).queryByText(/Recorrido · 1 de 4/)).toBeNull();
+    screen.getByRole("button", { name: "Recorrido (4 pasos)" }).click();
+    expect(await within(screen.getByTestId("detail")).findByText(/Recorrido · 1 de 4/)).toBeInTheDocument();
+    window.localStorage.removeItem("vs-hoy-recorrido-v1");
+  });
+
   it("con ?ejemplo no llama a la API y lo rotula", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch({}, calls)));

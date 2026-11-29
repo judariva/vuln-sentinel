@@ -76,6 +76,25 @@ describe("pantalla Tendencias", () => {
     expect(screen.getByRole("figure", { name: /Flujo de fuentes/ })).toHaveAttribute("data-status", "simulated");
   });
 
+  it("mientras llegan los datos, cada gráfico ya ocupa su recuadro con su título (CLS, VS-FRONT-6)", async () => {
+    // La API no responde todavía: la pantalla se queda esperando.
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    renderAt("/tendencias");
+    expect(await screen.findByText("Cargando las series del año…")).toBeInTheDocument();
+    for (const [id, name] of [["ondas", /Ondas de 30 días/], ["anio", /Un año de alertas/], ["ranking", /Ranking de fabricantes/], ["radar", /Radar por tipo/]] as const) {
+      const fig = screen.getByRole("figure", { name });
+      expect(fig).toHaveAttribute("data-chart", id);
+      expect(fig).toHaveAttribute("data-status", "loading");
+      expect(fig).toHaveAttribute("aria-busy", "true");
+      // El recuadro de espera tiene el tamaño del gráfico (las mismas reglas que el gráfico).
+      const stage = fig.querySelector(".vs-stage") as HTMLElement;
+      if (id === "anio") expect(stage.style.height).toBe("clamp(220px, 24vw, 300px)");
+      else expect(stage.className).toContain("aspect-[16/7] min-h-[320px]");
+    }
+    expect(within(screen.getByRole("figure", { name: /Flujo de fuentes/ })).getByText("Cargando el flujo de hoy…")).toBeInTheDocument();
+    expect(screen.getByRole("figure", { name: /Flujo de fuentes/ }).querySelector(".vs-stage")).not.toBeNull();
+  });
+
   it("con ?ejemplo no llama a la API y todo va rotulado", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);

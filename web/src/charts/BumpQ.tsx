@@ -3,7 +3,7 @@ import { Simulated } from "@/components/Simulated";
 import type { Bump } from "@/lib/trendCharts";
 import { mono, sans } from "./canvasFont";
 import { cssVars } from "./cssVars";
-import { ease } from "./fx";
+import { ease, STAGE_WIDE } from "./fx";
 import { LiveCanvas, type Hover } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
 
@@ -120,7 +120,7 @@ export function BumpQ({ data }: { data: Bump }) {
   };
 
   return (
-    <div className="vs-stage aspect-[16/7] min-h-[320px] w-full" onPointerLeave={() => (focus.current = -1)}>
+    <div className={STAGE_WIDE} onPointerLeave={() => (focus.current = -1)}>
       <LiveCanvas testId="ranking-q" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 2.2 }} />
       {data.simulated ? (
         <span className="absolute top-2 left-3">

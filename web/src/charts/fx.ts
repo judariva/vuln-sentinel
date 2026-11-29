@@ -81,3 +81,12 @@ export function seeded(seed: number): () => number {
   if (s <= 0) s += 2147483646;
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
+
+/**
+ * Tamaño del recuadro de cada gráfico. Lo usan el gráfico y su espera (VS-FRONT-6): el sitio queda
+ * reservado antes de tener datos y no se mueve nada al llegar (CLS).
+ * - `STAGE_WIDE`: E, Q, P y O (y K en En vivo).
+ * - `YEAR_HEIGHT`: el alto de N.
+ */
+export const STAGE_WIDE = "vs-stage aspect-[16/7] min-h-[320px] w-full";
+export const YEAR_HEIGHT = "clamp(220px, 24vw, 300px)";

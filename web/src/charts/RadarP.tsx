@@ -2,7 +2,7 @@ import { Simulated } from "@/components/Simulated";
 import { RADAR_AXES, type Radar } from "@/lib/trendCharts";
 import { sans } from "./canvasFont";
 import { withAlpha } from "./cssVars";
-import { ease } from "./fx";
+import { ease, STAGE_WIDE } from "./fx";
 import { LiveCanvas } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
 
@@ -109,7 +109,7 @@ export function RadarP({ data }: { data: Radar }) {
   };
 
   return (
-    <div className="vs-stage aspect-[16/7] min-h-[320px] w-full">
+    <div className={STAGE_WIDE}>
       <LiveCanvas testId="radar-p" className="absolute inset-0" draw={draw} options={{ duration: 1.6 }} />
       <div className="vs-ov" aria-hidden="true">
         <span className="vs-lb whitespace-normal" style={{ left: 12, top: 10, right: 12 }}>

@@ -19,6 +19,7 @@
  * - `VS_PERF_CHROME_FLAGS`: banderas extra del navegador, separadas por espacios. Siempre va
  *   `--enable-unsafe-swiftshader`: sin GPU hay WebGL, pero por software.
  * - `VS_PERF_FORCED=0`: no hacer la medida extra de Hoy móvil con la escena forzada.
+ * - `VS_PERF_SCREENS`: solo esas pantallas, separadas por comas (por defecto, todas).
  *
  * Escena o SVG (T8d, decisión de Juan): con WebGL por software (SwiftShader en CI, sin GPU) Hoy se
  * queda en SVG, como lo vería una persona sin GPU, y eso es lo que se mide con umbral. `summary.json`
@@ -48,7 +49,7 @@ const FORCE_QUERY = "?escena=forzar";
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const OUT = path.resolve(process.argv[2] ?? path.join(ROOT, "local", "tmp", "lighthouse"));
 
-const SCREENS = [
+const ALL_SCREENS = [
   { slug: "portada", path: "/" },
   { slug: "hoy", path: "/hoy" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001" },
@@ -58,6 +59,9 @@ const SCREENS = [
   { slug: "administracion", path: "/gestion" },
   { slug: "en-vivo", path: "/en-vivo" },
 ];
+/** `VS_PERF_SCREENS=tendencias,en-vivo`: solo esas pantallas (para medir en local); por defecto, todas. */
+const ONLY = (process.env.VS_PERF_SCREENS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const SCREENS = ONLY.length ? ALL_SCREENS.filter((s) => ONLY.includes(s.slug)) : ALL_SCREENS;
 
 /**
  * Rendimiento mínimo por perfil y pantalla (T8c; «En vivo», los de Hoy, ADR-0028; la portada, los

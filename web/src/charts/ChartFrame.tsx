@@ -28,16 +28,22 @@ interface Props {
   missing?: string;
   heading?: "h2" | "h3";
   className?: string;
+  /**
+   * Esperando los datos (VS-FRONT-6): el recuadro ya ocupa su sitio, con su título, pero aún no dice
+   * si el dato es real, de ejemplo o simulado (`data-status="loading"`).
+   */
+  busy?: boolean;
   children?: ReactNode;
 }
 
-export function ChartFrame({ id, title, data, source, status = "real", missing, heading = "h2", className, children }: Props) {
+export function ChartFrame({ id, title, data, source, status = "real", missing, heading = "h2", className, busy = false, children }: Props) {
   const H = heading;
   return (
     <figure
       aria-labelledby={`${id}-titulo`}
+      aria-busy={busy || undefined}
       data-chart={id}
-      data-status={status}
+      data-status={busy ? "loading" : status}
       className={cn("flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground", className)}
     >
       <figcaption className="space-y-1">

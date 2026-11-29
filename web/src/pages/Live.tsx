@@ -10,6 +10,7 @@ import { AGENT_LIMITS, AGENT_TOOLS, STATE_LONG, STATE_TEXT, STATIONS, type Stati
 import type { ControlState, TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
+import { afterLoadIdle } from "@/lib/capabilities";
 import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
@@ -21,6 +22,7 @@ import { levelClass } from "@/theme/tokens";
 import { ChartFrame } from "@/charts/ChartFrame";
 import { Clock24 } from "@/charts/Clock24";
 import { DataTable } from "@/charts/DataTable";
+import { STAGE_WIDE } from "@/charts/fx";
 import { SourceBeat } from "@/charts/SourceBeat";
 import { formatCount } from "@/components/magicui/number-ticker";
 import { beatsFromFlow, beatsFromHead, clockFrom, funnelFromFeed, funnelFromFlow, funnelSimulated, type FunnelK as FunnelKData } from "@/lib/liveCharts";
@@ -99,14 +101,53 @@ export function LivePage() {
   const { search } = useLocation();
   const example = new URLSearchParams(search).has("ejemplo");
   const state = useApi(example ? "live-example" : "live", example ? loadExample : loadReal, example ? undefined : REFRESH_MS);
+  // «Recorrido» está en la cabecera, que se pinta sin esperar a los datos (LCP, VS-FRONT-6); la vista
+  // lo recibe como una petición numerada.
+  const [tourAsk, setTourAsk] = useState(0);
   return (
     <section aria-labelledby="vivo-titulo" className="space-y-4">
+      <LiveHeader example={example} onTour={() => setTourAsk((n) => n + 1)} />
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
-      {state.status === "ok" && <LiveView data={state.data} />}
+      {state.status === "ok" && <LiveView data={state.data} tourAsk={tourAsk} />}
       {state.status === "ok" && <LiveCharts data={state.data} />}
     </section>
   );
+}
+
+function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
+      <div>
+        <h1 id="vivo-titulo" className="text-2xl font-semibold tracking-tight">
+          Hoy en vivo
+        </h1>
+        <p className="max-w-[70ch] text-muted-foreground">
+          Las CVE del día cruzan la tubería. Cada estación es un control de seguridad, con su estado sacado de los datos. A la derecha, las que más importan y qué hacer con ellas.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={onTour}>
+          Recorrido (4 pasos)
+        </Button>
+        {example ? null : (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`${PATHS.live}?ejemplo`}>Ver con datos de ejemplo</Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * K (three) se pide y se monta cuando la página ya cargó y se pintó (`afterLoadIdle`, como las
+ * escenas de la portada): ni su bloque ni su montaje compiten con el texto y los datos.
+ */
+function useAfterLoad(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => afterLoadIdle(() => setReady(true)), []);
+  return ready;
 }
 
 // -- K · embudo 3D (VS-FRONT-5, tramo 4) --------------------------------------------------------
@@ -124,6 +165,14 @@ function FunnelSection({ data }: { data: LiveData }) {
   const k = funnelOf(data);
   const example = !!data.example;
   const status = example ? "example" : k.via === "simulated" || k.simulatedStages.length ? "simulated" : "real";
+  const ready = useAfterLoad();
+  const waiting = (
+    <div className={STAGE_WIDE} data-testid="funnel-k-loading">
+      <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
+        cargando la escena…
+      </span>
+    </div>
+  );
   return (
     <ChartFrame
       id="embudo"
@@ -140,17 +189,13 @@ function FunnelSection({ data }: { data: LiveData }) {
       status={status}
       missing={status === "simulated" ? "recuento por etapa del día (/v1/today/flow.json)" : undefined}
     >
-      <Suspense
-        fallback={
-          <div className="vs-stage aspect-[16/7] min-h-[320px] w-full" data-testid="funnel-k-loading">
-            <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
-              cargando la escena…
-            </span>
-          </div>
-        }
-      >
-        <FunnelK data={k} />
-      </Suspense>
+      {ready ? (
+        <Suspense fallback={waiting}>
+          <FunnelK data={k} />
+        </Suspense>
+      ) : (
+        waiting
+      )}
       <DataTable
         caption="Recuento por etapa del embudo del día"
         head={["Etapa", "Avisos", "Dato"]}
@@ -320,7 +365,7 @@ function SolutionLine({ sol, short }: { sol: Solution | "error" | undefined; sho
 
 // -- vista --------------------------------------------------------------------------------------
 
-function LiveView({ data }: { data: LiveData }) {
+function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
   const model = useMemo(() => buildModel(data.flow, data.head), [data.flow, data.head]);
   const plans = useMemo(() => plan(model.tracks), [model]);
   const planById = useMemo(() => new Map(plans.map((p) => [p.track.id, p])), [plans]);
@@ -337,6 +382,15 @@ function LiveView({ data }: { data: LiveData }) {
       return 0;
     }
   });
+  // «Recorrido» en la cabecera: cada pulsación nueva lo abre desde el paso 1 (ajuste de estado al
+  // cambiar la prop, sin efecto).
+  const [tourSeen, setTourSeen] = useState(tourAsk);
+  if (tourAsk !== tourSeen) {
+    setTourSeen(tourAsk);
+    setSelected(null);
+    setFollow(null);
+    setTour(0);
+  }
 
   const scene = useRef<IsoSceneHandle>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -394,27 +448,6 @@ function LiveView({ data }: { data: LiveData }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
-        <div>
-          <h1 id="vivo-titulo" className="text-2xl font-semibold tracking-tight">
-            Hoy en vivo
-          </h1>
-          <p className="max-w-[70ch] text-muted-foreground">
-            Las CVE del día cruzan la tubería. Cada estación es un control de seguridad, con su estado sacado de los datos. A la derecha, las que más importan y qué hacer con ellas.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => { setSelected(null); setFollow(null); setTour(0); }}>
-            Recorrido (4 pasos)
-          </Button>
-          {data.example ? null : (
-            <Button variant="outline" size="sm" asChild>
-              <Link to={`${PATHS.live}?ejemplo`}>Ver con datos de ejemplo</Link>
-            </Button>
-          )}
-        </div>
-      </div>
-
       {data.flow.status !== "ok" ? <FlowNotice flow={data.flow} /> : null}
 
       <FunnelSection data={data} />
