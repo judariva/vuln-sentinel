@@ -9,8 +9,9 @@ Es el pipeline real con un reloj simulado:
 3. Las ejecuciones caídas (`source_runs`) pasan por el ejecutor real (`run_source`) con un
    transporte que responde el código HTTP del escenario: tienen que salir UNKNOWN y sin registros.
 4. Se publica con `FeedPublisher.publish_from_engine` y se construye el documento del día
-   (`build_today_flow`) con la misma regla que `vs.store.today_inputs`: `rules.level` es
-   `Evaluation.result_level` y la CVE solo sale si tiene un registro `vulnerability` abierto.
+   (`build_today_flow`) con la misma regla que `vs.store.load_day`: la evaluación que resume el
+   día es `day_evaluation` (la elegible de nivel más alto), `rules.level` es su `result_level` y
+   la CVE solo sale si tiene un registro `vulnerability` abierto.
 
 `check` compara el resultado con `expect` y devuelve la lista de diferencias (vacía = pasa).
 """
@@ -30,7 +31,14 @@ from vs.feed.publish import FeedPublisher
 from vs.feed.rights import PUBLIC, Audience, engine_for_feed
 from vs.feed.sign import LocalDevSigner
 from vs.feed.today import CveOfDay, DayInputs, RunOfDay, build_today_flow
-from vs.rules.engine import Evaluation, LevelChange, RuleEngine, RulesConfig, assess
+from vs.rules.engine import (
+    Evaluation,
+    LevelChange,
+    RuleEngine,
+    RulesConfig,
+    assess,
+    day_evaluation,
+)
 from vs.rules.levels import Level
 from vs.rules.lists import EMPTY_LISTS, RuleLists, load_lists
 from vs.scenarios.catalog import ROOT, Scenario
@@ -129,16 +137,16 @@ def _ok_runs(records: Sequence[Record]) -> list[SourceRunResult]:
 
 
 def _cve_of_day(view: FeedView, cve: str) -> CveOfDay | None:
-    """La fila de «En vivo», con la regla de `vs.store.today_inputs` (ver docstring)."""
+    """La fila de «En vivo», con la regla de `vs.store.load_day` (ver docstring)."""
     evals = [e for e in view.evaluations if e.cve_id == cve]
     vulns = [
         r
         for r in view.engine.records(cve)
         if r.entity is Entity.VULNERABILITY and r.license_class is LicenseClass.OPEN
     ]
-    if not evals or not vulns:
+    ev = day_evaluation(evals)
+    if ev is None or not vulns:
         return None
-    ev = evals[-1]
     vuln = vulns[-1]
     history = [c for c in view.engine.history if c.cve_id == cve]
     rules_reason = next((c.reason for c in reversed(history) if c.decided_by == "rules"), ())
@@ -148,7 +156,7 @@ def _cve_of_day(view: FeedView, cve: str) -> CveOfDay | None:
         source=vuln.source,
         source_published_at=vuln.source_published_at,
         observed_at=vuln.observed_at,
-        eligible=any(e.eligible for e in evals),
+        eligible=ev.eligible,  # la elegida es elegible si alguna del día lo fue
         exposed=ev.exposed,
         impact_class=ev.impact_class.value,
         exploit_rule=ev.exploit_rule.value if ev.exploit_rule else None,

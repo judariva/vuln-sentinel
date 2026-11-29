@@ -33,8 +33,9 @@ uv run python -m vs.scenarios.freeze <id>          # congela un pendiente (neces
 | `capture` | En los pendientes: qué URL hay que congelar y qué guardar de cada una |
 
 El motor y el feed son los de producción: `engine_for_feed`, `FeedPublisher.publish_from_engine` y
-`build_today_flow`, con la regla de `vs.store.today_inputs` para «En vivo» (`rules.level` es el
-`result_level` de la última evaluación del día y solo salen CVE con registro `vulnerability`). El
+`build_today_flow`, con la regla de `vs.store.load_day` para «En vivo» (`rules.level` es el
+`result_level` de la evaluación que resume el día, `day_evaluation`: la elegible de nivel más alto;
+y solo salen CVE con registro `vulnerability`). El
 candidato del agente no se escribe a mano: sale de las reglas sobre los hechos.
 
 ## Estados

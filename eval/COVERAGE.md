@@ -160,10 +160,10 @@ Un elemento solo está cubierto si lo cubre un escenario `ready`. Los `pending_c
 
 ## Fallos conocidos (`xfail` estricto)
 
-- `kev-cve-2026-103406-juniper-ssr` (VS-RULES-1): «En vivo» toma rules.level de la última evaluación del día (result_level) y eligible de cualquiera. La evaluación del EPSS no es elegible y deja la fila en eligible=true con rules.level=none, aunque el nivel del día sea A. Es el síntoma de la validación del 29-11.
+- Ninguno.
 
 ## Preguntas abiertas
 
 - **Q-1**: Una CVE en KEV vista en la carga inicial queda con level=none en el feed `all` (el nivel publicado solo lo fija un cambio, y la carga inicial no cambia nada). ADR-0012 dice que no alerta; ADR-0019, que `all` lleva cada CVE «con su nivel». ¿El nivel publicado de una CVE de la carga inicial debe ser el calculado (A) sin alerta, o none? Decide Juan. Escenarios: `kev-baseline-cve-2026-114713-unrealircd`, `kev-baseline-late-record-cve-2026-103406`.
-- **Q-2**: Una CVE que solo llega por KEV (sin registro `vulnerability`) sale en «Hoy» y en el detalle, pero no en «En vivo»: `vs.store.today_inputs` solo lista CVE con registro `vulnerability` abierto. El ADP de CISA añade la métrica kev al registro cvelistV5 (se ve en CVE-2026-103406), lo que suele traer el registro por el deltaLog, pero ni está garantizado ni llega antes que el catálogo. ¿Debe salir? Escenarios: `kev-cve-2025-41450-danfoss-old-cve`, `kev-cve-2026-115731-puppet-enterprise`, `kev-cve-2026-133469-xen-orchestra`.
+- **Q-2**: Una CVE que solo llega por KEV (sin registro `vulnerability`) sale en «Hoy» y en el detalle, pero no en «En vivo»: `vs.store.load_day` solo lista CVE con registro `vulnerability` abierto. El ADP de CISA añade la métrica kev al registro cvelistV5 (se ve en CVE-2026-103406), lo que suele traer el registro por el deltaLog, pero ni está garantizado ni llega antes que el catálogo. ¿Debe salir? Escenarios: `kev-cve-2025-41450-danfoss-old-cve`, `kev-cve-2026-115731-puppet-enterprise`, `kev-cve-2026-133469-xen-orchestra`.
 - **Q-3**: Las reglas no miran la etiqueta «disputed» del CNA: una CVE disputada con exploit público en un producto de la lista sería B. ¿Se mantiene, se marca en el feed o se excluye? Cambiaría una regla de §5: decide Juan. Escenarios: `noise-disputed-cve-2019-9193-postgresql`.

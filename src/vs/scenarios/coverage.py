@@ -111,7 +111,7 @@ QUESTIONS: Mapping[str, str] = {
     ),
     "Q-2": (
         "Una CVE que solo llega por KEV (sin registro `vulnerability`) sale en «Hoy» y en el "
-        "detalle, pero no en «En vivo»: `vs.store.today_inputs` solo lista CVE con registro "
+        "detalle, pero no en «En vivo»: `vs.store.load_day` solo lista CVE con registro "
         "`vulnerability` abierto. El ADP de CISA añade la métrica kev al registro cvelistV5 (se ve "
         "en CVE-2026-103406), lo que suele traer el registro por el deltaLog, pero ni está "
         "garantizado ni llega antes que el catálogo. ¿Debe salir?"
