@@ -10,6 +10,13 @@ Reglas de todo lo de aquí:
   los campos nuevos es exactamente un 1.0.0 (lo prueba
   `tests/test_today_flow.py::test_web_fixture_is_the_generated_document_seen_as_1_0` contra el
   fixture 1.0.0 del portal).
+- **En 1.1.0 los campos nuevos son obligatorios** (`required` del esquema 1.1.0): todo documento
+  1.1.0 los lleva. Un documento con `schema_version: "1.1.0"` sin ellos no es válido. Lo que
+  garantiza la compatibilidad es que **un lector de 1.0.0 sigue validando un documento 1.1.0**:
+  los obligatorios de 1.0.0 siguen ahí con el mismo tipo, y lo nuevo se ignora
+  (`test_1_0_readers_still_validate_1_1_documents` y
+  `test_1_1_required_is_1_0_required_plus_the_new_fields`). Las propiedades opcionales son las del
+  registro OSV, no las de `flow`.
 - **Firmado y determinista.** Lo genera y firma `job-publish` (ADR-0026, ADR-0029); la API lo sirve
   tal cual con su `.jws`. Mismos datos, mismos bytes.
 - **Solo exposición.** Ningún campo cambia ni contradice el nivel: se derivan de lo que ya

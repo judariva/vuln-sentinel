@@ -6,6 +6,7 @@ Sin base de datos: el generador (`vs.feed.today`) es puro. La integración con P
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from datetime import UTC, date, datetime, timedelta
@@ -981,6 +982,62 @@ def test_1_1_only_adds_fields_to_1_0():
     for key, value in SCHEMA_1_0["properties"].items():
         if key != "schema_version":
             assert SCHEMA["properties"][key] == value, key
+
+
+def test_1_1_required_is_1_0_required_plus_the_new_fields():
+    """`required` en 1.1.0: lo de 1.0.0 sigue obligatorio y lo nuevo es obligatorio en 1.1.0.
+
+    Un documento 1.1.0 siempre lleva los campos nuevos (los genera `build_today_flow`). Lo que
+    importa para la compatibilidad es que un lector de 1.0.0 siga validando: ver el test de abajo.
+    """
+    pairs = [("#", SCHEMA_1_0, SCHEMA, set(ADDED_1_1_TOP))]
+    pairs += [
+        (name, old, SCHEMA["$defs"][name], set(ADDED_1_1_CVE) if name == "cve" else set())
+        for name, old in SCHEMA_1_0["$defs"].items()
+    ]
+    for name, old, new, added in pairs:
+        old_req, new_req = set(old.get("required", [])), set(new.get("required", []))
+        assert old_req <= new_req, name  # nada deja de ser obligatorio
+        assert new_req - old_req == added, name  # solo lo nuevo se añade, y todo lo nuevo
+
+
+def _tolerant_1_0_reader() -> dict:
+    """El esquema 1.0.0 como lo lee un lector de 1.0.0 real: acepta `1.x` e ignora lo que no conoce.
+
+    Es lo que hace el portal en `main` (`web/src/engine/contract.ts`: `schema_version` empieza por
+    `1.` y no mira campos desconocidos). Todo lo demás de 1.0.0 (obligatorios, tipos, patrones,
+    enumeraciones) se mantiene.
+    """
+    reader = copy.deepcopy(SCHEMA_1_0)
+    reader["properties"]["schema_version"] = {"type": "string", "pattern": r"^1\.\d+\.\d+$"}
+
+    def relax(node):
+        if isinstance(node, dict):
+            if node.get("additionalProperties") is False:
+                del node["additionalProperties"]
+            for v in node.values():
+                relax(v)
+        elif isinstance(node, list):
+            for v in node:
+                relax(v)
+
+    relax(reader)
+    return reader
+
+
+def test_1_0_readers_still_validate_1_1_documents(config, policy):
+    """Un documento 1.1.0 completo, tal cual, lo valida un lector de 1.0.0 (cambio compatible)."""
+    reader = jsonschema.Draft202012Validator(_tolerant_1_0_reader())
+    doc = sample_document(config, policy)
+    assert doc["schema_version"] == "1.1.0" and doc["cves"]
+    reader.validate(doc)
+    reader.validate(json.loads(FLOW_FIXTURE.read_text(encoding="utf-8")))
+    # Control: el lector sigue exigiendo lo de 1.0.0. Sin un campo obligatorio de 1.0.0, falla.
+    broken = copy.deepcopy(doc)
+    del broken["cves"][0]["level_final"]
+    assert not reader.is_valid(broken)
+    # Y el 1.0.0 estricto sigue validando la proyección (lo que mira el fixture del front).
+    VALIDATOR_1_0.validate(as_1_0(doc))
 
 
 def test_level_parse_matches_schema_levels():
