@@ -53,7 +53,14 @@ from vs.model.schema import (
     SourceRun,
     Vulnerability,
 )
-from vs.rules.engine import A_KINDS, AudienceLike, BatchResult, LevelChange, RuleEngine
+from vs.rules.engine import (
+    A_KINDS,
+    AudienceLike,
+    BatchResult,
+    LevelChange,
+    RuleEngine,
+    day_evaluation,
+)
 from vs.rules.exploit import EXPLOIT_KIND
 from vs.rules.levels import Level
 from vs.rules.lists import EMPTY_LISTS, ProductRef, RuleLists, producto_expuesto
@@ -766,8 +773,10 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
     """Hechos del día `[start, end)` para el documento público. Solo clase `open` (CTL-011).
 
     - CVE del día: las que tienen un hecho nuevo guardado ese día, sin contar las fuentes de solo
-      enriquecimiento (el EPSS diario tocaría todas las conocidas). De cada una, su última
-      evaluación de reglas del día; `eligible` es si alguna del día lo fue.
+      enriquecimiento (el EPSS diario tocaría todas las conocidas). De cada una, la evaluación de
+      reglas que resume su día (`day_evaluation`: la elegible de nivel más alto y, a igualdad, la
+      última). No la última a secas: el EPSS de ese mismo día la vuelve a evaluar, y esa
+      evaluación no es elegible y da `none`.
     - `ai_call` del día, solo `open`. El `dossier` se pasa al generador, que solo saca números y
       códigos de una lista fija.
     - Firmas guardadas en el día, sin contar los propios documentos del día.
@@ -790,8 +799,7 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
         )
         .distinct()
     )
-    latest: dict[str, RuleEvaluation] = {}
-    eligible: dict[str, bool] = {}
+    by_cve: dict[str, list[RuleEvaluation]] = {}
     for ev in session.scalars(
         select(RuleEvaluation)
         .where(
@@ -801,9 +809,13 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
         )
         .order_by(RuleEvaluation.cve_id, RuleEvaluation.evaluated_at, RuleEvaluation.id)
     ):
-        latest[ev.cve_id] = ev
-        eligible[ev.cve_id] = eligible.get(ev.cve_id, False) or ev.eligible
-    if latest:
+        by_cve.setdefault(ev.cve_id, []).append(ev)
+    chosen: dict[str, RuleEvaluation] = {}
+    for cve, evs in by_cve.items():
+        best = day_evaluation(evs)
+        if best is not None:
+            chosen[cve] = best
+    if chosen:
         vulns = {
             v.cve_id: v
             for v in session.scalars(
@@ -839,7 +851,7 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                 )
             )
         }
-        for cve, ev in sorted(latest.items()):
+        for cve, ev in sorted(chosen.items()):
             v = vulns.get(cve)
             if v is None:  # sin registro `open` de la CVE: no sale
                 continue
@@ -851,7 +863,7 @@ def load_day(session: Session, start: datetime, end: datetime) -> DayRows:
                     source=v.source,
                     source_published_at=v.source_published_at,
                     observed_at=v.observed_at,
-                    eligible=eligible[cve],
+                    eligible=ev.eligible,  # la elegida es elegible si alguna del día lo fue
                     exposed=ev.exposed,
                     impact_class=ev.impact_class,
                     exploit_rule=ev.exploit_rule,
