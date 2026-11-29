@@ -13,8 +13,20 @@ import { litCells, type Bar } from "./data";
  * dice si es real o simulada.
  */
 
-const COLS = 59;
-const MAX_DOTS = COLS * 40;
+/** La rejilla de la demo: 1.180 avisos en 59 columnas (unas 20 filas). */
+const DEMO_COLS = 59;
+const DEMO_ROWS = 20;
+const MAX_DOTS = DEMO_COLS * 40;
+
+/**
+ * Columnas para que la rejilla ocupe el mismo alto que en la demo con cualquier volumen (D-10):
+ * cuadros cuadrados, ancho fijo, filas/columnas ≈ 20/59. Con 70 avisos, unas 15 columnas de cuadros
+ * grandes; con 1.180, las 59 de la demo.
+ */
+export function gridCols(n: number): number {
+  if (n <= 1) return 1;
+  return Math.max(1, Math.min(DEMO_COLS * 2, Math.round(Math.sqrt((n * DEMO_COLS) / DEMO_ROWS))));
+}
 
 export interface RadarTab {
   key: string;
@@ -32,6 +44,7 @@ const pct = (n: number, of: number) => `${((n / Math.max(1, of)) * 100).toFixed(
 export function Radar({ total, alerted, levels, tabs, simulated }: { total: number; alerted: number; levels: AlertLevel[]; tabs: RadarTab[]; simulated: boolean }) {
   const k = total > MAX_DOTS ? Math.ceil(total / MAX_DOTS) : 1;
   const dots = Math.ceil(total / k);
+  const cols = gridCols(dots);
   const lit = useMemo(() => litCells(dots, levels), [dots, levels]);
   const [tab, setTab] = useState(tabs[0]?.key ?? "");
   const cur = tabs.find((t) => t.key === tab) ?? tabs[0];
@@ -71,10 +84,11 @@ export function Radar({ total, alerted, levels, tabs, simulated }: { total: numb
         <p className="vs-sub">
           Cada cuadro es {k > 1 ? `un grupo de ${fmt(k)} avisos revisados` : "un aviso revisado"} hoy. En color, {alerted === 1 ? "el que pide" : `los ${fmt(alerted)} que piden`} actuar.
         </p>
-        <div className="vs-dots" aria-hidden="true">
+        <div className="vs-dots" aria-hidden="true" data-cols={cols} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: cols > 30 ? 2 : 3 }}>
           {Array.from({ length: dots }, (_, i) => {
             const lv = lit.get(i);
-            const d = (i % COLS) * 12 + Math.floor(i / COLS) * 6;
+            // Entrada como en la demo (barrido por columnas), escalada al número de columnas.
+            const d = ((i % cols) * 12 * DEMO_COLS) / cols + Math.floor(i / cols) * 6;
             return lv ? (
               <i key={i} className={cn("vs-l", `vs-lv-${lv.toLowerCase()}`)} style={{ ["--d" as string]: d }} />
             ) : (

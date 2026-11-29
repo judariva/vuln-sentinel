@@ -88,14 +88,23 @@ export function BlockTree({ tree }: { tree: TreeType[] }) {
       ctx.lineWidth = 1;
       ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
       const big = focus && ez > 0.5;
+      const tx = r.x + (big ? 150 : 8);
       ctx.fillStyle = pal.fg;
       ctx.font = sans(big ? 16 : 12);
-      ctx.fillText(tt.label, r.x + (big ? 150 : 8), r.y + (big ? 12 : 6));
-      ctx.fillStyle = pal.muted;
+      // Sin sitio para título y cifra, solo el título (recortado si hace falta); la cifra va en el
+      // detalle al pasar el ratón y en la tabla (D-10).
+      let title = tt.label;
+      while (title.length > 3 && ctx.measureText(title).width > r.w - (tx - r.x) - 8) title = `${title.slice(0, -2)}…`;
+      const titleW = ctx.measureText(title).width;
+      ctx.fillText(title, tx, r.y + (big ? 12 : 6));
       ctx.font = MONO;
-      ctx.textAlign = "right";
-      ctx.fillText(`${T.tot.toLocaleString("es-ES")} avisos`, r.x + r.w - 8, r.y + 7);
-      ctx.textAlign = "left";
+      const count = `${T.tot.toLocaleString("es-ES")} avisos`;
+      if (tx + titleW + 12 + ctx.measureText(count).width <= r.x + r.w - 8) {
+        ctx.fillStyle = pal.muted;
+        ctx.textAlign = "right";
+        ctx.fillText(count, r.x + r.w - 8, r.y + 7);
+        ctx.textAlign = "left";
+      }
       ctx.globalAlpha = 1;
     });
     for (const c of s.cells) {
@@ -164,7 +173,7 @@ export function BlockTree({ tree }: { tree: TreeType[] }) {
             {c.type.label} · {c.v.name}
           </b>
           <br />
-          {c.v.n} avisos hoy · {Math.round(c.pct * 100)} % del tipo
+          {c.v.n} avisos hoy · {Math.round(c.pct * 100)} % de {st.current.types[c.ti]?.tot ?? "?"} del tipo
           {c.v.alert ? (
             <>
               <br />
@@ -193,13 +202,13 @@ export function BlockTree({ tree }: { tree: TreeType[] }) {
           <button type="button" className="vs-lback" onClick={(e) => (e.stopPropagation(), setView(null))}>
             ← Todos los equipos
           </button>
-        ) : (
-          <span className="vs-lb" aria-hidden="true" style={{ right: 12, bottom: 10 }}>
-            Pulsa un tipo de equipo para ampliarlo
-          </span>
-        )}
+        ) : null}
       </div>
-      <div className="mt-2 flex flex-wrap gap-1.5" data-testid="block-map-list" aria-label="Ampliar un tipo de equipo" role="group">
+      {/* El pie va fuera de la rejilla: dentro se montaba sobre los bloques pequeños (D-10). */}
+      <p className="mt-2 font-mono text-[11.5px] text-muted-foreground" aria-hidden="true">
+        {view !== null ? "Vuelve con «← Todos los equipos»." : "Pulsa un tipo de equipo para ampliarlo."}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-1.5" data-testid="block-map-list" aria-label="Ampliar un tipo de equipo" role="group">
         {tree.map((t, i) => (
           <button key={t.type} type="button" className="vs-btn px-2 py-0.5 text-xs" aria-pressed={view === i} onClick={() => setView(view === i ? null : i)}>
             {t.label}

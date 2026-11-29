@@ -5,6 +5,7 @@ import { exampleFlow } from "@/fixtures/todayFlow";
 import { exampleFlow11 } from "@/fixtures/todayFlow11";
 import { blockTree, fTabs, litCells, openRows } from "@/hoy/data";
 import { openAxis } from "@/hoy/OpenLines";
+import { gridCols } from "@/hoy/Radar";
 import { dayFromFlow } from "@/lib/day";
 import { squarify } from "@/lib/hoy";
 import { RECORD } from "./data";
@@ -27,6 +28,14 @@ describe("F «N de M»", () => {
   it("con 1.0.0 no hay de dónde sacar las pestañas: la página las rotula «simulado»", () => {
     const t = fTabs(dayFromFlow(exampleFlow().doc));
     expect(t).toEqual({ motivo: null, fab: null, tipo: null });
+  });
+
+  it("la rejilla ocupa el alto de la demo con cualquier volumen (D-10)", () => {
+    expect(gridCols(1180)).toBe(59);
+    // Con 70 avisos, cuadros grandes: filas/columnas ≈ 20/59, como la demo.
+    const c = gridCols(70);
+    expect(Math.ceil(70 / c) / c).toBeCloseTo(20 / 59, 1);
+    expect(gridCols(1)).toBe(1);
   });
 
   it("las alertas encendidas son tantas como alertas, sin repetir cuadro, y fijas", () => {

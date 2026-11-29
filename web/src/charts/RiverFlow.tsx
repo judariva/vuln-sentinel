@@ -13,7 +13,7 @@ import { levelFill } from "./palette";
  * Datos reales (D-6): los destinos salen de `discard_counts` del documento del día (o de `counts`
  * en un 1.0.0), y TODO el día se comprime en `LOOP` segundos: a 1.180 avisos, unos 74 por segundo,
  * como el ritmo de la demo. Por encima de `MAX_RATE` cada punto vale por varios avisos. Las cifras
- * de los rótulos son las del día: al acabar cada vuelta, cuadran con el documento.
+ * de los rótulos son siempre las del día (las del documento), no lo que lleva recorrido la muestra.
  */
 
 export const LOOP = 16;
@@ -68,19 +68,11 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
     acc: 0,
     next: 0,
     loop: 0,
-    arrived: { d1: 0, d2: 0, A: 0, B: 0, C: 0 } as Record<Fate, number>,
     flash: { A: 0, B: 0, C: 0 } as Record<string, number>,
-    ui: 0,
     w: 0,
     h: 0,
     rnd: seeded(13),
   });
-  const ov = useRef<HTMLDivElement | null>(null);
-  const deckCount = useMemo(() => {
-    const c: Record<Fate, number> = { d1: 0, d2: 0, A: 0, B: 0, C: 0 };
-    for (const f of deck) c[f]++;
-    return c;
-  }, [deck]);
   const rate = Math.min(MAX_RATE, deck.length / LOOP);
   const weights = rows.map((r) => Math.max(0, r.weight));
   const wsum = weights.reduce((a, b) => a + b, 0);
@@ -159,17 +151,13 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
       ctx.arc(e.x, e.y, 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    if (still || !deck.length) {
-      paintCounts(1);
-      return;
-    }
+    if (still || !deck.length) return;
     const rnd = s.rnd;
     s.acc += dt * rate;
     s.loop += dt;
     if (s.loop >= LOOP) {
       s.loop -= LOOP;
       s.next = 0;
-      s.arrived = { d1: 0, d2: 0, A: 0, B: 0, C: 0 };
     }
     while (s.acc > 1) {
       s.acc--;
@@ -194,7 +182,6 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
         p.seg++;
         p.t = 0;
         if (p.seg >= p.segs.length) {
-          s.arrived[p.fate]++;
           if (p.fate in flash) flash[p.fate] = 1;
           s.parts.splice(i, 1);
           continue;
@@ -218,32 +205,14 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
         ctx.globalAlpha = 1;
       }
     }
-    s.ui += dt;
-    if (s.ui > 0.2) {
-      s.ui = 0;
-      paintCounts(s.loop / LOOP);
-    }
   };
 
-  /** Cifras de los rótulos: lo que ha llegado en esta vuelta, en avisos reales del día. */
-  function paintCounts(progress: number) {
-    const s = st.current;
-    const box = ov.current;
-    if (!box) return;
-    for (const k of FATES) {
-      const el = box.querySelector<HTMLElement>(`[data-cnt="${k}"]`);
-      if (!el) continue;
-      const v = progress >= 1 || !deckCount[k] ? data.fates[k] : Math.min(data.fates[k], Math.round((s.arrived[k] / deckCount[k]) * data.fates[k]));
-      el.textContent = fmt(v);
-    }
-    const all = box.querySelector<HTMLElement>('[data-cnt="in"]');
-    if (all) all.textContent = fmt(progress >= 1 ? total : Math.min(total, Math.round(progress * total)));
-  }
-
+  // Los rótulos dicen SIEMPRE las cifras del día (D-6, D-9): los puntos son una muestra que
+  // recorre el río; las cifras no cuentan lo que ha llegado, son el total de flow.json.
   return (
     <div className="vs-stage" style={{ aspectRatio: "16 / 7", minHeight: 320 }} data-testid="river">
       <LiveCanvas draw={draw} options={{ persist: true, duration: 1 }} className="absolute inset-0 h-full" />
-      <div ref={ov} className="vs-ov" aria-hidden="true">
+      <div className="vs-ov" aria-hidden="true">
         {rows.map((r, i) => (
           <span key={r.name} className="vs-lb" style={{ left: "calc(5% + 8px)", top: `calc(${ys[i] * 100}% - 22px)` }}>
             {r.name}

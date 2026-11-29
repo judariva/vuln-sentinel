@@ -89,20 +89,27 @@ export function HeroPlan3D({ plan }: { plan: Plan }) {
 
     const ov = s.overlay;
     const cols = ov ? DEVICE_KINDS.map((t) => addLabel(ov, DEVICE_KIND_LABEL[t], { className: "vs-collbl" })) : [];
+    // Un rótulo por producto (D-9): si varias casillas tienen alertas del mismo producto, el rótulo
+    // va en la más urgente con «×n»; las demás casillas llevan solo su anillo.
+    const named = items.filter((it) => it.cell.alert).sort((p, q) => p.cell.alert!.level.localeCompare(q.cell.alert!.level));
+    const groups = new Map<string, typeof named>();
+    for (const it of named) {
+      const k = alertName(it.cell.alert!, 22);
+      groups.set(k, [...(groups.get(k) ?? []), it]);
+    }
     const chips = ov
-      ? items
-          .filter((it) => it.cell.alert)
-          .map((it) => {
-            const a = it.cell.alert!;
-            const el = document.createElement("span");
-            el.className = "vs-chip";
-            const i = document.createElement("i");
-            i.className = `vs-lv-${a.level.toLowerCase()}`;
-            i.textContent = a.level;
-            el.append(i, document.createTextNode(alertName(a, 22)));
-            ov.append(el);
-            return { el, it };
-          })
+      ? [...groups.entries()].map(([name, its]) => {
+          const it = its[0];
+          const a = it.cell.alert!;
+          const el = document.createElement("span");
+          el.className = "vs-chip";
+          const i = document.createElement("i");
+          i.className = `vs-lv-${a.level.toLowerCase()}`;
+          i.textContent = a.level;
+          el.append(i, document.createTextNode(its.length > 1 ? `${name} ×${its.length}` : name));
+          ov.append(el);
+          return { el, it };
+        })
       : [];
     s.place = () => {
       cols.forEach((el, i) => {
