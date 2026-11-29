@@ -58,26 +58,82 @@ def test_published_fixture_scores_match():
         assert cvss.base_score(vec)[1] == score, vec
 
 
-def test_macrovector_maxima_are_the_table():
-    """El vector máximo de cada macrovector puntúa exactamente lo que dice la tabla de FIRST."""
-    eq1 = {"0": "AV:N/PR:N/UI:N", "1": "AV:A/PR:N/UI:N", "2": "AV:P/PR:N/UI:N"}
-    eq2 = {"0": "AC:L/AT:N", "1": "AC:H/AT:N"}
-    eq3 = {"0": "VC:H/VI:H/VA:H", "1": "VC:L/VI:H/VA:H", "2": "VC:L/VI:L/VA:L"}
-    eq4 = {"0": "SC:H/SI:H/SA:H/MSI:S/MSA:S", "1": "SC:H/SI:H/SA:H", "2": "SC:L/SI:L/SA:L"}
-    eq5 = {"0": "E:A", "1": "E:P", "2": "E:U"}
-    checked = 0
-    for macro, expected in cvss._LOOKUP.items():
-        a, b, c, d, e, f = macro
-        if f == "1" and c != "2":  # eq6 = 1 necesita bajar los requisitos (CR/IR/AR)
-            continue
-        parts = [eq1[a], eq2[b], eq3[c], eq4[d], eq5[e]]
-        if c == "1":
-            parts.append("CR:H/IR:H/AR:H")
-        vector = "CVSS:4.0/" + "/".join(parts)
-        assert cvss._macro_vector(dict(p.split(":") for p in vector[9:].split("/"))) == macro
-        assert cvss.base_score(vector)[1] == float(expected), vector
-        checked += 1
-    assert checked > 50
+# Valores copiados a mano de `cvss_lookup.js` de FIRST (cvss-v4-calculator, commit c5b0d409ae9f).
+# No se leen de `cvss._LOOKUP`: si alguien cambia la tabla local, este test lo detecta.
+FIRST_TABLE = {
+    "000000": 10.0,
+    "000200": 9.3,
+    "001100": 9.3,
+    "000021": 9.2,
+    "100000": 9.8,
+    "111111": 5.7,
+    "202221": 0.4,
+    "212221": 0.1,
+}
+
+_EQ1 = {"0": "AV:N/PR:N/UI:N", "1": "AV:A/PR:N/UI:N", "2": "AV:P/PR:N/UI:N"}
+_EQ2 = {"0": "AC:L/AT:N", "1": "AC:H/AT:N"}
+_EQ3 = {"0": "VC:H/VI:H/VA:H", "1": "VC:L/VI:H/VA:H", "2": "VC:L/VI:L/VA:L"}
+_EQ4 = {"0": "SC:H/SI:H/SA:H/MSI:S/MSA:S", "1": "SC:H/SI:H/SA:H", "2": "SC:L/SI:L/SA:L"}
+_EQ5 = {"0": "E:A", "1": "E:P", "2": "E:U"}
+
+
+def _max_vector(macro: str) -> dict[str, str]:
+    """Vector en el máximo de `macro` (`max_composed.js`); eq6 = 1 baja requisitos a M."""
+    a, b, c, d, e, f = macro
+    parts = [_EQ1[a], _EQ2[b], _EQ3[c], _EQ4[d], _EQ5[e]]
+    if f == "1" and c == "0":
+        parts.append("CR:M/IR:M/AR:M")
+    elif f == "1" and c == "1":
+        parts.append("CR:H/IR:M/AR:M")
+    return dict(p.split(":") for p in "/".join(parts).split("/"))
+
+
+def test_macrovector_maxima_are_the_first_table():
+    """El máximo de cada macrovector puntúa lo que dice la tabla de FIRST, escrita a mano."""
+    for macro, expected in FIRST_TABLE.items():
+        sel = _max_vector(macro)
+        assert cvss._macro_vector(sel) == macro
+        assert cvss._v4_score(sel) == expected, macro
+
+
+def test_local_lookup_matches_first_samples():
+    assert {k: float(cvss._LOOKUP[k]) for k in FIRST_TABLE} == FIRST_TABLE
+
+
+V4_BASE_VECTOR = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["", "/E:U", "/MAV:P", "/E:P/CR:L/IR:L/AR:L", "/MVC:N/MVI:N/MVA:N/MSI:S", "/S:P/AU:Y/U:Red"],
+)
+def test_v4_score_is_base_only(suffix):
+    """`cvss_score` es la base (CVSS-B): amenaza, entorno y suplementarias no lo mueven."""
+    assert cvss.base_score(V4_BASE_VECTOR + suffix) == ("4.0", 9.3)
+
+
+def test_v4_threat_and_environment_do_change_the_full_score():
+    """Control: el algoritmo completo sí cambia con E y M*; el descarte lo hace `_v4`."""
+    base = dict(p.split(":") for p in V4_BASE_VECTOR[9:].split("/"))
+    assert cvss._v4_score(base) == 9.3
+    assert cvss._v4_score({**base, "E": "U"}) < 9.3
+    assert cvss._v4_score({**base, "MAV": "P"}) < 9.3
+
+
+def test_v4_invalid_extra_metric_still_rejects():
+    assert cvss.base_score(V4_BASE_VECTOR + "/E:Z") == ("4.0", None)
+    assert cvss.base_score(V4_BASE_VECTOR + "/XX:Y") == ("4.0", None)
+
+
+@pytest.mark.parametrize("ver,base", [("3.1", 9.8), ("3.0", 9.8)])
+@pytest.mark.parametrize(
+    "suffix",
+    ["", "/E:U/RL:O/RC:U", "/CR:L/IR:L/AR:L", "/MAV:P/MAC:H/MPR:H/MUI:R/MS:U/MC:N/MI:N/MA:N"],
+)
+def test_v3_score_ignores_temporal_and_environmental(ver, base, suffix):
+    vector = f"CVSS:{ver}/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H{suffix}"
+    assert cvss.base_score(vector) == (ver, base)
 
 
 V4_METRICS = {k: v for k, v in cvss._V4_VALUES.items() if k in cvss._V4_BASE}

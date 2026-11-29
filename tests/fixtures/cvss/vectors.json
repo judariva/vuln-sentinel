@@ -1,5 +1,5 @@
 {
-  "_comment": "Vectores CVSS con su puntuación base. Los usa tests/test_cvss.py y sirven al front (VS-FRONT-5) para el test cruzado de su cálculo. 'evidence' dice de dónde sale el valor esperado: 'fixture' = baseScore publicado junto al vector en un registro de tests/fixtures (CNA); 'spec' = ejemplo conocido de la especificación (2.0, 3.x); 'macrovector' = vector máximo de su macrovector en CVSS 4.0, cuya puntuación es la de la tabla de FIRST sin interpolar; 'port' = solo lo da el port de la implementación de referencia de FIRST (cvss-v4-calculator, commit c5b0d409ae9f), sin contraste independiente.",
+  "_comment": "Vectores CVSS con su puntuación base. Los usa tests/test_cvss.py y sirven al front (VS-FRONT-5) para el test cruzado de su cálculo. 'evidence' dice de dónde sale el valor esperado: 'fixture' = baseScore publicado junto al vector en un registro de tests/fixtures (CNA); 'spec' = ejemplo conocido de la especificación (2.0, 3.x); 'macrovector' = vector máximo de su macrovector en CVSS 4.0, cuya puntuación es la de la tabla de FIRST sin interpolar; 'port' = solo lo da el port de la implementación de referencia de FIRST (cvss-v4-calculator, commit c5b0d409ae9f), sin contraste independiente; 'base-only' = el vector lleva métricas de amenaza, temporales o de entorno, que no cuentan: la puntuación es la base (en 4.0, CVSS-B), igual que sin ellas.",
   "vectors": [
     { "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H", "version": "3.1", "score": 9.8, "evidence": "fixture" },
     { "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H", "version": "3.1", "score": 8.1, "evidence": "fixture" },
@@ -20,7 +20,9 @@
     { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:N/VI:N/VA:N/SC:L/SI:N/SA:N", "version": "4.0", "score": 5.1, "evidence": "fixture" },
     { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N", "version": "4.0", "score": 9.3, "evidence": "macrovector" },
     { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:H/SI:H/SA:H", "version": "4.0", "score": 10.0, "evidence": "macrovector" },
-    { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:U", "version": "4.0", "score": 8.1, "evidence": "macrovector" },
+    { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:U", "version": "4.0", "score": 9.3, "evidence": "base-only" },
+    { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/MAV:P", "version": "4.0", "score": 9.3, "evidence": "base-only" },
+    { "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/E:U/RL:O/RC:U/CR:L/MAV:P", "version": "3.1", "score": 9.8, "evidence": "base-only" },
     { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:N/SC:N/SI:N/SA:N", "version": "4.0", "score": 0.0, "evidence": "spec" },
     { "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N", "version": "4.0", "score": 8.7, "evidence": "port" },
     { "vector": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N", "version": "4.0", "score": 8.5, "evidence": "port" },

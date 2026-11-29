@@ -6,11 +6,13 @@ por CVSS). Lo usa el documento del día (`vs.feed.today`, campo `cvss_score`).
 - Un vector que falta o no se puede leer da `None`, nunca 0. Un 0.0 solo sale si el propio vector
   dice que no hay impacto.
 - 2.0: ecuación base de la guía de CVSS v2 (redondeo a un decimal, hacia arriba en el medio).
-- 3.0 y 3.1: ecuaciones base de la especificación; cada versión con su `Roundup`.
+- 3.0 y 3.1: ecuaciones base de la especificación; cada versión con su `Roundup`. Las métricas
+  temporales (`E`, `RL`, `RC`) y ambientales (`CR`, `M*`…) del vector no cuentan.
 - 4.0: el algoritmo de referencia de FIRST (macrovector, tabla y distancia de severidad), portado
   de https://github.com/FIRSTdotorg/cvss-v4-calculator (commit c5b0d409ae9f, ficheros
   `cvss_score.js`, `cvss_lookup.js`, `max_composed.js` y `max_severity.js`). Mismo orden de
-  operaciones en coma flotante y mismo redondeo (`Math.round`) que el original.
+  operaciones en coma flotante y mismo redondeo (`Math.round`) que el original. Se publica solo
+  la puntuación base (CVSS-B): `E`, `CR/IR/AR` y las `M*` se tratan como `X` (sin definir).
 
 Las tablas de CVSS 4.0 son:
 
@@ -350,13 +352,21 @@ def _parse_max(vector: str) -> dict[str, str]:
 
 
 def _v4(raw: Mapping[str, str]) -> float | None:
+    """Puntuación **base** (CVSS-B): se valida el vector entero, pero solo puntúan las 11 base.
+
+    Amenaza (`E`), requisitos (`CR/IR/AR`), modificadas (`M*`) y suplementarias se descartan: es
+    lo mismo que dejarlas en `X` (sin definir), como hace la calculadora de FIRST para CVSS-B.
+    """
     for key, value in raw.items():
         if key not in _V4_VALUES or value not in _V4_VALUES[key]:
             return None
     if any(k not in raw for k in _V4_BASE):
         return None
-    sel = dict(raw)
+    return _v4_score({k: raw[k] for k in _V4_BASE})
 
+
+def _v4_score(sel: Mapping[str, str]) -> float:
+    """Algoritmo de FIRST sobre las métricas que reciba (base, amenaza y entorno)."""
     if all(_m(sel, k) == "N" for k in ("VC", "VI", "VA", "SC", "SI", "SA")):
         return 0.0
 

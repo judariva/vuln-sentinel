@@ -99,10 +99,18 @@ Medida con los datos de los tests: 18 de 48 productos (37,5 %) quedan en `unknow
 BSD-2-Clause). El conector de cvelistV5 prefiere el vector 4.0 si el CNA lo da, así que muchas CVE
 nuevas salen con `cvss_version: "4.0"`.
 
+**Solo base.** Si el vector trae métricas que no son base, no cuentan: en 3.x las temporales (`E`,
+`RL`, `RC`) y las ambientales (`CR/IR/AR`, `M*`); en 4.0 la amenaza (`E`), los requisitos
+(`CR/IR/AR`), las modificadas (`M*`) y las suplementarias. En 4.0 es la puntuación **CVSS-B** de
+FIRST: esas métricas se tratan como `X` (sin definir). Ejemplo:
+`CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N` da 9,3, y con `/E:U` o con
+`/MAV:P` sigue dando 9,3. Un valor fuera de su lista sí invalida el vector (`null`).
+
 **Test cruzado del front:** [`tests/fixtures/cvss/vectors.json`](../../tests/fixtures/cvss/vectors.json)
 lleva vectores con su puntuación y su procedencia (`fixture`: `baseScore` publicado en un registro
 CNA de los fixtures; `spec`: ejemplo de la especificación; `macrovector`: valor de la tabla de
-FIRST sin interpolar; `port`: solo lo da el port). Si el portal calcula la puntuación, tiene que dar
+FIRST sin interpolar; `port`: solo lo da el port; `base-only`: lleva métricas que no son base y
+puntúa igual que sin ellas). Si el portal calcula la puntuación, tiene que dar
 lo mismo con ese fichero. Lo más simple es no calcularla y usar `cvss_score`.
 
 ### `source_run`
