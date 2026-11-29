@@ -124,8 +124,8 @@ function measure(url, profile, dir, slug) {
   reports.sort((a, b) => a.categories.performance.score - b.categories.performance.score);
   const report = reports[Math.floor(reports.length / 2)];
   const m = (id) => report.audits[id]?.displayValue ?? "?";
-  // Diagnóstico (VS-FRONT-6): las tareas largas, el JS que más hilo gasta y el elemento LCP, para
-  // leerlos en el log de la CI sin bajar los informes.
+  // Diagnóstico (VS-FRONT-6): las tareas largas, el JS que más hilo gasta y el elemento LCP de la
+  // pasada mediana, para leerlos en el log de la CI sin bajar los informes.
   const items = (id) => report.audits[id]?.details?.items ?? [];
   const short = (u) => String(u ?? "?").replace(/^https?:\/\/[^/]+/, "").slice(0, 60) || "?";
   const diag = {
@@ -221,7 +221,7 @@ async function main() {
         failed ||= !row.pass;
         summary.results.push(row);
         console.log(`${row.pass ? "OK " : "MAL"} ${line(row)} (mínimo ${min})`);
-        if (!row.pass || ONLY.length) console.log(diagLines(row));
+        console.log(diagLines(row));
       }
     }
     if (FORCED && PROFILES.includes("mobile")) {

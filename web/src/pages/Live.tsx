@@ -110,9 +110,17 @@ export function LivePage() {
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <LiveView data={state.data} tourAsk={tourAsk} />}
-      {state.status === "ok" && <LiveCharts data={state.data} />}
+      {state.status === "ok" && <LiveChartsLater data={state.data} />}
     </section>
   );
+}
+
+/**
+ * J y B van debajo de la vista (en móvil, fuera de la primera pantalla): se montan una tarea después
+ * que ella, para que el pintado de los datos no sea una sola tarea larga (TBT, VS-FRONT-6).
+ */
+function LiveChartsLater({ data }: { data: LiveData }) {
+  return useAfterLoad() ? <LiveCharts data={data} /> : null;
 }
 
 function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void }) {
