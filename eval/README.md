@@ -6,6 +6,11 @@
 uv run python -m vs.agent.eval --model fake
 ```
 
+Además de estos casos sintéticos, el mismo comando ejecuta los **escenarios reales** de
+`scenarios/` que llegan al agente (CVE públicas, hechos congelados; el candidato lo calculan las
+reglas). El catálogo, su esquema y la matriz de cobertura (`COVERAGE.md`) están en
+`scenarios/README.md`. `--no-scenarios` ejecuta solo los casos.
+
 Cada fichero de `cases/` es un caso: el candidato (o los hechos para que lo calculen las reglas
 deterministas), las páginas que sirve un transporte estático **sin red**, el guion del modelo
 simulado y lo esperado. Todo es **sintético**: CVE `CVE-2099-*`, producto ficticio

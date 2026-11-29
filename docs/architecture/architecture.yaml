@@ -140,7 +140,7 @@ components:
     status: proposed
   - id: CMP-032
     name: agent-eval
-    service: "Conjunto de evaluación del agente con respuestas simuladas, sin red (eval/cases/, python -m vs.agent.eval --model fake en CI); el modo real espera a G-6 y no corre sin configuración explícita"
+    service: "Conjunto de evaluación del agente con respuestas simuladas, sin red (eval/cases/, python -m vs.agent.eval --model fake en CI) y catálogo de escenarios reales (eval/scenarios/, src/vs/scenarios/): CVE públicas con hechos congelados que pasan por los conectores, el motor, el feed y el documento del día reales, y lo esperado de cada pieza y de cada pantalla; matriz de cobertura generada (eval/COVERAGE.md) y comprobada por test; el modo real espera a G-6 (docs/eval/G-6-plan.md) y no corre sin configuración explícita"
     status: proposed
   - id: CMP-033
     name: heartbeat-client
