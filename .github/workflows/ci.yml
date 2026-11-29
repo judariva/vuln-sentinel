@@ -394,9 +394,10 @@ jobs:
           curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
+      # --verbose dice regla, fichero, línea y commit de cada hallazgo; --redact tapa el valor.
       - name: gitleaks (historial completo)
         run: |
-          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --exit-code 1 .
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --exit-code 1 .
 
   # Dependencias nuevas o cambiadas del PR con vulnerabilidades conocidas (grafo de dependencias de
   # GitHub). Sin comentario en el PR: no necesita escribir.
