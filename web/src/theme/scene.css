@@ -545,11 +545,22 @@
     animation: vs-pop 0.4s ease forwards;
     animation-delay: calc(var(--d) * 1ms);
   }
+  /*
+   * Latido de los cuadros encendidos: el brillo es un pseudoelemento con sombra y lo que se anima es
+   * su opacidad (va en el compositor). Animar `filter` repintaba en el hilo principal sin parar y la
+   * página nunca quedaba quieta (Lighthouse tardaba minutos en Hoy).
+   */
   .vs-dots > i.vs-l {
-    animation:
-      vs-pop 0.4s ease forwards,
-      vs-glow 2s ease-in-out infinite alternate;
-    animation-delay: calc(var(--d) * 1ms), 1.4s;
+    position: relative;
+  }
+  .vs-dots > i.vs-l::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 4px currentColor;
+    opacity: 0;
+    animation: vs-glow 2s ease-in-out 1.4s infinite alternate;
   }
   .vs-dots > i.vs-lv-a {
     color: var(--lvl-a);
@@ -570,10 +581,10 @@
   }
   @keyframes vs-glow {
     from {
-      filter: none;
+      opacity: 0;
     }
     to {
-      filter: drop-shadow(0 0 4px currentColor);
+      opacity: 1;
     }
   }
   .vs-tabs {
@@ -682,10 +693,13 @@
     .vs-bar .vs-t > span {
       transition: none;
     }
-    .vs-dots > i,
-    .vs-dots > i.vs-l {
+    .vs-dots > i {
       animation: none;
       opacity: 1;
+    }
+    .vs-dots > i.vs-l::after {
+      animation: none;
+      opacity: 0.6;
     }
   }
 }
