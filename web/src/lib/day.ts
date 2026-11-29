@@ -1,0 +1,215 @@
+import {
+  DISCARD_REASONS,
+  FLOW_DEVICE_TYPES,
+  isSourceOk,
+  type DiscardReason,
+  type FlowCve,
+  type FlowDeviceType,
+  type TodayFlow,
+} from "@/engine/contract";
+
+/**
+ * El número del día (D-6 de VS-FRONT-5). Portada, Hoy y En vivo sacan sus totales SOLO de
+ * `/v1/today/flow.json` (contrato `docs/feed/today-flow-1.x.md`):
+ *
+ * - «avisos de hoy» = `counts.ingested`; su desglose, `discard_counts` (suma lo mismo);
+ * - «piden actuar» = `discard_counts.alerted` (o `A + B + C` en un 1.0.0), nunca la longitud de
+ *   `cves[]`, que puede ir recortado (`complete: false`);
+ * - las alertas son las `cves[]` con `level_final` distinto de `none`.
+ *
+ * Los campos de 1.1.0 son opcionales aquí: un 1.0.0 no los trae. Un valor fuera de su contrato
+ * (número fuera de rango, enumeración desconocida, recuentos que no suman) cuenta como ausente, y
+ * quien lo pinte rotula «simulado». Nunca se mezcla con `/v1/metrics/daily.json`.
+ */
+
+export type AlertLevel = "A" | "B" | "C";
+export type DeviceKind = Exclude<FlowDeviceType, "unknown">;
+
+/** Los siete tipos de equipo, en el orden de las columnas del plano. */
+export const DEVICE_KINDS: readonly DeviceKind[] = FLOW_DEVICE_TYPES.filter((t): t is DeviceKind => t !== "unknown");
+
+export const DEVICE_KIND_LABEL: Record<FlowDeviceType, string> = {
+  firewall_vpn: "Cortafuegos y VPN",
+  router: "Routers",
+  server: "Servidores",
+  database: "Bases de datos",
+  endpoint: "Portátiles y PC",
+  mobile: "Móviles",
+  cloud: "Servicios en la nube",
+  unknown: "Tipo desconocido",
+};
+
+export const LEVEL_TEXT: Record<AlertLevel, string> = {
+  A: "Se está explotando",
+  B: "Exploit público",
+  C: "Permite tomar el control",
+};
+
+export interface DayAlert {
+  id: string;
+  level: AlertLevel;
+  source: string;
+  observedAt: string;
+  /** Fecha de publicación en la fuente (`source_published_at`), si la trae. */
+  publishedAt: string | null;
+  vendor: string | null;
+  product: string | null;
+  /** `null` si el documento no lo trae (1.0.0). `unknown` es dato: no se sabe de qué equipo es. */
+  device: FlowDeviceType | null;
+  cvss: number | null;
+  epss: number | null;
+}
+
+export interface DaySource {
+  name: string;
+  ok: boolean;
+  status: string;
+  /** CVE del documento que vienen de esta fuente (de las listadas). */
+  listed: number;
+}
+
+export interface Day {
+  day: string;
+  generatedAt: string;
+  /** Falso: `cves[]` va recortado; los recuentos siguen siendo del día entero. */
+  complete: boolean;
+  /** Avisos de hoy (`counts.ingested`). */
+  total: number;
+  /** Piden actuar (`discard_counts.alerted`, o `A + B + C`). */
+  alerted: number;
+  byLevel: Record<AlertLevel, number>;
+  /** Desglose del día entero por motivo (1.1.0); `null` si falta o no suma `total`. */
+  discards: Record<DiscardReason, number> | null;
+  /** Avisos del día por tipo de equipo (1.1.0); `null` si falta o no suma `total`. */
+  devices: Record<FlowDeviceType, number> | null;
+  /** Las alertas listadas, por urgencia (A → C) y, dentro de cada nivel, la más reciente primero. */
+  alerts: DayAlert[];
+  /** Todas las CVE listadas (para las nubes y los ríos). */
+  listed: FlowCve[];
+  sources: DaySource[];
+}
+
+const RANK: Record<AlertLevel, number> = { A: 0, B: 1, C: 2 };
+const VENDOR_RE = /^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$/;
+
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+
+/** Recuentos con TODAS las claves del contrato y que suman `total`; si no, `null`. */
+function counts<K extends string>(raw: Partial<Record<K, number>> | undefined, keys: readonly K[], total: number): Record<K, number> | null {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {} as Record<K, number>;
+  let sum = 0;
+  for (const k of keys) {
+    const v = raw[k];
+    if (!isCount(v)) return null;
+    out[k] = v;
+    sum += v;
+  }
+  return sum === total ? out : null;
+}
+
+const score = (v: unknown, max: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
+const name = (v: unknown): string | null => (typeof v === "string" && VENDOR_RE.test(v) ? v : null);
+const device = (v: unknown): FlowDeviceType | null => ((FLOW_DEVICE_TYPES as readonly string[]).includes(v as string) ? (v as FlowDeviceType) : null);
+
+export function dayAlert(c: FlowCve): DayAlert | null {
+  if (c.level_final === "none") return null;
+  return {
+    id: c.id,
+    level: c.level_final,
+    source: c.source,
+    observedAt: c.observed_at,
+    publishedAt: c.source_published_at && !Number.isNaN(Date.parse(c.source_published_at)) ? c.source_published_at : null,
+    vendor: name(c.vendor),
+    product: name(c.product),
+    device: device(c.device_type),
+    cvss: score(c.cvss_score, 10),
+    epss: score(c.epss, 1),
+  };
+}
+
+export function dayFromFlow(doc: TodayFlow): Day {
+  const c = doc.counts;
+  const total = c.ingested;
+  const discards = counts(doc.discard_counts, DISCARD_REASONS, total);
+  const alerts = doc.cves
+    .map(dayAlert)
+    .filter((a): a is DayAlert => a !== null)
+    .sort((a, b) => RANK[a.level] - RANK[b.level] || b.observedAt.localeCompare(a.observedAt) || a.id.localeCompare(b.id));
+  const listedBy = new Map<string, number>();
+  for (const x of doc.cves) listedBy.set(x.source, (listedBy.get(x.source) ?? 0) + 1);
+  const names = [...new Set([...doc.sources.map((s) => s.name), ...listedBy.keys()])];
+  const status = new Map(doc.sources.map((s) => [s.name, s.status]));
+  return {
+    day: doc.day,
+    generatedAt: doc.generated_at,
+    complete: doc.complete,
+    total,
+    alerted: discards ? discards.alerted : c.A + c.B + c.C,
+    byLevel: { A: c.A, B: c.B, C: c.C },
+    discards,
+    devices: counts(doc.device_type_counts, FLOW_DEVICE_TYPES, total),
+    alerts,
+    listed: doc.cves,
+    sources: names.map((n) => {
+      const st = status.get(n) ?? "unknown";
+      return { name: n, status: st, ok: isSourceOk(st), listed: listedBy.get(n) ?? 0 };
+    }),
+  };
+}
+
+/** Las etapas del embudo del día (de lo publicado a lo que se explota ya), del día entero. */
+export interface FunnelStep {
+  n: number;
+  label: string;
+}
+
+export function funnelSteps(d: Day, fromCounts: { eligible: number; candidates: number } | null): FunnelStep[] {
+  if (d.discards) {
+    const x = d.discards;
+    const clean = d.total - x.rejected - x.not_eligible_baseline - x.not_eligible_old - x.no_product;
+    const exposed = clean - x.not_exposed - x.no_impact;
+    return [
+      { n: d.total, label: "avisos con algo nuevo hoy en las fuentes que leemos" },
+      { n: clean, label: "son recientes y dicen qué producto afectan" },
+      { n: exposed, label: "afectan a un producto expuesto y permiten algo grave" },
+      { n: d.alerted, label: "piden actuar: A, B o C" },
+      { n: d.byLevel.A, label: "se están explotando ya" },
+    ];
+  }
+  const e = fromCounts ?? { eligible: d.total, candidates: d.alerted };
+  return [
+    { n: d.total, label: "avisos con algo nuevo hoy en las fuentes que leemos" },
+    { n: e.eligible, label: "pasan la primera criba de las reglas" },
+    { n: e.candidates, label: "candidatos a B o C tras mirar el producto" },
+    { n: d.alerted, label: "piden actuar: A, B o C" },
+    { n: d.byLevel.A, label: "se están explotando ya" },
+  ];
+}
+
+/** Destinos del río: descartados en la limpieza, los que no llegan a C, y A, B o C. */
+export type Fate = "d1" | "d2" | AlertLevel;
+
+export function riverFates(d: Day, fromCounts: { eligible: number }): Record<Fate, number> {
+  const { A, B, C } = d.byLevel;
+  if (d.discards) {
+    const x = d.discards;
+    const d1 = x.rejected + x.not_eligible_baseline + x.not_eligible_old + x.no_product;
+    return { d1, d2: d.total - d1 - d.alerted, A, B, C };
+  }
+  const d1 = Math.max(0, d.total - fromCounts.eligible);
+  return { d1, d2: Math.max(0, d.total - d1 - d.alerted), A, B, C };
+}
+
+/** Alertas por tipo de equipo (solo las que traen tipo). */
+export function alertsByDevice(alerts: readonly DayAlert[]): Record<FlowDeviceType, Record<AlertLevel, number>> {
+  const out = Object.fromEntries(FLOW_DEVICE_TYPES.map((t) => [t, { A: 0, B: 0, C: 0 }])) as Record<FlowDeviceType, Record<AlertLevel, number>>;
+  for (const a of alerts) if (a.device) out[a.device][a.level]++;
+  return out;
+}
+
+/** Nombre corto de una alerta para un rótulo: producto, o fabricante, o el identificador. */
+export function alertName(a: Pick<DayAlert, "id" | "vendor" | "product">, max = 26): string {
+  const raw = a.product ? (a.vendor && !a.product.startsWith(a.vendor) ? `${a.vendor} ${a.product}` : a.product) : (a.vendor ?? a.id);
+  return raw.length > max ? `${raw.slice(0, max - 1)}…` : raw;
+}

@@ -148,6 +148,61 @@ y con contraste WCAG, el 2026-11-28. Señal y estados con color, todos los pares
   cambian entre temas, que el rojo de A no se usa en ningún otro token y que `--destructive` es el
   color de degradado.
 
+## Enmienda 2026-11-29: paleta del estilo aprobado, tipografía Geist
+
+**Decisión de Juan (VS-FRONT-5).** Sustituye a la enmienda anterior. El portal adopta la paleta y
+la tipografía de la demo de estilo que aprobó: casi negro con trazo fino en oscuro, gris muy claro
+en claro, y Geist. Sigue habiendo un único fichero de valores, `web/src/theme/tokens.css`. Lleva los
+nombres de la demo (`--bg`, `--surface`, `--hair`, `--line`, `--fg`, `--lvl-*`, `--ok`, `--unknown`,
+`--degraded`, `--signal`), y los de shadcn y del portal apuntan a ellos.
+
+**Los niveles ya no son iguales en los dos temas.** La regla anterior no se puede mantener con esta
+paleta: en claro hacen falta tonos más oscuros para llegar a 3:1. Cada tema tiene los suyos, y en los
+dos se exige la misma separación entre A, B y C.
+
+Ajuste mínimo sobre la demo (suma de ΔE OKLab ×100, buscada en OKLCH alrededor de cada color):
+
+| Token | Demo | Portal | Por qué |
+|---|---|---|---|
+| B oscuro | `#F0A43A` | `#F29E27` | B↔C: 8,0 normal y 6,0 deutan (mínimos 15 y 8) |
+| C oscuro | `#D8C27A` | `#C3D59F` | ídem; el dorado pálido pasa a salvia claro |
+| A claro | `#C8302F` | `#CA3151` | A↔B 9,3 normal y 2,5 deutan |
+| B claro | `#B35A00` | `#BF6E00` | B↔C 0,5 protan: el mismo color para un protanope |
+| C claro | `#7A6A10` | `#6E6301` | ídem |
+| `--unknown` claro | `#7E838C` | `#6C717A` | 3,81:1 como texto (mínimo 4,5) |
+
+Resultado (normal / protan / deutan, ΔE OKLab ×100):
+
+| Tema | A↔B | A↔C | B↔C |
+|---|---|---|---|
+| Oscuro | 17,6 / 18,2 / 11,9 | 28,6 / 28,5 / 17,4 | 15,0 / 15,7 / 11,5 |
+| Claro | 15,2 / 14,6 / 8,7 | 22,0 / 9,1 / 8,1 | 15,0 / 8,1 / 13,0 |
+
+- En claro, los niveles siguen yendo como relleno con la letra encima o como marca de 3:1 o más,
+  nunca como texto suelto. La letra es `--level-foreground` (claro) sobre A y C, y
+  `--level-b-foreground` (oscuro) sobre B: 4,78, 5,64 y 4,65:1. Como marca sobre el fondo, el
+  peor es B con 3,57:1. En oscuro, la letra es el fondo, con 5,90:1 o más.
+- Estados y señal sobre la tarjeta nueva, con el validador de la skill dataviz, todos los pares:
+  - oscuro: peor par normal, bloqueó↔señal, 16,1; peor CVD, degradado↔señal, 8,5 (protan);
+  - claro: peor par normal, degradado↔bloqueó, 15,0; peor CVD, degradado↔activo, 8,9 (deutan);
+  - todo el texto llega a 4,5:1 o más.
+
+  Como en la enmienda anterior, el validador marca «banda de luminosidad», que no aplica a colores
+  de texto, y «suelo de croma» en el gris de «previsto», que es gris a propósito.
+- Las rampas de gráficas, ahora sobre el azul de la señal nueva, pasan las cuatro comprobaciones
+  ordinales en los dos temas.
+- `--input` (borde de campo) llega a 3:1 o más sobre la tarjeta (WCAG 1.4.11). `--hair` y `--line`
+  son decorativos.
+- **Tipografía:** Geist y Geist Mono (`@fontsource-variable`, 5.3.0, OFL-1.1), alojadas en el
+  build. Nada se descarga de Google Fonts en tiempo de ejecución, por la CSP y la privacidad. El
+  subconjunto latino de las dos pesa 51,3 KB (presupuesto: 60).
+- `web/src/test/tokens.test.ts` comprueba sobre `tokens.css`:
+  - los contrastes de texto, de la letra sobre cada nivel y de cada nivel como marca;
+  - la separación de A, B y C con visión normal, protan y deutan, con las mismas fórmulas que el
+    validador;
+  - los valores aprobados;
+  - que el rojo de A no se usa en ningún otro token.
+
 ## Evidencia
 
 - Registro npm, `npm view <paquete> version license` y `peerDependencies`, 2026-11-26.

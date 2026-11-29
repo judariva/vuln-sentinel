@@ -49,18 +49,23 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const OUT = path.resolve(process.argv[2] ?? path.join(ROOT, "local", "tmp", "lighthouse"));
 
 const SCREENS = [
-  { slug: "hoy", path: "/" },
+  { slug: "portada", path: "/" },
+  { slug: "hoy", path: "/hoy" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001" },
+  { slug: "tendencias", path: "/tendencias" },
   { slug: "metricas", path: "/metricas" },
   { slug: "fuentes", path: "/fuentes" },
   { slug: "administracion", path: "/gestion" },
   { slug: "en-vivo", path: "/en-vivo" },
 ];
 
-/** Rendimiento mínimo por perfil y pantalla (T8c; «En vivo», los de Hoy, ADR-0028). */
+/**
+ * Rendimiento mínimo por perfil y pantalla (T8c; «En vivo», los de Hoy, ADR-0028; la portada, los
+ * de Hoy, y Tendencias, los de Métricas, ADR-0030).
+ */
 export const THRESHOLDS = {
-  mobile: { hoy: 85, detalle: 90, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
-  desktop: { hoy: 90, detalle: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
+  mobile: { portada: 85, hoy: 85, detalle: 90, tendencias: 85, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
+  desktop: { portada: 90, hoy: 90, detalle: 90, tendencias: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
 };
 
 async function waitFor(url, ms = 60_000) {
@@ -196,7 +201,7 @@ async function main() {
     }
     if (FORCED && PROFILES.includes("mobile")) {
       const dir = path.join(OUT, "mobile");
-      const row = measure(`${BASE}/${FORCE_QUERY}`, "mobile", dir, "hoy-forzada");
+      const row = measure(`${BASE}/hoy${FORCE_QUERY}`, "mobile", dir, "hoy-forzada");
       summary.forced = { ...row, query: FORCE_QUERY, threshold: null };
       console.log(`DATO ${line(row)} (escena forzada con ${FORCE_QUERY}; sin umbral)`);
       if (!row.scene3d) console.log("     ojo: la medida forzada no pidió la escena (¿sin WebGL?)");

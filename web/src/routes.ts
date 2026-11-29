@@ -8,10 +8,13 @@
  * una regla con comodín del tipo `/admin*` (lo comprueba `test/routes.test.ts`).
  */
 export const PATHS = {
-  today: "/",
+  /** Portada con la historia (VS-FRONT-4). Hoy pasó de `/` a `/hoy`. */
+  home: "/",
+  today: "/hoy",
   live: "/en-vivo",
   detail: "/alertas",
   metrics: "/metricas",
+  trends: "/tendencias",
   sources: "/fuentes",
   admin: "/gestion",
 } as const;

@@ -45,6 +45,45 @@ export interface FlowCve {
   level_final: FlowLevel;
   decided_by: "rules" | "ai";
   published_at: string | null;
+  // -- 1.1.0 (VS-API-2, `docs/feed/today-flow-1.x.md`). Opcionales: un 1.0.0 no los trae. Quien los
+  // pinte los comprueba (`lib/day.ts`) y, si faltan, rotula «simulado».
+  discard_reason?: DiscardReason;
+  cvss_version?: string | null;
+  cvss_score?: number | null;
+  epss?: number | null;
+  epss_date?: string | null;
+  vendor?: string | null;
+  product?: string | null;
+  device_type?: FlowDeviceType;
+}
+
+/** Motivos de descarte de flow 1.1.0, en el orden en que los comprueban las reglas. */
+export const DISCARD_REASONS = [
+  "alerted",
+  "rejected",
+  "not_eligible_baseline",
+  "not_eligible_old",
+  "no_product",
+  "not_exposed",
+  "no_impact",
+  "no_exploit_evidence",
+  "other",
+] as const;
+export type DiscardReason = (typeof DISCARD_REASONS)[number];
+
+/** Tipos de equipo de flow 1.1.0. `unknown` se cuenta, no se oculta. */
+export const FLOW_DEVICE_TYPES = ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"] as const;
+export type FlowDeviceType = (typeof FLOW_DEVICE_TYPES)[number];
+
+/** Lectura de una fuente (flow 1.1.0, `source_runs[]`). */
+export interface FlowSourceRun {
+  source: string;
+  started_at: string;
+  finished_at: string | null;
+  status: "ok" | "partial" | "unknown";
+  items_seen: number;
+  items_new: number;
+  error_class: string | null;
 }
 
 export interface FlowSource {
@@ -75,6 +114,11 @@ export interface TodayFlow {
   publish_runs: { at: string; documents: number }[];
   agent_day: { investigations: number; cost_usd: number; cap_usd: number; blocked_downgrades: number };
   controls: FlowControl[];
+  // -- 1.1.0, opcionales (ver `FlowCve`).
+  /** Recuentos de TODAS las CVE del día aunque `cves` vaya recortado; suman `counts.ingested`. */
+  discard_counts?: Partial<Record<DiscardReason, number>>;
+  device_type_counts?: Partial<Record<FlowDeviceType, number>>;
+  source_runs?: FlowSourceRun[];
 }
 
 // -- comprobación de forma ----------------------------------------------------------------------
