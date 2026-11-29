@@ -16,6 +16,10 @@
 # Lo que queda fuera a propósito (sale `unknown`): bibliotecas de un ecosistema (npm, PyPI…), que
 # corren en cualquier sitio, y el núcleo de Linux, que está en servidores, puestos, routers y
 # móviles. Ampliar la tabla es una decisión de Juan, por PR, con el porcentaje de `unknown` medido.
+#
+# Medición (VS-API-3): `uv run python scripts/measure_device_types.py <dir con CVE-*.json>`. Con
+# 16 006 CVE reales de ~30 días, `unknown` pasó de 77,2 % a 50,6 % (como lo clasifica producción).
+# Los pares de `tests/fixtures/device-types/regression.yaml` fijan el resultado de una muestra.
 
 version: 1
 
@@ -36,6 +40,295 @@ categories:
   hypervisor: server
 
 rules:
+  # -- VS-API-3: pares exactos y nombres de producto que solo tienen un tipo -----------------------
+  # Medido sobre 16 006 CVE reales (scripts/measure_device_types.py). Criterio: la regla entra solo
+  # si el tipo es cierto para ese producto o fabricante. «server» es también la aplicación web que
+  # se instala en un servidor propio (como ya lo eran WordPress, Jenkins o GitLab); la biblioteca o
+  # la herramienta que corre en cualquier sitio se queda en `unknown`. Van primero porque son
+  # exactos: ninguna regla de término de abajo los debe pisar.
+  - device_type: cloud
+    why: servicios gestionados en la nube del fabricante y plataformas sobre Kubernetes
+    pairs:
+      - { vendor: adobe, product: adobe experience manager as a cloud service }
+      - { vendor: kubeflow, product: pipelines }
+      - { vendor: suse, product: rancher }
+      - { vendor: suse, product: neuvector }
+      - { vendor: kyverno, product: kyverno }
+    # «rancher» no va como término: Rancher Desktop es una aplicación de escritorio.
+    terms: [openstack, kubeflow, kyverno, argo cd, argocd, istio]
+
+  - device_type: mobile
+    why: fabricante solo de móviles y chips Exynos de móvil (los Exynos Auto no están aquí)
+    vendors: [samsung mobile]
+    pairs:
+      - { vendor: samsung semiconductor, product: exynos 850 }
+      - { vendor: samsung semiconductor, product: exynos 980 }
+      - { vendor: samsung semiconductor, product: exynos 990 }
+      - { vendor: samsung semiconductor, product: exynos 1080 }
+      - { vendor: samsung semiconductor, product: exynos 1280 }
+      - { vendor: samsung semiconductor, product: exynos 1330 }
+      - { vendor: samsung semiconductor, product: exynos 1380 }
+      - { vendor: samsung semiconductor, product: exynos 1480 }
+      - { vendor: samsung semiconductor, product: exynos 1580 }
+      - { vendor: samsung semiconductor, product: exynos 2100 }
+      - { vendor: samsung semiconductor, product: exynos 2200 }
+      - { vendor: samsung semiconductor, product: exynos 2400 }
+
+  - device_type: firewall_vpn
+    why: cortafuegos, pasarelas y clientes de VPN con nombre propio
+    pairs:
+      - { vendor: hewlett packard enterprise (hpe), product: virtual intranet access (via) }
+      - { vendor: citrix netscaler, product: adc }
+      - { vendor: citrix netscaler, product: gateway }
+    terms: [netscaler, big ip, fireware, firebox, pfsense, opnsense, sonicos]
+
+  - device_type: router
+    why: sistemas de switch y router, y fabricantes que solo hacen equipos de red
+    pairs:
+      - { vendor: arista networks, product: eos }
+      - { vendor: hewlett packard enterprise (hpe), product: arubaos (aos) }
+      - { vendor: welotec, product: tk100 }
+    terms: [fortiswitch, fortiap, fortiextender, enterprise sonic, smartfabric os10, arista eos]
+    vendors:
+      - shenzhen cudy technology co., ltd.
+      - cudy
+      - gl.inet
+      - wavlink
+      - linksys
+
+  - device_type: endpoint
+    why: aplicaciones de escritorio (ofimática, diseño, IDE, análisis de red) y agentes de puesto
+    pairs:
+      - { vendor: adobe, product: audition }
+      - { vendor: adobe, product: premiere }
+      - { vendor: adobe, product: bridge }
+      - { vendor: adobe, product: animate }
+      - { vendor: adobe, product: adobe dimension }
+      - { vendor: autodesk, product: 3ds max }
+      - { vendor: autodesk, product: revit }
+      - { vendor: blender foundation, product: blender }
+      - { vendor: cisco, product: cisco secure endpoint }
+      - { vendor: jetbrains, product: rider }
+      - { vendor: jetbrains, product: toolbox app }
+      - { vendor: microsoft, product: hevc video extensions }
+      - { vendor: microsoft, product: heif image extension }
+      - { vendor: microsoft, product: raw image extension }
+      - { vendor: originlab, product: origin viewer }
+    terms:
+      - microsoft 365 apps
+      - libreoffice
+      - openoffice
+      - wireshark
+      - photoshop
+      - illustrator
+      - indesign
+      - incopy
+      - after effects
+      - media encoder
+      - dreamweaver
+      - framemaker
+      - substance 3d
+      - autocad
+      - krita
+      - gimp
+      - inkscape
+      - scribus
+      - intellij
+      - pycharm
+      - webstorm
+      - phpstorm
+      - goland
+      - clion
+      - rubymine
+      - datagrip
+      - resharper
+      - alienware
+      - supportassist
+      - forticlient
+      - forticlientmac
+      - forticlientwindows
+      - forticlientlinux
+
+  - device_type: database
+    why: motores de base de datos con nombre propio
+    terms: [surrealdb]
+
+  - device_type: server
+    why: aplicaciones y plataformas que se instalan en un servidor propio
+    pairs:
+      - { vendor: ibm, product: api connect }
+      - { vendor: ibm, product: mq }
+      - { vendor: ibm, product: mq appliance }
+      - { vendor: ibm, product: app connect enterprise }
+      - { vendor: ibm, product: aspera faspex }
+      - { vendor: ibm, product: sterling b2b integrator }
+      - { vendor: ibm, product: sterling file gateway }
+      - { vendor: ibm, product: contextforge mcp gateway }
+      - { vendor: adobe, product: adobe experience manager 6.5 }
+      - { vendor: adobe, product: adobe connect }
+      - { vendor: adobe, product: adobe campaign classic }
+      - { vendor: dell, product: openmanage enterprise }
+      - { vendor: dell, product: powerscale insightiq }
+      - { vendor: dell, product: wyse management suite }
+      - { vendor: hewlett packard enterprise (hpe), product: fabric composer }
+      - { vendor: broadcom, product: autosys workload automation }
+      - { vendor: broadcom, product: siteminder }
+      - { vendor: cisco, product: cisco identity services engine software }
+      - { vendor: cisco, product: cisco unified communications manager }
+      - { vendor: watchguard, product: dimension }
+      - { vendor: seppmail ag, product: seppmail secure email gateway (seg) }
+      - { vendor: quest, product: foglight for databases }
+      - { vendor: zohocorp, product: ddi central }
+      - { vendor: zohocorp, product: adaudit plus }
+      - { vendor: zohocorp, product: log360 }
+      - { vendor: jetbrains, product: hub }
+      - { vendor: frappe, product: erpnext }
+      - { vendor: frappe, product: hrms }
+      - { vendor: diced, product: zipline }
+      - { vendor: revive, product: adserver }
+      - { vendor: getgrav, product: grav }
+      - { vendor: givanz, product: vvveb }
+      - { vendor: kong inc., product: kong gateway enterprise }
+      - { vendor: wso2, product: wso2 api manager }
+      - { vendor: atlassian, product: bamboo data center }
+      - { vendor: atlassian, product: crucible data center }
+      - { vendor: mapserver, product: mapserver }
+      - { vendor: progressive robot ltd, product: hmailserver }
+      - { vendor: nvidia, product: slurm }
+      - { vendor: synology, product: diskstation manager (dsm) }
+      - { vendor: asustor inc., product: adm }
+      - { vendor: vmware, product: sddc manager }
+      # Pares y no términos: estos tienen también agente o aplicación de escritorio.
+      - { vendor: mattermost, product: mattermost }
+      - { vendor: wazuh, product: wazuh }
+      - { vendor: grafana, product: grafana oss }
+      - { vendor: grafana, product: grafana enterprise }
+      - { vendor: checkmk gmbh, product: checkmk }
+      - { vendor: keycloak, product: keycloak }
+    terms:
+      - oracle hyperion
+      - oracle agile
+      - oracle webcenter
+      - oracle business intelligence
+      - oracle access manager
+      - oracle identity manager
+      - oracle rest data services
+      - oracle purchasing
+      - oracle iprocurement
+      - oracle istore
+      - oracle sales online
+      - e business suite
+      - peoplesoft
+      - jd edwards
+      - siebel crm
+      - sap netweaver
+      - manageengine
+      - splunk enterprise
+      - splunk soar
+      - secure connect gateway
+      - airwave
+      - guardium
+      - qradar
+      - fortimanager
+      - fortianalyzer
+      - fortimail
+      - fortiauthenticator
+      - fortisandbox
+      - forticlientems
+      - fortisiem
+      - fortinac
+      - fortisoar
+      - fortiportal
+      - youtrack
+      - teamcity
+      - datalore
+      - coldfusion
+      - mediawiki
+      - semanticmediawiki
+      - openemr
+      - nocodb
+      - misp
+      - gitea
+      - forgejo
+      - flowintel
+      - suitecrm
+      - phpmyfaq
+      - tooljet
+      - freeswitch
+      - magento
+      - magento lts
+      - openam
+      - red hat build of keycloak
+      - serv u
+      - n8n
+      - nukeviet
+      - avideo
+      - chamilo
+      - chamilo lms
+      - dokploy
+      - azuracast
+      - librechat
+      - chartbrew
+      - freescout
+      - admidio
+      - jtl shop
+      - oscommerce
+      - opencti
+      - glpi
+      - nexus repository
+      - akaunting
+      - ever gauzy
+      - webmin
+      - usermin
+      - virtualmin
+      - adminneo
+      - lxd
+      - incus
+      - mlflow
+      - kibana
+      - modsecurity
+      - ansible automation platform
+      - red hat satellite
+      - quay
+      - netatalk
+      - esx
+      - cms
+      - vikunja
+      - moodle
+      - eusurvey
+      - traefik
+      - epyc
+      - epyctm
+      - woocommerce
+      - elementor
+
+  - device_type: server
+    why: fabricantes que solo hacen plugins y temas de WordPress (como target_sw wordpress)
+    vendors:
+      - wedevs
+      - wpeverest
+      - boldgrid
+      - publishpress
+      - jetmonsters
+      - tomdever
+      - foliovision
+      - e4jvikwp
+      - liquid web / stellarwp
+      - brainstorm force
+      - codename065
+      - davidanderson
+      - rubengc
+      - crocoblock
+      - cozmoslabs
+      - themefic
+      - wp chill
+      - mycred
+
+  - device_type: server
+    why: fabricantes que solo publican un servidor y sus módulos (Drupal, PowerDNS)
+    vendors: [drupal, powerdns]
+
+  # -- reglas de VS-API-2 ----------------------------------------------------------------------------
   - device_type: mobile
     why: sistemas y plataformas de móvil
     target_sw: [android, iphone_os, ipados]

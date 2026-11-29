@@ -118,7 +118,7 @@ def test_category_wins_over_rules_and_every_category_maps():
 
 def test_words_are_whole_words():
     assert DEVICES.classify(None, ["x"], ["Routers Hub"]) == "unknown"  # «router», no «routers»
-    assert DEVICES.classify(None, ["x"], ["Webmin"]) == "unknown"  # «web» no casa «webmin»
+    assert DEVICES.classify(None, ["x"], ["Webcam"]) == "unknown"  # «web» no casa «webcam»
 
 
 def test_empty_table_is_always_unknown():
@@ -152,6 +152,38 @@ def test_table_taxonomy_is_the_closed_one():
     for name in ("today-flow-1.1.0.json", "feed-1.0.0.json"):
         text = (ROOT / "schema" / name).read_text("utf-8")
         assert json.dumps(list(DEVICE_TYPES)).replace(" ", "") in text.replace(" ", ""), name
+
+
+# -- regresión con pares reales (VS-API-3) ---------------------------------------------------------
+
+REGRESSION = yaml.safe_load(
+    (ROOT / "tests" / "fixtures" / "device-types" / "regression.yaml").read_text("utf-8")
+)
+REAL_LISTS = load_lists(
+    ROOT / "config" / "exposed-products.yaml", ROOT / "config" / "trusted-exploit-authors.yaml"
+)
+
+
+@pytest.mark.parametrize("case", REGRESSION["cases"], ids=lambda c: c["cve"])
+def test_regression_real_pairs(case):
+    # Como producción (`vs.store._day_product`): categoría con las listas de las reglas y luego la
+    # tabla, con el fabricante, el producto y el CPE guardados.
+    cpes = [case["cpe"]] if case.get("cpe") else []
+    found = producto_expuesto(
+        [ProductRef(case["vendor"], case["product"], cpes[0] if cpes else None)], REAL_LISTS
+    )
+    got = DEVICES.classify(
+        found.category if found else None, [case["vendor"]], [case["product"]], cpes
+    )
+    assert got == case["want"], case.get("why")
+
+
+def test_regression_sample_is_small_covers_every_type_and_explains_doubts():
+    cases = REGRESSION["cases"]
+    assert len(cases) <= 60
+    assert len({c["cve"] for c in cases}) == len(cases)
+    assert {c["want"] for c in cases} == set(DEVICE_TYPES)
+    assert all(c.get("why") for c in cases if c["want"] == "unknown")
 
 
 # -- medida del brief: <= 60 % unknown con los datos de los tests --------------------------------

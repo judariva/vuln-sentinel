@@ -313,6 +313,16 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     assert all(c["epss"] is None and c["epss_date"] is None for c in flow["cves"])  # sin EPSS
     assert sum(flow["discard_counts"].values()) == flow["counts"]["ingested"]
     assert sum(flow["device_type_counts"].values()) == flow["counts"]["ingested"]
+    # VS-API-3: la métrica diaria por tipo sale de lo mismo que `counts.ingested` (radar P).
+    ingested = dict(
+        rows(
+            db_url,
+            "SELECT dimension, value FROM metric_daily"
+            " WHERE day = '2026-11-26' AND metric = 'ingested.by_device_type'",
+        )
+    )
+    assert ingested == {k: v for k, v in flow["device_type_counts"].items() if v}
+    assert sum(ingested.values()) == flow["counts"]["ingested"]
     # Lecturas de fuente del día, con hora y volumen, sin el texto del error.
     runs_of_day = flow["source_runs"]
     assert {r["source"] for r in runs_of_day} == {"cvelistv5", "cisa_kev"}
