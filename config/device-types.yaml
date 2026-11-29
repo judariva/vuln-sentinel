@@ -153,6 +153,28 @@ rules:
     why: motores de base de datos con nombre propio
     terms: [surrealdb]
 
+  # -- A1 (29-11): alertas reales de producción que salían `unknown` (todas con fabricante y producto).
+  # Cada par tiene un solo tipo: aplicaciones y equipos que se instalan en un servidor propio.
+  # Linux (núcleo) y ExifTool siguen en `unknown` a propósito (corren en cualquier equipo).
+  - device_type: server
+    why: alertas de producción del 29-11 sin regla; producto de servidor con un solo tipo
+    pairs:
+      - { vendor: fortinet, product: fortindr }
+      - { vendor: grafana, product: grafana }
+      - { vendor: grafana labs, product: grafana }
+      - { vendor: papercut, product: ng }
+      - { vendor: papercut, product: mf }
+      - { vendor: papercut, product: papercut ng }
+      - { vendor: papercut, product: papercut mf }
+      - { vendor: mitel, product: micollab }
+      - { vendor: adobe, product: adobe commerce }
+      - { vendor: adobe, product: magento }
+      - { vendor: marimo-team, product: marimo }
+      - { vendor: vmware, product: cloud foundation }
+      - { vendor: vmware, product: vcenter server }
+      - { vendor: php group, product: php }
+      - { vendor: php, product: php }
+
   - device_type: server
     why: aplicaciones y plataformas que se instalan en un servidor propio
     pairs:
