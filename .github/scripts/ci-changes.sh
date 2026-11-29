@@ -60,14 +60,14 @@ case "$event" in
   pull_request | merge_group)
     lh_runs=1
     lh_confirm=3
-    lh_timeout=8
+    lh_timeout=10
     lh_fail_fast=1
     lh_forced=0
     ;;
   *)
     lh_runs=3
     lh_confirm=3
-    lh_timeout=15
+    lh_timeout=20
     lh_fail_fast=0
     lh_forced=1
     ;;

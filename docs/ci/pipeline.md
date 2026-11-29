@@ -49,17 +49,19 @@ Una pantalla por job (8 en paralelo), móvil y escritorio en cada una, con los *
 
 | Evento | Pasadas | Si no llega al umbral | Hoy con escena forzada (dato) | Tope por pantalla |
 |---|---|---|---|---|
-| PR, cola de fusión | 1 | completa hasta 3, vale la mediana y, si falla, para ahí | no | 8 min |
-| `main`, noche, a mano | mediana de 3 | sigue y mide todo | sí | 15 min |
+| PR, cola de fusión | 1 | completa hasta 3, vale la mediana y, si falla, para ahí | no | 10 min |
+| `main`, noche, a mano | mediana de 3 | sigue y mide todo | sí | 20 min |
 
-Cada pasada tiene además un tope de 150 s (`VS_PERF_PASS_TIMEOUT_S`): una página que nunca se
-queda quieta falla con su nombre, en vez de agotar el job.
+Cada pasada tiene además un tope de 90 s (`VS_PERF_PASS_TIMEOUT_S`): una página que nunca se
+queda quieta falla con su nombre, en vez de agotar el job. Medido en CI el 29-11: una pasada normal
+tarda unos 11 s y la más lenta que pasa (`en-vivo`), unos 54 s. Es un criterio nuevo y estricto a
+propósito (fail-closed): antes, una página así colgaba el job hasta los 30 min.
 
-Por qué basta una pasada en PR: en las ejecuciones del 29-11, la diferencia entre la peor y la
-mejor de 3 pasadas fue como mucho de 5 puntos (`en-vivo` móvil, 92/97/97), y casi siempre de 0 a 1.
-El margen sobre el umbral es de 7 puntos o más en todas las pantallas. Si una pasada única cae por
-debajo, se confirma con la mediana de 3, que es el criterio de `main`: no hay margen que ajustar ni
-umbral que bajar.
+Por qué basta una pasada en PR: en las ejecuciones del 29-11 en `main`, la diferencia entre la peor
+y la mejor de 3 pasadas fue como mucho de 5 puntos (`en-vivo` móvil, 92/97/97), y casi siempre de 0
+a 1. El margen sobre el umbral era de 7 puntos o más en todas las pantallas. Si una pasada única cae
+por debajo, se confirma con la mediana de 3, que es el criterio de `main`: no hay margen que ajustar
+ni umbral que bajar.
 
 ## Otros workflows
 

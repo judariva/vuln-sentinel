@@ -24,8 +24,9 @@
  * - `VS_PERF_CONFIRM`: pasadas de confirmación (por defecto, igual a `VS_PERF_RUNS`: sin
  *   confirmación). Con `VS_PERF_RUNS=1 VS_PERF_CONFIRM=3`, si la pasada única no llega al umbral, se
  *   completan hasta 3 y vale la mediana: el mismo criterio que en `main`, con el mismo umbral.
- * - `VS_PERF_PASS_TIMEOUT_S`: tope de cada pasada de Lighthouse en segundos (150). Una página que
- *   nunca se queda quieta falla aquí, con su nombre, en vez de agotar el tiempo del job.
+ * - `VS_PERF_PASS_TIMEOUT_S`: tope de cada pasada de Lighthouse en segundos (90). Una página que
+ *   nunca se queda quieta falla aquí, con su nombre, en vez de agotar el tiempo del job. Medido en
+ *   CI el 29-11: una pasada normal tarda ~11 s y la más lenta que pasa (En vivo), ~54 s.
  * - `VS_PERF_FAIL_FAST=1`: para en el primer fallo (ya confirmado) sin medir lo que queda. En PR,
  *   para avisar antes; en `main` y de noche se mide todo.
  *
@@ -53,7 +54,7 @@ const PROFILES = (process.env.VS_PERF_PROFILES ?? "mobile,desktop").split(",").m
 const CHROME_FLAGS = ["--enable-unsafe-swiftshader", ...(process.env.VS_PERF_CHROME_FLAGS ?? "").split(/\s+/).filter(Boolean)];
 const FORCED = process.env.VS_PERF_FORCED !== "0";
 const CONFIRM = Math.max(RUNS, Number(process.env.VS_PERF_CONFIRM ?? RUNS));
-const PASS_TIMEOUT_MS = Number(process.env.VS_PERF_PASS_TIMEOUT_S ?? 150) * 1000;
+const PASS_TIMEOUT_MS = Number(process.env.VS_PERF_PASS_TIMEOUT_S ?? 90) * 1000;
 const FAIL_FAST = process.env.VS_PERF_FAIL_FAST === "1";
 /** Parámetro de prueba del portal (`web/src/lib/capabilities.ts`): carga la escena aunque no haya GPU. */
 const FORCE_QUERY = "?escena=forzar";

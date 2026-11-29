@@ -328,7 +328,7 @@ jobs:
           VS_PERF_CONFIRM: ${{ needs.changes.outputs.lh_confirm }}
           VS_PERF_FAIL_FAST: ${{ needs.changes.outputs.lh_fail_fast }}
           VS_PERF_FORCED: ${{ needs.changes.outputs.lh_forced }}
-          VS_PERF_PASS_TIMEOUT_S: "150"
+          VS_PERF_PASS_TIMEOUT_S: "90"
         run: npm run perf -- "$RUNNER_TEMP/lighthouse"
       - name: Resumen
         if: always()
