@@ -118,7 +118,7 @@ def test_category_wins_over_rules_and_every_category_maps():
 
 def test_words_are_whole_words():
     assert DEVICES.classify(None, ["x"], ["Routers Hub"]) == "unknown"  # «router», no «routers»
-    assert DEVICES.classify(None, ["x"], ["Webmin"]) == "unknown"  # «web» no casa «webmin»
+    assert DEVICES.classify(None, ["x"], ["Webcam"]) == "unknown"  # «web» no casa «webcam»
 
 
 def test_empty_table_is_always_unknown():
