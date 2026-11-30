@@ -532,10 +532,24 @@
     font-size: 20px;
     color: var(--muted-foreground);
   }
+  /*
+   * Los cuadros apagados los pinta un canvas debajo (VS-PERF-HOY); en el DOM solo quedan los
+   * encendidos y un hueco invisible por fila (`vs-row`), que da a la rejilla su alto.
+   */
   .vs-dots {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(59, minmax(0, 1fr));
     gap: 2px;
+  }
+  .vs-dots > i.vs-row {
+    visibility: hidden;
+    animation: none;
+  }
+  /* Hasta que arranca el barrido del canvas (página cargada), los encendidos esperan. */
+  .vs-dots:not([data-go]) > i.vs-l,
+  .vs-dots:not([data-go]) > i.vs-l::after {
+    animation: none;
   }
   .vs-dots > i {
     aspect-ratio: 1;

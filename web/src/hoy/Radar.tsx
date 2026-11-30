@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { LiveCanvas } from "@/charts/LiveCanvas";
+import type { Frame } from "@/charts/useLiveCanvas";
 import { Simulated } from "@/components/Simulated";
+import { afterLoadIdle } from "@/lib/capabilities";
 import type { AlertLevel } from "@/lib/day";
 import { cn } from "@/lib/utils";
 import { litCells, type Bar } from "./data";
@@ -36,6 +39,88 @@ export interface RadarTab {
   of: number;
   simulated: string | null;
   note?: string;
+}
+
+/** Retraso de entrada de un cuadro, en ms: barrido por columnas como en la demo, escalado a `cols`. */
+export function dotDelay(col: number, row: number, cols: number): number {
+  return (col * 12 * DEMO_COLS) / cols + row * 6;
+}
+
+/** Lo que dura la aparición de cada cuadro (`vs-pop`, 0,4 s). */
+const POP_MS = 400;
+/** `ease` de CSS (cubic-bezier(0.25, 0.1, 0.25, 1)), resuelto por bisección: la misma curva que `vs-pop`. */
+function cssEase(x: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const bz = (t: number, a: number, b: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
+  let lo = 0;
+  let hi = 1;
+  for (let k = 0; k < 12; k++) {
+    const mid = (lo + hi) / 2;
+    if (bz(mid, 0.25, 0.25) < x) lo = mid;
+    else hi = mid;
+  }
+  return bz((lo + hi) / 2, 0.1, 1);
+}
+
+/**
+ * La rejilla de F (VS-PERF-HOY). Antes, un `<i>` animado por aviso: con 1.180 avisos, 1.180 nodos
+ * con su animación, y el estilo y el layout se comían la carga en móvil (Lighthouse Hoy 81). Ahora
+ * los cuadros apagados van en un solo canvas, con la misma entrada (barrido por columnas, 0,4 s cada
+ * uno) y sin bucle al terminar. Los encendidos siguen en el DOM, sobre su celda de la rejilla, con
+ * el latido en CSS (compositor). Una fila de huecos invisibles da a la rejilla su alto: una por fila.
+ */
+function Dots({ dots, cols, lit }: { dots: number; cols: number; lit: Map<number, AlertLevel> }) {
+  const rows = Math.max(1, Math.ceil(dots / cols));
+  const gap = cols > 30 ? 2 : 3;
+  const duration = (dotDelay(cols - 1, rows - 1, cols) + POP_MS) / 1000;
+  const draw = ({ ctx, w, h, t, still, pal }: Frame) => {
+    const cw = (w - (cols - 1) * gap) / cols;
+    const ch = (h - (rows - 1) * gap) / rows;
+    if (cw <= 0 || ch <= 0) return;
+    const ms = t * 1000;
+    const round = typeof ctx.roundRect === "function";
+    ctx.fillStyle = pal.line;
+    for (let i = 0; i < dots; i++) {
+      if (lit.has(i)) continue;
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      const a = still ? 1 : cssEase((ms - dotDelay(c, r, cols)) / POP_MS);
+      if (a <= 0) continue;
+      ctx.globalAlpha = a;
+      const x = c * (cw + gap);
+      const y = r * (ch + gap);
+      if (round) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, cw, ch, 1);
+        ctx.fill();
+      } else ctx.fillRect(x, y, cw, ch);
+    }
+    ctx.globalAlpha = 1;
+  };
+  // Los encendidos aparecen a la vez que el barrido del canvas, que arranca con la página cargada.
+  const [go, setGo] = useState(false);
+  useEffect(() => afterLoadIdle(() => setGo(true)), []);
+  return (
+    <div
+      className="vs-dots"
+      aria-hidden="true"
+      data-cols={cols}
+      data-dots={dots}
+      data-go={go ? "" : undefined}
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}
+    >
+      <LiveCanvas draw={draw} options={{ duration, finite: true }} className="absolute inset-0 h-full" />
+      {Array.from({ length: rows }, (_, r) => (
+        <i key={`r${r}`} className="vs-row" style={{ gridRow: r + 1, gridColumn: 1 }} />
+      ))}
+      {[...lit].map(([i, lv]) => {
+        const c = i % cols;
+        const r = Math.floor(i / cols);
+        return <i key={i} className={cn("vs-l", `vs-lv-${lv.toLowerCase()}`)} style={{ gridRow: r + 1, gridColumn: c + 1, ["--d" as string]: dotDelay(c, r, cols) }} />;
+      })}
+    </div>
+  );
 }
 
 const fmt = (n: number) => n.toLocaleString("es-ES");
@@ -84,18 +169,7 @@ export function Radar({ total, alerted, levels, tabs, simulated }: { total: numb
         <p className="vs-sub">
           Cada cuadro es {k > 1 ? `un grupo de ${fmt(k)} avisos revisados` : "un aviso revisado"} hoy. En color, {alerted === 1 ? "el que pide" : `los ${fmt(alerted)} que piden`} actuar.
         </p>
-        <div className="vs-dots" aria-hidden="true" data-cols={cols} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: cols > 30 ? 2 : 3 }}>
-          {Array.from({ length: dots }, (_, i) => {
-            const lv = lit.get(i);
-            // Entrada como en la demo (barrido por columnas), escalada al número de columnas.
-            const d = ((i % cols) * 12 * DEMO_COLS) / cols + Math.floor(i / cols) * 6;
-            return lv ? (
-              <i key={i} className={cn("vs-l", `vs-lv-${lv.toLowerCase()}`)} style={{ ["--d" as string]: d }} />
-            ) : (
-              <i key={i} style={{ ["--d" as string]: d }} />
-            );
-          })}
-        </div>
+        <Dots dots={dots} cols={cols} lit={lit} />
         {simulated ? <Simulated missing="el documento del día">cifras de un día normal</Simulated> : null}
       </div>
       <div className="vs-rpanel">

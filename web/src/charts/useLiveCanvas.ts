@@ -43,6 +43,11 @@ export interface LiveCanvasOptions {
    * fondo y lo que se mueve deja estela, como el río de la demo. El fotograma quieto sí se borra.
    */
   persist?: boolean;
+  /**
+   * La animación acaba en `duration` (VS-PERF-HOY): pintado el último fotograma, el bucle se para y
+   * el lienzo queda en el fotograma quieto. Para entradas sin movimiento continuo (la rejilla de F).
+   */
+  finite?: boolean;
 }
 
 export const MAX_ERRORS = 3;
@@ -50,7 +55,7 @@ const FRAME_MS = 1000 / 30;
 
 export function useLiveCanvas(
   draw: Draw,
-  { animate = true, duration = 2, persist = false }: LiveCanvasOptions = {},
+  { animate = true, duration = 2, persist = false, finite = false }: LiveCanvasOptions = {},
 ): { ref: RefObject<HTMLCanvasElement | null>; failed: Error | null } {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const drawRef = useRef(draw);
@@ -83,6 +88,9 @@ export function useLiveCanvas(
     let raf = 0;
     let errors = 0;
     let stopped = false;
+    // `finite`: la entrada ya terminó; desde aquí solo fotogramas quietos.
+    let done = false;
+    const quiet = () => still || done;
     let visible = typeof IntersectionObserver === "undefined";
 
     const paint = (dt: number, quiet: boolean) => {
@@ -113,6 +121,11 @@ export function useLiveCanvas(
         const dt = Math.min(elapsed, 100) / 1000;
         last = now;
         t += dt;
+        if (finite && t >= duration) {
+          done = true;
+          paint(0, true);
+          return;
+        }
         paint(dt, false);
       }
       raf = requestAnimationFrame(loop);
@@ -122,7 +135,7 @@ export function useLiveCanvas(
     // Varios gráficos animando durante la carga bloqueaban el hilo en móvil (Lighthouse Hoy y En vivo).
     let loaded = false;
     const start = () => {
-      if (!loaded || still || stopped || raf || !visible || document.hidden) return;
+      if (!loaded || quiet() || stopped || raf || !visible || document.hidden) return;
       last = 0;
       raf = requestAnimationFrame(loop);
     };
@@ -136,7 +149,7 @@ export function useLiveCanvas(
       canvas.height = Math.max(1, Math.round(h * dpr));
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       // Tras cambiar el tamaño el lienzo queda en blanco: se pinta ya, sin esperar al bucle.
-      paint(0, still);
+      paint(0, quiet());
     };
 
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
@@ -165,12 +178,15 @@ export function useLiveCanvas(
       typeof MutationObserver !== "undefined"
         ? new MutationObserver(() => {
             pal = readPalette();
-            paint(0, still);
+            paint(0, quiet());
           })
         : null;
     mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
-    repaintStill.current = still ? () => paint(0, true) : null;
+    repaintStill.current = still || finite ? () => {
+          if (quiet()) paint(0, true);
+        }
+      : null;
     const cancelLoad = afterLoadIdle(() => {
       loaded = true;
       start();
@@ -185,7 +201,7 @@ export function useLiveCanvas(
       mo?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [animate, duration, persist]);
+  }, [animate, duration, persist, finite]);
 
   return { ref, failed };
 }
