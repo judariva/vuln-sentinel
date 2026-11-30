@@ -37,6 +37,8 @@ import { PATHS } from "@/routes";
 
 const REFRESH_MS = 5 * 60_000;
 const LEVELS: AlertLevel[] = ["A", "B", "C"];
+/** Los encendidos de F simulada (seis, como la demo). Constante: un array nuevo rehacía la rejilla. */
+const SIMULATED_LEVELS: AlertLevel[] = ["A", "A", "B", "B", "C", "C"];
 
 type Mode = "real" | "example" | "feed";
 
@@ -86,7 +88,7 @@ function TodayExample() {
 function TodayReal() {
   const flow = useApi<FlowInput>("today-flow", getTodayFlow, REFRESH_MS);
   if (flow.status === "loading") return <Header day={null} mode="real" />;
-  if (flow.status === "ok" && flow.data.status === "ok") return <TodayFromFlow day={dayFromFlow(flow.data.doc)} />;
+  if (flow.status === "ok" && flow.data.status === "ok") return <TodayFromFlow doc={flow.data.doc} />;
   return <TodayFromFeed why={flow.status === "ok" && flow.data.status === "absent" ? "absent" : "error"} />;
 }
 
@@ -95,7 +97,9 @@ function useRecords(alerts: DayAlert[]) {
   return useApi(`today-records:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve(new Map<string, VulnRecord | "error">())), REFRESH_MS);
 }
 
-function TodayFromFlow({ day }: { day: Day }) {
+function TodayFromFlow({ doc }: { doc: Parameters<typeof dayFromFlow>[0] }) {
+  // Memorizado: el `day` es la base de todos los cálculos de la vista (VS-PERF-HOY).
+  const day = useMemo(() => dayFromFlow(doc), [doc]);
   const recs = useRecords(day.alerts);
   return <TodayView day={day} mode="real" recs={recs.status === "ok" ? recs.data : null} recsError={recs.status === "error" ? recs.retry : undefined} />;
 }
@@ -106,11 +110,27 @@ function TodayFromFeed({ why }: { why: "absent" | "error" }) {
   const recs = useRecords(alerts);
   if (feed.status === "loading") return <Header day={null} mode="feed" />;
   if (feed.status === "error") return <LoadError error={feed.error} onRetry={feed.retry} />;
-  const r = recs.status === "ok" ? recs.data : null;
+  return <TodayFeedView data={feed.data} recs={recs.status === "ok" ? recs.data : null} why={why} recsError={recs.status === "error" ? recs.retry : undefined} />;
+}
+
+function TodayFeedView({
+  data,
+  recs: r,
+  why,
+  recsError,
+}: {
+  data: { day: string; generatedAt: string; alerts: DayAlert[] };
+  recs: Map<string, VulnRecord | "error"> | null;
+  why: "absent" | "error";
+  recsError?: () => void;
+}) {
   // Sin documento del día no hay número del día: F y L, simulados. Las alertas son las del feed.
-  const sim = simulatedDay(new Date(feed.data.generatedAt));
-  const day: Day = { ...sim, day: feed.data.day, generatedAt: feed.data.generatedAt, alerts: feed.data.alerts.map((a) => withRecord(a, r?.get(a.id))) };
-  return <TodayView day={day} mode="feed" recs={r} why={why} recsError={recs.status === "error" ? recs.retry : undefined} />;
+  // Memorizado: un `day` nuevo en cada pintado rehacía todos los cálculos de la vista (VS-PERF-HOY).
+  const day = useMemo((): Day => {
+    const sim = simulatedDay(new Date(data.generatedAt));
+    return { ...sim, day: data.day, generatedAt: data.generatedAt, alerts: data.alerts.map((a) => withRecord(a, r?.get(a.id))) };
+  }, [data, r]);
+  return <TodayView day={day} mode="feed" recs={r} why={why} recsError={recsError} />;
 }
 
 // -- vista ----------------------------------------------------------------------------------------------
@@ -201,7 +221,7 @@ function TodayView({
 
       {/* F · «N de M» */}
       <div data-chart="radar" data-status={fromDoc ? (mode === "example" ? "example" : "real") : "simulated"}>
-        <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : ["A", "A", "B", "B", "C", "C"]} tabs={tabs} simulated={!fromDoc} />
+        <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : SIMULATED_LEVELS} tabs={tabs} simulated={!fromDoc} />
         <p className="mt-2 text-xs text-muted-foreground">
           {fromDoc ? (
             <>

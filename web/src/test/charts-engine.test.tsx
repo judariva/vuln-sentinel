@@ -99,6 +99,32 @@ describe("motor de gráficos vivos", () => {
     expect(good).toBeGreaterThan(0);
   });
 
+  it("con `finite`, la entrada acaba en su fotograma quieto y el bucle se para (VS-PERF-HOY)", () => {
+    reduceMotion(false);
+    vi.useFakeTimers();
+    try {
+      const frames: Frame[] = [];
+      let live = 0;
+      render(
+        <>
+          <LiveCanvas draw={(f) => frames.push(f)} options={{ duration: 0.5, finite: true }} />
+          <LiveCanvas draw={() => live++} options={{ duration: 0.5 }} />
+        </>,
+      );
+      vi.advanceTimersByTime(3000);
+      const n = frames.length;
+      expect(frames.some((f) => !f.still)).toBe(true);
+      expect(frames.at(-1)).toMatchObject({ still: true, t: 0.5 });
+      const before = live;
+      vi.advanceTimersByTime(2000);
+      expect(frames.length).toBe(n);
+      // El gráfico sin `finite` sigue animando.
+      expect(live).toBeGreaterThan(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sin canvas 2D (navegador sin soporte) no falla: el dato sigue en el HTML", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const draw = vi.fn();
