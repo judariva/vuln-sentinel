@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { t as tr } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useLiveCanvas, type Draw, type LiveCanvasOptions } from "./useLiveCanvas";
 
@@ -57,7 +58,8 @@ export function LiveCanvas({
       ) : null}
       {failed ? (
         <p role="status" className="absolute inset-x-2 bottom-2 rounded-md border border-dashed border-destructive bg-card px-2 py-1 text-xs">
-          <span aria-hidden="true">! </span>Este gráfico se ha parado por un error. Los datos de abajo siguen siendo válidos.
+          <span aria-hidden="true">! </span>
+          {tr("chart.stopped")}
         </p>
       ) : null}
     </div>

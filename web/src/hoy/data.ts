@@ -1,5 +1,8 @@
 import type { VulnRecord } from "@/api/types";
 import { DISCARD_REASONS, FLOW_DEVICE_TYPES, type DiscardReason, type FlowDeviceType } from "@/engine/contract";
+import { labels, t } from "@/i18n";
+import "@/i18n/shared";
+import "@/i18n/today";
 import { DEVICE_KIND_LABEL, alertName, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
 
 /**
@@ -24,17 +27,17 @@ export interface Bar {
   tone: "alert" | "unknown" | "signal";
 }
 
-export const DISCARD_LABEL: Record<DiscardReason, string> = {
-  alerted: "Alerta",
-  rejected: "Retirada",
-  not_eligible_baseline: "Carga inicial",
-  not_eligible_old: "Antigua, sin novedades",
-  no_product: "Sin producto",
-  not_exposed: "No expuesto a Internet",
-  no_impact: "Impacto insuficiente",
-  no_exploit_evidence: "Sin exploit",
-  other: "Otro",
-};
+export const DISCARD_LABEL: Record<DiscardReason, string> = labels({
+  alerted: "discard.alerted",
+  rejected: "discard.rejected",
+  not_eligible_baseline: "discard.not_eligible_baseline",
+  not_eligible_old: "discard.not_eligible_old",
+  no_product: "discard.no_product",
+  not_exposed: "discard.not_exposed",
+  no_impact: "discard.no_impact",
+  no_exploit_evidence: "discard.no_exploit_evidence",
+  other: "discard.other",
+});
 
 export interface FTabs {
   motivo: Bar[] | null;
@@ -57,7 +60,7 @@ export function fTabs(d: Day): FTabs {
     const top: Bar[] = sorted.slice(0, 4).map(([label, n]) => ({ label, n, tone: "signal" }));
     const rest = sorted.slice(4);
     const restN = rest.reduce((s, [, n]) => s + n, 0) + (d.listed.length - [...vendors.values()].reduce((s, n) => s + n, 0));
-    if (restN) top.push({ label: rest.length ? `Otros ${rest.length} fabricantes y sin fabricante` : "Sin fabricante publicado", n: restN, tone: "unknown" });
+    if (restN) top.push({ label: rest.length ? t("today.tabs.otherVendors", { n: String(rest.length) }) : t("today.tabs.noVendor"), n: restN, tone: "unknown" });
     fab = { bars: top, of: d.listed.length };
   }
   const tipo = d.devices
@@ -68,34 +71,42 @@ export function fTabs(d: Day): FTabs {
   return { motivo, fab, tipo };
 }
 
-/** Pestañas de la demo, para lo que el documento no trae (rotuladas «simulado»). */
-export const SIMULATED_TABS: { motivo: Bar[]; fab: { bars: Bar[]; of: number }; tipo: Bar[] } = {
-  motivo: [
-    { label: DISCARD_LABEL.no_product, n: 458, tone: "unknown" },
-    { label: DISCARD_LABEL.not_eligible_old, n: 310, tone: "unknown" },
-    { label: DISCARD_LABEL.no_impact, n: 300, tone: "unknown" },
-    { label: DISCARD_LABEL.no_exploit_evidence, n: 106, tone: "unknown" },
-    { label: DISCARD_LABEL.alerted, n: 6, tone: "alert" },
-  ],
-  fab: {
-    of: 1180,
-    bars: [
-      { label: "fabricante 1", n: 214, tone: "signal" },
-      { label: "fabricante 2", n: 187, tone: "signal" },
-      { label: "fabricante 3", n: 142, tone: "signal" },
-      { label: "fabricante 4", n: 96, tone: "signal" },
-      { label: "Otros 412 fabricantes", n: 541, tone: "unknown" },
+/** «fabricante N» de la demo, en el idioma activo. */
+const vendorN = (n: number) => t("today.sim.vendor", { n: String(n) });
+
+/**
+ * Pestañas de la demo, para lo que el documento no trae (rotuladas «simulado»). Función, no
+ * constante: los rótulos se leen en el idioma activo cada vez.
+ */
+export function simulatedTabs(): { motivo: Bar[]; fab: { bars: Bar[]; of: number }; tipo: Bar[] } {
+  return {
+    motivo: [
+      { label: DISCARD_LABEL.no_product, n: 458, tone: "unknown" },
+      { label: DISCARD_LABEL.not_eligible_old, n: 310, tone: "unknown" },
+      { label: DISCARD_LABEL.no_impact, n: 300, tone: "unknown" },
+      { label: DISCARD_LABEL.no_exploit_evidence, n: 106, tone: "unknown" },
+      { label: DISCARD_LABEL.alerted, n: 6, tone: "alert" },
     ],
-  },
-  tipo: [
-    { label: DEVICE_KIND_LABEL.server, n: 388, tone: "signal" },
-    { label: DEVICE_KIND_LABEL.cloud, n: 251, tone: "signal" },
-    { label: DEVICE_KIND_LABEL.endpoint, n: 203, tone: "signal" },
-    { label: DEVICE_KIND_LABEL.firewall_vpn, n: 142, tone: "signal" },
-    { label: DEVICE_KIND_LABEL.router, n: 118, tone: "signal" },
-    { label: DEVICE_KIND_LABEL.database, n: 78, tone: "signal" },
-  ],
-};
+    fab: {
+      of: 1180,
+      bars: [
+        { label: vendorN(1), n: 214, tone: "signal" },
+        { label: vendorN(2), n: 187, tone: "signal" },
+        { label: vendorN(3), n: 142, tone: "signal" },
+        { label: vendorN(4), n: 96, tone: "signal" },
+        { label: t("today.sim.otherVendors", { n: String(412) }), n: 541, tone: "unknown" },
+      ],
+    },
+    tipo: [
+      { label: DEVICE_KIND_LABEL.server, n: 388, tone: "signal" },
+      { label: DEVICE_KIND_LABEL.cloud, n: 251, tone: "signal" },
+      { label: DEVICE_KIND_LABEL.endpoint, n: 203, tone: "signal" },
+      { label: DEVICE_KIND_LABEL.firewall_vpn, n: 142, tone: "signal" },
+      { label: DEVICE_KIND_LABEL.router, n: 118, tone: "signal" },
+      { label: DEVICE_KIND_LABEL.database, n: 78, tone: "signal" },
+    ],
+  };
+}
 
 /** Posiciones de los cuadros encendidos (las alertas) en la rejilla de F: repartidas, fijas por semilla. */
 export function litCells(total: number, alerts: readonly AlertLevel[]): Map<number, AlertLevel> {
@@ -156,14 +167,16 @@ export function openRows(alerts: readonly DayAlert[], recs: Map<string, VulnReco
 }
 
 /** Las seis de la demo (nombres genéricos), para cuando no hay de dónde sacarlas. */
-export const SIMULATED_OPEN: OpenRow[] = [
-  { id: "s1", level: "A", name: "Pasarela VPN", pub: -6, fix: -4, due: 2 },
-  { id: "s2", level: "A", name: "Servidor de correo", pub: -3, fix: null, due: 18 },
-  { id: "s3", level: "B", name: "Router de oficina", pub: -9, fix: -2, due: null },
-  { id: "s4", level: "B", name: "Base de datos", pub: -14, fix: -12, due: null },
-  { id: "s5", level: "C", name: "Agente de gestión", pub: -5, fix: -5, due: null },
-  { id: "s6", level: "C", name: "Almacenamiento en la nube", pub: -2, fix: -1, due: null },
-];
+export function simulatedOpen(): OpenRow[] {
+  return [
+    { id: "s1", level: "A", name: t("today.sim.vpn"), pub: -6, fix: -4, due: 2 },
+    { id: "s2", level: "A", name: t("today.sim.mail"), pub: -3, fix: null, due: 18 },
+    { id: "s3", level: "B", name: t("today.sim.router"), pub: -9, fix: -2, due: null },
+    { id: "s4", level: "B", name: t("today.sim.db"), pub: -14, fix: -12, due: null },
+    { id: "s5", level: "C", name: t("today.sim.agent"), pub: -5, fix: -5, due: null },
+    { id: "s6", level: "C", name: t("today.sim.storage"), pub: -2, fix: -1, due: null },
+  ];
+}
 
 // -- L ------------------------------------------------------------------------------------------------
 
@@ -210,7 +223,7 @@ export function blockTree(d: Day): { tree: TreeType[]; of: number } | null {
       });
       if (restN > 0) {
         const a = alertOf(type, "");
-        vendors.push({ name: "Otros", n: restN, level: a?.level ?? null, alert: a ? alertName(a, 40) : null, alertId: a?.id ?? null });
+        vendors.push({ name: t("today.tree.others"), n: restN, level: a?.level ?? null, alert: a ? alertName(a, 40) : null, alertId: a?.id ?? null });
       }
       return { type, label: DEVICE_KIND_LABEL[type], vendors: vendors.sort((x, y) => y.n - x.n) };
     })
@@ -219,17 +232,21 @@ export function blockTree(d: Day): { tree: TreeType[]; of: number } | null {
 }
 
 /** El mapa de la demo (fabricantes genéricos), para cuando no hay tipo ni fabricante. */
-export const SIMULATED_TREE: TreeType[] = (
-  [
-    ["server", [["Otros", 160], ["fabricante 1", 96], ["fabricante 3", 74, "A", "servidor de correo"], ["fabricante 2", 58]]],
-    ["cloud", [["Otros", 110], ["fabricante 1", 62], ["fabricante 3", 48, "C", "almacenamiento"], ["fabricante 2", 31]]],
-    ["endpoint", [["Otros", 86], ["fabricante 2", 57, "C", "agente de gestión"], ["fabricante 1", 38], ["fabricante 3", 22]]],
-    ["firewall_vpn", [["fabricante 1", 51, "A", "pasarela vpn"], ["Otros", 46], ["fabricante 2", 33], ["fabricante 3", 12]]],
-    ["router", [["fabricante 2", 41, "B", "router de oficina"], ["Otros", 39], ["fabricante 1", 29], ["fabricante 3", 9]]],
-    ["database", [["fabricante 1", 27, "B", "base de datos"], ["Otros", 26], ["fabricante 2", 14], ["fabricante 3", 11]]],
-  ] as [FlowDeviceType, [string, number, AlertLevel?, string?][]][]
-).map(([type, vs]) => ({
-  type,
-  label: DEVICE_KIND_LABEL[type],
-  vendors: vs.map(([name, n, level, alert]) => ({ name, n, level: level ?? null, alert: alert ?? null })),
-}));
+export function simulatedTree(): TreeType[] {
+  const o = t("today.tree.others");
+  const v = vendorN;
+  return (
+    [
+      ["server", [[o, 160], [v(1), 96], [v(3), 74, "A", t("today.sim.mail.short")], [v(2), 58]]],
+      ["cloud", [[o, 110], [v(1), 62], [v(3), 48, "C", t("today.sim.storage.short")], [v(2), 31]]],
+      ["endpoint", [[o, 86], [v(2), 57, "C", t("today.sim.agent.short")], [v(1), 38], [v(3), 22]]],
+      ["firewall_vpn", [[v(1), 51, "A", t("today.sim.vpn.short")], [o, 46], [v(2), 33], [v(3), 12]]],
+      ["router", [[v(2), 41, "B", t("today.sim.router.short")], [o, 39], [v(1), 29], [v(3), 9]]],
+      ["database", [[v(1), 27, "B", t("today.sim.db.short")], [o, 26], [v(2), 14], [v(3), 11]]],
+    ] as [FlowDeviceType, [string, number, AlertLevel?, string?][]][]
+  ).map(([type, vs]) => ({
+    type,
+    label: DEVICE_KIND_LABEL[type],
+    vendors: vs.map(([name, n, level, alert]) => ({ name, n, level: level ?? null, alert: alert ?? null })),
+  }));
+}

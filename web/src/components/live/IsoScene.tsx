@@ -9,6 +9,10 @@ import {
   type P2, type P3,
 } from "@/engine/scene";
 import { packetAt, type Plan } from "@/engine/sim";
+// `t` es el tiempo de la escena en este fichero: el texto va con `tr`.
+import { t as tr } from "@/i18n";
+import "@/i18n/live";
+import "@/i18n/shared";
 
 /**
  * render/ (ADR-0028): proyección isométrica de `engine/scene.ts`. La capa estática es SVG de React
@@ -89,7 +93,7 @@ function Station({ k, s, selected, onOpen }: { k: StationKey; s: StationState; s
   const top = pr(b.at[0] - b.w / 2, b.at[1] - b.d / 2, hh), lx = top[0] - 10, ly = top[1] - (planned && k === "watch" ? 44 : 66);
   const words = info.threat.split(" "), half = Math.ceil(words.length / 2);
   const compact = k === "watch";
-  const threat1 = `Frena: ${words.slice(0, half).join(" ").toLowerCase()}`, threat2 = words.slice(half).join(" ");
+  const threat1 = tr("live.scene.stops", { x: words.slice(0, half).join(" ").toLowerCase() }), threat2 = words.slice(half).join(" ");
   const pill = `${STATE_TEXT[s.st]}${s.n ? ` ${s.n}` : ""}`;
   // El nombre accesible es el texto visible (WCAG 2.5.3: sin aria-label que lo contradiga); la
   // evidencia va como descripción.
@@ -170,10 +174,10 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
         <Poly4 A={[[fx1, fy0, 0], [fx1, fy1, 0], [fx1, fy1, -t], [fx1, fy0, -t]]} fill={v("floor-side")} />
         <Poly4 A={[[fx0, fy0, 0], [fx1, fy0, 0], [fx1, fy1, 0], [fx0, fy1, 0]]} fill={v("floor")} stroke={v("border")} strokeWidth={1} />
         {grid}
-        {zone(UNTRUSTED, "Contenido externo, no confiable", [-11, 8.6, 0])}
+        {zone(UNTRUSTED, tr("live.scene.untrusted"), [-11, 8.6, 0])}
         {/* En dos líneas, en el hueco entre la tubería y la esquina de la zona: en una sola, la
             tubería de abajo la cruzaba (no hay franja recta entre ella y el borde del suelo). */}
-        {zone(SANDBOX, ["Lectura", "sin ejecución"], [8.6, 2.3, 0])}
+        {zone(SANDBOX, [tr("live.scene.sandbox.1"), tr("live.scene.sandbox.2")], [8.6, 2.3, 0])}
         {SRC_Y.map((sy) => <Pipe key={sy} P={[[-12, sy], [-5, sy], [-5, 0]]} />)}
         <Pipe P={[[-5, 0], [0, 0], [7, 0], [14, 0], [21, 0], [28, 0], [37, 0]]} />
         <Pipe P={[[7, 0], [7, 6.5], [21, 6.5], [21, 0]]} />
@@ -191,28 +195,28 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
           <g key={`src${i}`}>
             <Box at={[-12.4, sy]} w={1.9} d={2.3} h={2.4 * H} leds={name === undefined ? v("state-planned") : bad ? stateColor("degraded") : v("state-active")} />
             <text x={q[0] - 8} y={q[1] + 2} fontSize={13} textAnchor="end" fontWeight={600} fill={bad ? stateColor("degraded") : v("foreground")}>
-              {name === undefined ? "—" : `${name}${bad ? ` · ${model.sources[i].status.toLowerCase() === "partial" ? "Parcial" : "Sin datos"}` : ""}`}
+              {name === undefined ? "—" : `${name}${bad ? ` · ${model.sources[i].status.toLowerCase() === "partial" ? tr("source.partial") : tr("source.unknown")}` : ""}`}
             </text>
           </g>
         );
       })}
       <g>
         <polygon points={`${rules[0]},${rules[1] - r} ${rules[0] + r * 1.6},${rules[1]} ${rules[0]},${rules[1] + r} ${rules[0] - r * 1.6},${rules[1]}`} fill={v("face-top")} stroke={v("edge")} strokeWidth={1.4} />
-        <text x={rules[0] - 22} y={rules[1] + 4} fontSize={13} textAnchor="end" fontWeight={600} fill={v("foreground")}>Reglas A · B · C</text>
-        <text x={rules[0] - 22} y={rules[1] + 19} fontSize={11.5} textAnchor="end" fill={v("muted-foreground")}>sin IA</text>
+        <text x={rules[0] - 22} y={rules[1] + 4} fontSize={13} textAnchor="end" fontWeight={600} fill={v("foreground")}>{tr("live.scene.rules")}</text>
+        <text x={rules[0] - 22} y={rules[1] + 19} fontSize={11.5} textAnchor="end" fill={v("muted-foreground")}>{tr("live.scene.rules.sub")}</text>
       </g>
       <g>
         <Box at={FEED.at} w={FEED.w} d={FEED.d} h={FEED.h * H} />
         <text x={feedQ[0] + 4} y={feedQ[1] + 18} fontSize={13} fontWeight={600} fill={v("foreground")}>Feed</text>
-        <text x={feedQ[0] + 4} y={feedQ[1] + 33} fontSize={11.5} fill={v("muted-foreground")}>lo consultan los clientes</text>
+        <text x={feedQ[0] + 4} y={feedQ[1] + 33} fontSize={11.5} fill={v("muted-foreground")}>{tr("live.scene.feed.sub")}</text>
       </g>
       <g>
         <Box at={FETCH} w={2.2} d={1.6} h={1.3 * H} />
         {/* Encima de la caja: a la derecha chocaba con la firma y debajo lo tapaba el agente. */}
         <text x={fetchR[0]} y={fetchR[1] - 26} fontSize={12.5} fontWeight={650} textAnchor="middle" fontFamily="var(--font-mono)" fill={v("foreground")}>fetch_url</text>
-        <text x={fetchR[0]} y={fetchR[1] - 12} fontSize={11.5} textAnchor="middle" fill={v("muted-foreground")}>solo GET · dominios permitidos · CTL-004</text>
+        <text x={fetchR[0]} y={fetchR[1] - 12} fontSize={11.5} textAnchor="middle" fill={v("muted-foreground")}>{tr("live.scene.fetch")}</text>
       </g>
-      {([["ver", GATE_CITES, "Citas", "CTL-002"], ["max", GATE_MAX, "max(reglas, IA)", "CTL-001"]] as const).map(([k, at, t1, t2]) => {
+      {([["ver", GATE_CITES, tr("live.scene.cites"), "CTL-002"], ["max", GATE_MAX, tr("live.scene.max"), "CTL-001"]] as const).map(([k, at, t1, t2]) => {
         const q = pr(at[0], at[1] + 1.3, 0), dy = k === "max" ? 26 : 0;
         return (
           <g key={k}>
@@ -376,7 +380,7 @@ export const IsoScene = forwardRef<IsoSceneHandle, { model: Model; plans: Plan[]
     );
 
     return (
-      <svg viewBox={viewBox} className="block h-auto w-full min-w-[620px]" role="group" aria-label="Fuentes, reglas, agente acotado, firma, feed y vigilante externo" data-testid="live-scene">
+      <svg viewBox={viewBox} className="block h-auto w-full min-w-[620px]" role="group" aria-label={tr("live.scene.desc")} data-testid="live-scene">
         <g ref={staticG}>
           <StaticLayer model={model} selected={selected} onOpen={onOpen} follow={follow} />
         </g>

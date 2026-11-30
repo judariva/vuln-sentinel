@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { DeviceThumb } from "@/components/DeviceThumb";
+import { fmtDate, fmtNum, t } from "@/i18n";
 import { prefersReducedMotion } from "@/lib/capabilities";
 import { DEVICE_KINDS, DEVICE_KIND_LABEL, alertsByDevice, type AlertLevel, type Day, type FunnelStep } from "@/lib/day";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ import { useReveal } from "./useReveal";
  * es solo dibujo va con `aria-hidden`.
  */
 
-const fmt = (n: number) => n.toLocaleString("es-ES");
+const fmt = (n: number) => fmtNum(n);
 
 // -- Embudo del problema ---------------------------------------------------------------------------
 
@@ -154,18 +155,18 @@ export function SourcesMonth({ rows, days }: { rows: { name: string; states: Day
   const lx = 250;
   const cw = (W - lx - 60) / 30;
   const last = days.length - 1;
-  const label = (st: DayState) => (st === "unknown" ? "no respondió" : st === "partial" ? "respuesta parcial" : "correcta");
-  const dayLbl = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" });
+  const label = (st: DayState) => (st === "unknown" ? t("home.month.unknown") : st === "partial" ? t("home.month.partial") : t("home.month.ok"));
+  const dayLbl = (d: string) => fmtDate(new Date(`${d}T12:00:00Z`), { day: "numeric", month: "short" });
   return (
     // Se desplaza a lo ancho en móvil: con el teclado también (foco visible).
-    <div ref={ref} className={cn("overflow-x-auto", shown && "vs-in")} data-testid="sources-month" tabIndex={0} role="region" aria-label="Estado de las fuentes, 30 días (se desplaza a lo ancho)">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={days.length > 1 ? `Estado diario de las fuentes en ${days.length} días` : "Estado de las fuentes hoy"} style={{ minWidth: 640 }}>
+    <div ref={ref} className={cn("overflow-x-auto", shown && "vs-in")} data-testid="sources-month" tabIndex={0} role="region" aria-label={t("home.month.region")}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={days.length > 1 ? t("home.month.days", { n: String(days.length) }) : t("home.sources.title.today")} style={{ minWidth: 640 }}>
         {rows.map((r, i) => {
           const y = i * rh + 6;
           const unk = r.states.filter((s) => s === "unknown").length;
           const part = r.states.filter((s) => s === "partial").length;
           const nd = Math.max(1, r.states.length);
-          const pct = (((nd - unk - part * 0.5) / nd) * 100).toFixed(1).replace(".", ",");
+          const pct = fmtNum(((nd - unk - part * 0.5) / nd) * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
           return (
             <g key={r.name}>
               <text className="vs-svgtext" x={0} y={y + 15} style={{ fill: "var(--fg)" }}>

@@ -12,18 +12,21 @@ import type { FlowInput } from "@/engine/adapter";
 import { exampleFlow11 } from "@/fixtures/todayFlow11";
 import { BlockTree } from "@/hoy/BlockTree";
 import { ChangesSinceBlock } from "@/hoy/ChangesSince";
-import { SIMULATED_OPEN, SIMULATED_TABS, SIMULATED_TREE, blockTree, fTabs, openRows, type OpenRow } from "@/hoy/data";
+import { blockTree, fTabs, openRows, simulatedOpen, simulatedTabs, simulatedTree, type OpenRow } from "@/hoy/data";
 import { OpenLines } from "@/hoy/OpenLines";
 import { Radar, type RadarTab } from "@/hoy/Radar";
 import { simulatedDay } from "@/home/simulated";
 import { useApi } from "@/hooks/useApi";
-import { LEVEL_ACTION } from "@/lib/alertDo";
+import { fmtDate, t, tp } from "@/i18n";
+import "@/i18n/shared";
+import "@/i18n/today";
+import { rt } from "@/i18n/rich";
 import { parseFilters, withFilter, type AlertFilters } from "@/lib/alertsList";
-import { DEVICE_KIND_LABEL, LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
+import { DEVICE_KIND_LABEL, LEVEL_ACTION, LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
 import { detailOf, loadFeedAlerts, withRecord } from "@/lib/feedAlerts";
 import { utcTime } from "@/lib/format";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
-import { PATHS } from "@/routes";
+import { paths } from "@/routes";
 
 /**
  * Hoy (VS-FRONT-5, tramo 3; ESTILO §5): abre con F («N de M» y la rejilla de todos los avisos),
@@ -81,7 +84,7 @@ function TodayFromFlow({ doc, bytes }: { doc: Parameters<typeof dayFromFlow>[0];
   const recs = useRecords(day.alerts);
   // V9: la firma del documento del día, sobre los mismos bytes que se pintan.
   const sig = useApi(bytes ? `today-sig:${doc.generated_at}` : "today-sig:none", (signal) => (bytes ? checkSignature("/v1/today/flow.json", bytes, signal) : Promise.resolve(null)));
-  const note = bytes ? <SignatureNote check={sig.status === "ok" ? sig.data : null} what="el documento del día" /> : null;
+  const note = bytes ? <SignatureNote check={sig.status === "ok" ? sig.data : null} what={t("today.signature.what")} /> : null;
   return <TodayView day={day} mode="real" recs={recs.status === "ok" ? recs.data : null} recsError={recs.status === "error" ? recs.retry : undefined} note={note} />;
 }
 
@@ -117,8 +120,7 @@ function TodayFeedView({
 // -- vista ----------------------------------------------------------------------------------------------
 
 const longDay = (iso: string) =>
-  new Date(iso)
-    .toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+  fmtDate(new Date(iso), { weekday: "long", day: "numeric", month: "long" })
     .replace(",", "")
     .replace(/^./, (c) => c.toUpperCase());
 
@@ -126,23 +128,22 @@ function Header({ day, mode, why }: { day: Day | null; mode: Mode; why?: "absent
   return (
     <header className="space-y-3">
       <p className="vs-eyebrow">
-        {day ? `${longDay(day.generatedAt)} · ${utcTime(day.generatedAt)} UTC` : "Hoy"}
+        {day ? `${longDay(day.generatedAt)} · ${utcTime(day.generatedAt)} UTC` : t("today.title")}
         {mode === "example" ? (
           <span data-testid="example-tag" className="ml-2 rounded border border-dashed border-muted-foreground px-1.5">
-            Datos de ejemplo
+            {t("data.example.badge")}
           </span>
         ) : null}
       </p>
       <h1 id="hoy-titulo" className="vs-h1">
-        Hoy
+        {t("today.title")}
       </h1>
       {mode === "feed" ? (
         <p role="status" data-testid="flow-missing" className="max-w-[62ch] text-sm text-muted-foreground">
-          {why === "error" ? "El documento del día no se pudo leer: su estado es desconocido." : "La API aún no publica el documento del día (/v1/today/flow.json)."} Las
-          alertas salen del feed de alertas; el recuento del día y el reparto por tipo y fabricante, simulados.
+          {why === "error" ? t("today.flow.error") : t("today.flow.absent")} {t("today.flow.fromFeed")}
         </p>
       ) : null}
-      {!day && mode !== "feed" ? <Loading label="Cargando el documento del día…" /> : null}
+      {!day && mode !== "feed" ? <Loading label={t("today.loading")} /> : null}
     </header>
   );
 }
@@ -168,6 +169,7 @@ function TodayView({
   const fromDoc = mode !== "feed";
   const { search } = useLocation();
   const navigate = useNavigate();
+  const P = paths();
   // Filtros de la URL (VS-FRONT-IA-2, punto 9): `?nivel=` y `?tipo=`. `?ejemplo` se conserva.
   const { filters, ignored } = useMemo(() => parseFilters(search), [search]);
   const filtered = Boolean(filters.nivel || filters.tipo);
@@ -177,18 +179,19 @@ function TodayView({
   // Con documento, el número del día; sin él, las del feed (no hay otro número).
   const count = fromDoc ? day.alerted : day.alerts.length;
   const tabs = useMemo((): RadarTab[] => {
-    const t = fromDoc ? fTabs(day) : null;
-    const listedNote = day.complete ? undefined : `De las ${day.listed.length.toLocaleString("es-ES")} CVE que lista el documento (va recortado).`;
+    const ft = fromDoc ? fTabs(day) : null;
+    const sim = simulatedTabs();
+    const listedNote = day.complete ? undefined : t("today.tabs.listedNote", { n: day.listed.length });
     return [
-      t?.motivo
-        ? { key: "motivo", label: "Por qué no alerta", bars: t.motivo, of: day.total, simulated: null }
-        : { key: "motivo", label: "Por qué no alerta", bars: SIMULATED_TABS.motivo, of: 1180, simulated: "discard_counts (flow 1.1.0)" },
-      t?.fab
-        ? { key: "fab", label: "Por fabricante", bars: t.fab.bars, of: t.fab.of, simulated: null, note: listedNote }
-        : { key: "fab", label: "Por fabricante", bars: SIMULATED_TABS.fab.bars, of: SIMULATED_TABS.fab.of, simulated: "cves[].vendor (flow 1.1.0)" },
-      t?.tipo
-        ? { key: "tipo", label: "Por tipo de equipo", bars: t.tipo, of: day.total, simulated: null }
-        : { key: "tipo", label: "Por tipo de equipo", bars: SIMULATED_TABS.tipo, of: 1180, simulated: "device_type_counts (flow 1.1.0)" },
+      ft?.motivo
+        ? { key: "motivo", label: t("discard.title"), bars: ft.motivo, of: day.total, simulated: null }
+        : { key: "motivo", label: t("discard.title"), bars: sim.motivo, of: 1180, simulated: "discard_counts (flow 1.1.0)" },
+      ft?.fab
+        ? { key: "fab", label: t("today.tabs.vendor"), bars: ft.fab.bars, of: ft.fab.of, simulated: null, note: listedNote }
+        : { key: "fab", label: t("today.tabs.vendor"), bars: sim.fab.bars, of: sim.fab.of, simulated: "cves[].vendor (flow 1.1.0)" },
+      ft?.tipo
+        ? { key: "tipo", label: t("today.tabs.type"), bars: ft.tipo, of: day.total, simulated: null }
+        : { key: "tipo", label: t("today.tabs.type"), bars: sim.tipo, of: 1180, simulated: "device_type_counts (flow 1.1.0)" },
     ];
   }, [day, fromDoc]);
   const levels = useMemo(() => day.alerts.map((a) => a.level), [day]);
@@ -196,11 +199,11 @@ function TodayView({
   const open = useMemo(() => {
     if (mode === "example") return { rows: exampleOpen(day.alerts), simulated: false };
     const r = openRows(day.alerts, recs, now);
-    return r.rows.length ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord } : { rows: SIMULATED_OPEN, simulated: true };
+    return r.rows.length ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord } : { rows: simulatedOpen(), simulated: true };
   }, [day, recs, mode, now]);
   const tree = useMemo(() => {
-    const t = fromDoc ? blockTree(day) : null;
-    return t ? { tree: t.tree, of: t.of, simulated: false } : { tree: SIMULATED_TREE, of: 1180, simulated: true };
+    const bt = fromDoc ? blockTree(day) : null;
+    return bt ? { tree: bt.tree, of: bt.of, simulated: false } : { tree: simulatedTree(), of: 1180, simulated: true };
   }, [day, fromDoc]);
   const detail = (id: string): AlertDetailFields | "unknown" | null => {
     if (details) return details.get(id) ?? "unknown";
@@ -216,15 +219,11 @@ function TodayView({
       <div data-chart="radar" data-status={fromDoc ? (mode === "example" ? "example" : "real") : "simulated"}>
         <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : SIMULATED_LEVELS} tabs={tabs} simulated={!fromDoc} />
         <p className="mt-2 text-xs text-muted-foreground">
-          {fromDoc ? (
-            <>
-              {mode === "example" ? "Datos de ejemplo · " : "Fuente: "}
-              <code className="font-mono">{mode === "example" ? "fixtures/todayFlow11.ts" : "/v1/today/flow.json"}</code> · counts.ingested y discard_counts del día
-              entero.
-            </>
-          ) : (
-            "Simulado: sin documento del día no hay recuento del día."
-          )}
+          {fromDoc
+            ? rt(mode === "example" ? "today.radar.foot.example" : "today.radar.foot.real", {
+                src: () => <code className="font-mono">{mode === "example" ? "fixtures/todayFlow11.ts" : "/v1/today/flow.json"}</code>,
+              })
+            : t("today.radar.foot.simulated")}
         </p>
       </div>
 
@@ -233,22 +232,19 @@ function TodayView({
 
       {/* Las alertas, por nivel, con su equipo */}
       <section aria-labelledby="hoy-alertas" className="vs-section">
-        <p className="vs-eyebrow">Lo que pide actuar</p>
+        <p className="vs-eyebrow">{t("today.alerts.eyebrow")}</p>
         <h2 id="hoy-alertas" className="vs-h2">
-          {count === 0 ? "Ninguna alerta hoy" : count === 1 ? "Una alerta" : `${count.toLocaleString("es-ES")} alertas, ordenadas por urgencia`}
+          {count === 0 ? t("today.alerts.title.none") : count === 1 ? t("today.alerts.title.one") : t("today.alerts.title.other", { n: count })}
         </h2>
         <p className="vs-lead">
-          {mode === "feed"
-            ? "Del feed de alertas (sin documento del día). El arreglo y qué hacer mientras tanto salen de la ficha firmada de cada una."
-            : mode === "example"
-              ? "Fabricantes y productos ficticios del documento de ejemplo."
-              : "Del documento del día. El arreglo y qué hacer mientras tanto salen de la ficha firmada de cada una."}
+          {mode === "feed" ? t("today.alerts.lead.feed") : mode === "example" ? t("today.alerts.lead.example") : t("today.alerts.lead.real")}
         </p>
         {recsError ? (
           <p role="status" className="mt-3 text-sm">
-            <span aria-hidden="true">! </span>No se pudieron leer las fichas de las alertas: su arreglo es desconocido.{" "}
+            <span aria-hidden="true">! </span>
+            {t("today.alerts.recsError")}{" "}
             <button type="button" className="underline underline-offset-4" onClick={recsError}>
-              Reintentar
+              {t("state.retry")}
             </button>
           </p>
         ) : null}
@@ -260,10 +256,10 @@ function TodayView({
               <div key={lv} data-testid={`level-${lv}`} aria-labelledby={`hoy-nivel-${lv}`} role="region">
                 <h3 id={`hoy-nivel-${lv}`} className="vs-lvhead">
                   <span className={`vs-lv-${lv.toLowerCase()} grid size-6 place-items-center rounded-[5px] font-mono text-xs font-semibold`}>{lv}</span>
-                  {LEVEL_ACTION[lv]} · {items.length} {items.length === 1 ? "alerta" : "alertas"}
+                  {LEVEL_ACTION[lv]} · {tp("today.group.count", items.length)}
                 </h3>
                 {items.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{filtered ? "Ninguna con estos filtros." : "Ninguna hoy."}</p>
+                  <p className="text-sm text-muted-foreground">{filtered ? t("today.filter.empty") : t("today.group.none")}</p>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {items.map((a) => (
@@ -276,92 +272,92 @@ function TodayView({
           })}
           {mode !== "feed" && day.alerts.length < day.alerted ? (
             <p className="text-sm text-muted-foreground">
-              El documento lista {day.alerts.length} de las {day.alerted} alertas del día; el resto, en{" "}
-              <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
-                el feed de alertas
-              </a>
-              .
+              {rt(
+                "today.alerts.listed",
+                {
+                  link: (c) => (
+                    <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
+                      {c}
+                    </a>
+                  ),
+                },
+                { n: String(day.alerts.length), total: String(day.alerted) },
+              )}
             </p>
           ) : null}
-          {day.alerts.length > MAX_RECORDS && mode !== "example" ? (
-            <p className="text-sm text-muted-foreground">Fichas leídas: las {MAX_RECORDS} más urgentes. Las demás, en su enlace.</p>
-          ) : null}
+          {day.alerts.length > MAX_RECORDS && mode !== "example" ? <p className="text-sm text-muted-foreground">{t("today.alerts.maxRecords", { n: String(MAX_RECORDS) })}</p> : null}
         </div>
       </section>
 
       {/* H · Cuánto llevan abiertas */}
       <section aria-labelledby="hoy-abiertas" className="vs-section">
-        <p className="vs-eyebrow">Cuánto llevan abiertas</p>
+        <p className="vs-eyebrow">{t("today.age.title")}</p>
         <h2 id="hoy-abiertas" className="vs-h2">
-          Lo que lleva días con arreglo sin aplicar
+          {t("today.age.h2")}
         </h2>
-        <p className="vs-lead">
-          Cada alerta abierta como una línea de tiempo: cuándo se publicó, cuándo salió el aviso con el arreglo y cuánto tiempo lleva
-          disponible sin aplicar. En las de CISA KEV, el plazo que marca.
-        </p>
+        <p className="vs-lead">{t("today.age.lead")}</p>
         <div className="relative mt-6" data-chart="abiertas" data-status={open.simulated ? "simulated" : mode === "example" ? "example" : "real"}>
           <OpenLines rows={open.rows} />
-          {open.simulated ? <Simulated missing="las fichas de las alertas de hoy">alertas de un día normal</Simulated> : null}
+          {open.simulated ? <Simulated missing={t("today.age.missing")}>{t("today.age.simulated")}</Simulated> : null}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           {open.simulated
-            ? "Simulado: no hay fichas de alertas de hoy que leer."
+            ? t("today.age.foot.simulated")
             : mode === "example"
-              ? "Datos de ejemplo."
-              : `Fuente: /v1/vulns/{id}.json · publicación, signals.fix.first_fixed_at (fecha del aviso que trae el arreglo, no la del arreglo) y signals.kev.due_date. ${
-                  "withFixDate" in open && open.withFixDate === 0 ? "Ninguna ficha trae aún la fecha del arreglo: va en gris discontinuo." : ""
-                }`}
+              ? t("today.age.foot.example")
+              : `${t("today.age.foot.real", { id: "{id}" })} ${"withFixDate" in open && open.withFixDate === 0 ? t("today.age.foot.noFixDate") : ""}`}
         </p>
         <OpenTable rows={open.rows} />
       </section>
 
       {/* L · Avisos por tipo de equipo (`today.blocks.title`) */}
       <section aria-labelledby="hoy-bloques" className="vs-section">
-        <p className="vs-eyebrow">Avisos por tipo de equipo</p>
+        <p className="vs-eyebrow">{t("today.blocks.title")}</p>
         <h2 id="hoy-bloques" className="vs-h2">
-          Los avisos de hoy por tipo de equipo y fabricante
+          {t("today.blocks.h2")}
         </h2>
-        <p className="vs-lead">El tamaño es la cantidad. Los bloques con alerta laten en su color.</p>
+        <p className="vs-lead">{t("today.blocks.lead")}</p>
         <div className="relative mt-6" data-chart="bloques" data-status={tree.simulated ? "simulated" : mode === "example" ? "example" : "real"}>
           <BlockTree
             tree={tree.tree}
             selected={filters.tipo}
-            onSelect={(t) => setFilter("tipo", t)}
-            onOpenAlert={tree.simulated ? undefined : (id) => navigate(`${PATHS.detail}/${encodeURIComponent(id)}`, { state: { from: `${PATHS.today}${search}` } })}
+            onSelect={(dt) => setFilter("tipo", dt)}
+            onOpenAlert={tree.simulated ? undefined : (id) => navigate(`${P.detail}/${encodeURIComponent(id)}`, { state: { from: `${P.today}${search}` } })}
           />
-          {tree.simulated ? <Simulated missing="cves[].device_type y cves[].vendor (flow 1.1.0)">reparto de un día normal</Simulated> : null}
+          {tree.simulated ? <Simulated missing="cves[].device_type y cves[].vendor (flow 1.1.0)">{t("today.blocks.simulated")}</Simulated> : null}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           {tree.simulated
-            ? "Simulado: falta el tipo de equipo y el fabricante de cada aviso."
-            : `${mode === "example" ? "Datos de ejemplo" : "Fuente: /v1/today/flow.json"} · cves[].device_type y cves[].vendor de ${tree.of.toLocaleString("es-ES")} avisos${
-                day.complete ? "" : " listados (el documento va recortado)"
-              }.`}
+            ? t("today.blocks.foot.simulated")
+            : t(day.complete ? "today.blocks.foot" : "today.blocks.foot.cut", {
+                src: mode === "example" ? t("data.example.badge") : t("today.blocks.foot.source"),
+                n: tree.of,
+              })}
         </p>
         <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Ver los datos</summary>
+          <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>
           <table className="mt-2 w-full text-left font-mono text-xs">
-            <caption className="sr-only">Avisos de hoy por tipo de equipo y fabricante</caption>
+            <caption className="sr-only">{t("today.blocks.table")}</caption>
             <thead>
               <tr>
-                <th scope="col">Tipo</th>
-                <th scope="col">Fabricante</th>
-                <th scope="col">Avisos</th>
-                <th scope="col">Alerta</th>
+                <th scope="col">{t("today.blocks.col.type")}</th>
+                <th scope="col">{t("today.blocks.col.vendor")}</th>
+                <th scope="col">{t("today.blocks.col.n")}</th>
+                <th scope="col">{t("today.blocks.col.alert")}</th>
               </tr>
             </thead>
             <tbody>
-              {tree.tree.flatMap((t) =>
-                t.vendors.map((v) => (
-                  <tr key={`${t.type}-${v.name}`} className="border-t">
-                    <td>{t.label}</td>
+              {tree.tree.flatMap((tt) =>
+                tt.vendors.map((v) => (
+                  <tr key={`${tt.type}-${v.name}`} className="border-t">
+                    <td>{tt.label}</td>
                     <td>{v.name}</td>
                     <td>{v.n}</td>
                     <td>
                       {v.alert && v.alertId && !tree.simulated ? (
-                        <Link className="underline underline-offset-4" to={`${PATHS.detail}/${encodeURIComponent(v.alertId)}`} state={{ from: `${PATHS.today}${search}` }}>
+                        <Link className="underline underline-offset-4" to={`${P.detail}/${encodeURIComponent(v.alertId)}`} state={{ from: `${P.today}${search}` }}>
                           {`${v.level} · ${v.alert}`}
-                          <span className="sr-only">: ficha de {v.alertId}</span>
+                          <span className="sr-only">{t("card.record", { id: v.alertId })}</span>
                         </Link>
                       ) : v.alert ? (
                         `${v.level} · ${v.alert}`
@@ -378,8 +374,8 @@ function TodayView({
       </section>
 
       <p className="text-sm">
-        <Link className="underline underline-offset-4" to={PATHS.home}>
-          ← Inicio
+        <Link className="underline underline-offset-4" to={P.home}>
+          {t("today.home")}
         </Link>
       </p>
     </>
@@ -407,37 +403,38 @@ function TodayFilters({
   onChange: (key: "nivel" | "tipo", value: string | null) => void;
 }) {
   const { search } = useLocation();
-  const to = (key: "nivel" | "tipo", value: string | null) => ({ pathname: PATHS.today, search: withFilter(search, key, value) });
+  const to = (key: "nivel" | "tipo", value: string | null) => ({ pathname: paths().today, search: withFilter(search, key, value) });
   return (
     <div className="mt-4 space-y-2" data-testid="today-filters">
-      <nav aria-label="Filtrar por nivel" className="flex flex-wrap items-center gap-1.5 text-sm">
-        <span className="mr-1 text-xs text-muted-foreground">Nivel:</span>
+      <nav aria-label={t("today.filter.nav")} className="flex flex-wrap items-center gap-1.5 text-sm">
+        <span className="mr-1 text-xs text-muted-foreground">{t("today.filter.level")}</span>
         {[null, ...LEVELS].map((lv) => {
           const on = (filters.nivel ?? null) === lv;
           return (
             <Link key={lv ?? "todos"} to={to("nivel", lv)} replace aria-current={on ? "true" : undefined} className={`${chip} ${on ? "bg-secondary font-semibold" : "text-muted-foreground"}`}>
-              {lv ? LEVEL_TEXT[lv] : "Todos"}
+              {lv ? LEVEL_TEXT[lv] : t("today.filter.all")}
             </Link>
           );
         })}
       </nav>
       {filters.tipo ? (
         <p className="text-sm">
-          Tipo de equipo: <b className="font-medium">{DEVICE_KIND_LABEL[filters.tipo]}</b>.{" "}
+          {rt("today.filter.type", { b: (c) => <b className="font-medium">{c}</b> }, { type: DEVICE_KIND_LABEL[filters.tipo] })}{" "}
           <button type="button" className="underline underline-offset-4" onClick={() => onChange("tipo", null)}>
-            Quitar el filtro de tipo
+            {t("today.filter.clearType")}
           </button>
         </p>
       ) : null}
       {ignored.length ? (
         <p role="status" className="text-sm">
-          <span aria-hidden="true">! </span>No se entiende el filtro {ignored.join(" ni el filtro ")} de la dirección. No se aplica.
+          <span aria-hidden="true">! </span>
+          {t("today.filter.ignored", { x: ignored.join(t("today.filter.ignored.join")) })}
         </p>
       ) : null}
       {filters.nivel || filters.tipo ? (
         <p aria-live="polite" className="text-sm text-muted-foreground" data-testid="today-filter-count">
-          {`Alertas listadas con estos filtros: ${shown.toLocaleString("es-ES")} de ${total.toLocaleString("es-ES")}.`}
-          {filters.tipo ? " El tipo sale de cada alerta; si no se conoce, la alerta no entra en el filtro." : ""}
+          {t("today.filter.count", { n: shown, total })}
+          {filters.tipo ? ` ${t("today.filter.typeNote")}` : ""}
         </p>
       ) : null}
     </div>
@@ -463,19 +460,19 @@ function exampleOpen(alerts: DayAlert[]): OpenRow[] {
 }
 
 function OpenTable({ rows }: { rows: OpenRow[] }) {
-  const d = (n: number) => (n === 0 ? "hoy" : n < 0 ? `hace ${-n} d` : `en ${n} d`);
+  const d = (n: number) => (n === 0 ? t("today.open.today") : n < 0 ? t("today.open.ago", { d: String(-n) }) : t("today.open.in", { d: String(n) }));
   return (
     <details className="mt-2 text-sm">
-      <summary className="cursor-pointer text-muted-foreground">Ver los datos</summary>
+      <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>
       <table className="mt-2 w-full text-left font-mono text-xs">
-        <caption className="sr-only">Cuánto llevan abiertas las alertas de hoy</caption>
+        <caption className="sr-only">{t("today.open.table")}</caption>
         <thead>
           <tr>
-            <th scope="col">Alerta</th>
-            <th scope="col">Nivel</th>
-            <th scope="col">Publicada</th>
-            <th scope="col">Aviso con arreglo</th>
-            <th scope="col">Plazo KEV</th>
+            <th scope="col">{t("today.open.col.alert")}</th>
+            <th scope="col">{t("today.open.col.level")}</th>
+            <th scope="col">{t("today.open.col.published")}</th>
+            <th scope="col">{t("today.open.col.fix")}</th>
+            <th scope="col">{t("today.open.col.due")}</th>
           </tr>
         </thead>
         <tbody>
@@ -484,7 +481,7 @@ function OpenTable({ rows }: { rows: OpenRow[] }) {
               <td>{r.name}</td>
               <td>{r.level}</td>
               <td>{d(r.pub)}</td>
-              <td>{r.fix === null ? "sin arreglo" : r.fix === "unknown" ? "hay arreglo; fecha desconocida" : d(r.fix)}</td>
+              <td>{r.fix === null ? t("today.open.noFix") : r.fix === "unknown" ? t("today.open.fixUnknown") : d(r.fix)}</td>
               <td>{r.due === null ? "—" : d(r.due)}</td>
             </tr>
           ))}

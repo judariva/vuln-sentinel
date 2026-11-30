@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type DependencyList, type ReactNode } from "react";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { yieldToMain } from "@/lib/capabilities";
 import { createStage, startStage, stillByDefault, type Stage, type StageOptions } from "./stage";
@@ -103,7 +104,8 @@ export function Stage3D({
       {children}
       {failed ? (
         <p role="status" className="absolute inset-x-3 bottom-3 rounded-md border border-dashed border-destructive bg-card px-2 py-1 text-xs">
-          <span aria-hidden="true">! </span>Esta escena no se pudo mostrar. Los datos de abajo siguen siendo válidos.
+          <span aria-hidden="true">! </span>
+          {t("chart.sceneFailed")}
         </p>
       ) : null}
     </div>

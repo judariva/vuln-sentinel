@@ -1,7 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { config } from "@/config";
-import { PATHS } from "@/routes";
+import { t, type PlainKey } from "@/i18n";
+import "@/i18n/howto";
+import { rt } from "@/i18n/rich";
+import { paths } from "@/routes";
 
 /**
  * Cómo funciona (VS-FRONT-IA-1, cambio 7): solo texto. Niveles y plazos, quién decide, qué no hace,
@@ -9,26 +12,11 @@ import { PATHS } from "@/routes";
  * `docs/copy/03-como-funciona.md` (VS-COPY-2). El nivel de cada tarjeta enlaza a `#niveles`.
  */
 
-const LEVELS = [
-  {
-    lv: "A",
-    name: "A · Explotada",
-    rule: "Está en CISA KEV, o SSVC dice que se explota (exploitation = active), o un aviso oficial dice «explotada» y el verificador comprueba la cita.",
-    when: "Hoy",
-  },
-  {
-    lv: "B",
-    name: "B · Exploit público",
-    rule: "Hay un exploit o PoC público (Metasploit, Exploit-DB, autor de confianza o SSVC poc). Permite ejecutar código, saltarse la autenticación o leer y escribir ficheros; nunca solo DoS. Y el producto está en la lista de expuestos.",
-    when: "Esta semana",
-  },
-  {
-    lv: "C",
-    name: "C · Toma de control sin exploit",
-    rule: "Ejecución remota de código sin credenciales (AV:N/PR:N/UI:N) en un producto de la lista de expuestos, sin exploit público conocido.",
-    when: "Planificar",
-  },
-] as const;
+const LEVELS: { lv: "A" | "B" | "C"; name: PlainKey; rule: PlainKey; when: PlainKey }[] = [
+  { lv: "A", name: "level.A.name", rule: "howto.levels.A.rule", when: "howto.levels.A.when" },
+  { lv: "B", name: "level.B.name", rule: "howto.levels.B.rule", when: "howto.levels.B.when" },
+  { lv: "C", name: "level.C.name", rule: "howto.levels.C.rule", when: "howto.levels.C.when" },
+];
 
 function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: ReactNode }) {
   return (
@@ -44,13 +32,13 @@ function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string
 
 function Table({ caption, head, rows }: { caption: string; head: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${caption} (se desplaza a lo ancho)`}>
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("howto.table.scroll", { caption })}>
       <table className="w-full min-w-[520px] text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="py-2 pr-4 font-medium text-muted-foreground">
+            {head.map((h, i) => (
+              <th key={`${h}-${i}`} scope="col" className="py-2 pr-4 font-medium text-muted-foreground">
                 {h}
               </th>
             ))}
@@ -89,29 +77,27 @@ export function HowToPage() {
     document.getElementById(id)?.scrollIntoView();
   }, [hash]);
   const brand = config.brandName;
+  const toc: [string, PlainKey][] = [
+    ["#niveles", "howto.levels.title"],
+    ["#quien-decide", "howto.who.title"],
+    ["#que-no-hace", "howto.not.title"],
+    ["#usar-el-feed", "howto.feed.title"],
+    ["#firma", "howto.sign.title"],
+  ];
   return (
     <article aria-labelledby="como-titulo" className="pb-8" data-testid="howto">
       <header className="grid gap-3.5 pt-2">
-        <p className="vs-eyebrow">Método</p>
+        <p className="vs-eyebrow">{t("howto.eyebrow")}</p>
         <h1 id="como-titulo" className="vs-h1">
-          Cómo funciona
+          {t("nav.howto")}
         </h1>
-        <p className="vs-lead max-w-[72ch]">
-          {brand} revisa cada CVE publicada. Señala las explotadas y las que tienen un exploit público en productos que suelen estar
-          expuestos a Internet. Aquí tienes los criterios de alerta, quién decide el nivel y cómo comprobar cada publicación.
-        </p>
-        <nav aria-label="En esta página">
+        <p className="vs-lead max-w-[72ch]">{t("howto.lead", { brand })}</p>
+        <nav aria-label={t("howto.toc")}>
           <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            {[
-              ["#niveles", "Niveles y plazos"],
-              ["#quien-decide", "Quién decide el nivel"],
-              ["#que-no-hace", "Qué no hace"],
-              ["#usar-el-feed", "Cómo leer el feed"],
-              ["#firma", "Cómo comprobar la firma"],
-            ].map(([to, label]) => (
+            {toc.map(([to, label]) => (
               <li key={to}>
                 <Link className="underline underline-offset-4" to={to}>
-                  {label}
+                  {t(label)}
                 </Link>
               </li>
             ))}
@@ -119,130 +105,114 @@ export function HowToPage() {
         </nav>
       </header>
 
-      <Section id="niveles" eyebrow="Niveles" title="Niveles y plazos">
-        <p>Las reglas fijan el nivel con la evidencia de explotación y el impacto. La nota CVSS no decide el nivel.</p>
+      <Section id="niveles" eyebrow={t("howto.levels.eyebrow")} title={t("howto.levels.title")}>
+        <p>{t("howto.levels.lead")}</p>
         <Table
-          caption="Niveles, criterio y plazo que proponemos"
-          head={["Nivel", "Se cumple si…", "Plazo que proponemos"]}
+          caption={t("howto.levels.caption")}
+          head={[t("howto.levels.col.level"), t("howto.levels.col.rule"), t("howto.levels.col.when")]}
           rows={[
             ...LEVELS.map((l) => [
               <span key="n" className="inline-flex items-center gap-2 font-semibold">
                 <span className={`vs-lv-${l.lv.toLowerCase()} grid size-6 flex-none place-items-center rounded-[5px] font-mono text-xs`} aria-hidden="true">
                   {l.lv}
                 </span>
-                {l.name}
+                {t(l.name)}
               </span>,
-              l.rule,
-              l.when,
+              t(l.rule),
+              t(l.when),
             ]),
-            ["Sin alerta", "Lo demás. Va al feed y al resumen diario, sin alerta.", "Ninguno"],
+            [t("level.none.name"), t("howto.levels.none.rule"), t("howto.levels.none.when")],
           ]}
         />
-        <p>El nivel solo sube. Bajarlo exige una decisión manual, que queda registrada.</p>
-        <h3 className="text-base font-semibold tracking-tight">Dos plazos distintos</h3>
+        <p>{t("howto.levels.onlyUp")}</p>
+        <h3 className="text-base font-semibold tracking-tight">{t("howto.deadlines.title")}</h3>
         <Table
-          caption="Plazo de la alerta y fecha límite de KEV"
-          head={["Plazo", "Qué es", "Quién lo fija", "A quién obliga"]}
+          caption={t("howto.deadlines.caption")}
+          head={[t("howto.deadlines.col.deadline"), t("howto.deadlines.col.what"), t("howto.deadlines.col.who"), t("howto.deadlines.col.binds")]}
           rows={[
-            [`Plazo de ${brand} (hoy, esta semana, planificar)`, "Recomendación según el nivel", brand, "A nadie. Es una recomendación para cualquier organización."],
+            [t("howto.deadlines.ours", { brand }), t("howto.deadlines.ours.what"), brand, t("howto.deadlines.ours.binds")],
             [
-              <>Fecha límite de KEV ({code("dueDate")})</>,
-              "Fecha en que hay que haber corregido una CVE del catálogo KEV",
-              "CISA, por la directiva BOD 22-01",
-              "Solo a las agencias federales civiles de EE. UU. Para el resto es una referencia.",
+              rt("howto.deadlines.kev", { code: () => code("dueDate") }),
+              t("howto.deadlines.kev.what"),
+              t("howto.deadlines.kev.who"),
+              t("howto.deadlines.kev.binds"),
             ],
           ]}
         />
-        <p>La ficha de cada alerta muestra los dos por separado.</p>
+        <p>{t("howto.deadlines.both")}</p>
       </Section>
 
-      <Section id="quien-decide" eyebrow="Reglas e IA" title="Quién decide el nivel">
+      <Section id="quien-decide" eyebrow={t("howto.who.eyebrow")} title={t("howto.who.title")}>
         <Table
-          caption="Qué hacen las reglas y la IA"
-          head={["", "Qué hace", "Qué no puede hacer"]}
+          caption={t("howto.who.caption")}
+          head={["", t("howto.who.col.does"), t("howto.who.col.cannot")]}
           rows={[
-            [
-              <b key="r">Las reglas</b>,
-              "Deciden el nivel. Son fijas y públicas: con los mismos datos dan siempre el mismo resultado, y cualquiera puede leerlas y probarlas.",
-              "Inventar datos: solo usan hechos de las fuentes.",
-            ],
-            [
-              <b key="i">La IA</b>,
-              "Escribe el resumen de la ficha y busca pruebas: un aviso oficial que diga «explotada», o si el código de un exploit publicado hace lo que dice. Cada afirmación lleva el enlace a su fuente, y un verificador sin IA comprueba que la cita existe.",
-              "Bajar un nivel. Solo puede subirlo, y solo con una cita comprobada: aviso oficial de explotación lleva a A; exploit demostrado con líneas del código lleva de C a B.",
-            ],
+            [<b key="r">{t("howto.who.rules")}</b>, t("howto.who.rules.does"), t("howto.who.rules.cannot")],
+            [<b key="i">{t("howto.who.ai")}</b>, t("howto.who.ai.does"), t("howto.who.ai.cannot")],
           ]}
         />
-        <p>Si la IA falla, se mantiene el nivel que fijan las reglas. Solo una decisión manual registrada puede bajarlo.</p>
+        <p>{t("howto.who.fail")}</p>
       </Section>
 
-      <Section id="que-no-hace" eyebrow="Límites" title="Qué no hace">
+      <Section id="que-no-hace" eyebrow={t("howto.not.eyebrow")} title={t("howto.not.title")}>
         <ul className="grid list-disc gap-1.5 pl-5">
-          <li>No conoce tus equipos: tu herramienta cruza el feed con tu inventario.</li>
-          <li>No escanea ni prueba sistemas.</li>
-          <li>No registra quién lo usa: sin cuentas ni lista de suscriptores.</li>
+          <li>{t("howto.not.1")}</li>
+          <li>{t("howto.not.2")}</li>
+          <li>{t("howto.not.3")}</li>
         </ul>
-        <p>
-          Si una fuente no responde, se marca «sin datos» y lo que depende de ella también. Nunca sale como «sin novedades».
-        </p>
+        <p>{t("howto.not.failClosed")}</p>
       </Section>
 
-      <Section id="usar-el-feed" eyebrow="Feed y API" title="Cómo leer el feed">
-        <p>Todo es gratis e igual para todos. Tu herramienta lo consulta cuando quiere: el monitor no sabe quién lo usa.</p>
+      <Section id="usar-el-feed" eyebrow={t("howto.feed.eyebrow")} title={t("howto.feed.title")}>
+        <p>{t("howto.feed.lead")}</p>
         <Table
-          caption="Documentos públicos de la API"
-          head={["Documento", "Para qué"]}
+          caption={t("howto.feed.caption")}
+          head={[t("howto.feed.col.doc"), t("howto.feed.col.for")]}
           rows={[
             [
               <a key="l" className="underline underline-offset-4" href={api("/v1/feed/alerts/latest.json")}>
                 {code("/v1/feed/alerts/latest.json")}
               </a>,
-              "Las alertas A, B y C vigentes, con su nivel y la fecha del último cambio.",
+              t("howto.feed.latest"),
             ],
-            [code("/v1/feed/{alerts|all}/changes"), "Los cambios, del más reciente al más antiguo. El feed «all» lleva todas las CVE; «alerts», solo las que alertan."],
-            [code("/v1/vulns/{id}.json"), "La ficha de una CVE en formato OSV: rangos afectados, versión corregida y evidencia."],
+            [code("/v1/feed/{alerts|all}/changes"), t("howto.feed.changes")],
+            [code("/v1/vulns/{id}.json"), t("howto.feed.vuln")],
             [
               <a key="d" className="underline underline-offset-4" href={api("/v1/today/flow.json")}>
                 {code("/v1/today/flow.json")}
               </a>,
-              "El documento del día: cuántas CVE se revisaron, por qué no alertan y el estado de cada fuente.",
+              t("howto.feed.flow"),
             ],
           ]}
         />
-        <p>
-          El formato es OSV 1.9. Las herramientas OSV leen los campos estándar (paquete y rangos de versiones). Los productos de fabricante y
-          los datos propios van en {code("database_specific")}, que una herramienta genérica puede ignorar.
-        </p>
+        <p>{rt("howto.feed.osv", { code: () => code("database_specific") })}</p>
       </Section>
 
-      <Section id="firma" eyebrow="Firma" title="Cómo comprobar la firma">
-        <p>Cada documento lleva una firma ES256. Con ella compruebas quién lo publicó y si ha cambiado.</p>
+      <Section id="firma" eyebrow={t("howto.sign.eyebrow")} title={t("howto.sign.title")}>
+        <p>{t("howto.sign.lead")}</p>
         <Table
-          caption="Cómo va firmado cada documento"
+          caption={t("howto.sign.caption")}
           head={["", ""]}
           rows={[
-            ["Formato", "JWS con contenido separado (RFC 7797) sobre los bytes exactos del documento"],
-            ["Algoritmo", "ES256 (ECDSA P-256)"],
-            ["Dónde está la firma", <>En la misma ruta, terminada en {code(".jws")}</>],
+            [t("howto.sign.format"), t("howto.sign.format.v")],
+            [t("howto.sign.alg"), "ES256 (ECDSA P-256)"],
+            [t("howto.sign.where"), rt("howto.sign.where.v", { code: () => code(".jws") })],
             [
-              "Clave pública",
+              t("howto.sign.key"),
               <a key="k" className="underline underline-offset-4" href={api("/.well-known/vuln-sentinel/keys.json")}>
                 {code("/.well-known/vuln-sentinel/keys.json")}
               </a>,
             ],
-            ["Quién firma", "El job de publicación. La API sirve lo firmado y no tiene la clave."],
+            [t("howto.sign.who"), t("howto.sign.who.v")],
           ]}
         />
-        <p>Una firma válida no basta. Fija la huella de la clave publicada fuera de este sitio, rechaza un documento demasiado antiguo y guarda el último que viste para detectar un retroceso.</p>
-        <p>
-          El script de ejemplo del repositorio ({code("examples/verify/verify.py")}) hace las tres cosas. También hay una versión solo con
-          openssl en {code("examples/verify/")}.
-        </p>
+        <p>{t("howto.sign.notEnough")}</p>
+        <p>{rt("howto.sign.script", { script: () => code("examples/verify/verify.py"), dir: () => code("examples/verify/") })}</p>
       </Section>
 
       <p className="mt-10 text-sm">
-        <Link className="underline underline-offset-4" to={PATHS.today}>
-          Ver lo de hoy
+        <Link className="underline underline-offset-4" to={paths().today}>
+          {t("howto.today")}
         </Link>
       </p>
     </article>

@@ -1,4 +1,7 @@
 import { Simulated } from "@/components/Simulated";
+// `t` es el tiempo del lienzo: el texto va con `tr`.
+import { fmtDate, t as tr } from "@/i18n";
+import "@/i18n/trends";
 import type { Waves30 } from "@/lib/trendCharts";
 import { mono } from "./canvasFont";
 import { withAlpha } from "./cssVars";
@@ -25,7 +28,7 @@ const LAYERS = [
   ["A", (d: { A: number; B: number; C: number }) => d.C + d.B + d.A],
 ] as const;
 
-const dateEs = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const dateEs = (day: string) => fmtDate(new Date(`${day}T12:00:00Z`), { weekday: "short", day: "numeric", month: "short" });
 
 /** Necesita al menos un día: sin ninguno, quien lo usa pinta su estado vacío. */
 export function WavesE({ data }: { data: Waves30 }) {
@@ -150,17 +153,17 @@ export function WavesE({ data }: { data: Waves30 }) {
     const i = n > 1 ? Math.round((x - PL) / step) : 0;
     if (i < 0 || i >= n) return null;
     const d = data.days[i];
-    const name = i === n - 1 ? "Último día" : dateEs(d.day);
+    const name = i === n - 1 ? tr("trends.waves.lastDay") : dateEs(d.day);
     return {
       content: d.v ? (
         <>
-          <b>{name}</b> · {d.v.A + d.v.B + d.v.C} alertas
+          <b>{name}</b> · {tr("trends.waves.alerts", { n: String(d.v.A + d.v.B + d.v.C) })}
           <br />
           <span className="vs-dot-a">A {d.v.A}</span> · <span className="vs-dot-b">B {d.v.B}</span> · <span className="vs-dot-c">C {d.v.C}</span>
         </>
       ) : (
         <>
-          <b>{name}</b> · sin dato
+          <b>{name}</b> · {tr("trends.noData")}
         </>
       ),
     };
@@ -171,15 +174,15 @@ export function WavesE({ data }: { data: Waves30 }) {
       <LiveCanvas testId="waves" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 1.8 }} />
       <div className="vs-ov" aria-hidden="true">
         <span className="vs-lb" style={{ left: 52, bottom: 10 }}>
-          {n >= 30 ? "hace 30 días" : `desde el ${dateEs(data.days[0].day)}`}
+          {n >= 30 ? tr("trends.waves.ago30") : tr("trends.waves.since", { date: dateEs(data.days[0].day) })}
         </span>
         <span className="vs-lb" style={{ right: 24, bottom: 10 }}>
-          {data.simulated ? "hoy" : "último día con métricas"}
+          {data.simulated ? tr("trends.waves.today") : tr("trends.waves.lastMetrics")}
         </span>
       </div>
       {data.simulated ? (
         <span className="absolute top-2 left-3">
-          <Simulated example className="relative" missing="alertas por día">la serie de la demo</Simulated>
+          <Simulated example className="relative" missing={tr("trends.waves.missing")}>{tr("trends.waves.demo")}</Simulated>
         </span>
       ) : null}
     </div>

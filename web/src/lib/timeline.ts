@@ -1,5 +1,7 @@
 import type { VulnRecord } from "@/api/types";
-import { changeLabel } from "@/lib/format";
+import { t } from "@/i18n";
+import "@/i18n/alerts";
+import { changeLabel } from "@/lib/changeLabel";
 
 /**
  * Línea de tiempo del detalle con las DOS marcas de tiempo de todo hecho (CLAUDE.md):
@@ -26,7 +28,7 @@ export function buildTimeline(rec: VulnRecord): TimelineEvent[] {
   for (const s of ext.sources) {
     out.push({
       key: `source-${s.name}`,
-      what: `Fuente: ${s.name}`,
+      what: t("timeline.source", { name: s.name }),
       kind: "source",
       sourcePublishedAt: s.source_published_at ?? null,
       observedAt: s.observed_at ?? null,
@@ -37,7 +39,7 @@ export function buildTimeline(rec: VulnRecord): TimelineEvent[] {
   if (sig.ssvc) {
     out.push({
       key: "ssvc",
-      what: `SSVC: explotación ${sig.ssvc.exploitation ?? "?"}`,
+      what: t("timeline.ssvc", { exploitation: sig.ssvc.exploitation ?? "?" }),
       kind: "signal",
       sourcePublishedAt: sig.ssvc.source_published_at ?? null,
       observedAt: sig.ssvc.observed_at ?? null,
@@ -46,7 +48,7 @@ export function buildTimeline(rec: VulnRecord): TimelineEvent[] {
   sig.exploits.forEach((x, i) => {
     out.push({
       key: `exploit-${i}`,
-      what: `Exploit${x.rule ? ` (${x.rule})` : ""}${x.origin ? ` · ${x.origin}` : ""}`,
+      what: `${t("timeline.exploit")}${x.rule ? ` (${x.rule})` : ""}${x.origin ? ` · ${x.origin}` : ""}`,
       kind: "signal",
       sourcePublishedAt: x.source_published_at ?? null,
       observedAt: x.observed_at ?? null,
@@ -56,7 +58,7 @@ export function buildTimeline(rec: VulnRecord): TimelineEvent[] {
   if (sig.kev.cisa) {
     out.push({
       key: "kev",
-      what: `Entra en CISA KEV${sig.kev.date_added ? ` (dateAdded ${sig.kev.date_added})` : ""}`,
+      what: sig.kev.date_added ? t("timeline.kev.date", { date: sig.kev.date_added }) : t("timeline.kev"),
       kind: "signal",
       // KEV solo publica una fecha (dateAdded), no una hora: no se usa como marca (PLAN.md §9).
       sourcePublishedAt: null,
@@ -66,7 +68,7 @@ export function buildTimeline(rec: VulnRecord): TimelineEvent[] {
   ext.level_history.forEach((h, i) => {
     out.push({
       key: `level-${i}`,
-      what: `Nivel ${h.from} → ${h.level}${h.reason.length ? ` (${h.reason.join(", ")})` : ""}`,
+      what: `${t("timeline.level", { from: h.from, to: h.level })}${h.reason.length ? ` (${h.reason.join(", ")})` : ""}`,
       kind: "level",
       sourcePublishedAt: null,
       observedAt: h.at,
@@ -76,7 +78,7 @@ export function buildTimeline(rec: VulnRecord): TimelineEvent[] {
   ext.changes.forEach((c, i) => {
     out.push({
       key: `change-${i}`,
-      what: `Publicado en el feed: ${changeLabel(c.type)}`,
+      what: t("timeline.published", { change: changeLabel(c.type) }),
       kind: "change",
       sourcePublishedAt: null,
       observedAt: c.at,
@@ -100,6 +102,6 @@ export function describeEvents(events: { introduced?: string; fixed?: string; la
       open = null;
     }
   }
-  if (open !== null) parts.push(open || "todas las versiones");
+  if (open !== null) parts.push(open || t("timeline.allVersions"));
   return parts.join(" · ") || "—";
 }

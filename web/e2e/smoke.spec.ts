@@ -46,6 +46,16 @@ const SCREENS = [
     path: "/en-vivo?ejemplo",
     ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible(),
   },
+  // Inglés bajo /en/ (VS-I18N-1): las mismas pantallas, con sus slugs y su texto.
+  { name: "Home (en)", h1: "Which vulnerabilities affect you today and what to do about them", path: "/en", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
+  { name: "Today (en)", h1: "Today", path: "/en/today", ready: (p: Page) => expect(p.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" })).toBeVisible() },
+  { name: "Alerts (en)", h1: "Alerts", path: "/en/alerts", ready: (p: Page) => expect(p.getByTestId("alerts-table")).toBeVisible() },
+  { name: "Alert record (en)", h1: "VS-CVE-2099-1001", path: "/en/alerts/VS-CVE-2099-1001", ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible() },
+  { name: "Live (en)", h1: "Today, live", path: "/en/live?ejemplo", ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible() },
+  { name: "Trends (en)", h1: "Trends", path: "/en/trends", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
+  { name: "Transparency (en)", h1: "Transparency", path: "/en/transparency", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
+  { name: "How it works (en)", h1: "How it works", path: "/en/how-it-works", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
+  { name: "Sources (en)", h1: "Sources", path: "/en/sources", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
 ];
 
 const GRAVE = new Set(["serious", "critical"]);
@@ -671,4 +681,37 @@ test("En vivo sin GPU: K no carga three y enseña las cifras del embudo quietas"
   await expect(page.getByTestId("funnel-k-static")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("funnel-k")).toHaveCount(0);
   expect(seen.errors).toEqual([]);
+});
+
+test("idiomas: /en/ en inglés con <html lang>, hreflang y selector; el selector vuelve a la misma pantalla en español (VS-I18N-1)", async ({ page }) => {
+  const seen = watch(page);
+  await page.goto("/en/alerts?nivel=A");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alerts");
+  await expect(page.getByTestId("alerts-table")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe("en");
+  const alt = await page.evaluate(() =>
+    [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => `${l.getAttribute("hreflang")} ${new URL((l as HTMLLinkElement).href).pathname}`),
+  );
+  expect(alt).toEqual(["es /alertas", "en /en/alerts", "x-default /alertas"]);
+  await expect(page).toHaveTitle(/^Alerts · /);
+  await page.getByTestId("lang-switch").click();
+  await expect(page).toHaveURL(/\/alertas\?nivel=A$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alertas");
+  expect(await page.evaluate(() => document.documentElement.lang)).toBe("es");
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Hoy" }).click();
+  await expect(page).toHaveURL(/\/hoy$/);
+  await page.getByTestId("lang-switch").click();
+  await expect(page).toHaveURL(/\/en\/today$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
+  expect(seen.errors).toEqual([]);
+});
+
+test("idiomas: en inglés, el menú y los enlaces se quedan en /en/ (VS-I18N-1)", async ({ page }) => {
+  await page.goto("/en/today");
+  await expect(page.getByTestId("level-A")).toBeVisible();
+  const hrefs = await page.getByRole("navigation", { name: "Main" }).getByRole("link").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+  expect(hrefs).toEqual(["/en/today", "/en/alerts", "/en/trends", "/en/live"]);
+  await page.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" }).first().click();
+  await expect(page).toHaveURL(/\/en\/alerts\/VS-CVE-2099-1001$/);
+  await expect(page.getByRole("heading", { level: 2, name: "What to do" })).toBeVisible();
 });

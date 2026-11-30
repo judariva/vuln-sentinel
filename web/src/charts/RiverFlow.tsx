@@ -1,4 +1,6 @@
 import { useMemo, useRef } from "react";
+// `t` es el tiempo del lienzo: el texto va con `tr`.
+import { fmtNum, t as tr } from "@/i18n";
 import type { Fate } from "@/lib/day";
 import { LiveCanvas } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
@@ -56,7 +58,7 @@ export function riverDeck(fates: Record<Fate, number>, seed = 7): Fate[] {
   return deck;
 }
 
-const fmt = (n: number) => n.toLocaleString("es-ES");
+const fmt = (n: number) => fmtNum(n);
 
 export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: boolean }) {
   const total = FATES.reduce((s, k) => s + data.fates[k], 0);
@@ -219,10 +221,10 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
           </span>
         ))}
         <span className="vs-lb" style={{ left: "34%", top: "calc(50% - 70px)", transform: "translateX(-50%)" }}>
-          Limpieza
+          {tr("home.river.clean")}
         </span>
         <span className="vs-lb" style={{ left: "62%", top: "calc(50% - 70px)", transform: "translateX(-50%)" }}>
-          Clasificación
+          {tr("home.river.classify")}
         </span>
         {(["A", "B", "C"] as const).map((k, i) => (
           <span key={k} className="vs-lb" style={{ right: "calc(5% + 14px)", top: `calc(${[22, 42, 62][i]}% - 9px)`, textAlign: "right" }}>
@@ -230,14 +232,14 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
           </span>
         ))}
         <span className="vs-lb" style={{ left: "calc(50% - 40px)", bottom: 10 }}>
-          descartados en limpieza <b data-cnt="d1">{fmt(data.fates.d1)}</b>
+          {tr("home.river.d1")} <b data-cnt="d1">{fmt(data.fates.d1)}</b>
         </span>
         <span className="vs-lb" style={{ left: "calc(78% - 30px)", bottom: 10 }}>
-          no llegan a C <b data-cnt="d2">{fmt(data.fates.d2)}</b>
+          {tr("home.river.d2")} <b data-cnt="d2">{fmt(data.fates.d2)}</b>
         </span>
         <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
-          {simulated ? "simulado · " : ""}
-          <b data-cnt="in">{fmt(total)}</b> avisos
+          {simulated ? tr("home.river.simPrefix") : ""}
+          <b data-cnt="in">{fmt(total)}</b> {tr("home.river.in")}
         </span>
       </div>
     </div>

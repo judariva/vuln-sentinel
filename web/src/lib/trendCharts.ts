@@ -1,7 +1,9 @@
 import type { MetricRow } from "@/api/types";
 import type { TodayFlow } from "@/engine/contract";
 import { seeded } from "@/charts/fx";
-import { LEVEL_CHART_TEXT } from "./day";
+import { labels, t } from "@/i18n";
+import "@/i18n/shared";
+import { DEVICE_KIND_LABEL, LEVEL_CHART_TEXT } from "./day";
 import { discardOf, type DeviceType } from "./flow11";
 import { addDays, dailyAlerts, series } from "./trends";
 
@@ -153,15 +155,13 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
 
 // -- P · radar por tipo de equipo -----------------------------------------------------------------------
 
-export const RADAR_AXES: { type: DeviceType; label: string }[] = [
-  { type: "server", label: "Servidor" },
-  { type: "cloud", label: "Nube" },
-  { type: "endpoint", label: "Equipo de usuario" },
-  { type: "firewall_vpn", label: "Cortafuegos y VPN" },
-  { type: "router", label: "Router" },
-  { type: "database", label: "Base de datos" },
-  { type: "mobile", label: "Móvil" },
-];
+/** Ejes del radar; el rótulo, en el idioma activo al leerlo. */
+export const RADAR_AXES: { type: DeviceType; label: string }[] = (["server", "cloud", "endpoint", "firewall_vpn", "router", "database", "mobile"] as const).map((type) => ({
+  type,
+  get label() {
+    return DEVICE_KIND_LABEL[type];
+  },
+}));
 
 export interface Radar {
   /** Avisos revisados por tipo (0–1). La API no da el histórico por tipo: siempre «simulado». */
@@ -215,18 +215,18 @@ export interface FlowGraph {
   partial: boolean;
 }
 
-const CLEAN: Record<string, string> = {
-  rejected: "Retirada",
-  not_eligible_baseline: "Carga inicial",
-  not_eligible_old: "Antigua, sin novedades",
-  no_product: "Sin producto",
-};
-const RULES: Record<string, string> = {
-  not_exposed: "No expuesto a Internet",
-  no_impact: "Impacto insuficiente",
-  no_exploit_evidence: "Sin exploit",
-  other: "Otro",
-};
+const CLEAN: Record<string, string> = labels({
+  rejected: "discard.rejected",
+  not_eligible_baseline: "discard.not_eligible_baseline",
+  not_eligible_old: "discard.not_eligible_old",
+  no_product: "discard.no_product",
+});
+const RULES: Record<string, string> = labels({
+  not_exposed: "discard.not_exposed",
+  no_impact: "discard.no_impact",
+  no_exploit_evidence: "discard.no_exploit_evidence",
+  other: "discard.other",
+});
 // Rótulo de gráfico: el nombre corto (`level.X.chart`); el largo no cabe a 390 px.
 const LEVEL_LABEL: Record<Lv, string> = LEVEL_CHART_TEXT;
 
@@ -237,7 +237,7 @@ export function flowGraph(doc: TodayFlow): FlowGraph {
   const nodes = new Map<string, FlowNode>();
   const node = (n: FlowNode) => nodes.get(n.id) ?? (nodes.set(n.id, n), n);
   const with11 = doc.cves.length > 0 && doc.cves.every((c) => discardOf(c) !== null);
-  node({ id: "m:pass", label: "Pasan la limpieza", col: 1, tone: "pass" });
+  node({ id: "m:pass", label: t("flow.pass"), col: 1, tone: "pass" });
   for (const c of doc.cves) {
     const s = node({ id: `s:${c.source}`, label: c.source, col: 0, tone: "source" });
     const lv = c.level_final;
@@ -249,14 +249,14 @@ export function flowGraph(doc: TodayFlow): FlowGraph {
       }
       add(s.id, "m:pass");
       if (r === "alerted" && lv !== "none") add("m:pass", node({ id: `l:${lv}`, label: LEVEL_LABEL[lv], col: 2, tone: lv }).id);
-      else add("m:pass", node({ id: `r:${r}`, label: RULES[r] ?? "Otro", col: 2, tone: "drop" }).id);
+      else add("m:pass", node({ id: `r:${r}`, label: RULES[r] ?? RULES.other, col: 2, tone: "drop" }).id);
     } else {
       if (!c.rules.eligible) {
-        add(s.id, node({ id: "m:clean", label: "Descartadas en la limpieza", col: 1, tone: "drop" }).id);
+        add(s.id, node({ id: "m:clean", label: t("flow.clean"), col: 1, tone: "drop" }).id);
         continue;
       }
       add(s.id, "m:pass");
-      if (lv === "none") add("m:pass", node({ id: "r:none", label: "Sin alerta", col: 2, tone: "drop" }).id);
+      if (lv === "none") add("m:pass", node({ id: "r:none", label: t("level.none.name"), col: 2, tone: "drop" }).id);
       else add("m:pass", node({ id: `l:${lv}`, label: LEVEL_LABEL[lv], col: 2, tone: lv }).id);
     }
   }
@@ -274,14 +274,14 @@ export function flowGraph(doc: TodayFlow): FlowGraph {
 /** Sin documento del día: el flujo de la demo, rotulado «simulado». */
 export function flowSimulated(): FlowGraph {
   const N: FlowNode[] = [
-    { id: "s:a", label: "Base pública", col: 0, tone: "source" },
+    { id: "s:a", label: t("flow.sim.public"), col: 0, tone: "source" },
     { id: "s:k", label: "KEV", col: 0, tone: "source" },
-    { id: "s:f", label: "Fabricantes", col: 0, tone: "source" },
-    { id: "m:dup", label: "Duplicados", col: 1, tone: "drop" },
-    { id: "m:no_product", label: "Sin producto o versión", col: 1, tone: "drop" },
-    { id: "m:pass", label: "Pasan la limpieza", col: 1, tone: "pass" },
-    { id: "r:no_impact", label: "No toman el control", col: 2, tone: "drop" },
-    { id: "r:no_exploit_evidence", label: "Sin evidencia", col: 2, tone: "drop" },
+    { id: "s:f", label: t("flow.sim.vendors"), col: 0, tone: "source" },
+    { id: "m:dup", label: t("flow.sim.dup"), col: 1, tone: "drop" },
+    { id: "m:no_product", label: t("flow.sim.noProduct"), col: 1, tone: "drop" },
+    { id: "m:pass", label: t("flow.pass"), col: 1, tone: "pass" },
+    { id: "r:no_impact", label: t("flow.sim.noControl"), col: 2, tone: "drop" },
+    { id: "r:no_exploit_evidence", label: t("flow.sim.noEvidence"), col: 2, tone: "drop" },
     { id: "l:A", label: LEVEL_LABEL.A, col: 2, tone: "A" },
     { id: "l:B", label: LEVEL_LABEL.B, col: 2, tone: "B" },
     { id: "l:C", label: LEVEL_LABEL.C, col: 2, tone: "C" },

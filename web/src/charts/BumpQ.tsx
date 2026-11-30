@@ -1,5 +1,8 @@
 import { useRef } from "react";
 import { Simulated } from "@/components/Simulated";
+// `t` es el tiempo del lienzo: el texto va con `tr`.
+import { t as tr } from "@/i18n";
+import "@/i18n/trends";
 import type { Bump } from "@/lib/trendCharts";
 import { mono, sans } from "./canvasFont";
 import { cssVars } from "./cssVars";
@@ -51,9 +54,9 @@ export function BumpQ({ data }: { data: Bump }) {
       ctx.moveTo(X(i), T - 16);
       ctx.lineTo(X(i), B + 10);
       ctx.stroke();
-      ctx.fillText(i === W8 - 1 ? (w < 640 ? "esta" : "esta semana") : `sem −${W8 - 1 - i}`, X(i), B + 24);
+      ctx.fillText(i === W8 - 1 ? (w < 640 ? tr("trends.bump.thisShort") : tr("trends.bump.this")) : tr("trends.bump.wk", { n: String(W8 - 1 - i) }), X(i), B + 24);
     }
-    ctx.fillText("Puesto por número de alertas", (L + R) / 2, 16);
+    ctx.fillText(tr("trends.bump.axis"), (L + R) / 2, 16);
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, L + (R - L) * gp + 8, h);
@@ -95,7 +98,7 @@ export function BumpQ({ data }: { data: Bump }) {
       ctx.fillText(short(vn, w), L - 16, Y(data.rank[0][vi]));
       if (gp >= 1) {
         ctx.textAlign = "left";
-        ctx.fillText(`${data.rank[W8 - 1][vi] + 1}.º ${short(vn, w)}`, R + 16, Y(data.rank[W8 - 1][vi]));
+        ctx.fillText(`${tr("trends.bump.rank", { n: String(data.rank[W8 - 1][vi] + 1) })} ${short(vn, w)}`, R + 16, Y(data.rank[W8 - 1][vi]));
       }
       ctx.globalAlpha = 1;
     });
@@ -111,9 +114,10 @@ export function BumpQ({ data }: { data: Bump }) {
     return {
       content: (
         <>
-          <b>{data.vendors[vi]}</b> · {wk === W8 - 1 ? "esta semana" : `semana −${W8 - 1 - wk}`}
+          <b>{data.vendors[vi]}</b> · {wk === W8 - 1 ? tr("trends.bump.this") : tr("trends.bump.week", { n: String(W8 - 1 - wk) })}
           <br />
-          {data.rank[wk][vi] + 1}.º · {Math.round(data.score[vi][wk])} alertas{data.simulated ? " (simulado)" : ""}
+          {tr("trends.bump.rank", { n: String(data.rank[wk][vi] + 1) })} · {tr("trends.waves.alerts", { n: String(Math.round(data.score[vi][wk])) })}
+          {data.simulated ? ` ${tr("trends.simulatedParen")}` : ""}
         </>
       ),
     };
@@ -124,7 +128,7 @@ export function BumpQ({ data }: { data: Bump }) {
       <LiveCanvas testId="ranking-q" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 2.2 }} />
       {data.simulated ? (
         <span className="absolute top-2 left-3">
-          <Simulated className="relative" missing="alertas por fabricante y semana (alerts.by_vendor)">fabricantes de la demo</Simulated>
+          <Simulated className="relative" missing={tr("trends.bump.missing")}>{tr("trends.bump.demo")}</Simulated>
         </span>
       ) : null}
     </div>

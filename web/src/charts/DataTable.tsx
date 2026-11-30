@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { t } from "@/i18n";
 
 /**
  * «Ver los datos»: la tabla que acompaña a cada gráfico vivo (brief VS-FRONT-5, corrección 5). El
@@ -13,7 +14,7 @@ export function DataTable({ caption, head, rows, testId }: { caption: string; he
   const [open, setOpen] = useState(false);
   return (
     <details className="text-sm" data-testid={testId} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary className="cursor-pointer text-muted-foreground">Ver los datos</summary>
+      <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>
       <div className="mt-2 max-w-full overflow-x-auto">
         <table className="w-full text-left text-xs tabular-nums">
           <caption className="sr-only">{caption}</caption>

@@ -3,11 +3,12 @@ import { ApiError, type ApiErrorKind } from "@/api/client";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t, type PlainKey } from "@/i18n";
 
-export function Loading({ label = "Cargando…" }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
   return (
     <div role="status" aria-live="polite" className="space-y-3">
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label ?? t("state.loading")}</span>
       <Skeleton className="h-8 w-1/3" />
       <Skeleton className="h-32 w-full" />
     </div>
@@ -15,33 +16,13 @@ export function Loading({ label = "Cargando…" }: { label?: string }) {
 }
 
 /** Qué pasó y qué puede hacer la persona, por tipo de fallo. Sin jerga ni mensajes del navegador. */
-const COPY: Record<ApiErrorKind, { title: string; body: string; reload?: boolean }> = {
-  network: {
-    title: "No hay conexión con la API",
-    body: "El portal no recibió respuesta. Comprueba tu conexión y vuelve a intentarlo en unos minutos.",
-  },
-  session: {
-    title: "Tu sesión ha caducado",
-    body: "Recarga la página para volver a entrar.",
-    reload: true,
-  },
-  server: {
-    title: "La API está fallando",
-    body: "Error interno de la API. Suele resolverse solo: vuelve a intentarlo en unos minutos.",
-  },
-  notfound: {
-    title: "No existe",
-    body: "La API no tiene ese documento. Si llegaste por un enlace, revísalo.",
-  },
-  shape: {
-    title: "La API devolvió datos que el portal no entiende",
-    body: "No se muestran a medias. Recarga la página: puede haber una versión nueva del portal.",
-    reload: true,
-  },
-  http: {
-    title: "La API rechazó la petición",
-    body: "Vuelve a intentarlo. Si se repite, recarga la página.",
-  },
+const COPY: Record<ApiErrorKind, { title: PlainKey; body: PlainKey; reload?: boolean }> = {
+  network: { title: "error.network.title", body: "error.network.body" },
+  session: { title: "error.session.title", body: "error.session.body", reload: true },
+  server: { title: "error.server.title", body: "error.server.body" },
+  notfound: { title: "error.notFound.title", body: "error.notFound.body" },
+  shape: { title: "error.shape.title", body: "error.shape.body", reload: true },
+  http: { title: "error.rejected.title", body: "error.rejected.body" },
 };
 
 /**
@@ -54,20 +35,20 @@ export function LoadError({ error, onRetry }: { error: Error; onRetry?: () => vo
   return (
     <Alert variant="destructive" role="alert">
       <AlertTriangle aria-hidden="true" />
-      <AlertTitle>{copy.title}</AlertTitle>
+      <AlertTitle>{t(copy.title)}</AlertTitle>
       <AlertDescription>
-        <p title={error.message}>{copy.body}</p>
-        <p className="text-foreground">Mientras tanto, no sabemos si hay alertas: no significa que no las haya.</p>
+        <p title={error.message}>{t(copy.body)}</p>
+        <p className="text-foreground">{t("state.unknownAlerts")}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {copy.reload ? (
             <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
               <RotateCw aria-hidden="true" />
-              Recargar la página
+              {t("state.reload")}
             </Button>
           ) : onRetry ? (
             <Button size="sm" variant="outline" onClick={onRetry}>
               <RotateCw aria-hidden="true" />
-              Reintentar
+              {t("state.retry")}
             </Button>
           ) : null}
         </div>

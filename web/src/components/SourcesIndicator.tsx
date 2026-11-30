@@ -2,7 +2,9 @@ import { Link } from "react-router";
 import { useApi } from "@/hooks/useApi";
 import { utc } from "@/lib/format";
 import { loadHeaderSources, type HeaderSources } from "@/lib/sourcesHealth";
-import { PATHS } from "@/routes";
+import { t } from "@/i18n";
+import { rt } from "@/i18n/rich";
+import { paths } from "@/routes";
 
 /**
  * Indicador de fuentes de la cabecera (VS-FRONT-IA-2, punto 10; ESTILO §3.1): una forma y un texto,
@@ -21,30 +23,30 @@ export function useHeaderSources(example: boolean) {
 
 export function SourcesIndicator({ state, example }: { state: ReturnType<typeof useHeaderSources>; example?: boolean }) {
   let mark = "…";
-  let text = "Fuentes";
-  let label = "Fuentes: cargando su estado. Ver el estado de las fuentes";
+  let text = t("header.sources.short");
+  let label = t("header.sources.loading");
   let tone = "text-muted-foreground";
   if (example) {
     mark = "–";
-    label = "Fuentes: no se consultan con datos de ejemplo. Ver su estado real";
+    label = t("header.sources.example");
   } else if (state.status === "ok" && state.data.status === "ok") {
     const all = state.data.sources.length;
     const ok = state.data.sources.filter((s) => s.ok).length;
     mark = ok === all ? "●" : "▲";
-    text = `Fuentes ${ok}/${all}`;
+    text = t("header.sources", { n: ok, total: all });
     // El nombre accesible empieza por el texto visible (WCAG 2.5.3).
     // header.sources · header.sources.label · header.sources.link (catálogo de pantallas).
-    label = `${text}: ${ok} de ${all} fuentes con datos. Ver el estado de las fuentes`;
+    label = t("header.sources.label", { n: ok, total: all });
     tone = ok === all ? "text-muted-foreground" : "text-foreground font-semibold";
   } else if (state.status !== "loading") {
     mark = "?";
-    text = "Fuentes ?";
-    label = "Fuentes ?: estado desconocido. Ver el estado de las fuentes";
+    text = t("header.sources.unknown");
+    label = t("header.sources.unknown.label");
     tone = "text-foreground";
   }
   return (
     <Link
-      to={PATHS.sources}
+      to={paths().sources}
       aria-label={label}
       data-testid="sources-indicator"
       // Sitio fijo (CLS). En móvil, su propia fila, la última: junto a la marca no cabe siempre, y que
@@ -70,15 +72,15 @@ export function SourcesBanner({ state }: { state: ReturnType<typeof useHeaderSou
         <span aria-hidden="true">▲ </span>
         {/* sources.banner: una frase por fuente sin datos, y el resto una sola vez. */}
         {down.map((s) => (
-          <span key={s.name}>
-            <span className="font-mono">{s.name}</span> no da datos desde el {utc(s.since)}.{" "}
-          </span>
+          <span key={s.name}>{rt("sources.banner.one", { mono: (c) => <span className="font-mono">{c}</span> }, { source: s.name, since: utc(s.since) })}</span>
         ))}
-        Los datos de hoy pueden estar incompletos.{" "}
-        <Link className="underline underline-offset-4" to={PATHS.sources}>
-          Ver el estado de las fuentes
-        </Link>
-        .
+        {rt("sources.banner.rest", {
+          link: (c) => (
+            <Link className="underline underline-offset-4" to={paths().sources}>
+              {c}
+            </Link>
+          ),
+        })}
       </p>
     </div>
   );

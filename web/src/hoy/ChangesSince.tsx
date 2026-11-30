@@ -1,9 +1,12 @@
 import { Link } from "react-router";
 import { useFrom } from "@/components/AlertCard";
 import { useApi } from "@/hooks/useApi";
+import { t, tp } from "@/i18n";
+import "@/i18n/today";
+import { rt } from "@/i18n/rich";
 import { loadChangesSince, type ChangeItem } from "@/lib/changesSince";
 import { utc } from "@/lib/format";
-import { PATHS } from "@/routes";
+import { paths } from "@/routes";
 
 /**
  * «Cambios desde ayer» (VS-FRONT-IA-2, punto 13): qué ha pasado en el feed de alertas en las últimas
@@ -14,13 +17,14 @@ const REFRESH_MS = 5 * 60_000;
 
 function Group({ title, items, testId, note }: { title: string; items: ChangeItem[]; testId: string; note?: string }) {
   const from = useFrom();
+  const P = paths();
   return (
     <div data-testid={testId} className="space-y-2">
       <h3 className="text-sm font-semibold">
-        {title} · <span className="font-mono">{items.length}</span> {items.length === 1 ? "caso" : "casos"}
+        {title} · {rt(items.length === 1 ? "today.changes.sinceYesterday.count.one" : "today.changes.sinceYesterday.count.other", { mono: (c) => <span className="font-mono">{c}</span> }, { n: String(items.length) })}
       </h3>
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Ninguna.</p>
+        <p className="text-sm text-muted-foreground">{t("today.changes.sinceYesterday.none")}</p>
       ) : (
         <ul className="space-y-1 text-sm">
           {items.slice(0, 8).map((c) => (
@@ -28,19 +32,25 @@ function Group({ title, items, testId, note }: { title: string; items: ChangeIte
               <span className={`vs-lv-${c.level.toLowerCase()} grid size-5 flex-none place-items-center rounded-[4px] font-mono text-[11px] font-semibold`} aria-hidden="true">
                 {c.level}
               </span>
-              <Link className="font-mono underline-offset-4 hover:underline" to={`${PATHS.detail}/${encodeURIComponent(c.id)}`} state={from}>
+              <Link className="font-mono underline-offset-4 hover:underline" to={`${P.detail}/${encodeURIComponent(c.id)}`} state={from}>
                 {c.id}
-                <span className="sr-only">, nivel {c.level}</span>
+                <span className="sr-only">{t("today.changes.sinceYesterday.level", { level: c.level })}</span>
               </Link>
             </li>
           ))}
           {items.length > 8 ? (
             <li className="text-muted-foreground">
-              Y {items.length - 8} más, en{" "}
-              <Link className="underline underline-offset-4" to={PATHS.alerts}>
-                Alertas
-              </Link>
-              .
+              {rt(
+                "today.changes.sinceYesterday.more",
+                {
+                  link: (c) => (
+                    <Link className="underline underline-offset-4" to={P.alerts}>
+                      {c}
+                    </Link>
+                  ),
+                },
+                { n: String(items.length - 8) },
+              )}
             </li>
           ) : null}
         </ul>
@@ -54,52 +64,45 @@ export function ChangesSinceBlock() {
   const state = useApi("changes-since", loadChangesSince, REFRESH_MS);
   return (
     <section aria-labelledby="hoy-cambios" className="vs-section" data-testid="changes-since">
-      <p className="vs-eyebrow">Desde ayer</p>
+      <p className="vs-eyebrow">{t("today.changes.sinceYesterday.eyebrow")}</p>
       <h2 id="hoy-cambios" className="vs-h2">
-        Cambios desde ayer
+        {t("today.changes.sinceYesterday.title")}
       </h2>
       {state.status === "loading" ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Leyendo los cambios de las últimas 24 horas…
+          {t("today.changes.sinceYesterday.loading")}
         </p>
       ) : state.status === "error" ? (
         <p role="status" className="text-sm" data-testid="changes-since-error">
-          <span aria-hidden="true">! </span>No se pudieron leer los cambios de las últimas 24 horas. Eso no significa que no los haya.{" "}
+          <span aria-hidden="true">! </span>
+          {t("today.changes.sinceYesterday.error")}{" "}
           <button type="button" className="underline underline-offset-4" onClick={state.retry}>
-            Reintentar
+            {t("state.retry")}
           </button>
         </p>
       ) : (
         <>
           <p className="vs-lead">
-            Del {utc(state.data.since)} al {utc(state.data.until)}, según el feed de alertas.
-            {state.data.complete ? "" : " La ventana tiene más cambios de los que se leen de una vez: las listas pueden ir cortas."}
+            {t("today.changes.sinceYesterday.lead", { from: utc(state.data.since), to: utc(state.data.until) })}
+            {state.data.complete ? "" : ` ${t("today.changes.sinceYesterday.cut")}`}
           </p>
           {state.data.fresh.length + state.data.up.length + state.data.kev.length === 0 && state.data.kevUnknown === 0 ? (
             <p className="mt-4 text-sm" data-testid="changes-since-empty">
-              Ningún cambio desde ayer.
+              {t("today.changes.sinceYesterday.empty")}
             </p>
           ) : (
             <div className="mt-4 grid gap-6 sm:grid-cols-3">
-              <Group title="Nuevas" items={state.data.fresh} testId="changes-new" />
-              <Group title="Suben de nivel" items={state.data.up} testId="changes-up" />
+              <Group title={t("today.changes.sinceYesterday.new")} items={state.data.fresh} testId="changes-new" />
+              <Group title={t("today.changes.sinceYesterday.raised")} items={state.data.up} testId="changes-up" />
               <Group
-                title="Entran en KEV"
+                title={t("today.changes.sinceYesterday.kev")}
                 items={state.data.kev}
                 testId="changes-kev"
-                note={
-                  !state.data.kevUnknown
-                    ? undefined
-                    : state.data.kevUnknown === 1
-                      ? "No se pudo leer 1 ficha: no sabemos si entró en KEV."
-                      : `No se pudieron leer ${state.data.kevUnknown.toLocaleString("es-ES")} fichas: no sabemos si entraron en KEV.`
-                }
+                note={!state.data.kevUnknown ? undefined : tp("today.changes.sinceYesterday.kevUnknown", state.data.kevUnknown)}
               />
             </div>
           )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Fuente: /v1/feed/alerts/changes?since= y, para KEV, la ficha firmada de cada CVE. Una alerta nueva que además sube cuenta como nueva.
-          </p>
+          <p className="mt-3 text-xs text-muted-foreground">{t("today.changes.sinceYesterday.source")}</p>
         </>
       )}
     </section>

@@ -7,11 +7,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApi } from "@/hooks/useApi";
 import { useVisible } from "@/hooks/useVisible";
+import { fmtNum, t, tp, type PlainKey } from "@/i18n";
+import "@/i18n/transparency";
+import { rt } from "@/i18n/rich";
 import { whenIdle } from "@/lib/capabilities";
-import { changeLabel } from "@/lib/format";
+import { changeLabel } from "@/lib/changeLabel";
 import type { ChartSpec } from "@/pages/MetricsCharts";
 import { Link } from "react-router";
-import { PATHS } from "@/routes";
+import { paths } from "@/routes";
 import { SignatureNote } from "@/components/SignatureNote";
 import { getAlertsLatestSigned } from "@/lib/signed";
 import { casos, cost, detectionCases, kevCoherence, kevLeadCases, kevLeadDays, misses } from "@/lib/transparency";
@@ -25,16 +28,16 @@ export function MetricsPage() {
   const signed = useApi("transparency-sig", getAlertsLatestSigned);
   const signature =
     signed.status === "error" ? (
-      <SignatureNote check={{ ok: false, reason: "unavailable", kid: null, sha256: null }} what="la lista de alertas" />
+      <SignatureNote check={{ ok: false, reason: "unavailable", kid: null, sha256: null }} what={t("transparency.signature.what")} />
     ) : (
-      <SignatureNote check={signed.status === "ok" ? signed.data.signature : null} what="la lista de alertas (/v1/feed/alerts/latest.json)" />
+      <SignatureNote check={signed.status === "ok" ? signed.data.signature : null} what={t("transparency.signature.what.path")} />
     );
   return (
     <section aria-labelledby="transparencia-titulo" className="space-y-6">
       {/* Antes «Métricas» (VS-FRONT-IA-1, decisión 2). El reparto de sus piezas entre Tendencias y
           esta página es de la fase 2. */}
       <h1 id="transparencia-titulo" className="text-2xl font-semibold tracking-tight">
-        Transparencia
+        {t("transparency.title")}
       </h1>
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
@@ -83,19 +86,27 @@ function ChartCard({ title, description, children }: { title: string; descriptio
   );
 }
 
+/** Nombre de cada etapa del embudo del periodo (`api/metrics` las da en español, como id). */
+const STEP_KEY: Record<string, PlainKey> = {
+  Revisadas: "transparency.step.reviewed",
+  Elegibles: "transparency.step.eligible",
+  Candidatas: "transparency.step.candidates",
+  "A, B o C": "transparency.step.alerted",
+};
+
 /**
  * «Embudo del periodo» y «Tipos de cambio»: series del periodo, no de confianza. Desde VS-FRONT-IA-2
  * (punto 11) viven en Tendencias.
  */
 export function PeriodCards({ doc }: { doc: MetricsDaily }) {
-  const steps = funnel(doc.rows);
-  const types = changesByType(doc.rows).map((t) => ({ ...t, label: changeLabel(t.type) }));
+  const steps = funnel(doc.rows).map((s) => ({ ...s, step: STEP_KEY[s.step] ? t(STEP_KEY[s.step]) : s.step }));
+  const types = changesByType(doc.rows).map((ct) => ({ ...ct, label: changeLabel(ct.type) }));
   return (
     <div className="grid gap-4 lg:grid-cols-2" data-testid="period-cards">
-        <ChartCard title="Embudo del periodo" description="CVE revisadas, candidatas y alertas A, B o C en todo el periodo.">
-          <LazyChart spec={{ kind: "funnel", data: steps }} label="Gráfica del embudo" />
+        <ChartCard title={t("transparency.funnel.title")} description={t("metrics.funnel.caption")}>
+          <LazyChart spec={{ kind: "funnel", data: steps }} label={t("transparency.funnel.chart")} />
           <Table className="mt-4">
-            <TableCaption className="sr-only">Embudo en cifras</TableCaption>
+            <TableCaption className="sr-only">{t("transparency.funnel.table")}</TableCaption>
             <TableHeader>
               <TableRow>
                 {steps.map((s) => (
@@ -109,7 +120,7 @@ export function PeriodCards({ doc }: { doc: MetricsDaily }) {
               <TableRow>
                 {steps.map((s) => (
                   <TableCell key={s.step} className="font-mono">
-                    {s.value.toLocaleString("es-ES")}
+                    {fmtNum(s.value)}
                   </TableCell>
                 ))}
               </TableRow>
@@ -117,21 +128,21 @@ export function PeriodCards({ doc }: { doc: MetricsDaily }) {
           </Table>
         </ChartCard>
 
-        <ChartCard title="Tipos de cambio" description="Cambios publicados en el feed completo, por tipo, en el periodo.">
-          <LazyChart spec={{ kind: "types", data: types }} label="Cambios por tipo" />
+        <ChartCard title={t("transparency.types.title")} description={t("transparency.types.desc")}>
+          <LazyChart spec={{ kind: "types", data: types }} label={t("transparency.types.chart")} />
           <Table className="mt-4">
-            <TableCaption className="sr-only">Cambios por tipo en cifras</TableCaption>
+            <TableCaption className="sr-only">{t("transparency.types.table")}</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Tipo</TableHead>
-                <TableHead scope="col">Cambios</TableHead>
+                <TableHead scope="col">{t("transparency.types.col.type")}</TableHead>
+                <TableHead scope="col">{t("transparency.types.col.n")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {types.map((t) => (
-                <TableRow key={t.type}>
-                  <TableCell>{t.label}</TableCell>
-                  <TableCell className="font-mono">{t.value.toLocaleString("es-ES")}</TableCell>
+              {types.map((ct) => (
+                <TableRow key={ct.type}>
+                  <TableCell>{ct.label}</TableCell>
+                  <TableCell className="font-mono">{fmtNum(ct.value)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -140,6 +151,8 @@ export function PeriodCards({ doc }: { doc: MetricsDaily }) {
     </div>
   );
 }
+
+const eurFmt = (n: number) => fmtNum(n, { maximumFractionDigits: 2 });
 
 export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?: ReactNode }) {
   const perDay = alertsPerDay(doc.rows);
@@ -151,42 +164,47 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
   const miss = misses(doc.rows);
   const coh = kevCoherence(doc.rows);
   const eur = cost(doc.rows);
+  const mono = (c: string) => <b className="font-mono">{c}</b>;
   return (
     <>
       <p className="text-muted-foreground">
-        Del {doc.from} al {doc.to} (UTC), precalculadas cada día en la base de datos del producto. El embudo y los tipos de cambio están en{" "}
-        <Link className="underline underline-offset-4" to={PATHS.trends}>
-          Tendencias
-        </Link>
-        .
+        {rt(
+          "transparency.lead",
+          {
+            link: (c) => (
+              <Link className="underline underline-offset-4" to={paths().trends}>
+                {c}
+              </Link>
+            ),
+          },
+          { from: doc.from, to: doc.to },
+        )}
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
         {/* V7, siempre visible y arriba: lo que se nos escapó. */}
-        <ChartCard title="Explotadas sin alerta" description="Altas en CISA KEV de productos expuestos sin una alerta A o B previa.">
+        <ChartCard title={t("transparency.kevMissed.title")} description={t("transparency.kevMissed.desc")}>
           <div data-testid="v7">
             {miss === null ? (
-              <p className="text-sm">Todavía sin datos: la API no publica esta cifra en el periodo.</p>
+              <p className="text-sm">{t("transparency.kevMissed.none")}</p>
             ) : (
               <p className="text-sm">
-                <b className="font-mono text-2xl font-semibold">{miss.total.toLocaleString("es-ES")}</b>{" "}
-                {miss.total === 0 ? `Todavía ningún caso en ${miss.days} ${miss.days === 1 ? "día" : "días"} con dato.` : `en ${miss.days} ${miss.days === 1 ? "día" : "días"} con dato.`}
+                <b className="font-mono text-2xl font-semibold">{fmtNum(miss.total)}</b>{" "}
+                {miss.total === 0 ? tp("transparency.kevMissed.zero", miss.days) : tp("transparency.kevMissed.days", miss.days)}
               </p>
             )}
           </div>
         </ChartCard>
 
         {/* V10: coherencia de A con KEV (VS-API-4). */}
-        <ChartCard title="Coherencia de A con KEV" description="Si nuestras A están en el catálogo de CISA, y si lo que entra en KEV tuvo antes una A nuestra.">
+        <ChartCard title={t("transparency.kevConsistency.title")} description={t("transparency.kevConsistency.desc")}>
           <div data-testid="v10" className="space-y-2 text-sm">
             {coh === null ? (
-              <p>Todavía sin datos: la métrica sale con el cálculo diario de las 05:00 UTC.</p>
+              <p>{t("transparency.pending")}</p>
             ) : (
               <>
+                <p>{rt("transparency.kevConsistency.aInKev", { b: mono }, { n: fmtNum(coh.aInKev), cases: casos(coh.aTotal) })}</p>
                 <p>
-                  A que están en KEV: <b className="font-mono">{coh.aInKev.toLocaleString("es-ES")}</b> de {casos(coh.aTotal)}.
-                </p>
-                <p>
-                  Altas de KEV sin A nuestra: <b className="font-mono">{coh.kevNotA.toLocaleString("es-ES")}</b> de {casos(coh.kevTotal)}
+                  {rt("transparency.kevConsistency.kevNotA", { b: mono }, { n: fmtNum(coh.kevNotA), cases: casos(coh.kevTotal) })}
                   {coh.kevNotACves.length ? (
                     <>
                       : <span className="font-mono">{coh.kevNotACves.join(", ")}</span>
@@ -195,38 +213,31 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
                   .
                 </p>
                 <p>
-                  Ventaja de la A sobre el alta en KEV:{" "}
-                  {coh.leadP50 === null ? (
-                    `todavía ningún caso.`
-                  ) : (
-                    <>
-                      mediana <b className="font-mono">{coh.leadP50.toLocaleString("es-ES")}</b> días ({casos(coh.leadN)}; positivo = antes). Precisión de un día.
-                    </>
-                  )}
+                  {t("transparency.kevConsistency.lead")}{" "}
+                  {coh.leadP50 === null
+                    ? t("transparency.kevConsistency.lead.none")
+                    : rt("transparency.kevConsistency.lead.median", { b: mono }, { n: fmtNum(coh.leadP50), cases: casos(coh.leadN) })}
                 </p>
-                <p className="text-xs text-muted-foreground">{`${coh.days} ${coh.days === 1 ? "día" : "días"} con dato.`}</p>
+                <p className="text-xs text-muted-foreground">{tp("transparency.daysWithData", coh.days)}</p>
               </>
             )}
           </div>
         </ChartCard>
 
-        <ChartCard title="Alertas por día y nivel" description="A, B y C de cada día.">
-          <LazyChart spec={{ kind: "perDay", data: perDay }} label="Alertas por día y nivel" />
+        <ChartCard title={t("transparency.perDay.title")} description={t("metrics.perDay.caption")}>
+          <LazyChart spec={{ kind: "perDay", data: perDay }} label={t("transparency.perDay.title")} />
         </ChartCard>
 
-        <ChartCard
-          title="Tiempo de detección"
-          description={`Desde que la fuente publica el hecho hasta la alerta. Mediana y p95, en minutos, del ${det.day ?? "—"}.`}
-        >
-          <LazyChart spec={{ kind: "detection", data: det.byLevel }} label="Tiempo de detección por nivel" />
+        <ChartCard title={t("transparency.detection.title")} description={t("metrics.detection.caption", { day: det.day ?? "—" })}>
+          <LazyChart spec={{ kind: "detection", data: det.byLevel }} label={t("transparency.detection.chart")} />
           <Table className="mt-4">
-            <TableCaption className="sr-only">Tiempo de detección en cifras</TableCaption>
+            <TableCaption className="sr-only">{t("transparency.detection.table")}</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Nivel</TableHead>
+                <TableHead scope="col">{t("transparency.detection.col.level")}</TableHead>
                 <TableHead scope="col">p50 (min)</TableHead>
                 <TableHead scope="col">p95 (min)</TableHead>
-                <TableHead scope="col">Casos</TableHead>
+                <TableHead scope="col">{t("transparency.detection.col.cases")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -239,7 +250,7 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
                     <TableCell className="font-mono">{d.p95 ?? "—"}</TableCell>
                     <TableCell className="font-mono" data-testid={`v5-cases-${d.level}`}>
                       {/* Un percentil sin alertas ese día no cuadra: no se inventa un número de casos. */}
-                      {n === null || (n === 0 && d.p50 !== null) ? "sin dato" : n === 0 ? "ningún caso" : n.toLocaleString("es-ES")}
+                      {n === null || (n === 0 && d.p50 !== null) ? t("transparency.noData") : n === 0 ? t("transparency.noCase") : fmtNum(n)}
                     </TableCell>
                   </TableRow>
                 );
@@ -248,27 +259,22 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
           </Table>
         </ChartCard>
 
-        <ChartCard
-          title="Ventaja sobre KEV"
-          description="Horas entre la primera alerta B o C y la entrada en CISA KEV (positivo = antes). Precisión ±15 min."
-        >
+        <ChartCard title={t("transparency.kevLead.title")} description={t("metrics.kevLead.caption")}>
           {lead.length === 0 ? (
             <p className="text-sm text-muted-foreground" data-testid="v6">
-              Todavía ningún caso: ninguna B o C ha entrado después en KEV en el periodo.
+              {t("metrics.kevLead.empty")}
             </p>
           ) : (
             <>
-              <LazyChart spec={{ kind: "kevLead", data: lead }} label="Ventaja sobre KEV en horas" />
+              <LazyChart spec={{ kind: "kevLead", data: lead }} label={t("transparency.kevLead.chart")} />
               <p className="mt-2 text-sm" data-testid="v6">
                 {leadCases === null ? (
-                  `Días con algún caso: ${leadDays.toLocaleString("es-ES")}. La API publica la mediana de cada día, todavía sin el número de casos de ese día.`
+                  t("transparency.daysWithCases", { n: leadDays })
                 ) : (
                   <>
-                    Casos en el periodo: <b className="font-mono">{leadCases.cases.toLocaleString("es-ES")}</b>.
+                    {rt("transparency.kevLead.cases", { b: mono }, { n: fmtNum(leadCases.cases) })}
                     {/* Días de antes de `kev_lead.n` (VS-API-5): se sabe que hubo caso, no cuántos. */}
-                    {leadCases.unknownDays > 0
-                      ? ` Más ${leadCases.unknownDays.toLocaleString("es-ES")} ${leadCases.unknownDays === 1 ? "día" : "días"} con algún caso sin el número de casos.`
-                      : null}
+                    {leadCases.unknownDays > 0 ? ` ${tp("transparency.kevLead.unknownDays", leadCases.unknownDays)}` : null}
                   </>
                 )}
               </p>
@@ -276,21 +282,21 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
           )}
         </ChartCard>
 
-        <ChartCard title="Coste" description="Lo que cuesta tener el monitor en marcha, en euros, por proveedor, en el periodo.">
+        <ChartCard title={t("transparency.cost.title")} description={t("transparency.cost.desc")}>
           <div data-testid="v8" className="text-sm">
             {eur === null ? (
-              <p>Todavía sin datos de coste en el periodo.</p>
+              <p>{t("transparency.cost.none")}</p>
             ) : (
               <p>
-                <b className="font-mono text-2xl font-semibold">{eur.total.toLocaleString("es-ES", { maximumFractionDigits: 2 })} €</b>{" "}
-                {eur.byProvider.map((p) => `${p.provider} ${p.eur.toLocaleString("es-ES", { maximumFractionDigits: 2 })} €`).join(" · ")}
+                <b className="font-mono text-2xl font-semibold">{eurFmt(eur.total)} €</b>{" "}
+                {eur.byProvider.map((p) => `${p.provider} ${eurFmt(p.eur)} €`).join(" · ")}
               </p>
             )}
           </div>
         </ChartCard>
 
-        <ChartCard title="Firma" description="Cada documento del feed va firmado. El portal comprueba la firma en tu navegador.">
-          <div data-testid="v9">{signature ?? <p className="text-sm">Sin documento firmado que comprobar.</p>}</div>
+        <ChartCard title={t("transparency.signature.title")} description={t("transparency.signature.desc")}>
+          <div data-testid="v9">{signature ?? <p className="text-sm">{t("transparency.signature.none")}</p>}</div>
         </ChartCard>
       </div>
     </>

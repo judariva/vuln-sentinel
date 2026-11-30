@@ -1,5 +1,6 @@
 import { LockKeyhole } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { t } from "@/i18n";
 
 /**
  * Aviso visible de las pantallas restringidas (PLAN.md §10). En producción van detrás de
@@ -9,10 +10,8 @@ export function AccessNotice() {
   return (
     <Alert data-testid="access-notice" className="border-restricted bg-restricted text-restricted-foreground">
       <LockKeyhole aria-hidden="true" />
-      <AlertTitle>Acceso restringido</AlertTitle>
-      <AlertDescription className="text-restricted-foreground">
-        En producción solo se abre con una identidad autorizada. Lo que ves son datos de ejemplo.
-      </AlertDescription>
+      <AlertTitle>{t("access.title")}</AlertTitle>
+      <AlertDescription className="text-restricted-foreground">{t("access.body")}</AlertDescription>
     </Alert>
   );
 }

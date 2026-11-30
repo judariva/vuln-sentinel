@@ -21,6 +21,8 @@ import {
   Vector3,
   type LineBasicMaterial,
 } from "three";
+// `t` puede ser tiempo en las escenas: el texto va con `tr`.
+import { fmtDate, fmtNum, t as tr } from "@/i18n";
 import { DEVICE_KINDS, DEVICE_KIND_LABEL, alertName, type AlertLevel } from "@/lib/day";
 import { levelColor } from "@/three/colors";
 import { edges, lineMat, segs } from "@/three/lines";
@@ -214,9 +216,9 @@ export function Pipe3D({ selected, kevDown }: { selected: PipeStep; kevDown: boo
       return ST[key];
     };
     const SRC: [string, string, [number, number, number]][] = [
-      ["nvd", "Base pública", [-10, 0, -3.6]],
-      ["kev", "Explotadas (KEV)", [-10.4, 0, 0]],
-      ["vend", "Fabricantes", [-10, 0, 3.6]],
+      ["nvd", tr("home.sim.src.public"), [-10, 0, -3.6]],
+      ["kev", tr("home.sim.src.kev"), [-10.4, 0, 0]],
+      ["vend", tr("home.sim.src.vendors"), [-10, 0, 3.6]],
     ];
     const dashMats: LineDashedMaterial[] = [];
     for (const [k, n, p] of SRC) {
@@ -238,7 +240,7 @@ export function Pipe3D({ selected, kevDown }: { selected: PipeStep; kevDown: boo
         st.dash.push(d);
       }
     }
-    const norm = station("norm", "Limpieza", [-5.5, 0, 0]);
+    const norm = station("norm", tr("home.river.clean"), [-5.5, 0, 0]);
     const slats: LineSegments[] = [];
     for (let i = 0; i < 9; i++) {
       const h = 1.3 - Math.abs(i - 4) * 0.08;
@@ -247,7 +249,7 @@ export function Pipe3D({ selected, kevDown }: { selected: PipeStep; kevDown: boo
       norm.g.add(sl);
       slats.push(sl);
     }
-    const clas = station("clas", "Clasificación", [-1.5, 0, 0]);
+    const clas = station("clas", tr("home.river.classify"), [-1.5, 0, 0]);
     const cubes = {} as Record<AlertLevel, { c: LineSegments; m: LineBasicMaterial; pulse: number }>;
     for (const [lv, p] of [
       ["A", [-0.55, 0.45, -0.55]],
@@ -259,15 +261,15 @@ export function Pipe3D({ selected, kevDown }: { selected: PipeStep; kevDown: boo
       clas.g.add(c);
       cubes[lv] = { c, m, pulse: 0 };
     }
-    const agent = station("agent", "Ficha", [2.5, 0, 0]);
+    const agent = station("agent", tr("home.pipe.record"), [2.5, 0, 0]);
     agent.g.add(segs(edges("ab", () => new BoxGeometry(1.4, 1.4, 1.4)), agent.m, [0, 0.7, 0]));
     const core = segs(edges("oct", () => new OctahedronGeometry(0.42)), lineMat(C.signal), [0, 0.7, 0]);
     agent.g.add(core);
-    const sign = station("sign", "Firma", [6, 0, 0]);
+    const sign = station("sign", tr("home.pipe.sign"), [6, 0, 0]);
     sign.g.add(segs(edges("disc", () => new CylinderGeometry(0.85, 0.85, 0.22, 40)), sign.m, [0, 0.11, 0]));
     const sRing = segs(edges("sring", () => new RingGeometry(0.5, 0.58, 48)), lineMat(C.signal), [0, 0.5, 0], [-Math.PI / 2, 0, 0]);
     sign.g.add(sRing);
-    const feed = station("feed", "Publicación", [9.6, 0, 0]);
+    const feed = station("feed", tr("home.pipe.publish"), [9.6, 0, 0]);
     const cards: LineSegments[] = [];
     for (let i = 0; i < 5; i++) {
       const c = segs(edges("card", () => new BoxGeometry(1.3, 0.04, 0.9)), feed.m, [i * 0.05, i * 0.16, -i * 0.05]);
@@ -379,7 +381,7 @@ export function Pipe3D({ selected, kevDown }: { selected: PipeStep; kevDown: boo
       const kev = ST.kev.up;
       el.replaceChildren(st.name);
       const isSrc = ["nvd", "kev", "vend"].includes(st.key);
-      const warn = isSrc && !st.up ? "no responde → desconocido" : st.key === "clas" && !kev ? "sin KEV: lo que sería A queda como desconocido" : null;
+      const warn = isSrc && !st.up ? tr("home.pipe.down") : st.key === "clas" && !kev ? tr("home.pipe.noKev") : null;
       if (warn) {
         const w = document.createElement("span");
         w.style.color = isSrc ? "var(--unknown)" : "var(--degraded)";
@@ -579,7 +581,7 @@ export interface DayCol {
   C: number;
 }
 
-const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const fmtDay = (d: string) => fmtDate(new Date(`${d}T12:00:00Z`), { weekday: "short", day: "numeric", month: "short" });
 
 export function Days3D({ days }: { days: DayCol[] }) {
   const build = (s: Stage) => {
@@ -641,9 +643,9 @@ export function Days3D({ days }: { days: DayCol[] }) {
     R.add(ring);
 
     const ov = s.overlay;
-    const ax0 = ov ? addLabel(ov, "hace 30 días", { className: "vs-axl" }) : null;
-    const ax1 = ov ? addLabel(ov, "hoy", { className: "vs-axl" }) : null;
-    const axa = ov ? addLabel(ov, `media ${avg.toFixed(1).replace(".", ",")} al día`, { className: "vs-axl" }) : null;
+    const ax0 = ov ? addLabel(ov, tr("home.days3d.ago30"), { className: "vs-axl" }) : null;
+    const ax1 = ov ? addLabel(ov, tr("home.days3d.today"), { className: "vs-axl" }) : null;
+    const axa = ov ? addLabel(ov, tr("home.days3d.avg", { avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) }), { className: "vs-axl" }) : null;
     if (ax0) ax0.style.transform = "translate(-8px,8px)";
     if (axa) {
       axa.style.transform = "translate(-100%,-140%)";
@@ -679,7 +681,7 @@ export function Days3D({ days }: { days: DayCol[] }) {
       const c = cols[i];
       const b = document.createElement("b");
       b.textContent = i === n - 1 ? "Hoy" : fmtDay(c.d.day);
-      tip.replaceChildren(b, ` · ${c.d.A + c.d.B + c.d.C} alertas`, document.createElement("br"), `A ${c.d.A} · B ${c.d.B} · C ${c.d.C}`);
+      tip.replaceChildren(b, ` · ${tr("home.days3d.alerts", { n: String(c.d.A + c.d.B + c.d.C) })}`, document.createElement("br"), `A ${c.d.A} · B ${c.d.B} · C ${c.d.C}`);
       tip.style.left = `${x}px`;
       tip.style.top = `${y}px`;
       tip.hidden = false;

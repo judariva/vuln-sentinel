@@ -10,6 +10,9 @@
 import type { ControlState, FlowAgent, FlowCve, TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
 import { STATIONS, type StationKey } from "@/engine/catalog";
+// En `events`, `t` es un campo de tiempo: el texto va con `tr`.
+import { t, t as tr } from "@/i18n";
+import "@/i18n/live";
 
 export interface HeadSource {
   name: string;
@@ -106,7 +109,7 @@ function fromControls(doc: TodayFlow, key: StationKey): StationState {
   const got = ids.map((id) => doc.controls.find((c) => c.id === id));
   const missing = ids.filter((_, i) => !got[i]);
   if (missing.length) {
-    return { st: "degraded", ev: `El documento del día no trae el estado de ${missing.join(", ")}. Sin dato no se pinta activo.` };
+    return { st: "degraded", ev: t("live.ev.missingControls", { ids: missing.join(", ") }) };
   }
   const list = got as NonNullable<(typeof got)[number]>[];
   const bad = list.find((c) => c.state === "degraded");
@@ -120,21 +123,21 @@ function fromControls(doc: TodayFlow, key: StationKey): StationState {
   if (list.every((c) => c.state === "active" && c.events > 0 && c.evidence.trim())) {
     return { st: "active", ev: list.map((c) => c.evidence).join(" ") };
   }
-  return { st: "degraded", ev: "Algún control de esta estación no trae evidencia del día. Sin dato no se pinta activo." };
+  return { st: "degraded", ev: t("live.ev.noEvidence") };
 }
 
 /** CTL-012 desde la cabeza del índice: la única estación con dato real sin el documento del día. */
 function fromHead(head: HeadInput): StationState {
-  if (head.status !== "ok") return { st: "degraded", ev: "No se pudo leer el índice del feed: el estado de las fuentes es desconocido." };
+  if (head.status !== "ok") return { st: "degraded", ev: t("live.ev.headError") };
   if (!head.sources || head.sources.length === 0) {
-    return { st: "degraded", ev: "El índice del feed no trae el estado de las fuentes. Sin dato no se pinta activo." };
+    return { st: "degraded", ev: t("live.ev.headNoSources") };
   }
   const down = head.sources.filter((s) => !isSourceOk(s.status));
   if (down.length) {
-    return { st: "degraded", ev: down.map((s) => `${s.name} en ${s.status.toUpperCase()} desde las ${hhmm(s.since)} UTC.`).join(" ") + " Lo que publique entrará al volver." };
+    return { st: "degraded", ev: down.map((s) => t("live.ev.down", { name: s.name, status: s.status.toUpperCase(), since: hhmm(s.since) })).join(" ") + ` ${t("live.ev.downTail")}` };
   }
-  const when = head.modified ? ` Última publicación completa a las ${hhmm(head.modified)} UTC.` : "";
-  return { st: "active", ev: `${head.sources.length} de ${head.sources.length} fuentes con estado OK en el índice del feed.${when}` };
+  const when = head.modified ? ` ${t("live.ev.lastPublish", { at: hhmm(head.modified) })}` : "";
+  return { st: "active", ev: `${t("live.ev.allOk", { n: String(head.sources.length) })}${when}` };
 }
 
 function events(doc: TodayFlow, w0: number, tracks: Track[]): LogEvent[] {
@@ -142,8 +145,8 @@ function events(doc: TodayFlow, w0: number, tracks: Track[]): LogEvent[] {
   const E: LogEvent[] = [];
   for (const s of doc.sources) {
     for (const [from, to] of s.unknown_windows ?? []) {
-      E.push({ t: at(from), ctl: "CTL-012", st: "degraded", txt: `${s.name} no responde: UNKNOWN, nada se registra` });
-      if (to) E.push({ t: at(to), ctl: "CTL-012", st: "active", txt: `${s.name} vuelve: entra el atraso` });
+      E.push({ t: at(from), ctl: "CTL-012", st: "degraded", txt: tr("live.log.srcDown", { name: s.name }) });
+      if (to) E.push({ t: at(to), ctl: "CTL-012", st: "active", txt: tr("live.log.srcBack", { name: s.name }) });
     }
   }
   for (const c of tracks) {
@@ -151,27 +154,27 @@ function events(doc: TodayFlow, w0: number, tracks: Track[]): LogEvent[] {
     if (!a || c.tEnd === null) continue;
     // Sin traza en orden, los bloqueos de URL y de herramientas se cuentan al terminar: no se
     // inventa en qué paso ocurrieron.
-    if (a.blocked_urls) E.push({ t: c.tEnd, ctl: "CTL-004", st: "blocked", txt: `${a.blocked_urls} URL fuera de la lista: no salen · ${c.id}` });
-    if (a.denied_tools) E.push({ t: c.tEnd, ctl: "CTL-003", st: "blocked", txt: `${a.denied_tools} herramienta(s) desconocida(s) denegada(s) · ${c.id}` });
+    if (a.blocked_urls) E.push({ t: c.tEnd, ctl: "CTL-004", st: "blocked", txt: tr("live.log.blockedUrls", { n: String(a.blocked_urls), id: c.id }) });
+    if (a.denied_tools) E.push({ t: c.tEnd, ctl: "CTL-003", st: "blocked", txt: tr("live.log.deniedTools", { n: String(a.denied_tools), id: c.id }) });
     if (c.outcome === "humano") {
-      E.push({ t: c.tEnd, ctl: "CTL-006", st: "blocked", txt: `Tope de ${a.max_steps} pasos: revisión humana · ${c.id}` });
+      E.push({ t: c.tEnd, ctl: "CTL-006", st: "blocked", txt: tr("live.log.human", { max: String(a.max_steps), id: c.id }) });
       continue;
     }
     const total = a.claims_accepted + a.claims_rejected;
-    E.push({ t: c.tEnd, ctl: "CTL-002", st: a.claims_rejected ? "blocked" : "active", txt: `${a.claims_accepted}/${total} citas verificadas${a.claims_rejected ? `; ${a.claims_rejected} descartada(s)` : ""} · ${c.id}` });
-    if (c.outcome === "bloqueada") E.push({ t: c.tEnd, ctl: "CTL-001", st: "blocked", txt: `IA propone ${a.proposed}: max(${c.rulesLevel}, ${a.proposed}) = ${c.final} · ${c.id}` });
-    if (c.outcome === "sube" && a.e5 === "verified") E.push({ t: c.tEnd, ctl: "CTL-028", st: "active", txt: `E5 verificado en el código: ${c.rulesLevel}→${c.final} · ${c.id}` });
+    const rejected = a.claims_rejected ? tr("live.log.cites.rejected", { n: String(a.claims_rejected) }) : "";
+    E.push({ t: c.tEnd, ctl: "CTL-002", st: a.claims_rejected ? "blocked" : "active", txt: tr("live.log.cites", { ok: String(a.claims_accepted), total: String(total), rejected, id: c.id }) });
+    if (c.outcome === "bloqueada") E.push({ t: c.tEnd, ctl: "CTL-001", st: "blocked", txt: tr("live.log.proposes", { proposed: String(a.proposed), rules: c.rulesLevel, final: c.final, id: c.id }) });
+    if (c.outcome === "sube" && a.e5 === "verified") E.push({ t: c.tEnd, ctl: "CTL-028", st: "active", txt: tr("live.log.e5", { rules: c.rulesLevel, final: c.final, id: c.id }) });
   }
   for (const r of doc.publish_runs) {
-    E.push({ t: at(r.at), ctl: "CTL-014", st: "active", txt: r.documents ? `Publicación firmada: ${r.documents} documento(s) nuevo(s)` : "Publicación firmada: sin cambios" });
+    E.push({ t: at(r.at), ctl: "CTL-014", st: "active", txt: r.documents ? tr("live.log.published", { n: String(r.documents) }) : tr("live.log.published.none") });
   }
   return E.filter((e) => e.t >= 0 && e.t <= WINDOW_MIN).sort((a, b) => a.t - b.t);
 }
 
 export function buildModel(flow: FlowInput, head: HeadInput): Model {
-  const absentWhy = "El documento del día (ADR-0029) aún no se publica. Sin ese dato este control no se pinta activo.";
-  const errorWhy = (shape: boolean) =>
-    shape ? "El documento del día llegó con una forma inesperada: todo lo que depende de él es desconocido." : "No se pudo leer el documento del día: lo que depende de él es desconocido.";
+  const absentWhy = t("live.ev.absent");
+  const errorWhy = (shape: boolean) => (shape ? t("live.ev.shape") : t("live.ev.flowError"));
 
   if (flow.status !== "ok") {
     const st: StationState =
@@ -184,7 +187,7 @@ export function buildModel(flow: FlowInput, head: HeadInput): Model {
       windowMin: WINDOW_MIN,
       asOf,
       sources: head.status === "ok" ? head.sources ?? [] : [],
-      stations: { src: fromHead(head), agent: st, sign: st, watch: flow.status === "absent" ? { st: "planned", ev: "Implementado y probado en CI, pero no publica su estado en ningún dato del producto (ADR-0029)." } : st },
+      stations: { src: fromHead(head), agent: st, sign: st, watch: flow.status === "absent" ? { st: "planned", ev: t("live.ev.watchPlanned") } : st },
       tracks: [],
       events: [],
       counts: null,

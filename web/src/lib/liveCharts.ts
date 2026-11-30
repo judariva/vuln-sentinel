@@ -1,5 +1,7 @@
 import type { TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
+import { t } from "@/i18n";
+import "@/i18n/live";
 import { discardCounts, sourceRuns } from "./flow11";
 import type { Pulse } from "./pulse";
 
@@ -73,10 +75,10 @@ export function funnelFromFlow(doc: TodayFlow): FunnelK {
     const ingested = doc.counts.ingested;
     const withProduct = Math.max(0, ingested - d.rejected - d.not_eligible_baseline - d.not_eligible_old - d.no_product);
     const exposed = Math.max(0, withProduct - d.not_exposed);
-    return finish("flow", [ingested, withProduct, exposed, d.alerted], ["avisos entran", "traen producto y versión", "afectan a algo expuesto", "piden actuar"], out, []);
+    return finish("flow", [ingested, withProduct, exposed, d.alerted], stageLabels(), out, []);
   }
   const alerted = c.A + c.B + c.C;
-  return finish("flow", [c.ingested, c.eligible, c.eligible, alerted], ["avisos entran", "son elegibles", "", "piden actuar"], out, [], [2]);
+  return finish("flow", [c.ingested, c.eligible, c.eligible, alerted], [t("live.funnel.in"), t("live.funnel.eligible"), "", t("live.funnel.act")], out, [], [2]);
 }
 
 /**
@@ -87,12 +89,17 @@ export function funnelFromFeed(total: number, levels: Record<Lv, number>): Funne
   const alerted = levels.A + levels.B + levels.C;
   const mid1 = Math.max(alerted, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
   const mid2 = Math.max(alerted, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
-  return finish("feed", [total, mid1, mid2, alerted], ["avisos entran", "traen producto y versión", "afectan a algo expuesto", "piden actuar"], levels, [1, 2]);
+  return finish("feed", [total, mid1, mid2, alerted], stageLabels(), levels, [1, 2]);
 }
 
 /** Sin ningún dato: la demo entera, rotulada «simulado». */
 export function funnelSimulated(): FunnelK {
-  return finish("simulated", DEMO_STAGES, ["avisos entran", "traen producto y versión", "afectan a algo expuesto", "piden actuar"], DEMO_OUT, [0, 1, 2, 3]);
+  return finish("simulated", DEMO_STAGES, stageLabels(), DEMO_OUT, [0, 1, 2, 3]);
+}
+
+/** Rótulos de los cuatro anillos, en el idioma activo. */
+function stageLabels(): string[] {
+  return [t("live.funnel.in"), t("live.funnel.product"), t("live.funnel.exposed"), t("live.funnel.act")];
 }
 
 // -- J · latido de las fuentes ---------------------------------------------------------------------

@@ -7,6 +7,7 @@ import {
   type FlowDeviceType,
   type TodayFlow,
 } from "@/engine/contract";
+import { labels, t } from "@/i18n";
 
 /**
  * El número del día (D-6 de VS-FRONT-5). Portada, Hoy y En vivo sacan sus totales SOLO de
@@ -28,30 +29,25 @@ export type DeviceKind = Exclude<FlowDeviceType, "unknown">;
 /** Los siete tipos de equipo, en el orden de las columnas del plano. */
 export const DEVICE_KINDS: readonly DeviceKind[] = FLOW_DEVICE_TYPES.filter((t): t is DeviceKind => t !== "unknown");
 
-export const DEVICE_KIND_LABEL: Record<FlowDeviceType, string> = {
-  firewall_vpn: "Cortafuegos y VPN",
-  router: "Router",
-  server: "Servidor",
-  database: "Base de datos",
-  endpoint: "Equipo de usuario",
-  mobile: "Móvil",
-  cloud: "Nube",
-  unknown: "Sin clasificar",
-};
+export const DEVICE_KIND_LABEL: Record<FlowDeviceType, string> = labels({
+  firewall_vpn: "device.firewall_vpn",
+  router: "device.router",
+  server: "device.server",
+  database: "device.database",
+  endpoint: "device.endpoint",
+  mobile: "device.mobile",
+  cloud: "device.cloud",
+  unknown: "device.unknown",
+});
 
 /** Nombre del nivel (`level.X.name`): insignias, títulos y filtros. */
-export const LEVEL_TEXT: Record<AlertLevel, string> = {
-  A: "A · Explotada",
-  B: "B · Exploit público",
-  C: "C · Toma de control sin exploit",
-};
+export const LEVEL_TEXT: Record<AlertLevel, string> = labels({ A: "level.A.name", B: "level.B.name", C: "level.C.name" });
+
+/** Plazo que propone el nivel (`level.*.action` del catálogo de textos). */
+export const LEVEL_ACTION: Record<AlertLevel, string> = labels({ A: "level.A.action", B: "level.B.action", C: "level.C.action" });
 
 /** Nombre corto del nivel (`level.X.chart`): solo rótulos de gráficos, donde el largo se corta. */
-export const LEVEL_CHART_TEXT: Record<AlertLevel, string> = {
-  A: "A · Explotada",
-  B: "B · Exploit público",
-  C: "C · Toma de control",
-};
+export const LEVEL_CHART_TEXT: Record<AlertLevel, string> = labels({ A: "level.A.chart", B: "level.B.chart", C: "level.C.chart" });
 
 export interface DayAlert {
   id: string;
@@ -178,20 +174,20 @@ export function funnelSteps(d: Day, fromCounts: { eligible: number; candidates: 
     const clean = d.total - x.rejected - x.not_eligible_baseline - x.not_eligible_old - x.no_product;
     const exposed = clean - x.not_exposed - x.no_impact;
     return [
-      { n: d.total, label: "avisos con algo nuevo hoy en las fuentes que leemos" },
-      { n: clean, label: "son recientes y dicen qué producto afectan" },
-      { n: exposed, label: "afectan a un producto expuesto y permiten algo grave" },
-      { n: d.alerted, label: "piden actuar: A, B o C" },
-      { n: d.byLevel.A, label: "se están explotando ya" },
+      { n: d.total, label: t("day.funnel.total") },
+      { n: clean, label: t("day.funnel.clean") },
+      { n: exposed, label: t("day.funnel.exposed") },
+      { n: d.alerted, label: t("day.funnel.alerted") },
+      { n: d.byLevel.A, label: t("day.funnel.exploited") },
     ];
   }
   const e = fromCounts ?? { eligible: d.total, candidates: d.alerted };
   return [
-    { n: d.total, label: "avisos con algo nuevo hoy en las fuentes que leemos" },
-    { n: e.eligible, label: "pasan la primera criba de las reglas" },
-    { n: e.candidates, label: "candidatos a B o C tras mirar el producto" },
-    { n: d.alerted, label: "piden actuar: A, B o C" },
-    { n: d.byLevel.A, label: "se están explotando ya" },
+    { n: d.total, label: t("day.funnel.total") },
+    { n: e.eligible, label: t("day.funnel.eligible") },
+    { n: e.candidates, label: t("day.funnel.candidates") },
+    { n: d.alerted, label: t("day.funnel.alerted") },
+    { n: d.byLevel.A, label: t("day.funnel.exploited") },
   ];
 }
 

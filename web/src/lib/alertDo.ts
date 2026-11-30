@@ -1,6 +1,8 @@
 import type { Affected, LevelLabel, VulnRecord } from "@/api/types";
 import { FLOW_DEVICE_TYPES, type FlowDeviceType } from "@/engine/contract";
-import { DEVICE_KIND_LABEL } from "@/lib/day";
+import { fmtDay, t } from "@/i18n";
+import "@/i18n/shared";
+import { DEVICE_KIND_LABEL, LEVEL_ACTION } from "@/lib/day";
 
 /**
  * Lo que la ficha dice arriba (VS-FRONT-IA-1, cambios 4 y 8): qué hacer, para cuándo, de qué equipo
@@ -8,12 +10,8 @@ import { DEVICE_KIND_LABEL } from "@/lib/day";
  * se dice como no publicado, nunca como «no hace falta».
  */
 
-/** Plazo que propone el nivel (`level.*.action` del catálogo de textos). */
-export const LEVEL_ACTION: Record<"A" | "B" | "C", string> = {
-  A: "Actúa hoy",
-  B: "Actúa esta semana",
-  C: "Planifica la actualización",
-};
+/** Plazo que propone el nivel: vive en `lib/day` (lo usa la portada, en el JS inicial). */
+export { LEVEL_ACTION };
 
 export function productName(a: Affected | undefined): string | null {
   if (!a) return null;
@@ -22,11 +20,11 @@ export function productName(a: Affected | undefined): string | null {
   return [ds.vendor, ds.product].filter(Boolean).join(" ") || null;
 }
 
-/** `2026-12-15` → `15-12-2026` (formato de fecha del catálogo en español). */
-export function dayEs(day: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : day;
-}
+/**
+ * `2026-12-15` → `15-12-2026` en español y `2026-12-15` en inglés (formato de fecha del catálogo).
+ * Vive en `@/i18n` (`fmtDay`); el nombre se conserva para quien ya lo usaba.
+ */
+export const dayEs = fmtDay;
 
 export interface AlertDo {
   /** Frase principal: actualiza a tal versión, o no hay versión corregida. */
@@ -45,22 +43,22 @@ export function alertDo(rec: VulnRecord): AlertDo {
   const sig = ext.signals;
   const lv = ext.level;
   const action = lv === "A" || lv === "B" || lv === "C" ? LEVEL_ACTION[lv] : null;
-  const product = productName(rec.affected?.[0]) ?? "el producto";
+  const product = productName(rec.affected?.[0]) ?? t("alert.do.theProduct");
   const first = sig.fix.first_fixed_version ?? null;
   const versions = sig.fix.available ? sig.fix.versions.filter(Boolean) : [];
   let text: string;
   if (versions.length > 1) {
-    text = `Actualiza ${product} a una versión corregida: ${versions.join(", ")}, o posterior en su rama.`;
+    text = t("alert.do.updateMany", { product, versions: versions.join(", ") });
   } else if (versions.length === 1 || (sig.fix.available && first)) {
-    text = `Actualiza ${product} a ${versions[0] ?? first} o posterior.`;
+    text = t("alert.do.update", { product, version: versions[0] ?? first ?? "" });
   } else {
-    text = "Sin versión corregida publicada. Sigue el aviso del fabricante.";
+    text = t("alert.do.noFix");
   }
   const due = sig.kev.cisa && sig.kev.due_date ? sig.kev.due_date : null;
   return {
     text,
     action,
-    kevDue: due ? `Fecha límite de KEV: ${dayEs(due)} (CISA, agencias federales civiles de EE. UU.).` : null,
+    kevDue: due ? t("alert.do.kevDue", { date: fmtDay(due) }) : null,
     meanwhile: sig.mitigation?.[0]?.text ?? null,
     hasFix: versions.length > 0 || (sig.fix.available && !!first),
   };
@@ -74,7 +72,7 @@ export function deviceAndVendor(rec: VulnRecord): { device: string; vendor: stri
   const dt = rec.database_specific.vuln_sentinel.device_type;
   const type = (FLOW_DEVICE_TYPES as readonly string[]).includes(dt ?? "") ? (dt as FlowDeviceType) : null;
   const vendor = rec.affected?.map((a) => a.database_specific?.vendor).find(Boolean) ?? null;
-  return { device: DEVICE_KIND_LABEL[type ?? "unknown"], vendor: vendor ?? "no publicado", type, vendorRaw: vendor };
+  return { device: DEVICE_KIND_LABEL[type ?? "unknown"], vendor: vendor ?? t("alert.vendor.missing"), type, vendorRaw: vendor };
 }
 
 /** Tira de historia del nivel: `C → B → A`, de la más antigua a la actual, sin repetir seguidas. */

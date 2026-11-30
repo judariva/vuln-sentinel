@@ -1,4 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { t } from "@/i18n";
+import "@/i18n/shared";
 import { cn } from "@/lib/utils";
 
 /**
@@ -51,9 +53,9 @@ export function ChartFrame({ id, title, data, source, status = "real", missing, 
           <H id={`${id}-titulo`} className="text-sm font-medium">
             {title}
           </H>
-          {status === "example" ? <Tag testId="chart-example-tag">ejemplo</Tag> : null}
-          {status === "planned" ? <Tag testId="planned-tag">previsto</Tag> : null}
-          {status === "simulated" ? <Tag testId="simulated-frame-tag">simulado</Tag> : null}
+          {status === "example" ? <Tag testId="chart-example-tag">{t("data.example.tag")}</Tag> : null}
+          {status === "planned" ? <Tag testId="planned-tag">{t("chart.planned.tag")}</Tag> : null}
+          {status === "simulated" ? <Tag testId="simulated-frame-tag">{t("data.simulated.tag")}</Tag> : null}
         </div>
         <p className="text-xs text-muted-foreground">{data}</p>
       </figcaption>
@@ -64,16 +66,16 @@ export function ChartFrame({ id, title, data, source, status = "real", missing, 
             className="rounded-lg border border-dashed border-state-planned px-3 py-6 text-center text-sm text-muted-foreground"
           >
             <span aria-hidden="true">◌ </span>
-            Previsto: {missing ?? "la API todavía no publica este dato."}
+            {t("chart.planned", { what: missing ?? t("chart.planned.default") })}
           </div>
         ) : (
           children
         )}
       </ChartBoundary>
       <p className="mt-auto text-xs text-muted-foreground">
-        {status === "example" ? "Datos de ejemplo, no reales · " : status === "simulated" ? "Simulado, no son datos reales · " : "Fuente: "}
+        {status === "example" ? t("chart.source.example") : status === "simulated" ? t("chart.source.simulated") : t("chart.source.real")}{" "}
         <code className="font-mono">{source}</code>
-        {status === "simulated" && missing ? <> · falta en la API: {missing}</> : null}
+        {status === "simulated" && missing ? <> · {t("chart.missing", { what: missing })}</> : null}
       </p>
     </figure>
   );
@@ -103,8 +105,8 @@ export class ChartBoundary extends Component<{ children: ReactNode }, { error: E
     if (!this.state.error) return this.props.children;
     return (
       <p role="status" data-testid="chart-error" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
-        <span aria-hidden="true">! </span>Este gráfico no se pudo mostrar. Su estado es desconocido; el resto de la pantalla
-        sigue.
+        <span aria-hidden="true">! </span>
+        {t("chart.error")}
       </p>
     );
   }

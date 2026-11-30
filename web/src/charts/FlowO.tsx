@@ -1,5 +1,8 @@
 import { useRef } from "react";
 import { Simulated } from "@/components/Simulated";
+// `t` es el tiempo del lienzo en este fichero: el texto va con `tr`.
+import { fmtNum, t as tr } from "@/i18n";
+import "@/i18n/live";
 import type { FlowGraph, FlowNode } from "@/lib/trendCharts";
 import { mono, sans } from "./canvasFont";
 import { ease, STAGE_WIDE } from "./fx";
@@ -37,8 +40,17 @@ interface Band {
   th: number;
 }
 
+/**
+ * Hueco a la derecha de la última columna, para su rótulo y su cifra. En móvil, 128 px: con 120,
+ * «B · Exploit público» y «C · Toma de control» con cifra de dos dígitos se salían unos 4 px a
+ * 390 px de ancho (VS-COPY-WEB-2).
+ */
+export function rightGutter(w: number): number {
+  return w < 640 ? 128 : 170;
+}
+
 function layout(g: FlowGraph, w: number, h: number) {
-  const right = w < 640 ? 120 : 170;
+  const right = rightGutter(w);
   const tot = new Map<string, { i: number; o: number }>();
   for (const l of g.links) {
     const a = tot.get(l.from) ?? { i: 0, o: 0 };
@@ -120,7 +132,7 @@ function color(p: Palette, n: FlowNode) {
   return n.tone === "source" ? p.lineStrong : n.tone === "pass" ? p.signal : n.tone === "drop" ? p.unknown : n.tone === "A" ? p.levelA : n.tone === "B" ? p.levelB : p.levelC;
 }
 
-const fmt = (n: number) => n.toLocaleString("es-ES");
+const fmt = (n: number) => fmtNum(n);
 
 export function FlowO({ data }: { data: FlowGraph }) {
   const hoverId = useRef<string | null>(null);
@@ -191,7 +203,8 @@ export function FlowO({ data }: { data: FlowGraph }) {
         <>
           <b>{n.label}</b>
           <br />
-          {fmt(n.value)} avisos{data.via === "simulated" ? " (ejemplo)" : ""}
+          {tr("live.flow.tip", { n: fmt(n.value) })}
+          {data.via === "simulated" ? ` ${tr("live.flow.tip.example")}` : ""}
         </>
       ),
     };
@@ -201,10 +214,10 @@ export function FlowO({ data }: { data: FlowGraph }) {
     <div className={STAGE_WIDE} onPointerLeave={() => (hoverId.current = null)}>
       <LiveCanvas testId="sankey" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 1.8 }} />
       {data.via === "simulated" ? (
-        <Simulated example missing="el documento del día (/v1/today/flow.json)">el flujo de la demo</Simulated>
+        <Simulated example missing={tr("live.flow.missing.short")}>{tr("live.flow.demo")}</Simulated>
       ) : data.partial ? (
         <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
-          el documento va recortado: los hilos son un mínimo
+          {tr("live.flow.partial")}
         </span>
       ) : null}
     </div>

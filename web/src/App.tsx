@@ -1,24 +1,37 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
 import { Loading } from "@/components/States";
+import { langOf, LANGS, ready, setLang, type Lang } from "@/i18n";
+import { useLang } from "@/i18n/react";
 import { HomePage } from "@/pages/Home";
 import { NotFoundPage } from "@/pages/NotFound";
-import { PATHS, REDIRECTS } from "@/routes";
+import { PATHS, pathsFor, REDIRECTS } from "@/routes";
+
+/**
+ * Pantalla diferida que, antes de pintarse, espera a que su espacio de textos esté cargado en el
+ * idioma activo (el módulo de la pantalla lo registra al evaluarse; el inglés llega con `import()`).
+ */
+function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType) {
+  return lazy(() => load().then(async (m) => {
+    await ready();
+    return { default: pick(m) };
+  }));
+}
 
 // Solo la portada va en el JS inicial. Las demás pantallas se descargan al abrirlas (T8b:
 // presupuesto y Lighthouse); Recharts, solo con Métricas. Hoy también: con sus gráficos dentro del
 // JS inicial, la carga en móvil se alargaba (Lighthouse Hoy, VS-FRONT-6).
-const TodayPage = lazy(() => import("@/pages/Today").then((m) => ({ default: m.TodayPage })));
-const MetricsPage = lazy(() => import("@/pages/Metrics").then((m) => ({ default: m.MetricsPage })));
-const AlertDetailPage = lazy(() => import("@/pages/AlertDetail").then((m) => ({ default: m.AlertDetailPage })));
-const SourcesPage = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesPage })));
-const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })));
-const LivePage = lazy(() => import("@/pages/Live").then((m) => ({ default: m.LivePage })));
-const TrendsPage = lazy(() => import("@/pages/Trends").then((m) => ({ default: m.TrendsPage })));
-const AlertsPage = lazy(() => import("@/pages/Alerts").then((m) => ({ default: m.AlertsPage })));
-const HowToPage = lazy(() => import("@/pages/HowTo").then((m) => ({ default: m.HowToPage })));
+const TodayPage = page(() => import("@/pages/Today"), (m) => m.TodayPage);
+const MetricsPage = page(() => import("@/pages/Metrics"), (m) => m.MetricsPage);
+const AlertDetailPage = page(() => import("@/pages/AlertDetail"), (m) => m.AlertDetailPage);
+const SourcesPage = page(() => import("@/pages/Sources"), (m) => m.SourcesPage);
+const AdminPage = page(() => import("@/pages/Admin"), (m) => m.AdminPage);
+const LivePage = page(() => import("@/pages/Live"), (m) => m.LivePage);
+const TrendsPage = page(() => import("@/pages/Trends"), (m) => m.TrendsPage);
+const AlertsPage = page(() => import("@/pages/Alerts"), (m) => m.AlertsPage);
+const HowToPage = page(() => import("@/pages/HowTo"), (m) => m.HowToPage);
 
 /** Ruta antigua → la nueva, con la búsqueda y el ancla (un marcador a `/metricas?x#y` sigue sirviendo). */
 function Redirect({ to }: { to: string }) {
@@ -30,92 +43,50 @@ function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
 }
 
+/** Las rutas de un idioma. Administración solo existe en español (fuera del catálogo de textos). */
+function routesFor(lang: Lang) {
+  const P = pathsFor(lang);
+  const screens: [string, ReactNode][] = [
+    [P.today, <TodayPage />],
+    [P.live, <LivePage />],
+    [P.alerts, <AlertsPage />],
+    [`${P.detail}/:id`, <AlertDetailPage />],
+    [P.trends, <TrendsPage />],
+    [P.transparency, <MetricsPage />],
+    [P.howto, <HowToPage />],
+    [P.sources, <SourcesPage />],
+    ...(lang === "es" ? ([[PATHS.admin, <AdminPage />]] as [string, ReactNode][]) : []),
+  ];
+  return [
+    <Route key={`${lang}:home`} path={P.home} element={<HomePage />} />,
+    ...screens.map(([path, el]) => <Route key={`${lang}:${path}`} path={path} element={<Page>{el}</Page>} />),
+  ];
+}
+
 export function App() {
   const { pathname } = useLocation();
+  const want = langOf(pathname);
+  const lang = useLang();
+  // El idioma sale de la ruta. Si cambia (selector o enlace), se carga y se vuelve a montar todo:
+  // los textos de módulo (etiquetas, rótulos) se leen otra vez en el idioma nuevo.
+  useEffect(() => {
+    if (want !== lang) void setLang(want);
+  }, [want, lang]);
+  if (want !== lang) return <Loading />;
   return (
-    <Layout>
-      {/* Ninguna excepción al pintar deja la pantalla en negro; cambiar de pantalla la vacía. */}
-      <ErrorBoundary resetKey={pathname}>
-        <Routes>
-          <Route path={PATHS.home} element={<HomePage />} />
-          <Route
-            path={PATHS.today}
-            element={
-              <Page>
-                <TodayPage />
-              </Page>
-            }
-          />
-          <Route
-            path={PATHS.live}
-            element={
-              <Page>
-                <LivePage />
-              </Page>
-            }
-          />
-          <Route
-            path={PATHS.alerts}
-            element={
-              <Page>
-                <AlertsPage />
-              </Page>
-            }
-          />
-          <Route
-            path={`${PATHS.detail}/:id`}
-            element={
-              <Page>
-                <AlertDetailPage />
-              </Page>
-            }
-          />
-          <Route
-            path={PATHS.trends}
-            element={
-              <Page>
-                <TrendsPage />
-              </Page>
-            }
-          />
-          <Route
-            path={PATHS.transparency}
-            element={
-              <Page>
-                <MetricsPage />
-              </Page>
-            }
-          />
-          <Route
-            path={PATHS.howto}
-            element={
-              <Page>
-                <HowToPage />
-              </Page>
-            }
-          />
-          {Object.entries(REDIRECTS).map(([from, to]) => (
-            <Route key={from} path={from} element={<Redirect to={to} />} />
-          ))}
-          <Route
-            path={PATHS.sources}
-            element={
-              <Page>
-                <SourcesPage />
-              </Page>
-            }
-          />
-          <Route
-            path={PATHS.admin}
-            element={
-              <Page>
-                <AdminPage />
-              </Page>
-            }
-          />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </ErrorBoundary>
-    </Layout>
+    <Fragment key={lang}>
+      <Layout>
+        {/* Ninguna excepción al pintar deja la pantalla en negro; cambiar de pantalla la vacía. */}
+        <ErrorBoundary resetKey={pathname}>
+          <Routes>
+            {LANGS.flatMap(routesFor)}
+            {Object.entries(REDIRECTS).map(([from, to]) => (
+              <Route key={from} path={from} element={<Redirect to={to} />} />
+            ))}
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </ErrorBoundary>
+      </Layout>
+    </Fragment>
   );
 }

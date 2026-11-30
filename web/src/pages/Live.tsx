@@ -7,10 +7,13 @@ import { GLYPH, IsoScene, stateColor, type IsoSceneHandle } from "@/components/l
 import { LoadError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { buildModel, type FlowInput, type HeadInput, type LogEvent, type Model } from "@/engine/adapter";
-import { AGENT_LIMITS, AGENT_TOOLS, STATE_LONG, STATE_TEXT, STATIONS, type StationKey } from "@/engine/catalog";
+import { AGENT_TOOLS, agentLimits, STATE_LONG, STATE_TEXT, STATIONS, type StationKey } from "@/engine/catalog";
 import type { ControlState, TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
+import { fmtNum, t as tr, tp, type PlainKey } from "@/i18n";
+import "@/i18n/live";
+import { rt, type RichMap } from "@/i18n/rich";
 import { afterLoadIdle } from "@/lib/capabilities";
 import { scenesAllowed } from "@/home/useScenes";
 import { phaseAt, plan, type Plan } from "@/engine/sim";
@@ -19,7 +22,7 @@ import { useApi } from "@/hooks/useApi";
 import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
 import { summarizeToday, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
-import { PATHS } from "@/routes";
+import { paths } from "@/routes";
 import { levelClass } from "@/theme/tokens";
 import { ChartFrame } from "@/charts/ChartFrame";
 import { Clock24 } from "@/charts/Clock24";
@@ -38,6 +41,8 @@ import { pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
  * salud de las fuentes (cabeza del índice, CTL-012), alertas del día del feed firmado y la solución
  * de cada una desde su registro firmado. El resto de estaciones sale «previsto», nunca «activo».
  * Con `?ejemplo`, el documento de ejemplo del contrato, rotulado.
+ *
+ * Textos: `t` es el instante de la repetición en este fichero; el texto va con `tr` (VS-I18N-1).
  */
 
 /**
@@ -122,19 +127,17 @@ function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void 
     <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
       <div>
         <h1 id="vivo-titulo" className="text-2xl font-semibold tracking-tight">
-          Hoy en vivo
+          {tr("live.title")}
         </h1>
-        <p className="max-w-[70ch] text-muted-foreground">
-          Las CVE pasan por las fuentes, las reglas y la firma. Puedes ver el estado de cada control y las alertas que requieren atención.
-        </p>
+        <p className="max-w-[70ch] text-muted-foreground">{tr("live.lead")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={onTour}>
-          Recorrido (5 pasos)
+          {tr("live.tour")}
         </Button>
         {example ? null : (
           <Button variant="outline" size="sm" asChild>
-            <Link to={`${PATHS.live}?ejemplo`}>Ver con datos de ejemplo</Link>
+            <Link to={`${paths().live}?ejemplo`}>{tr("data.example.on")}</Link>
           </Button>
         )}
       </div>
@@ -174,25 +177,20 @@ function FunnelSection({ data }: { data: LiveData }) {
   const waiting = (
     <div className={STAGE_WIDE} data-testid="funnel-k-loading">
       <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
-        Cargando la escena…
+        {tr("state.loading.scene")}
       </span>
     </div>
   );
+  const dataTag = (sim: boolean) => (k.via === "simulated" ? tr("data.example.tag") : sim ? tr("data.simulated.tag") : tr("live.real"));
   return (
     <ChartFrame
       id="embudo"
       className={FRAME_BARE}
-      title="Embudo del día"
-      data={
-        k.via === "flow"
-          ? "Recuento por etapa y alertas por nivel, del documento del día."
-          : k.via === "feed"
-            ? "CVE revisadas hoy y su nivel, del feed completo. Las etapas intermedias no salen por esta vía."
-            : "No responden las fuentes. Se muestran datos de ejemplo."
-      }
+      title={tr("live.funnel.title")}
+      data={k.via === "flow" ? tr("live.funnel.caption.flow") : k.via === "feed" ? tr("live.funnel.caption.feed") : tr("live.funnel.caption.demo")}
       source={example ? "fixtures/todayFlow.ts" : k.via === "flow" ? "/v1/today/flow.json" : k.via === "feed" ? "/v1/feed/all/changes" : "—"}
       status={status}
-      missing={status === "simulated" ? "recuento por etapa del día (/v1/today/flow.json)" : undefined}
+      missing={status === "simulated" ? tr("live.funnel.missing.frame") : undefined}
     >
       {ready && scene ? (
         <Suspense fallback={waiting}>
@@ -221,11 +219,11 @@ function FunnelSection({ data }: { data: LiveData }) {
         waiting
       )}
       <DataTable
-        caption="Recuento por etapa del embudo del día"
-        head={["Etapa", "Avisos", "Dato"]}
+        caption={tr("live.funnel.table")}
+        head={[tr("live.funnel.col.stage"), tr("live.funnel.col.n"), tr("live.funnel.col.data")]}
         rows={[
-          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), k.via === "simulated" ? "ejemplo" : k.simulatedStages.includes(i) ? "simulado" : "real"]])),
-          ...(["A", "B", "C"] as const).map((l) => [`Nivel ${l}`, formatCount(k.out[l]), k.via === "simulated" ? "ejemplo" : "real"]),
+          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), dataTag(k.simulatedStages.includes(i))]])),
+          ...(["A", "B", "C"] as const).map((l) => [tr("live.funnel.level", { level: l }), formatCount(k.out[l]), dataTag(false)]),
         ]}
       />
     </ChartFrame>
@@ -249,15 +247,9 @@ function LiveCharts({ data }: { data: LiveData }) {
       <ChartFrame
         id="latido"
         className={FRAME_BARE}
-        title="Latido de las fuentes"
-        data={
-          beat?.via === "flow"
-            ? beat.simulatedRuns
-              ? "Estado de cada fuente y sus tramos sin respuesta. La hora y el volumen de cada lectura, simulados."
-              : "Cada lectura de cada fuente, con su hora y lo que trajo, y los tramos sin respuesta."
-            : "Estado actual de cada fuente y desde cuándo. Las lecturas, simuladas."
-        }
-        source={example ? "fixtures/todayFlow.ts" : beat?.via === "flow" ? "/v1/today/flow.json" : "/v1/feed/all/changes (cabeza)"}
+        title={tr("live.beat.title")}
+        data={beat?.via === "flow" ? (beat.simulatedRuns ? tr("live.beat.caption.sim") : tr("live.beat.caption")) : tr("live.beat.caption.head")}
+        source={example ? "fixtures/todayFlow.ts" : beat?.via === "flow" ? "/v1/today/flow.json" : tr("live.src.head")}
         status={example ? "example" : "real"}
         missing={beat?.simulatedRuns ? "source_runs" : undefined}
       >
@@ -267,33 +259,30 @@ function LiveCharts({ data }: { data: LiveData }) {
             <ul className="sr-only">
               {beat.rows.map((b) => (
                 <li key={b.name}>
-                  {b.name}: {b.ok ? "OK" : `${b.status}, desconocido`}
-                  {b.downSince ? ` desde las ${hhmmUtc(b.downSince)}` : ""}
-                  {b.down.length ? `; ${b.down.length} tramo(s) sin respuesta en el periodo` : ""}
+                  {b.name}: {b.ok ? "OK" : tr("live.beat.sr.unknown", { status: b.status })}
+                  {b.downSince ? tr("live.beat.sr.since", { at: hhmmUtc(b.downSince) }) : ""}
+                  {b.down.length ? tr("live.beat.sr.gaps", { n: String(b.down.length) }) : ""}
                 </li>
               ))}
             </ul>
             <DataTable
-              caption="Estado de cada fuente"
-              head={["Fuente", "Estado", "Tramos sin respuesta", "Lecturas"]}
-              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : `${b.status} (desconocido)`, String(b.down.length), b.runs ? String(b.runs.length) : "simulado"])}
+              caption={tr("live.beat.table")}
+              head={[tr("live.beat.col.source"), tr("live.beat.col.state"), tr("live.beat.col.gaps"), tr("live.beat.col.runs")]}
+              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : tr("live.beat.cell.unknown", { status: b.status }), String(b.down.length), b.runs ? String(b.runs.length) : tr("data.simulated.tag")])}
             />
           </div>
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
-            <span aria-hidden="true">! </span>No se pudo leer el estado de las fuentes: no sabemos si hay novedades.
+            <span aria-hidden="true">! </span>
+            {tr("error.sources")}
           </p>
         )}
       </ChartFrame>
       <ChartFrame
         id="pulso"
         className={FRAME_BARE}
-        title="Pulso de las 24 horas"
-        data={
-          data.pulse?.via === "flow"
-            ? "CVE revisadas en cada hora del día (UTC) y las que acabaron en alerta."
-            : "CVE con cambios en cada hora del día (UTC) en el feed completo, y las que tenían nivel."
-        }
+        title={tr("live.pulse.title")}
+        data={data.pulse?.via === "flow" ? tr("live.pulse.caption") : tr("live.pulse.caption.feed")}
         source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? "/v1/feed/all/changes")}
         status={example ? "example" : "real"}
       >
@@ -301,23 +290,23 @@ function LiveCharts({ data }: { data: LiveData }) {
           <div className="space-y-2">
             <Clock24 data={clock} />
             <p className="text-xs text-muted-foreground" data-testid="pulse-summary">
-              {formatCount(clock.total)} avisos y {formatCount(clock.levels.A + clock.levels.B + clock.levels.C)} con nivel A, B o C el {clock.day} (UTC). El reloj enseña
-              las últimas 24 h, con «ahora» arriba; las horas sin dato (antes de las 00:00 UTC), en discontinuo.
-              {clock.complete ? "" : " La vía no se leyó entera: las cifras son un mínimo."}
+              {tr("live.pulse.summary", { n: formatCount(clock.total), a: formatCount(clock.levels.A + clock.levels.B + clock.levels.C), day: clock.day })}
+              {clock.complete ? "" : ` ${tr("live.pulse.partial")}`}
             </p>
             <DataTable
-              caption="Avisos y alertas por hora, últimas 24 horas"
-              head={["Hora (UTC)", "Avisos", "Alertas"]}
+              caption={tr("live.pulse.table")}
+              head={[tr("live.pulse.axis"), tr("live.pulse.col.n"), tr("live.pulse.col.alerts")]}
               rows={clock.slots.map((s) => [
                 `${String(s.hour).padStart(2, "0")} h`,
-                s.v === null ? "sin dato" : formatCount(s.v),
+                s.v === null ? tr("live.noData") : formatCount(s.v),
                 s.v === null ? "—" : clock.windowAlerts.filter((a) => a.hour === s.hour).map((a) => `${a.level} ${a.id}`).join(", ") || "—",
               ])}
             />
           </div>
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
-            <span aria-hidden="true">! </span>No se pudo leer el feed completo: no sabemos cómo va el día.
+            <span aria-hidden="true">! </span>
+            {tr("error.feedAll")}
           </p>
         )}
       </ChartFrame>
@@ -360,7 +349,7 @@ export function StatePill({ st, n }: { st: ControlState; n?: number }) {
 function Lv({ lv, className }: { lv: string; className?: string }) {
   const l = lv === "A" || lv === "B" || lv === "C" ? lv : "none";
   return (
-    <span aria-label={l === "none" ? "sin alerta" : `nivel ${l}`} className={cn("inline-grid min-w-[18px] place-items-center rounded px-1 text-[11.5px] font-extrabold", levelClass[l], className)}>
+    <span aria-label={l === "none" ? tr("live.lv.none") : tr("live.lv", { level: l })} className={cn("inline-grid min-w-[18px] place-items-center rounded px-1 text-[11.5px] font-extrabold", levelClass[l], className)}>
       {l === "none" ? "—" : l}
     </span>
   );
@@ -369,25 +358,22 @@ function Lv({ lv, className }: { lv: string; className?: string }) {
 const toneColor: Record<Tone, string> = { signal: "var(--signal)", muted: "var(--muted-foreground)", active: "var(--state-active)" };
 const hhmm = (iso: string) => iso.slice(11, 16);
 const clockOf = (model: Model, t: number) => hhmm(new Date(model.windowStart + t * 60_000).toISOString());
-const fmtUsd = (n: number) => n.toFixed(2).replace(".", ",");
-const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
+const fmtUsd = (n: number) => fmtNum(n, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+/** Código en línea de los pasos y del detalle de estación. */
+const code = (c: string) => <code className="font-mono text-[11.5px]">{c}</code>;
 
 function SolutionLine({ sol, short }: { sol: Solution | "error" | undefined; short?: boolean }) {
-  if (sol === undefined) return <span className="text-muted-foreground">Buscando la versión corregida en su registro…</span>;
-  if (sol === "error") return <span className="text-muted-foreground">No se pudo leer su registro: abre la ficha.</span>;
+  if (sol === undefined) return <span className="text-muted-foreground">{tr("live.fix.loading")}</span>;
+  if (sol === "error") return <span className="text-muted-foreground">{tr("live.fix.error")}</span>;
   if (sol.fix) {
     return short ? (
-      <span>
-        Actualiza{sol.product ? <> <b>{sol.product}</b></> : null} a <b>{sol.fix}</b>
-      </span>
+      <span>{sol.product ? rt("live.fix.short.product", {}, { product: sol.product, fix: sol.fix }) : rt("live.fix.short", {}, { fix: sol.fix })}</span>
     ) : (
-      <span>
-        Actualiza {sol.product ? <b>{sol.product}</b> : "el producto"} a <b>{sol.fix}</b> o posterior.
-      </span>
+      <span>{sol.product ? rt("live.fix.version.product", {}, { product: sol.product, fix: sol.fix }) : rt("live.fix.version.generic", {}, { fix: sol.fix })}</span>
     );
   }
-  if (sol.mitigation) return short ? <span>Sin versión corregida · <b>Mientras tanto</b></span> : <span>Mientras tanto: {sol.mitigation}</span>;
-  return <span className="text-muted-foreground">El registro no trae versión corregida. Sigue el aviso del fabricante.</span>;
+  if (sol.mitigation) return short ? <span>{rt("live.fix.mitigation.short", {})}</span> : <span>{tr("live.fix.mitigation", { measure: sol.mitigation })}</span>;
+  return <span className="text-muted-foreground">{tr("live.fix.none")}</span>;
 }
 
 // -- vista --------------------------------------------------------------------------------------
@@ -489,10 +475,10 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
   };
 
   const timeLabel = animated
-    ? `repetición ×60 de las últimas 2 h · ${clockOf(model, t)} UTC`
+    ? tr("live.clock.replay", { at: clockOf(model, t) })
     : model.asOf
-      ? `datos de las ${hhmm(model.asOf)} UTC · sin documento del día no hay recorrido que repetir`
-      : "sin datos de hora";
+      ? tr("live.clock.asOf", { at: hhmm(model.asOf) })
+      : tr("live.clock.none");
 
   return (
     <>
@@ -501,7 +487,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
       <FunnelSection data={data} />
 
       <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Card aria-label="Tubería de hoy, control a control" className="relative overflow-hidden">
+        <Card aria-label={tr("live.scene.title")} className="relative overflow-hidden">
           {/* En móvil va encima de la escena, en flujo; desde `sm`, flotando sobre ella. */}
           <div className="flex flex-wrap justify-between gap-2 px-3.5 pt-3 text-[12.5px] text-muted-foreground sm:pointer-events-none sm:absolute sm:inset-x-3.5 sm:top-3 sm:p-0">
             <span className="inline-flex items-center gap-2 rounded-full border bg-surface-2 px-3 py-1">
@@ -509,10 +495,14 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
               <span data-testid="live-clock">{timeLabel}</span>
             </span>
             <span className="pointer-events-auto flex items-center gap-1.5">
-              {data.example ? <span className="rounded-full border border-dashed border-muted-foreground px-2" data-testid="example-tag">Datos de ejemplo</span> : null}
+              {data.example ? (
+                <span className="rounded-full border border-dashed border-muted-foreground px-2" data-testid="example-tag">
+                  {tr("data.example.badge")}
+                </span>
+              ) : null}
               {animated && !reduced ? (
                 <Button variant="outline" size="sm" aria-pressed={replay.paused} onClick={replay.toggle}>
-                  {replay.paused ? "Seguir" : "Pausar"}
+                  {replay.paused ? tr("live.play") : tr("live.pause")}
                 </Button>
               ) : null}
             </span>
@@ -525,7 +515,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
 
         <Card aria-labelledby="top-h" className={cn("grid gap-2.5 px-4 py-3.5", tour >= 0 && "border-signal")} data-testid="top-panel">
           <h2 id="top-h" className="flex items-center justify-between gap-2 text-sm font-semibold">
-            Lo que importa hoy <span className="text-xs font-normal text-muted-foreground">De A a C, y lo más reciente primero.</span>
+            {tr("live.top.title")} <span className="text-xs font-normal text-muted-foreground">{tr("live.top.caption")}</span>
           </h2>
           <TopList model={model} items={top} planById={planById} t={t} follow={follow} summaryOk={data.flow.status === "ok" || data.summary !== null} anyToday={ranked.length > 0}
             solutionOf={solutionOf}
@@ -538,7 +528,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
             ) : follow ? (
               <CveDetail item={top.find((x) => x.id === follow)} plan={planById.get(follow)} model={model} t={t} sol={solutionOf(follow)} record={records.status === "ok" ? records.data[follow] : undefined} />
             ) : (
-              <p className="text-xs text-muted-foreground">Pulsa una CVE para ver qué hacer. Pulsa un control para ver su estado y su prueba.</p>
+              <p className="text-xs text-muted-foreground">{tr("live.hint")}</p>
             )}
           </div>
         </Card>
@@ -551,21 +541,15 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
         <LogBay model={model} t={t} />
       </div>
       <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>
-          {data.example ? "Datos de ejemplo con la forma de " : "Fuente: "}
-          <code className="font-mono">/v1/today/flow.json</code> (ADR-0029){data.example ? "" : ", cabeza del índice del feed y registros firmados"}
-        </span>
-        <span>Controles e IDs: <code className="font-mono">docs/architecture/architecture.yaml</code> · proyección isométrica inspirada en SIMULAB (KAPRI LAB, MIT)</span>
+        <span>{rt(data.example ? "live.foot.example" : "live.foot.real", {})}</span>
+        <span>{rt("live.foot.ids", {})}</span>
       </p>
     </>
   );
 }
 
 function FlowNotice({ flow }: { flow: FlowInput }) {
-  const text =
-    flow.status === "absent"
-      ? "La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas del día y su versión corregida. Agente, citas y firma salen como «previsto»."
-      : "No se pudo leer el documento del día: lo que depende de él sale como «sin datos», nunca como un día tranquilo.";
+  const text = flow.status === "absent" ? tr("live.notice.noFlow") : tr("error.flow");
   return (
     <p role="note" className="rounded-lg border border-dashed px-3 py-2 text-[13px] text-muted-foreground" data-testid="flow-notice" data-flow={flow.status}>
       {text}
@@ -576,14 +560,14 @@ function FlowNotice({ flow }: { flow: FlowInput }) {
 function Legend() {
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 px-3.5 pb-3 text-[12.5px] text-muted-foreground">
-      <span>Estado de cada control:</span>
+      <span>{tr("live.legend.title")}</span>
       {(["active", "blocked", "degraded", "planned"] as const).map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
           <StatePill st={s} /> {STATE_LONG[s]}
         </span>
       ))}
-      <span>· sin dato no hay «activo»</span>
-      <span>Lo previsto sale en gris discontinuo.</span>
+      <span>{tr("live.legend.noData")}</span>
+      <span>{tr("data.planned")}</span>
     </div>
   );
 }
@@ -594,13 +578,9 @@ function TopList({ model, items, planById, t, follow, onPick, solutionOf, summar
 }) {
   const { pathname, search } = useLocation();
   const from = `${pathname}${search}`;
-  if (!summaryOk) return <p className="text-xs text-muted-foreground">No se pudo leer el feed de alertas: no sabemos qué pide actuar hoy.</p>;
+  if (!summaryOk) return <p className="text-xs text-muted-foreground">{tr("error.feedAlerts")}</p>;
   if (!items.length) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        {anyToday ? "Aún nada con nivel en este momento de la repetición." : "Hoy no hay ninguna CVE con nivel A, B o C."}
-      </p>
-    );
+    return <p className="text-xs text-muted-foreground">{anyToday ? tr("live.top.replayEmpty") : tr("live.top.empty")}</p>;
   }
   return (
     <ol className="grid content-start gap-2" data-testid="top-list">
@@ -617,13 +597,13 @@ function TopList({ model, items, planById, t, follow, onPick, solutionOf, summar
             {model.example ? (
               <span className="inline-flex min-h-6 items-center font-mono text-[12.5px] font-semibold">{it.id}</span>
             ) : (
-              <Link to={`${PATHS.detail}/${encodeURIComponent(it.id)}`} state={{ from }} className="inline-flex min-h-6 items-center justify-self-start font-mono text-[12.5px] font-semibold underline underline-offset-4">
+              <Link to={`${paths().detail}/${encodeURIComponent(it.id)}`} state={{ from }} className="inline-flex min-h-6 items-center justify-self-start font-mono text-[12.5px] font-semibold underline underline-offset-4">
                 {it.id}
-                <span className="sr-only">: ficha</span>
+                <span className="sr-only">{tr("live.top.record")}</span>
               </Link>
             )}
             <button type="button" aria-pressed={follow === it.id} onClick={() => onPick(it.id)} className="col-start-2 grid w-full gap-y-1 text-left">
-              <span className="sr-only">{it.id}: ver su camino. </span>
+              <span className="sr-only">{tr("live.top.follow", { id: it.id })}</span>
               <span className="text-[12.5px]" style={{ color: toneColor[tone] }}>{lt}</span>
               <SolutionLine sol={solutionOf(it.id)} short />
             </button>
@@ -637,32 +617,48 @@ function TopList({ model, items, planById, t, follow, onPick, solutionOf, summar
 function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan?: Plan; model: Model; t: number; sol: Solution | "error" | undefined; record?: VulnRecord | "error" }) {
   if (!item) return null;
   const steps: [string, ReactNode, boolean][] = [];
+  const lvTag = (level: string): RichMap => ({ lv: () => <Lv lv={level} />, code });
   if (plan) {
     const c = plan.track, a = c.agent, at = (x: number) => clockOf(model, x);
-    steps.push([at(c.tObs), <>Entra por {c.source}{c.late ? " (con retraso: la fuente estuvo sin datos)" : ""}</>, c.tObs > t]);
-    steps.push([at(plan.tRules), <>Reglas: nivel <Lv lv={c.rulesLevel} /> · <code className="font-mono text-[11.5px]">{c.reason[0]}</code></>, plan.tRules > t]);
+    steps.push([at(c.tObs), <>{tr("live.step.in", { source: c.source })}{c.late ? ` ${tr("source.late")}` : ""}</>, c.tObs > t]);
+    steps.push([at(plan.tRules), rt("live.step.rules", lvTag(c.rulesLevel), { reason: c.reason[0] ?? "" }), plan.tRules > t]);
     if (a && c.tStart !== null && c.tEnd !== null) {
-      steps.push([at(c.tStart), <>El agente lee con <code className="font-mono text-[11.5px]">fetch_url</code> (solo GET, dominios permitidos): {a.fetched.record} registro, {a.fetched.advisory} aviso, {a.fetched.code} código{a.blocked_urls ? `; ${a.blocked_urls} host fuera de la lista, bloqueado (CTL-004)` : ""}. {a.steps} de {a.max_steps} pasos</>, c.tStart > t]);
+      const blocked = a.blocked_urls ? tr("live.step.agent.blocked", { n: String(a.blocked_urls) }) : "";
+      steps.push([
+        at(c.tStart),
+        rt("live.step.agent", { code }, { r: String(a.fetched.record), a: String(a.fetched.advisory), c: String(a.fetched.code), blocked, steps: String(a.steps), max: String(a.max_steps) }),
+        c.tStart > t,
+      ]);
       if (c.outcome !== "humano") {
-        steps.push([at(c.tEnd), <>Expediente con esquema válido (CTL-022); {a.claims_accepted} de {a.claims_accepted + a.claims_rejected} citas verificadas (CTL-002)</>, c.tEnd > t]);
+        steps.push([at(c.tEnd), <>{tr("live.step.dossier", { ok: String(a.claims_accepted), total: String(a.claims_accepted + a.claims_rejected) })}</>, c.tEnd > t]);
       }
-      steps.push([at(c.tEnd), c.outcome === "bloqueada" ? <>La IA propone {a.proposed} · nivel final <Lv lv={c.final} /></> : c.outcome === "sube" ? <>Exploit verificado (E5) · nivel final <Lv lv={c.final} /></> : c.outcome === "humano" ? <>Tope de pasos alcanzado: pasa a revisión humana</> : <>Confirma <Lv lv={c.final} /></>, c.tEnd > t]);
+      steps.push([
+        at(c.tEnd),
+        c.outcome === "bloqueada"
+          ? rt("live.step.propose", lvTag(c.final), { proposed: String(a.proposed) })
+          : c.outcome === "sube"
+            ? rt("live.step.e5", lvTag(c.final))
+            : c.outcome === "humano"
+              ? <>{tr("live.step.human")}</>
+              : rt("live.step.confirm", lvTag(c.final)),
+        c.tEnd > t,
+      ]);
     }
-    if (plan.pub !== null) steps.push([at(plan.pub), <>Firmada en la publicación de las {at(plan.pub)} (CTL-014)</>, plan.pub > t]);
+    if (plan.pub !== null) steps.push([at(plan.pub), <>{tr("live.step.signed", { at: at(plan.pub) })}</>, plan.pub > t]);
   } else if (record && record !== "error") {
     // Sin documento del día: su historial de nivel, del registro firmado (hechos con hora).
     for (const h of record.database_specific.vuln_sentinel.level_history) {
-      steps.push([hhmm(h.at), <>Nivel {h.from} → <Lv lv={h.level} /> · <code className="font-mono text-[11.5px]">{h.reason[0]}</code>{h.decided_by ? ` · ${h.decided_by}` : ""}</>, false]);
+      steps.push([hhmm(h.at), rt("live.step.history", lvTag(h.level), { from: h.from, reason: h.reason[0] ?? "", by: h.decided_by ? ` · ${h.decided_by}` : "" }), false]);
     }
   }
   return (
     <>
       <h3 className="text-xs font-semibold text-muted-foreground">{item.id}</h3>
-      <p><b>Qué hacer.</b> <SolutionLine sol={sol} /></p>
-      <p><b>Por qué es {item.level}.</b> {whyText(item.level, item.reason.includes(INHERITED) ? item.reason : plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
+      <p><b>{tr("live.cve.what")}</b> <SolutionLine sol={sol} /></p>
+      <p><b>{tr("live.cve.why", { level: item.level })}</b> {whyText(item.level, item.reason.includes(INHERITED) ? item.reason : plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
       {steps.length ? (
         <>
-          <h3 className="text-xs font-semibold text-muted-foreground">{plan ? "Su camino hoy" : "Su historial de nivel"}</h3>
+          <h3 className="text-xs font-semibold text-muted-foreground">{plan ? tr("live.cve.path") : tr("live.cve.history")}</h3>
           <ol className="grid gap-1.5">
             {steps.map(([tm, tx, future], i) => (
               <li key={i} className={cn("grid grid-cols-[42px_minmax(0,1fr)] gap-2", future && "opacity-40")}>
@@ -675,7 +671,7 @@ function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan
       ) : null}
       {model.example ? null : (
         <p>
-          <Link className="underline underline-offset-4" to={`${PATHS.detail}/${encodeURIComponent(item.id)}`} state={{ from: PATHS.live }}>Ficha completa: productos, rangos y fuentes</Link>
+          <Link className="underline underline-offset-4" to={`${paths().detail}/${encodeURIComponent(item.id)}`} state={{ from: paths().live }}>{tr("live.cve.full")}</Link>
         </p>
       )}
     </>
@@ -687,41 +683,42 @@ function StationPanel({ k, model, t, onClose }: { k: StationKey; model: Model; t
   const last = [...model.events].reverse().find((e) => e.t <= t && info.ctl.includes(e.ctl));
   return (
     <>
-      <h3 className="text-xs font-semibold text-muted-foreground">{info.ctl.join(" · ")} · frena {info.thr.join(" · ")}</h3>
+      <h3 className="text-xs font-semibold text-muted-foreground">{tr("live.station.head", { ctl: info.ctl.join(" · "), thr: info.thr.join(" · ") })}</h3>
       <p className="text-[15px] font-semibold">{info.title}</p>
       <div><StatePill st={s.st} n={s.n} /></div>
       <p className="text-xs text-muted-foreground">{s.ev}</p>
-      <p><b>Qué hace.</b> {info.does}</p>
-      <p><b>Qué frena.</b> {info.threat}.</p>
-      <p><b>Último evento.</b> {last ? `${clockOf(model, last.t)} · ${last.txt}` : "Ninguno en esta ventana."}</p>
-      <p><b>Prueba.</b> {info.proof.map((p, i) => <span key={p}>{i ? ", " : ""}<code className="font-mono text-[11.5px]">{p}</code></span>)}</p>
+      <p><b>{tr("live.station.does")}</b> {info.does}</p>
+      <p><b>{tr("live.station.stops")}</b> {info.threat}.</p>
+      <p><b>{tr("live.station.last")}</b> {last ? `${clockOf(model, last.t)} · ${last.txt}` : tr("live.station.none")}</p>
+      <p><b>{tr("live.station.proof")}</b> {info.proof.map((p, i) => <span key={p}>{i ? ", " : ""}{code(p)}</span>)}</p>
       {info.validation ? (
         <>
-          <h3 className="text-xs font-semibold text-muted-foreground">Cómo se valida lo que dice la IA, en orden</h3>
+          <h3 className="text-xs font-semibold text-muted-foreground">{tr("live.station.order")}</h3>
           <ol className="grid gap-1.5">
             {info.validation.map(([h, tx, id], i) => (
               <li key={h} className="grid grid-cols-[22px_minmax(0,1fr)] gap-2">
                 <span className="font-mono text-[11.5px] text-muted-foreground">{i + 1}</span>
-                <span><b>{h}.</b> {tx} <code className="font-mono text-[11.5px]">{id}</code></span>
+                <span><b>{h}.</b> {tx} {code(id)}</span>
               </li>
             ))}
           </ol>
         </>
       ) : null}
       {info.statics.map(([id, tx]) => (
-        <p key={id}><code className="font-mono text-[11.5px]">{id}</code> {tx} <span className="text-xs text-muted-foreground">(control fijo, sin estado)</span></p>
+        <p key={id}>{code(id)} {tx} <span className="text-xs text-muted-foreground">{tr("live.station.fixed")}</span></p>
       ))}
-      <div><Button variant="outline" size="sm" onClick={onClose}>Cerrar</Button></div>
+      <div><Button variant="outline" size="sm" onClick={onClose}>{tr("live.tour.close")}</Button></div>
     </>
   );
 }
 
-const TOUR: [string, string][] = [
-  ["Entrada", "Las CVE llegan de fuentes públicas. Si una no responde, sale «sin datos» y nunca se toma por un día tranquilo."],
-  ["Reglas", "Reglas fijas y públicas deciden el nivel. Sin IA."],
-  ["Agente acotado", "El agente investiga candidatas a B y C. Lee el código sin ejecutarlo. Un verificador comprueba cada cita."],
-  ["Firma", "Todo lo publicado va firmado con una clave que la API no tiene. Cualquiera puede comprobarlo."],
-  ["Lo previsto se ve como previsto", "Lo previsto sale en gris discontinuo."],
+/** Los cinco pasos del recorrido: título y texto (`live.tour.*`). */
+const TOUR: [PlainKey, PlainKey][] = [
+  ["live.tour.1.title", "live.tour.1"],
+  ["live.tour.2.title", "live.tour.2"],
+  ["live.tour.3.title", "live.tour.3"],
+  ["live.tour.4.title", "live.tour.4"],
+  ["live.tour.5.title", "data.planned"],
 ];
 
 function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
@@ -730,12 +727,12 @@ function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSk
   useEffect(() => next.current?.focus({ preventScroll: true }), [step]);
   return (
     <>
-      <h3 className="text-xs font-semibold text-muted-foreground">Recorrido · {step + 1} de {TOUR.length}</h3>
-      <p className="text-[15px] font-semibold">{h}</p>
-      <p>{tx}</p>
+      <h3 className="text-xs font-semibold text-muted-foreground">{tr("live.tour.step", { n: String(step + 1), total: String(TOUR.length) })}</h3>
+      <p className="text-[15px] font-semibold">{tr(h)}</p>
+      <p>{tr(tx)}</p>
       <div className="flex gap-2">
-        <Button ref={next} variant="outline" size="sm" onClick={onNext}>{step === TOUR.length - 1 ? "Terminar" : "Siguiente"}</Button>
-        <Button variant="ghost" size="sm" onClick={onSkip}>Saltar</Button>
+        <Button ref={next} variant="outline" size="sm" onClick={onNext}>{step === TOUR.length - 1 ? tr("live.tour.end") : tr("live.tour.next")}</Button>
+        <Button variant="ghost" size="sm" onClick={onSkip}>{tr("live.tour.skip")}</Button>
       </div>
     </>
   );
@@ -760,10 +757,10 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
   const per = data.flowDoc ? model.sources.map((s) => data.flowDoc!.cves.filter((c) => c.source === s.name).length) : null;
   const mx = per ? Math.max(1, ...per) : 1;
   return (
-    <Bay id="bay-in" title="Entrada" chip={model.asOf ? `${hhmm(model.asOf)} UTC` : undefined}>
+    <Bay id="bay-in" title={tr("live.bay.in")} chip={model.asOf ? `${hhmm(model.asOf)} UTC` : undefined}>
       <div className="text-[34px] leading-none font-semibold tabular-nums" data-testid="bay-ingested">
-        {total === null ? "—" : `${complete ? "" : "al menos "}${total}`}
-        <small className="ml-1 text-sm font-normal text-muted-foreground">CVE hoy</small>
+        {total === null ? "—" : `${complete ? "" : tr("live.bay.atLeast")}${total}`}
+        <small className="ml-1 text-sm font-normal text-muted-foreground">{tr("live.bay.cveToday")}</small>
       </div>
       {model.sources.length ? (
         <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_minmax(34px,max-content)] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
@@ -775,15 +772,15 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
                 <span className="h-1.5 overflow-hidden rounded bg-surface-2">
                   {per ? <i className="block h-full rounded" style={{ width: `${((per[i] / mx) * 100).toFixed(0)}%`, background: down ? stateColor("degraded") : "var(--signal)" }} /> : null}
                 </span>
-                <span className="text-right whitespace-nowrap tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? (s.status.toLowerCase() === "partial" ? "PAR" : "SIN DATOS") : per ? per[i] : "OK"}</span>
+                <span className="text-right whitespace-nowrap tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? (s.status.toLowerCase() === "partial" ? tr("live.bay.partial") : tr("source.unknown.short")) : per ? per[i] : "OK"}</span>
               </span>
             );
           })}
         </div>
       ) : (
-        <p className="text-xs" style={{ color: stateColor("degraded") }}>Estado de las fuentes desconocido.</p>
+        <p className="text-xs" style={{ color: stateColor("degraded") }}>{tr("live.bay.srcUnknown")}</p>
       )}
-      {per ? null : <p className="text-xs text-muted-foreground">Sin documento del día no hay recuento por fuente: solo su estado.</p>}
+      {per ? null : <p className="text-xs text-muted-foreground">{tr("live.beat.noFlow")}</p>}
     </Bay>
   );
 }
@@ -791,21 +788,21 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
 function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
   const lv = model.counts ?? data.dayLevels?.counts ?? null;
   return (
-    <Bay id="bay-dec" title="Decisiones" chip={lv ? `${lv.A + lv.B + lv.C} alertas` : undefined}>
+    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={lv ? tr("live.bay.dec.chip", { n: String(lv.A + lv.B + lv.C) }) : undefined}>
       {lv ? (
         <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels">
           {(["A", "B", "C", "none"] as const).map((l) => (
             <div key={l} className="grid justify-items-center gap-1 rounded-lg bg-surface-2 px-1 py-2 text-center">
               <Lv lv={l} />
               <b className="text-2xl leading-none tabular-nums">{lv[l]}</b>
-              {l === "none" ? <span className="text-[11px] leading-tight text-muted-foreground">solo feed</span> : null}
+              {l === "none" ? <span className="text-[11px] leading-tight text-muted-foreground">{tr("live.bay.dec.feedOnly")}</span> : null}
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">No se pudieron leer los niveles del día.</p>
+        <p className="text-xs text-muted-foreground">{tr("error.levels")}</p>
       )}
-      <p className="text-xs text-muted-foreground">Toda CVE entra en el feed; solo A, B y C avisan.</p>
+      <p className="text-xs text-muted-foreground">{tr("live.funnel.note")}</p>
     </Bay>
   );
 }
@@ -813,13 +810,16 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
 function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number }) {
   const st = model.stations.agent;
   if (!model.agentDay) {
+    const lim = agentLimits();
     return (
-      <Bay id="bay-ag" title="Agente investigador">
+      <Bay id="bay-ag" title={tr("live.agent.title")}>
         <div>
           <StatePill st={st.st} />
         </div>
         <p className="text-xs text-muted-foreground">{st.ev}</p>
-        <p className="text-xs text-muted-foreground">Herramientas: {AGENT_TOOLS.map((x, i) => <span key={x}>{i ? " y " : ""}<code className="font-mono">{x}</code></span>)}. Topes: {AGENT_LIMITS.steps} pasos y {AGENT_LIMITS.usdDay} USD al día.</p>
+        <p className="text-xs text-muted-foreground">
+          {rt("live.agent.tools.label", { tools: () => AGENT_TOOLS.map((x, i) => <span key={x}>{i ? tr("live.agent.tools.and") : ""}<code className="font-mono">{x}</code></span>) }, { steps: lim.steps, usd: lim.usd })}
+        </p>
       </Bay>
     );
   }
@@ -828,29 +828,32 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
   const a = busy?.track.agent;
   const d = model.agentDay;
   return (
-    <Bay id="bay-ag" title="Agente investigador" chip={busy ? "investiga" : queue ? `${queue} en cola` : "en espera"}>
+    <Bay id="bay-ag" title={tr("live.agent.title")} chip={busy ? tr("live.agent.busy") : queue ? tr("live.agent.queue", { n: String(queue) }) : tr("live.agent.idle")}>
       {busy && a ? (
         <>
           <div className="font-mono text-[12.5px] font-semibold">{busy.track.id} <Lv lv={busy.track.rulesLevel} /></div>
           <div>
-            <div className="mb-1 text-xs text-muted-foreground">{a.steps} pasos de {a.max_steps} (tope)</div>
+            <div className="mb-1 text-xs text-muted-foreground">{tr("live.agent.steps", { n: String(a.steps), max: String(a.max_steps) })}</div>
             <div className="grid grid-cols-12 gap-[3px]" aria-hidden="true">
               {Array.from({ length: a.max_steps }, (_, i) => <i key={i} className={cn("h-1.5 rounded-sm border", i < a.steps ? "border-signal bg-signal" : "bg-surface-2")} />)}
             </div>
           </div>
           {/* Sin registro único de llamadas no hay orden de pasos: recuento por tipo (ADR-0029). */}
           <p className="text-[12.5px]">
-            Leyó {plural(a.fetched.record, "registro", "registros")}, {plural(a.fetched.advisory, "aviso", "avisos")} y {plural(a.fetched.code, "fichero de código", "ficheros de código")} (se leen, no se ejecutan).
-            {a.blocked_urls ? ` ${a.blocked_urls} bloqueada (CTL-004).` : ""}
+            {tr("live.agent.reads", { r: tp("live.agent.record", a.fetched.record), a: tp("live.agent.advisory", a.fetched.advisory), c: tp("live.agent.code", a.fetched.code) })}
+            {a.blocked_urls ? ` ${tr("live.agent.blocked.n", { n: String(a.blocked_urls) })}` : ""}
           </p>
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">Sin investigación en curso en este momento de la repetición.{queue ? ` ${queue} en cola.` : ""}</p>
+        <p className="text-xs text-muted-foreground">
+          {tr("live.agent.none")}
+          {queue ? ` ${tr("live.agent.none.queue", { n: String(queue) })}` : ""}
+        </p>
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-0.5 text-[12.5px]">
-        <dt className="text-muted-foreground">Investigaciones hoy</dt><dd className="text-right tabular-nums">{d.investigations}</dd>
-        <dt className="text-muted-foreground">Coste hoy</dt><dd className="text-right tabular-nums">{fmtUsd(d.cost_usd)} de {fmtUsd(d.cap_usd)} USD</dd>
-        <dt className="text-muted-foreground">Bajadas bloqueadas</dt><dd className="text-right tabular-nums">{d.blocked_downgrades}</dd>
+        <dt className="text-muted-foreground">{tr("live.agent.today")}</dt><dd className="text-right tabular-nums">{d.investigations}</dd>
+        <dt className="text-muted-foreground">{tr("live.agent.cost")}</dt><dd className="text-right tabular-nums">{tr("live.agent.cost.value", { cost: fmtUsd(d.cost_usd), cap: fmtUsd(d.cap_usd) })}</dd>
+        <dt className="text-muted-foreground">{tr("live.agent.blocked")}</dt><dd className="text-right tabular-nums">{d.blocked_downgrades}</dd>
       </dl>
     </Bay>
   );
@@ -859,7 +862,7 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
 function LogBay({ model, t }: { model: Model; t: number }) {
   const shown: LogEvent[] = model.events.filter((e) => e.t <= t).slice(-9).reverse();
   return (
-    <Bay id="bay-log" title="Registro de controles" chip="Hora · control · qué hizo">
+    <Bay id="bay-log" title={tr("live.log.title")} chip={tr("live.log.caption")}>
       {shown.length ? (
         <ol className="grid gap-1 text-[12.5px]" aria-live="polite" aria-relevant="additions" data-testid="control-log">
           {shown.map((e, i) => (
@@ -871,9 +874,7 @@ function LogBay({ model, t }: { model: Model; t: number }) {
           ))}
         </ol>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          {model.flow === "ok" ? "Ningún evento todavía en esta ventana." : "Sin documento del día no hay registro de controles: solo se publican hechos con dato."}
-        </p>
+        <p className="text-xs text-muted-foreground">{model.flow === "ok" ? tr("live.log.empty") : tr("live.log.noFlow")}</p>
       )}
     </Bay>
   );

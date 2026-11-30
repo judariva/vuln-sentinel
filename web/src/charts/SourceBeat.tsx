@@ -1,5 +1,8 @@
 import { useRef } from "react";
 import { Simulated } from "@/components/Simulated";
+// `t` puede ser tiempo en los lienzos: el texto va con `tr`.
+import { t as tr } from "@/i18n";
+import "@/i18n/live";
 import type { BeatData } from "@/lib/liveCharts";
 import { mono, sans } from "./canvasFont";
 import { seeded } from "./fx";
@@ -154,13 +157,13 @@ export function SourceBeat({ data }: { data: BeatData }) {
       const since = downSince(row, T);
       const line = down
         ? narrow
-          ? `◌ desconocido desde ${clock(since ?? stamp(T))} UTC`
-          : `◌ desconocido · sin respuesta desde ${clock(since ?? stamp(T))}`
+          ? tr("live.beat.down.short", { at: clock(since ?? stamp(T)) })
+          : tr("live.beat.down", { at: clock(since ?? stamp(T)) })
         : s.last[i]
           ? narrow
-            ? `● al día · ${clock(stamp(s.last[i]))} UTC`
-            : `● al día · última lectura a las ${clock(stamp(s.last[i]))} UTC`
-          : `● al día`;
+            ? tr("live.beat.ok.short", { at: clock(stamp(s.last[i])) })
+            : tr("live.beat.ok", { at: clock(stamp(s.last[i])) })
+          : tr("live.beat.ok.none");
       ctx.fillText(line, tx, narrow ? ty + 15 : y0 + 6);
     });
 
@@ -177,7 +180,7 @@ export function SourceBeat({ data }: { data: BeatData }) {
     // La proporción de la demo (16:7, como poco 320 px), y como poco 110 px por fuente.
     <div className="vs-stage aspect-[16/7] min-h-[320px] w-full" style={{ minHeight: Math.max(320, 40 + rows * 110) }}>
       <LiveCanvas testId="heartbeat" className="absolute inset-0" draw={draw} options={{ duration: CYC }} />
-      {data.simulatedRuns ? <Simulated missing="la hora y el volumen de cada lectura (source_runs)">ritmo de las lecturas; los estados son reales</Simulated> : null}
+      {data.simulatedRuns ? <Simulated missing={tr("live.beat.missing")}>{tr("live.beat.simulated")}</Simulated> : null}
     </div>
   );
 }
