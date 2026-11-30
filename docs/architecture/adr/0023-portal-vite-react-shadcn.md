@@ -64,7 +64,7 @@ la etiqueta `latest`). URL de cada paquete: `https://www.npmjs.com/package/<paqu
 | typescript-eslint | 8.74.0 | MIT | lint |
 | eslint-plugin-react-hooks | 7.1.1 | MIT | lint |
 | globals | 17.14.0 | MIT | lint |
-| @types/react 19.3.3, @types/react-dom 19.3.0, @types/node 24.19.4 | — | MIT | tipos |
+| @types/react 19.3.3, @types/react-dom 19.3.0, @types/node 26.6.11 | — | MIT | tipos |
 
 **TypeScript 6 y no 7.** La etiqueta `latest` es 7.0.2, pero `typescript-eslint` 8.74.0 declara
 `typescript: '>=4.8.4 <6.1.0'` como dependencia par. Se fija 6.0.3, la última 6.x.
@@ -77,7 +77,10 @@ MPL 1.1, and MPL 2.0», en la lista que empieza «You may include software under
 licenses in binary form within an Apache product if you label the inclusion appropriately (see
 above):». La misma página no habla de dependencias que solo se usan en los tests.
 
-**Node 24.18.0** en local y en la CI (`react-router` 8.5.3 exige `node >=22.22.0`).
+**Node 26.13.1** en local y en la CI, y `node:26-bookworm-slim` en las dos imágenes (`react-router`
+8.5.3 exige `node >=22.22.0`). Enmienda del 2026-11-30 (VS-DEPS-1): antes, Node 24.18.0. Con Node
+26.13.1 pasaron `npm ci`, lint, build, presupuestos y tests, y todos los `engines` del lock admiten
+la 26. `@types/node` sube con la mayor de Node (`.github/dependabot.yml`).
 
 ## Alternativas descartadas
 

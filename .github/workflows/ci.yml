@@ -3,6 +3,8 @@ name: ci
 # Pipeline de integración (VS-CI-1). Qué se ejecuta y cuándo está en docs/ci/pipeline.md:
 # - En un PR, los jobs caros (terraform, web, lighthouse) solo corren si cambian sus rutas
 #   (.github/scripts/ci-changes.sh). test, infra (actionlint y zizmor) y secretos corren siempre.
+# - `image` construye la imagen sin publicarla y le pasa la prueba de humo de images.yml, si cambian
+#   los Dockerfile, infra/compose/, uv.lock, pyproject.toml o web/package*.json.
 # - En main, en la cola de fusión (merge_group), cada noche y a mano, corre todo.
 # - Lighthouse: una pantalla por job, en paralelo. En PR y en la cola, 1 pasada por perfil y, si no
 #   llega al umbral, se completan 3 y vale la mediana. En main y cada noche, la mediana de 3. Los
@@ -31,7 +33,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Versión de uv fijada (setup-uv cae en la última si no la encuentra en el repo).
+  # Versión de uv fijada (setup-uv cae en la última si no la encuentra en el repo). La de Python la
+  # fijan `.python-version` (3.15) y `requires-python` en pyproject.toml: uv no admite otra.
   UV_VERSION: "0.13.10"
 
 jobs:
@@ -46,6 +49,7 @@ jobs:
       terraform: ${{ steps.paths.outputs.terraform }}
       web: ${{ steps.paths.outputs.web }}
       lighthouse: ${{ steps.paths.outputs.lighthouse }}
+      image: ${{ steps.paths.outputs.image }}
       lh_runs: ${{ steps.paths.outputs.lh_runs }}
       lh_confirm: ${{ steps.paths.outputs.lh_confirm }}
       lh_timeout: ${{ steps.paths.outputs.lh_timeout }}
@@ -121,7 +125,9 @@ jobs:
           cache-suffix: sync
           cache-python: true
       - name: Instalar dependencias
-        run: uv sync --locked
+        run: |
+          uv sync --locked
+          uv run python --version
       - name: Lint
         run: uv run ruff check .
       - name: Formato
@@ -218,7 +224,7 @@ jobs:
       # SHA de la etiqueta v7.1.0 comprobado con `git ls-remote` (revisión de 2026-11-26).
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.18.0
+          node-version: 26.13.1
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -287,7 +293,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24.18.0
+          node-version: 26.13.1
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -375,6 +381,39 @@ jobs:
             *) echo "::error::Lighthouse: ${RESULT}"; exit 1 ;;
           esac
 
+  # Imagen del producto en el PR (VS-DEPS-1): la misma build y la misma prueba de humo que
+  # images.yml, sin publicar nada. Construye también la imagen de compose (infra/compose/Dockerfile),
+  # que comparte bases. Sin secretos ni login en ningún registro; solo lectura del repo.
+  image:
+    name: image
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Dependencias exactas y con hash desde uv.lock
+        run: uv export --locked --no-dev --no-emit-project --format requirements-txt -o requirements.lock.txt
+      - name: Build (Dockerfile de la raíz, sin publicar)
+        run: docker build --pull -t vs-ci:pr .
+      - name: Prueba de humo (importa la API y las migraciones, sin red ni root)
+        run: |
+          docker run --rm --network none --entrypoint python vs-ci:pr \
+            -c "import os, sys, vs.api.app, vs.model.migrate; assert os.getuid() != 0; print(sys.version)"
+      - name: Build (imagen de compose, sin publicar)
+        run: docker build --pull -f infra/compose/Dockerfile -t vs-ci:compose .
+      - name: Prueba de humo (imagen de compose)
+        run: |
+          docker run --rm --network none --entrypoint python vs-ci:compose \
+            -c "import os, sys, vs.api.app, vs.model.migrate; assert os.getuid() != 0; print(sys.version)"
+
   # Secretos en todo el historial con gitleaks (binario por versión y sha256, como terraform). El
   # historial es pequeño (cientos de commits): se escanea entero en cada ejecución.
   secrets:
@@ -423,7 +462,7 @@ jobs:
   # saltado por sus rutas no bloquea. changes, infra, test y secretos tienen que haber pasado.
   ci-ok:
     name: ci-ok
-    needs: [changes, infra, test, terraform, web, lighthouse, secrets, dependency-review]
+    needs: [changes, infra, test, terraform, web, lighthouse, image, secrets, dependency-review]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
