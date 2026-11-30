@@ -582,31 +582,26 @@ function TopList({ model, items, planById, t, follow, onPick, solutionOf, summar
       {items.map((it) => {
         const [lt, tone] = liveText(model, planById.get(it.id), t, it);
         return (
-          // El ID enlaza a la ficha (VS-FRONT-IA-1, cambio 3). Va encima del botón, en el hueco que
-          // el botón le guarda, para no anidar un enlace dentro de un botón.
-          <li key={it.id} className="relative">
-            <button
-              type="button"
-              aria-pressed={follow === it.id}
-              onClick={() => onPick(it.id)}
-              className={cn("grid w-full grid-cols-[30px_minmax(0,1fr)] gap-x-2.5 gap-y-1 rounded-[10px] border bg-surface-2 px-2.5 py-2 text-left text-[13px] hover:border-signal", follow === it.id && "border-signal shadow-[inset_3px_0_0_var(--signal)]")}
-            >
-              <Lv lv={it.level} className="row-span-3 size-[26px] text-[13px]" />
-              <span className="font-mono text-[12.5px] font-semibold">
-                <span className="invisible" aria-hidden="true">{it.id}</span>
-                <span className="sr-only">{it.id}: ver su camino</span>
-              </span>
-              <span className="text-[12.5px]" style={{ color: toneColor[tone] }}>{lt}</span>
-              <SolutionLine sol={solutionOf(it.id)} short />
-            </button>
+          // El ID enlaza a la ficha (VS-FRONT-IA-1, cambio 3); debajo, el botón que sigue la CVE en
+          // la escena. Dos objetivos separados, sin anidar ni solapar (WCAG 2.5.8, tamaño mínimo).
+          <li
+            key={it.id}
+            className={cn("grid grid-cols-[30px_minmax(0,1fr)] gap-x-2.5 rounded-[10px] border bg-surface-2 px-2.5 py-2 text-[13px] hover:border-signal", follow === it.id && "border-signal shadow-[inset_3px_0_0_var(--signal)]")}
+          >
+            <Lv lv={it.level} className="row-span-2 size-[26px] text-[13px]" />
             {model.example ? (
-              <span className="pointer-events-none absolute top-[9px] left-[51px] font-mono text-[12.5px] font-semibold" aria-hidden="true">{it.id}</span>
+              <span className="inline-flex min-h-6 items-center font-mono text-[12.5px] font-semibold">{it.id}</span>
             ) : (
-              <Link to={`${PATHS.detail}/${encodeURIComponent(it.id)}`} state={{ from }} className="absolute top-[9px] left-[51px] font-mono text-[12.5px] font-semibold underline underline-offset-4">
+              <Link to={`${PATHS.detail}/${encodeURIComponent(it.id)}`} state={{ from }} className="inline-flex min-h-6 items-center justify-self-start font-mono text-[12.5px] font-semibold underline underline-offset-4">
                 {it.id}
                 <span className="sr-only">: ficha</span>
               </Link>
             )}
+            <button type="button" aria-pressed={follow === it.id} onClick={() => onPick(it.id)} className="col-start-2 grid w-full gap-y-1 text-left">
+              <span className="sr-only">{it.id}: ver su camino. </span>
+              <span className="text-[12.5px]" style={{ color: toneColor[tone] }}>{lt}</span>
+              <SolutionLine sol={solutionOf(it.id)} short />
+            </button>
           </li>
         );
       })}

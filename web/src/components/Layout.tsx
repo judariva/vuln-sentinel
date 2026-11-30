@@ -110,8 +110,10 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Portada y Hoy: la columna de 1.200 px de la demo aprobada (VS-FRONT-5), más el margen. */}
       <main
         id="contenido"
+        // Al menos el alto de la ventana: el pie empieza fuera de la vista y no salta cuando llega la
+        // pantalla (se carga aparte). Sin esto, CLS 0,47 en Lighthouse (VS-FRONT-IA-1).
         className={cn(
-          "mx-auto space-y-6 px-4 py-6",
+          "mx-auto min-h-svh space-y-6 px-4 py-6",
           location.pathname === PATHS.live ? "max-w-[1320px]" : location.pathname === PATHS.home || location.pathname === PATHS.today ? "max-w-[1232px]" : "max-w-6xl",
         )}
       >
