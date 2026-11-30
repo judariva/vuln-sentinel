@@ -131,8 +131,8 @@ describe("Hoy sin documento del día (VS-FRONT-5, tramo 3)", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByTestId("flow-missing")).toHaveTextContent("Las alertas salen del feed de alertas");
-    expect(within(await screen.findByTestId("level-A")).getByRole("link", { name: "VS-CVE-2099-1001" })).toBeInTheDocument();
-    expect(within(screen.getByTestId("level-C")).getByRole("link", { name: "VS-CVE-2099-1004" })).toBeInTheDocument();
+    expect(within(await screen.findByTestId("level-A")).getByRole("link", { name: /ficha de VS-CVE-2099-1001/ })).toBeInTheDocument();
+    expect(within(screen.getByTestId("level-C")).getByRole("link", { name: /ficha de VS-CVE-2099-1004/ })).toBeInTheDocument();
     expect(document.querySelector('[data-chart="radar"]')).toHaveAttribute("data-status", "simulated");
     expect(document.querySelector('[data-chart="bloques"]')).toHaveAttribute("data-status", "simulated");
     // Nada del feed completo: el número del día solo sale del documento del día (D-6).

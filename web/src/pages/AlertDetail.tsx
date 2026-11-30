@@ -1,26 +1,47 @@
-import { Link, useParams } from "react-router";
-import { getVuln } from "@/api/client";
-import type { Affected, VulnRecord } from "@/api/types";
+import { Fragment } from "react";
+import { Link, useLocation, useParams } from "react-router";
+import { ApiError, getVuln } from "@/api/client";
+import type { VulnRecord } from "@/api/types";
 import { ExternalLink } from "@/components/ExternalLink";
 import { LevelBadge } from "@/components/LevelBadge";
 import { LoadError, Loading } from "@/components/States";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { config } from "@/config";
 import { useApi } from "@/hooks/useApi";
+import { alertDo, deviceAndVendor, levelStrip, productName } from "@/lib/alertDo";
 import { utc } from "@/lib/format";
+import { cveRecordUrl, osvRecordUrl } from "@/lib/refs";
 import { buildTimeline, describeEvents } from "@/lib/timeline";
-import { PATHS } from "@/routes";
+import { cveOf, PATHS, SCREEN_NAME } from "@/routes";
 import { levelClass, asLevel } from "@/theme/tokens";
+
+/**
+ * «Volver» a la página de origen (VS-FRONT-IA-1, cambio 8). Las tarjetas y En vivo pasan la ruta de
+ * origen en el estado del enlace. Solo se acepta una ruta propia (`/…`, nunca `//host`); sin ella,
+ * se vuelve a Hoy.
+ */
+function useBack(): { to: string; label: string } {
+  const { state } = useLocation();
+  const from = typeof state === "object" && state !== null ? (state as { from?: unknown }).from : undefined;
+  if (typeof from === "string" && from.startsWith("/") && !from.startsWith("//")) {
+    const name = SCREEN_NAME[from.split(/[?#]/)[0]];
+    if (name) return { to: from, label: `← Volver a ${name}` };
+  }
+  return { to: PATHS.today, label: "← Hoy" };
+}
 
 export function AlertDetailPage() {
   const { id = "" } = useParams();
   const state = useApi(`vuln:${id}`, (signal) => getVuln(id, signal));
+  const back = useBack();
+  const notFound = state.status === "error" && state.error instanceof ApiError && state.error.kind === "notfound";
   return (
     <section aria-labelledby="detalle-titulo" className="space-y-6">
       <p>
-        <Link to={PATHS.today} className="text-sm text-muted-foreground underline underline-offset-4">
-          ← Hoy
+        <Link to={back.to} className="text-sm text-muted-foreground underline underline-offset-4">
+          {back.label}
         </Link>
       </p>
       {state.status === "loading" && (
@@ -31,7 +52,8 @@ export function AlertDetailPage() {
           <Loading />
         </>
       )}
-      {state.status === "error" && (
+      {state.status === "error" && notFound ? <AlertNotFound id={id} /> : null}
+      {state.status === "error" && !notFound && (
         <>
           <h1 id="detalle-titulo" className="font-mono text-2xl font-semibold">
             {id}
@@ -44,16 +66,57 @@ export function AlertDetailPage() {
   );
 }
 
-function productName(a: Affected): string {
-  const ds = a.database_specific ?? {};
-  if (a.package) return a.package.name;
-  return [ds.vendor, ds.product].filter(Boolean).join(" ") || "—";
+/**
+ * Ficha inexistente (cambio 5): un 404 no es un fallo que se arregle reintentando. Se dice qué puede
+ * pasar y se ofrecen salidas: Hoy, Inicio y la CVE fuera (cve.org y OSV), si el ID es de una CVE.
+ */
+export function AlertNotFound({ id }: { id: string }) {
+  const cve = cveOf(id);
+  const cveUrl = cve ? cveRecordUrl(cve) : null;
+  const osvUrl = cve ? osvRecordUrl(cve) : null;
+  return (
+    <div className="space-y-4" data-testid="alert-not-found">
+      <h1 id="detalle-titulo" className="font-mono text-2xl font-semibold break-all">
+        {id}
+      </h1>
+      <p className="max-w-[62ch]">
+        {cve ? `${cve} no tiene ficha en ${config.brandName}.` : "Esta dirección no corresponde a ninguna ficha."} Puede que no tenga alerta o
+        que el identificador esté mal.
+      </p>
+      <ul className="grid gap-1.5 text-sm">
+        <li>
+          <Link className="underline underline-offset-4" to={PATHS.today}>
+            Ver las alertas de hoy
+          </Link>
+        </li>
+        <li>
+          <Link className="underline underline-offset-4" to={PATHS.home}>
+            Ir a Inicio
+          </Link>
+        </li>
+        {cveUrl ? (
+          <li>
+            <ExternalLink href={cveUrl}>{`${cve} en cve.org (registro oficial)`}</ExternalLink>
+          </li>
+        ) : null}
+        {osvUrl ? (
+          <li>
+            <ExternalLink href={osvUrl}>{`${cve} en OSV.dev`}</ExternalLink>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
 }
 
 export function AlertDetailView({ record }: { record: VulnRecord }) {
   const ext = record.database_specific.vuln_sentinel;
   const sig = ext.signals;
   const timeline = buildTimeline(record);
+  const todo = alertDo(record);
+  const who = deviceAndVendor(record);
+  const strip = levelStrip(record);
+  const json = `${config.apiBaseUrl}/v1/vulns/${encodeURIComponent(record.id)}.json`;
   return (
     <>
       <header className="space-y-2">
@@ -61,16 +124,22 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
           <h1 id="detalle-titulo" className="font-mono text-2xl font-semibold">
             {record.id}
           </h1>
-          <LevelBadge level={ext.level} className="text-sm" />
+          <Link to={`${PATHS.howto}#niveles`} className="rounded-md">
+            <LevelBadge level={ext.level} className="text-sm" />
+            <span className="sr-only">: qué significa este nivel</span>
+          </Link>
           {record.withdrawn ? <Badge variant="destructive">Retirada</Badge> : null}
         </div>
+        <p className="text-sm" data-testid="alert-device">
+          Tipo de equipo: <b className="font-medium">{who.device}</b> · Fabricante: <b className="font-medium">{who.vendor}</b>
+        </p>
         {record.summary ? <p>{record.summary}</p> : null}
         <p className="text-sm text-muted-foreground">
           Alias: {(record.aliases ?? []).join(", ") || "—"} · Impacto: {ext.impact_class} · Publicada{" "}
           {utc(record.published)} · Modificada {utc(record.modified)}
         </p>
         {ext.level_reason.length > 0 && (
-          <div className="flex flex-wrap gap-1" aria-label="Motivos del nivel">
+          <div className="flex flex-wrap gap-1" aria-label="Por qué tiene este nivel">
             {ext.level_reason.map((r) => (
               <Badge key={r} variant="outline" className="font-mono">
                 {r}
@@ -79,6 +148,47 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
           </div>
         )}
       </header>
+
+      <Card data-testid="alert-do">
+        <CardHeader>
+          <CardTitle>
+            <h2>Qué hacer</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-base">
+            {todo.text}
+            {todo.action ? <b className="font-semibold"> {todo.action}.</b> : null}
+          </p>
+          {todo.meanwhile ? <p className="text-sm">Mientras tanto: {todo.meanwhile}</p> : null}
+          {todo.kevDue ? <p className="text-sm">{todo.kevDue}</p> : null}
+          <p className="text-sm">
+            <a href="#historia" className="inline-flex flex-wrap items-center gap-1.5 underline underline-offset-4" data-testid="level-strip">
+              <span>Historia del nivel:</span>
+              {strip.map((s, i) => (
+                <Fragment key={`${s.level}-${i}`}>
+                  {i ? <span aria-hidden="true">→</span> : null}
+                  <span className={`inline-grid min-w-5 place-items-center rounded px-1 font-mono text-[11px] font-bold no-underline ${levelClass[asLevel(s.level)]}`}>
+                    {asLevel(s.level) === "none" ? "sin alerta" : asLevel(s.level)}
+                  </span>
+                </Fragment>
+              ))}
+              <span className="sr-only">(ver la línea de tiempo)</span>
+            </a>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Registro firmado:{" "}
+            <a className="underline underline-offset-4" href={json}>
+              JSON
+            </a>{" "}
+            ·{" "}
+            <a className="underline underline-offset-4" href={`${json}.jws`}>
+              firma JWS
+            </a>{" "}
+            · <Link className="underline underline-offset-4" to={`${PATHS.howto}#firma`}>cómo comprobarla</Link>
+          </p>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -108,7 +218,7 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
               ) : (
                 (record.affected ?? []).map((a, i) => (
                   <TableRow key={i}>
-                    <TableCell className="font-medium">{productName(a)}</TableCell>
+                    <TableCell className="font-medium">{productName(a) ?? "—"}</TableCell>
                     <TableCell className="font-mono text-xs whitespace-normal break-all">
                       {a.package?.ecosystem ?? a.database_specific?.cpe?.join(", ") ?? "—"}
                     </TableCell>
@@ -169,7 +279,7 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="historia" className="scroll-mt-6">
         <CardHeader>
           <CardTitle>
             <h2>Línea de tiempo</h2>

@@ -1,23 +1,39 @@
 import { LockKeyhole, Moon, Sun } from "lucide-react";
 import * as m from "motion/react-m";
-import { useState, type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { config } from "@/config";
 import { cn } from "@/lib/utils";
-import { PATHS } from "@/routes";
+import { PATHS, titleFor } from "@/routes";
 import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
-const NAV: { to: string; label: string; restricted?: boolean }[] = [
-  { to: PATHS.home, label: "Portada" },
+/**
+ * Menú (VS-FRONT-IA-1, decisión 1): Hoy · Alertas · Tendencias · En vivo, y la marca lleva a Inicio.
+ * «Alertas» no entra hasta que exista su página (fase 2): nada de enlaces rotos. Administración sale
+ * del menú y del pie: solo se abre por su URL.
+ */
+const NAV: { to: string; label: string }[] = [
   { to: PATHS.today, label: "Hoy" },
-  { to: PATHS.live, label: "En vivo" },
   { to: PATHS.trends, label: "Tendencias" },
-  { to: PATHS.metrics, label: "Métricas" },
-  { to: PATHS.sources, label: "Fuentes", restricted: true },
-  { to: PATHS.admin, label: "Administración", restricted: true },
+  { to: PATHS.live, label: "En vivo" },
 ];
+
+/** Pie: Cómo funciona · Transparencia · Fuentes · Feed y API · Claves de firma · Código. */
+type FootLink = { label: string; to?: string; href?: string; restricted?: boolean };
+const FOOT: FootLink[] = [
+  { label: "Cómo funciona", to: PATHS.howto },
+  { label: "Transparencia", to: PATHS.transparency },
+  { label: "Fuentes", to: PATHS.sources, restricted: true },
+  // El ancla no puede parecer un color hexadecimal: lo vigila test/units.test.tsx.
+  { label: "Feed y API", to: `${PATHS.howto}#usar-el-feed` },
+  { label: "Claves de firma", href: `${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json` },
+  // Sin URL configurada (repositorio privado), no hay enlace.
+  ...(config.repoUrl ? [{ label: "Código", href: config.repoUrl }] : []),
+];
+
+const footClass = "rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
 
 function safeStorage(): Storage | undefined {
   try {
@@ -50,6 +66,10 @@ export function ThemeToggle() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
+  // Un título por ruta (cambio 1): pestañas, historial, marcadores y buscadores.
+  useEffect(() => {
+    document.title = titleFor(location.pathname, config.brandName);
+  }, [location.pathname]);
   return (
     <div className="min-h-screen">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
@@ -58,7 +78,9 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Móvil: marca y tema en la primera fila; la navegación debajo, en una sola línea que se
           desplaza si no cabe. Desde `md`, todo en una fila. */}
       <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:py-4">
-        <p className="text-lg font-semibold tracking-tight">{config.brandName}</p>
+        <Link to={PATHS.home} className="rounded-sm text-lg font-semibold tracking-tight" aria-label={`${config.brandName}: Inicio`}>
+          {config.brandName}
+        </Link>
         <nav
           aria-label="Principal"
           // `relative`: los textos `sr-only` (posición absoluta) se quedan dentro de la barra que se
@@ -69,7 +91,6 @@ export function Layout({ children }: { children: ReactNode }) {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === "/"}
               className={({ isActive }) =>
                 cn(
                   "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm whitespace-nowrap sm:px-3",
@@ -78,12 +99,6 @@ export function Layout({ children }: { children: ReactNode }) {
               }
             >
               {item.label}
-              {item.restricted ? (
-                <>
-                  <LockKeyhole className="size-3" aria-hidden="true" />
-                  <span className="sr-only">(detrás de Access)</span>
-                </>
-              ) : null}
             </NavLink>
           ))}
         </nav>
@@ -113,6 +128,32 @@ export function Layout({ children }: { children: ReactNode }) {
           {children}
         </m.div>
       </main>
+      <Separator />
+      <footer className="mx-auto max-w-6xl px-4 py-6">
+        <nav aria-label="Pie">
+          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {FOOT.map((f) => (
+              <li key={f.label}>
+                {f.to ? (
+                  <Link to={f.to} className={cn(footClass, "inline-flex items-center gap-1")}>
+                    {f.label}
+                    {f.restricted ? (
+                      <>
+                        <LockKeyhole className="size-3" aria-hidden="true" />
+                        <span className="sr-only">(con acceso restringido)</span>
+                      </>
+                    ) : null}
+                  </Link>
+                ) : (
+                  <a href={f.href} className={footClass}>
+                    {f.label}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </footer>
     </div>
   );
 }

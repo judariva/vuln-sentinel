@@ -69,7 +69,10 @@ describe("pantalla En vivo", () => {
     // La cabeza de prueba no trae `sources`: la entrada no puede salir activa.
     expect(scene.querySelector('[data-station="src"]')).toHaveAttribute("data-state", "degraded");
     const top = screen.getByTestId("top-list");
-    expect(within(top).getByText("VS-CVE-2099-1001")).toBeInTheDocument();
+    // El ID enlaza a la ficha (VS-FRONT-IA-1, cambio 3), sin anidarse en el botón que la sigue.
+    const link = within(top).getByRole("link", { name: /VS-CVE-2099-1001/ });
+    expect(link).toHaveAttribute("href", "/alertas/VS-CVE-2099-1001");
+    expect(link.closest("button")).toBeNull();
     expect(await within(top).findByText("1.4.2, 1.5.3")).toBeInTheDocument();
     expect(calls).toContain("/v1/today/flow.json");
     expect(calls.every((u) => u.startsWith("/v1/"))).toBe(true);

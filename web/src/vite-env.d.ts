@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string;
   /** Nombre del producto que se muestra (ADR-0016). */
   readonly VITE_BRAND_NAME?: string;
+  /** URL pública del repositorio (enlace «Código» del pie). Vacía = sin enlace. */
+  readonly VITE_REPO_URL?: string;
 }
 
 interface ImportMeta {

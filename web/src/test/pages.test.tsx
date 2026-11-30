@@ -31,10 +31,10 @@ describe("Hoy", () => {
     renderAt("/hoy");
     // Sin documento del día (el fake responde 404), las alertas salen del feed de alertas.
     const a = await screen.findByTestId("level-A");
-    expect(within(a).getByRole("link", { name: "VS-CVE-2099-1001" })).toBeInTheDocument();
+    expect(within(a).getByRole("link", { name: /ficha de VS-CVE-2099-1001/ })).toBeInTheDocument();
     expect(within(screen.getByTestId("level-B")).getByText("Ninguna hoy.")).toBeInTheDocument();
     const c = screen.getByTestId("level-C");
-    expect(within(c).getByRole("link", { name: "VS-CVE-2099-1004" })).toBeInTheDocument();
+    expect(within(c).getByRole("link", { name: /ficha de VS-CVE-2099-1004/ })).toBeInTheDocument();
     // La alerta de ayer no sale en Hoy.
     expect(screen.queryByText("VS-CVE-2099-0001")).not.toBeInTheDocument();
     // Solo GET a rutas públicas de la API.
@@ -90,12 +90,83 @@ describe("Detalle de alerta", () => {
     expect(calls).toEqual(["/v1/vulns/VS-CVE-2099-1001.json"]);
   });
 
-  it("un id mal formado no llega a la API", async () => {
+  it("un id mal formado no llega a la API, y sale la ficha inexistente sin enlaces fuera", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES, calls)));
     renderAt("/alertas/..%2F..%2Fadmin");
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    const nf = await screen.findByTestId("alert-not-found");
     expect(calls).toEqual([]);
+    // Sin ID de CVE no hay a dónde mandarla fuera.
+    expect(within(nf).queryByRole("link", { name: /cve\.org|OSV/ })).not.toBeInTheDocument();
+  });
+
+  it("ficha inexistente (404): texto propio, salidas a Hoy, Inicio, cve.org y OSV, y sin «Reintentar» (cambio 5)", async () => {
+    vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES)));
+    renderAt("/alertas/VS-CVE-2099-9999");
+    const nf = await screen.findByTestId("alert-not-found");
+    expect(nf).toHaveTextContent("CVE-2099-9999 no tiene ficha");
+    expect(nf).toHaveTextContent("Puede que no tenga alerta o que el identificador esté mal");
+    expect(within(nf).getByRole("link", { name: "Ver las alertas de hoy" })).toHaveAttribute("href", "/hoy");
+    expect(within(nf).getByRole("link", { name: "Ir a Inicio" })).toHaveAttribute("href", "/");
+    expect(within(nf).getByRole("link", { name: /cve\.org/ }).getAttribute("href")).toMatch(/^https:\/\/www\.cve\.org\/CVERecord\?id=CVE-2099-9999$/);
+    expect(within(nf).getByRole("link", { name: /OSV/ }).getAttribute("href")).toMatch(/^https:\/\/osv\.dev\/vulnerability\/CVE-2099-9999$/);
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("arriba, qué hacer: versión, plazo del nivel y fecha límite de KEV; tipo de equipo y fabricante (cambio 4)", () => {
+    const rec = structuredClone(RECORD);
+    rec.database_specific.vuln_sentinel.signals.kev.due_date = "2099-03-22";
+    rec.database_specific.vuln_sentinel.device_type = "firewall_vpn";
+    render(
+      <MemoryRouter>
+        <AlertDetailView record={rec} />
+      </MemoryRouter>,
+    );
+    const todo = screen.getByTestId("alert-do");
+    expect(todo).toHaveTextContent("Actualiza Examplesoft Exampled a una versión corregida: 1.4.2, 1.5.3, o posterior en su rama.");
+    expect(todo).toHaveTextContent("Actúa hoy.");
+    expect(todo).toHaveTextContent("Fecha límite de KEV: 22-03-2099 (CISA, agencias federales civiles de EE. UU.).");
+    expect(screen.getByTestId("alert-device")).toHaveTextContent("Tipo de equipo: Cortafuegos y VPN · Fabricante: Examplesoft");
+    // «Qué hacer» va antes que los productos y rangos.
+    const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(h2.indexOf("Qué hacer")).toBeLessThan(h2.indexOf("Productos y rangos"));
+  });
+
+  it("tira de historia C → B → A enlazada a la línea de tiempo, y el JSON firmado (cambio 8)", () => {
+    render(
+      <MemoryRouter>
+        <AlertDetailView record={RECORD} />
+      </MemoryRouter>,
+    );
+    const strip = screen.getByTestId("level-strip");
+    expect(strip).toHaveAttribute("href", "#historia");
+    expect(strip.textContent).toMatch(/C→B→A/);
+    expect(document.getElementById("historia")).toContainElement(screen.getByTestId("timeline"));
+    expect(screen.getByRole("link", { name: "JSON" })).toHaveAttribute("href", "/v1/vulns/VS-CVE-2099-1001.json");
+    expect(screen.getByRole("link", { name: "firma JWS" })).toHaveAttribute("href", "/v1/vulns/VS-CVE-2099-1001.json.jws");
+  });
+
+  it("«Volver» lleva a la página de origen; sin origen, a Hoy (cambio 8)", async () => {
+    vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES)));
+    const { unmount } = render(
+      <MemoryRouter initialEntries={[{ pathname: "/alertas/VS-CVE-2099-1001", state: { from: "/en-vivo" } }]}>
+        <Routes>
+          <Route path="*" element={<App />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("link", { name: "← Volver a En vivo" })).toHaveAttribute("href", "/en-vivo");
+    unmount();
+    // Un origen que no es una ruta propia no se usa.
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/alertas/VS-CVE-2099-1001", state: { from: "//malo.invalid/x" } }]}>
+        <Routes>
+          <Route path="*" element={<App />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("link", { name: "← Hoy" })).toHaveAttribute("href", "/hoy");
   });
 });
 

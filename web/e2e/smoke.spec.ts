@@ -27,7 +27,15 @@ const SCREENS = [
   },
   { name: "Tendencias", path: "/tendencias", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("sankey")).toBeVisible() },
-  { name: "Métricas", path: "/metricas", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
+  { name: "Transparencia", path: "/transparencia", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
+  { name: "Cómo funciona", path: "/como-funciona", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
+  {
+    name: "Ficha inexistente",
+    h1: "VS-CVE-2099-9999",
+    path: "/alertas/VS-CVE-2099-9999",
+    ready: (p: Page) => expect(p.getByTestId("alert-not-found")).toBeVisible(),
+  },
+  { name: "Página no encontrada", path: "/no-existe", ready: (p: Page) => expect(p.getByTestId("not-found")).toBeVisible() },
   { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
   { name: "Administración", path: "/gestion", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
   { name: "En vivo", h1: "Hoy en vivo", path: "/en-vivo", ready: (p: Page) => expect(p.getByTestId("flow-notice")).toBeVisible() },
@@ -177,7 +185,6 @@ test("Hoy (ejemplo): F con sus pestañas (también con el teclado), tarjetas, H 
 const ALLOWED_SIMULATED: Record<string, Record<string, string>> = {
   "/": {
     tuberia: "nada: es el esquema del recorrido",
-    dias: "la serie de 30 días en el documento del día (hoy sí es real)",
     // El fixture de la API no da nota ni EPSS a las CVE sin alerta: la nube sale simulada.
     gravedad: "cvss_score y epss de las CVE sin alerta",
   },
@@ -205,7 +212,8 @@ test("En vivo sin documento del día: ninguna estación que dependa de él sale 
   }
   // Lo que importa hoy sale del feed de alertas real, con la solución de su registro firmado.
   const top = page.getByTestId("top-list");
-  await expect(top.getByText("VS-CVE-2099-1001")).toBeVisible();
+  // El ID es un enlace a la ficha (VS-FRONT-IA-1, cambio 3).
+  await expect(top.getByRole("link", { name: /VS-CVE-2099-1001/ })).toHaveAttribute("href", "/alertas/VS-CVE-2099-1001");
   await expect(top.getByText("1.4.2, 1.5.3").first()).toBeVisible();
 });
 
@@ -229,19 +237,85 @@ test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren 
   expect(seen.foreign).toEqual([]);
 });
 
-test("Portada sin documento del día: todo simulado y rotulado, nada de cifras mezcladas del feed (D-6)", async ({ page }) => {
+test("Inicio sin documento del día: alertas reales del feed, ninguna simulada; el recuento del día, simulado y rotulado (VS-FRONT-IA-1)", async ({ page, request }) => {
   // El fixture sin `--flow` responde 404 en /v1/today/flow.json (el de VS-API-2 lo añade).
+  const flow = await request.get("/v1/today/flow.json");
+  test.skip(flow.status() !== 404, "el fixture sirve el documento del día");
+  const want = await expectedFunnel(request);
   const seen = watch(page);
   await page.goto("/");
   await expect(page.getByTestId("flow-missing")).toBeVisible();
-  for (const id of ["plano", "tuberia", "rio", "dias", "gravedad"]) {
-    await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "simulated");
-  }
+  // Las tarjetas son las alertas del día del feed, con enlace a su ficha; nada simulado en ellas.
+  const cards = page.getByTestId("alert-cards");
+  await expect(cards).toHaveAttribute("data-source", "feed");
+  await expect(cards.locator("article")).toHaveCount(Math.min(6, want.alerts));
+  await expect(cards.getByRole("link", { name: /ficha de VS-CVE-2099-1001/ })).toBeVisible();
+  await expect(cards.getByText(/simulad/i)).toHaveCount(0);
+  await expect(page.getByText(/^simulada-\d|Alerta simulada/)).toHaveCount(0);
+  // El recuento del día sigue simulado y rotulado, con las alertas y las A del feed (D-6).
+  for (const id of ["tuberia", "rio"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "simulated");
   const steps = await page.getByTestId("funnel-steps").locator("[data-value]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-value"))));
-  expect(steps).toEqual([1180, 412, 38, 6, 2]);
+  expect(steps.slice(3)).toEqual([want.alerts, want.byLevel.A]);
   await expect(page.getByTestId("example-tag")).toHaveCount(0);
   expect(seen.errors).toEqual([]);
   expect(seen.foreign).toEqual([]);
+});
+
+test("título único por ruta (VS-FRONT-IA-1, cambio 1)", async ({ page }) => {
+  const titles = new Map<string, string>();
+  for (const path of ["/", "/hoy", "/en-vivo", "/tendencias", "/transparencia", "/como-funciona", "/alertas/VS-CVE-2099-1001", "/no-existe"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page).not.toHaveTitle("Portal");
+    titles.set(path, await page.title());
+  }
+  expect(titles.get("/hoy")).toMatch(/^Hoy · /);
+  expect(titles.get("/alertas/VS-CVE-2099-1001")).toMatch(/^CVE-2099-1001 · /);
+  expect(titles.get("/")).toMatch(/^Priorizar vulnerabilidades explotadas \| /);
+  expect(new Set(titles.values()).size).toBe(titles.size);
+});
+
+test("la tarjeta entera lleva a la ficha, y la ficha vuelve a su origen (cambios 3 y 8)", async ({ page }) => {
+  await page.goto("/hoy");
+  const card = page.getByTestId("level-A").locator('[data-alert="VS-CVE-2099-1001"]');
+  // Un clic en la zona de la miniatura (no en el título) también abre la ficha.
+  const thumb = await card.locator("[data-thumb]").boundingBox();
+  const box = await card.boundingBox();
+  await card.click({ position: { x: thumb!.x - box!.x + 20, y: thumb!.y - box!.y + 20 } });
+  await expect(page).toHaveURL(/\/alertas\/VS-CVE-2099-1001$/);
+  await expect(page.getByTestId("alert-do")).toBeVisible();
+  await page.getByRole("link", { name: "← Volver a Hoy" }).click();
+  await expect(page).toHaveURL(/\/hoy$/);
+  // Con el teclado (Tab desde el enlace del nivel): el enlace de la tarjeta tiene foco visible, y
+  // el contorno rodea la tarjeta entera (lo pinta su `::after`).
+  await page.getByTestId("level-A").getByRole("link", { name: /qué significa el nivel A/ }).first().focus();
+  await page.keyboard.press("Tab");
+  const link = page.getByTestId("level-A").getByRole("link", { name: /ficha de VS-CVE-2099-1001/ });
+  await expect(link).toBeFocused();
+  const outline = await link.evaluate((el) => getComputedStyle(el, "::after").outlineStyle);
+  expect(outline).not.toBe("none");
+});
+
+test("404 y ficha inexistente con salida, sin «Reintentar» (cambio 5)", async ({ page }) => {
+  await page.goto("/alertas/VS-CVE-2099-9999");
+  const nf = page.getByTestId("alert-not-found");
+  await expect(nf).toContainText("CVE-2099-9999 no tiene ficha");
+  await expect(nf.getByRole("link", { name: "Ver las alertas de hoy" })).toHaveAttribute("href", "/hoy");
+  await expect(nf.getByRole("link", { name: "Ir a Inicio" })).toHaveAttribute("href", "/");
+  await expect(nf.getByRole("link", { name: /cve\.org/ })).toHaveAttribute("href", "https://www.cve.org/CVERecord?id=CVE-2099-9999");
+  await expect(nf.getByRole("link", { name: /OSV/ })).toHaveAttribute("href", "https://osv.dev/vulnerability/CVE-2099-9999");
+  await expect(page.getByRole("button", { name: "Reintentar" })).toHaveCount(0);
+  await page.goto("/no-existe");
+  const p404 = page.getByTestId("not-found");
+  await expect(p404.getByRole("link", { name: "Volver a Hoy" })).toBeVisible();
+  await p404.getByRole("link", { name: "Ir a Inicio" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
+  await page.goto("/metricas");
+  await expect(page).toHaveURL(/\/transparencia$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transparencia");
 });
 
 test("Portada (ejemplo, escenas 3D forzadas): plano, tubería, globo y columnas se pintan sin errores; la tubería responde", async ({ page }) => {

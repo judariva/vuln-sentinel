@@ -20,15 +20,30 @@ export interface Day3 {
 // -- E · ondas de 30 días ---------------------------------------------------------------------------
 
 export interface Waves30 {
-  /** 30 días hasta `to`; `null` = día sin dato (no es cero). */
+  /**
+   * Días hasta `to`, desde el primero con dato de los últimos 30 (decisión 5 de VS-FRONT-IA-1: solo
+   * días reales, sin relleno). `null` = día sin dato entre medias (no es cero). Vacío si no hay
+   * ningún día con dato.
+   */
   days: { day: string; v: Day3 | null }[];
   simulated: boolean;
 }
 
+/** Serie real de 30 días: empieza en el primer día con dato. Sin ningún día, vacía (nunca la demo). */
 export function waves30(rows: MetricRow[], to: string): Waves30 {
   const s = series(dailyAlerts(rows), to, 30);
+  const first = s.findIndex((p) => p.v);
+  if (first < 0) return { days: [], simulated: false };
+  return { days: s.slice(first).map((p) => ({ day: p.day, v: p.v ? { A: p.v.A, B: p.v.B, C: p.v.C } : null })), simulated: false };
+}
+
+/**
+ * Modo ejemplo (`?ejemplo`): los 30 días enteros de las filas de ejemplo y, si no trajeran ninguno,
+ * la serie de la demo (hoy, 2 · 2 · 2), rotulada.
+ */
+export function wavesExample(rows: MetricRow[], to: string): Waves30 {
+  const s = series(dailyAlerts(rows), to, 30);
   if (s.some((p) => p.v)) return { days: s.map((p) => ({ day: p.day, v: p.v ? { A: p.v.A, B: p.v.B, C: p.v.C } : null })), simulated: false };
-  // La serie de la demo: hoy, 2 · 2 · 2.
   const rnd = seeded(7);
   return {
     days: s.map((p, i) => ({
@@ -54,11 +69,19 @@ export interface Year {
   simulated: boolean;
 }
 
+/** Un año real: los días sin dato van como tales (`null`), también si no hay ninguno. Nunca la demo. */
 export function yearOf(rows: MetricRow[], to: string): Year {
   const dow = (new Date(`${to}T00:00:00Z`).getUTCDay() + 6) % 7;
   const n = 7 * 52 + dow + 1;
   const s = series(dailyAlerts(rows), to, n);
-  if (s.some((p) => p.v)) return { days: s.map((p) => ({ day: p.day, v: p.v ? p.v.A + p.v.B + p.v.C : null, A: p.v?.A ?? 0 })), simulated: false };
+  return { days: s.map((p) => ({ day: p.day, v: p.v ? p.v.A + p.v.B + p.v.C : null, A: p.v?.A ?? 0 })), simulated: false };
+}
+
+/** El año de la demo, solo para el modo ejemplo (`?ejemplo`) si las filas de ejemplo no traen ninguno. */
+export function yearExample(rows: MetricRow[], to: string): Year {
+  const real = yearOf(rows, to);
+  if (real.days.some((d) => d.v !== null)) return real;
+  const s = real.days;
   const rnd = seeded(13);
   const days = s.map((p): YearDay => {
     const wd = (new Date(`${p.day}T00:00:00Z`).getUTCDay() + 6) % 7;

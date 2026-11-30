@@ -1,11 +1,11 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
 import { Loading } from "@/components/States";
 import { HomePage } from "@/pages/Home";
 import { NotFoundPage } from "@/pages/NotFound";
-import { PATHS } from "@/routes";
+import { PATHS, REDIRECTS } from "@/routes";
 
 // Solo la portada va en el JS inicial. Las demás pantallas se descargan al abrirlas (T8b:
 // presupuesto y Lighthouse); Recharts, solo con Métricas. Hoy también: con sus gráficos dentro del
@@ -17,6 +17,13 @@ const SourcesPage = lazy(() => import("@/pages/Sources").then((m) => ({ default:
 const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })));
 const LivePage = lazy(() => import("@/pages/Live").then((m) => ({ default: m.LivePage })));
 const TrendsPage = lazy(() => import("@/pages/Trends").then((m) => ({ default: m.TrendsPage })));
+const HowToPage = lazy(() => import("@/pages/HowTo").then((m) => ({ default: m.HowToPage })));
+
+/** Ruta antigua → la nueva, con la búsqueda y el ancla (un marcador a `/metricas?x#y` sigue sirviendo). */
+function Redirect({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={`${to}${search}${hash}`} />;
+}
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
@@ -63,13 +70,24 @@ export function App() {
             }
           />
           <Route
-            path={PATHS.metrics}
+            path={PATHS.transparency}
             element={
               <Page>
                 <MetricsPage />
               </Page>
             }
           />
+          <Route
+            path={PATHS.howto}
+            element={
+              <Page>
+                <HowToPage />
+              </Page>
+            }
+          />
+          {Object.entries(REDIRECTS).map(([from, to]) => (
+            <Route key={from} path={from} element={<Redirect to={to} />} />
+          ))}
           <Route
             path={PATHS.sources}
             element={
