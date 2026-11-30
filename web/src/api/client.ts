@@ -141,6 +141,35 @@ export async function getAllChanges(
   return { generatedAt, entries, complete };
 }
 
+/**
+ * Las entradas de un feed desde un cursor (`?since=`), siguiendo el cursor (VS-FRONT-IA-2, punto 13).
+ * El cursor es `AAAA-MM-DDTHH:MM:SS(.fff)Z,VS-CVE-…` (`src/vs/feed/changes.py`). Un 410 (más allá
+ * de la retención) o un 400 salen como error: quien pinte lo dice, nunca «sin cambios».
+ */
+export async function getChangesSince(
+  feed: "all" | "alerts",
+  since: string,
+  signal?: AbortSignal,
+): Promise<{ generatedAt: string; entries: ChangeEntry[]; complete: boolean }> {
+  const entries: ChangeEntry[] = [];
+  let cursor = since;
+  let generatedAt = "";
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const page: ChangesPage = await getJson(`/v1/feed/${feed}/changes?since=${encodeURIComponent(cursor)}`, signal, undefined, isChangesPage);
+    generatedAt ||= page.generated_at;
+    entries.push(...page.entries);
+    if (!page.has_more || !page.next) return { generatedAt, entries, complete: true };
+    cursor = page.next;
+  }
+  return { generatedAt, entries, complete: false };
+}
+
+/** Hora del servidor (`generated_at` de la cabeza del índice): el «ahora» de la API, no del navegador. */
+export async function getServerNow(signal?: AbortSignal): Promise<string> {
+  const page: ChangesPage = await getJson("/v1/feed/alerts/changes?limit=1", signal, undefined, isChangesPage);
+  return page.generated_at;
+}
+
 export function getVuln(id: string, signal?: AbortSignal) {
   if (!ALERT_ID_RE.test(id)) {
     return Promise.reject(new ApiError(404, `Identificador no válido: ${id}`));

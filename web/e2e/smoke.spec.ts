@@ -374,6 +374,23 @@ test("Hoy con ?nivel=A&tipo=: solo esas tarjetas; la etiqueta de tipo filtra (VS
   await expect(page.getByTestId("today-filters")).toContainText("Tipo de equipo:");
 });
 
+test("Hoy, «Cambios desde ayer»: los números salen de changes?since= de la API (VS-FRONT-IA-2, 13)", async ({ page, request }) => {
+  const head = await (await request.get("/v1/feed/alerts/changes?limit=1")).json();
+  const since = new Date(Date.parse(head.generated_at) - 24 * 3600_000).toISOString();
+  const page1 = await (await request.get(`/v1/feed/alerts/changes?since=${encodeURIComponent(`${since},VS-CVE-0000-0000`)}&limit=1000`)).json();
+  const types = new Map<string, Set<string>>();
+  for (const x of page1.entries as { id: string; type: string }[]) (types.get(x.id) ?? types.set(x.id, new Set()).get(x.id)!).add(x.type);
+  const fresh = [...types.values()].filter((t) => t.has("new")).length;
+  const up = [...types.values()].filter((t) => t.has("level_up") && !t.has("new")).length;
+  expect(fresh).toBeGreaterThan(0);
+  await page.goto("/hoy");
+  const block = page.getByTestId("changes-since");
+  await expect(block.getByTestId("changes-new")).toContainText(`Nuevas · ${fresh} ${fresh === 1 ? "caso" : "casos"}`);
+  await expect(block.getByTestId("changes-up")).toContainText(`Suben de nivel · ${up} ${up === 1 ? "caso" : "casos"}`);
+  // VS-CVE-2099-1001 entra en KEV a T3 (dentro de la ventana): sale en su grupo, con enlace a la ficha.
+  await expect(block.getByTestId("changes-kev").getByRole("link", { name: /VS-CVE-2099-1001/ })).toBeVisible();
+});
+
 test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
   await page.goto("/metricas");
   await expect(page).toHaveURL(/\/transparencia$/);

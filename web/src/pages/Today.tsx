@@ -9,6 +9,7 @@ import { config } from "@/config";
 import type { FlowInput } from "@/engine/adapter";
 import { exampleFlow11 } from "@/fixtures/todayFlow11";
 import { BlockTree } from "@/hoy/BlockTree";
+import { ChangesSinceBlock } from "@/hoy/ChangesSince";
 import { SIMULATED_OPEN, SIMULATED_TABS, SIMULATED_TREE, blockTree, fTabs, openRows, type OpenRow } from "@/hoy/data";
 import { OpenLines } from "@/hoy/OpenLines";
 import { Radar, type RadarTab } from "@/hoy/Radar";
@@ -216,6 +217,9 @@ function TodayView({
           )}
         </p>
       </div>
+
+      {/* Cambios desde ayer (VS-FRONT-IA-2, punto 13): del feed real; en el ejemplo no hay ayer. */}
+      {mode !== "example" ? <ChangesSinceBlock /> : null}
 
       {/* Las alertas, por nivel, con su equipo */}
       <section aria-labelledby="hoy-alertas" className="vs-section">
