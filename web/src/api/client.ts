@@ -182,7 +182,8 @@ export function getVuln(id: string, signal?: AbortSignal) {
  * (CTL-012). Si la API no los trae, salen `null`: quien los pinte no puede dar «activo».
  */
 export async function getChangesHead(signal?: AbortSignal) {
-  const page = (await getJson("/v1/feed/all/changes", signal, undefined, isChangesPage)) as ChangesPage & { modified?: unknown; sources?: unknown };
+  // `limit=1`: solo hace falta la cabecera; la usa el indicador de fuentes de todas las páginas.
+  const page = (await getJson("/v1/feed/all/changes?limit=1", signal, undefined, isChangesPage)) as ChangesPage & { modified?: unknown; sources?: unknown };
   const ok = (s: unknown): s is { name: string; status: string; since: string } =>
     isObject(s) && typeof s.name === "string" && typeof s.status === "string" && typeof s.since === "string";
   return {

@@ -188,23 +188,17 @@ describe("Métricas", () => {
 });
 
 describe("Pantallas restringidas", () => {
-  it.each([
-    ["/fuentes", "Fuentes"],
-    ["/gestion", "Administración"],
-  ])("%s se marca como «detrás de Access» y no llama a la API", async (path, title) => {
-    const fetchSpy = vi.fn(fakeFetch({}));
-    vi.stubGlobal("fetch", fetchSpy);
-    renderAt(path);
+  // Fuentes es pública desde VS-FRONT-IA-2 (punto 10): sus tests están en sources.test.tsx.
+  it("/gestion se marca como «detrás de Access» y la pantalla no llama a la API", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({}, calls)));
+    renderAt("/gestion");
     // La pantalla se carga aparte (lazy, T8b): se espera a que aparezca.
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(title);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Administración");
     expect(screen.getByTestId("access-notice")).toHaveTextContent("Detrás de Access");
     expect(screen.getByTestId("access-notice")).toHaveTextContent("datos de ejemplo");
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("Fuentes muestra UNKNOWN para una fuente caída", async () => {
-    renderAt("/fuentes");
-    expect(await screen.findByText("UNKNOWN")).toBeInTheDocument();
+    // Solo la cabecera (indicador de fuentes), que `fakeFetch` no apunta.
+    expect(calls).toEqual([]);
   });
 });
 

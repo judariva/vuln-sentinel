@@ -37,7 +37,7 @@ const SCREENS = [
     ready: (p: Page) => expect(p.getByTestId("alert-not-found")).toBeVisible(),
   },
   { name: "Página no encontrada", path: "/no-existe", ready: (p: Page) => expect(p.getByTestId("not-found")).toBeVisible() },
-  { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
+  { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
   { name: "Administración", path: "/gestion", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
   { name: "En vivo", h1: "Hoy en vivo", path: "/en-vivo", ready: (p: Page) => expect(p.getByTestId("flow-notice")).toBeVisible() },
   {
@@ -389,6 +389,30 @@ test("Hoy, «Cambios desde ayer»: los números salen de changes?since= de la AP
   await expect(block.getByTestId("changes-up")).toContainText(`Suben de nivel · ${up} ${up === 1 ? "caso" : "casos"}`);
   // VS-CVE-2099-1001 entra en KEV a T3 (dentro de la ventana): sale en su grupo, con enlace a la ficha.
   await expect(block.getByTestId("changes-kev").getByRole("link", { name: /VS-CVE-2099-1001/ })).toBeVisible();
+});
+
+test("indicador de fuentes: con todas, «● Fuentes N/N»; con una caída, «▲» y aviso en todas las páginas (VS-FRONT-IA-2, 10)", async ({ page, request }) => {
+  const head = await (await request.get("/v1/feed/all/changes?limit=1")).json();
+  const n = head.sources.length;
+  await page.goto("/como-funciona");
+  await expect(page.getByTestId("sources-indicator")).toHaveText(`●Fuentes ${n}/${n}`);
+  await expect(page.getByTestId("sources-banner")).toHaveCount(0);
+  // La misma cabecera con la primera fuente caída (el fixture se recupera antes del final del día).
+  await page.route("**/v1/feed/all/changes?limit=1", async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    body.sources[0] = { ...body.sources[0], status: "unknown", since: body.generated_at };
+    await route.fulfill({ response: resp, json: body });
+  });
+  for (const path of ["/hoy", "/alertas", "/tendencias"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("sources-indicator")).toHaveText(`▲Fuentes ${n - 1}/${n}`);
+    await expect(page.getByTestId("sources-banner")).toContainText(`Una fuente sin datos: ${head.sources[0].name}`);
+  }
+  await page.getByTestId("sources-indicator").click();
+  await expect(page).toHaveURL(/\/fuentes$/);
+  await expect(page.getByTestId("sources-table").locator('[data-status="unknown"]')).toContainText("Sin datos");
+  expect(await graveViolations(page)).toEqual([]);
 });
 
 test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
