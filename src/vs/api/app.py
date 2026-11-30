@@ -175,7 +175,7 @@ def _flow_day(body: bytes) -> str | None:
     """El campo `day` (AAAA-MM-DD) de un documento del día guardado; None si no lo trae."""
     try:
         value = json.loads(body).get("day")
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
     return value if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
 

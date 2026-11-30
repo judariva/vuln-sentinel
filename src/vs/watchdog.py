@@ -104,7 +104,7 @@ def check_head(
 
     try:
         doc = json.loads(body)
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except UnicodeDecodeError, json.JSONDecodeError:
         return [Finding("malformed", f"{HEAD_PATH} no es JSON")]
     if not isinstance(doc, dict) or doc.get("kind") != "changes" or doc.get("feed") != "all":
         return [Finding("malformed", f"{HEAD_PATH} no es el índice del feed 'all'")]

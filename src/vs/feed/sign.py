@@ -295,7 +295,7 @@ class KeyVaultSigner(Signer):
             if key.get("kty") not in ("EC", "EC-HSM") or key.get("crv") != "P-256":
                 raise SignatureError("la clave de Key Vault no es EC P-256")
             x, y = b64url_decode(key["x"]), b64url_decode(key["y"])
-        except (KeyError, TypeError, AttributeError):
+        except KeyError, TypeError, AttributeError:
             raise SignatureError("clave de Key Vault sin los campos esperados") from None
         if len(x) != _COORD or len(y) != _COORD:
             raise SignatureError("coordenadas de la clave de Key Vault no válidas")

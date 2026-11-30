@@ -6,9 +6,10 @@
 # - construye el portal (web/dist) para que la API lo sirva en el mismo origen.
 # Las dependencias de Python se instalan igual: exactas y con hash (--require-hashes).
 #
-# Bases fijadas por digest, leídos con `docker pull` el 2026-11-26.
+# Bases fijadas por digest, los mismos que el Dockerfile de la raíz (Node 26 y Python 3.15 desde
+# el 2026-11-30). uv, leído con `docker pull` el 2026-11-26.
 
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -17,7 +18,7 @@ RUN npm run build
 
 FROM ghcr.io/astral-sh/uv:0.9.30@sha256:538e0b39736e7feae937a65983e49d2ab75e1559d35041f9878b7b7e51de91e4 AS uv
 
-FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+FROM python:3.15-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

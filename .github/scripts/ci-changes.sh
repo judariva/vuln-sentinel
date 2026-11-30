@@ -2,6 +2,7 @@
 # Qué jobs de ci.yml hacen falta según los ficheros cambiados (VS-CI-1). Escribe en $GITHUB_OUTPUT
 # (o en la salida estándar, para probarlo en local):
 #   terraform, web, lighthouse   true | false
+#   image                        true | false (build y prueba de humo de la imagen, sin publicar)
 #   lh_runs, lh_confirm          pasadas de Lighthouse y de confirmación
 #   lh_timeout                   minutos por pantalla
 #   lh_fail_fast, lh_forced      1 | 0 (VS_PERF_FAIL_FAST y VS_PERF_FORCED)
@@ -22,17 +23,24 @@ out="${GITHUB_OUTPUT:-/dev/stdout}"
 terraform=false
 web=false
 lighthouse=false
+image=false
 
 all() {
   terraform=true
   web=true
   lighthouse=true
+  image=true
 }
 
 if [[ "$event" == "pull_request" ]]; then
   if files="$(git diff --name-only HEAD^1 HEAD)"; then
     while IFS= read -r f; do
       [[ -z "$f" ]] && continue
+      # Imagen: lo que cambia sus bases o sus dependencias. Va aparte porque una ruta puede activar
+      # varios jobs (uv.lock activa también web y lighthouse).
+      case "$f" in
+        Dockerfile | infra/compose/* | uv.lock | pyproject.toml | web/package.json | web/package-lock.json) image=true ;;
+      esac
       case "$f" in
         # La propia CI: cualquier cambio ejecuta todo.
         .github/workflows/ci.yml | .github/scripts/*) all ;;
@@ -77,6 +85,7 @@ esac
   echo "terraform=${terraform}"
   echo "web=${web}"
   echo "lighthouse=${lighthouse}"
+  echo "image=${image}"
   echo "lh_runs=${lh_runs}"
   echo "lh_confirm=${lh_confirm}"
   echo "lh_timeout=${lh_timeout}"

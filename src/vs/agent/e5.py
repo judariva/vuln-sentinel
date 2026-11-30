@@ -136,7 +136,7 @@ def _python_code_words(text: str) -> dict[int, set[str]] | None:
                 words.setdefault(tok.start[0], set()).add(tok.string.lower())
             elif tok.type == tokenize.OP:
                 words.setdefault(tok.start[0], set())
-    except (tokenize.TokenError, IndentationError, SyntaxError):
+    except tokenize.TokenError, IndentationError, SyntaxError:
         return None
     return words
 
