@@ -388,7 +388,10 @@ class RuleEngine:
         if not all(r.baseline for r in new):
             vuln = _latest_vuln(all_records)
             published = vuln.source_published_at if vuln else None
-            eligible_a = published is not None and now - published <= self.config.recent
+            # Una fecha futura (error de la fuente) no hace «reciente» a la CVE (VS-REV-1).
+            eligible_a = (
+                published is not None and published <= now and now - published <= self.config.recent
+            )
             if eligible_a and trigger is None:
                 trigger = next((r for r in new if r.entity is Entity.SIGNAL), None)
 

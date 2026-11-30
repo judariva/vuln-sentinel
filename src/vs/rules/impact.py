@@ -2,13 +2,20 @@
 
 | Clase          | Criterio (cualquiera)                                                         |
 |----------------|-------------------------------------------------------------------------------|
-| `rce`          | CWE ∈ RCE_CWES con CVSS C:H e I:H, o SSVC `technical_impact = total`          |
+| `rce`          | CWE ∈ RCE_CWES con CVSS C:H e I:H, o con SSVC `technical_impact = total`      |
 | `auth_bypass`  | CWE ∈ AUTH_BYPASS_CWES con PR:N                                               |
 | `arbitrary_rw` | CWE ∈ ARBITRARY_RW_CWES con C:H o I:H                                         |
 | `other`        | El resto, incluidos los solo DoS (C:N/I:N o CWE de DoS) y fugas de bajo impacto |
 
 Las clases se comprueban en ese orden y gana la primera. El CVSS se lee en v4.0 (VC/VI), v3.x
 (C/I) y v2 (C/I con C=Complete como H; Au:N como PR:N; sin UI).
+
+SSVC `total` no da `rce` por sí solo (VS-RULES-1, aprobado por Juan el 2026-11-30): SSVC lo define
+como «total control over the behavior of the software, or … total disclosure of all information»
+(CERTCC/SSVC, `technical_impact`). Una divulgación total o un XSS no son ejecución de código. Con un
+CWE de ejecución, `total` sustituye al CVSS C:H/I:H (que puede faltar o venir rebajado del CNA).
+119 y 121 (memoria) entran en RCE_CWES para no perder RCE reales de dispositivos de borde que el CNA
+clasifica con ellos.
 """
 
 from __future__ import annotations
@@ -18,7 +25,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
-RCE_CWES = frozenset({77, 78, 94, 95, 502, 787, 416, 190, 191, 122, 120, 917, 1336})
+RCE_CWES = frozenset({77, 78, 94, 95, 502, 787, 416, 190, 191, 119, 121, 122, 120, 917, 1336})
 AUTH_BYPASS_CWES = frozenset({287, 288, 290, 294, 306, 862, 863, 639, 1390})
 ARBITRARY_RW_CWES = frozenset({22, 23, 36, 73, 434, 611, 918})
 # Solo documentan qué cae en `other`; no hace falta comprobarlos: lo que no es de las otras tres
@@ -116,7 +123,7 @@ def impact_class(
     """Clase de impacto de una CVE (tabla del §5.2). Determinista: mismas entradas, misma clase."""
     nums = cwe_numbers(cwes)
     cvss = parse_cvss(cvss_vector)
-    if (nums & RCE_CWES and cvss.c == "H" and cvss.i == "H") or technical_impact == "total":
+    if nums & RCE_CWES and ((cvss.c == "H" and cvss.i == "H") or technical_impact == "total"):
         return ImpactClass.RCE
     if nums & AUTH_BYPASS_CWES and cvss.pr == "N":
         return ImpactClass.AUTH_BYPASS

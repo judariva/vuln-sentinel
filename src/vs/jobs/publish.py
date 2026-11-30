@@ -374,8 +374,11 @@ def run(
             },
             now,
         )
-
-    docs = write_documents(writer, pub, [(d, j) for d, j, _row, _exp in signed], now)
+        # VS-REV-1: el estático se escribe ANTES de confirmar. Si falla, la transacción se
+        # deshace y la siguiente ejecución vuelve a firmar y escribir lo mismo; al revés, la BD
+        # daría por publicados unos hashes que el directorio no tiene y nunca se reescribirían.
+        # Si lo que falla es el commit, el estático queda por delante y se reescribe igual.
+        docs = write_documents(writer, pub, [(d, j) for d, j, _row, _exp in signed], now)
     by_level: dict[str, int] = {}
     for _body, _sha, level in published.values():
         by_level[level.label] = by_level.get(level.label, 0) + 1

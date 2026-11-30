@@ -51,7 +51,11 @@ Notas:
 - **Primer ciclo lento.** cvelistV5 lee las últimas 24 h registro a registro (miles de peticiones);
   los ciclos siguientes solo leen lo nuevo.
 - **GitHub.** GHSA y nomi-sec usan la API de GitHub. Sin `VS_GITHUB_TOKEN` (opcional, del entorno
-  de quien lanza compose) van con el límite anónimo y pueden salir en UNKNOWN.
+  de quien lanza compose) van con el límite anónimo (60 peticiones/h por IP) y pueden salir en
+  UNKNOWN. Basta un token *fine-grained* sin permisos sobre repositorios (solo lee datos públicos):
+  sube la cuota a 5.000/h. La inspección de los PoC nuevos de nomi-sec es lo que más gasta; se
+  para sola antes de dejar sin cuota a las lecturas (`vs.sources.github.GithubQuota`) y esos
+  repositorios quedan «sin inspeccionar», nunca «limpios».
 - **Proxy TLS.** Si la red reinspecciona TLS, las fuentes afectadas salen en UNKNOWN con
   `CERTIFICATE_VERIFY_FAILED`. `compose.ca.yaml` monta el almacén de CA del anfitrión
   (`VS_CA_BUNDLE`, por defecto `/etc/ssl/certs/ca-certificates.crt`) y lo usa como

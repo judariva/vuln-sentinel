@@ -122,6 +122,7 @@ _ERROR_CLASS_BY_TYPE = {
     "ConnectionError": "network",
     "SourceStale": "stale",
     "SourceIncomplete": "incomplete",
+    "RateLimited": "rate_limited",  # vs.sources.github: cuota de GitHub agotada
     "LicenseError": "license",
     "JSONDecodeError": "parse",
     "UnicodeDecodeError": "parse",

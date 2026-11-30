@@ -16,14 +16,21 @@ enlaces bajo `record_base_url`: el dato de la fuente no decide a qué host se co
 Carga inicial: sin cursor, se leen solo las entradas del `deltaLog` de las últimas
 `baseline_lookback_hours` (24 por defecto). La carga completa (el zip diario de todas las CVE)
 queda pendiente.
+
+Exploit por referencia (E4, VS-RULES-1): una referencia del contenedor del CNA con la etiqueta
+`exploit` sale como señal `exploit` (`origin = reference`, `by = cve_record`) solo si el CNA es el
+fabricante del producto (`config/vendor-cnas.yaml`, `vs.sources.vendor_cnas`). La ruta de la lista
+se puede fijar con `vendor_cnas_file` en la configuración del conector.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
+from vs.sources import vendor_cnas
 from vs.sources.base import Connector, Entity, LicenseClass, Record, is_cve_id, register
 from vs.sources.http import SourceError, SourceIncomplete, get_json, parse_ts
 
@@ -82,12 +89,35 @@ def _ssvc(adp: dict[str, Any]) -> tuple[dict[str, Any], str] | None:
     return None
 
 
+def _exploit_refs(cna: dict[str, Any]) -> list[tuple[str, list[str]]]:
+    """(url, etiquetas) de las referencias del CNA etiquetadas `exploit`, sin repetir url."""
+    out: dict[str, list[str]] = {}
+    for ref in cna.get("references") or []:
+        if not isinstance(ref, dict):
+            continue
+        url, tags = ref.get("url"), ref.get("tags") or []
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+            continue
+        tags = sorted({str(t).lower() for t in tags if isinstance(t, str)})
+        if "exploit" in tags and url not in out:
+            out[url] = tags
+    return sorted(out.items())
+
+
 @register
 class CveListV5Connector(Connector):
     name = "cvelistv5"
     license_class = LicenseClass.OPEN
     # El deltaLog se regenera cada pocos minutos; dos horas sin cambios es una avería.
     freshness_threshold = timedelta(hours=2)
+    _vendor_cnas: vendor_cnas.VendorCnas | None = None
+
+    @property
+    def vendor_cnas(self) -> vendor_cnas.VendorCnas:
+        if self._vendor_cnas is None:
+            path = self.config.get("vendor_cnas_file")
+            self._vendor_cnas = vendor_cnas.load(Path(path) if path else None)
+        return self._vendor_cnas
 
     def fetch(self) -> Iterator[dict[str, Any]]:
         log_url = self.config.get("delta_log_url", DEFAULT_DELTA_LOG_URL)
@@ -210,6 +240,27 @@ class CveListV5Connector(Connector):
                 source_published_at=range_published,
                 url=url,
             )
+
+        assigner = meta.get("assignerShortName")
+        refs = _exploit_refs(cna)
+        if refs and self.vendor_cnas.owns(assigner, [a.get("vendor") for a in affected]):
+            for ref_url, tags in refs:
+                yield Record(
+                    source=self.name,
+                    cve_id=cve,
+                    kind="exploit",
+                    license_class=self.license_class,
+                    entity=Entity.SIGNAL,
+                    value={
+                        "origin": "reference",
+                        "by": "cve_record",
+                        "cna": assigner,
+                        "tags": tags,
+                        "url": ref_url,
+                    },
+                    source_published_at=range_published,
+                    url=ref_url,
+                )
 
         for adp in adps:
             found = _ssvc(adp)

@@ -7,7 +7,8 @@ de cada PoC se enlaza, no se aloja ni se clona.
 Límite del plan: 30 búsquedas por minuto con token (10 sin él). `RateLimiter` espera antes de
 pasarse, y la ejecución tiene un tope de candidatos (`max_candidates`): si hay más, UNKNOWN
 (fail-closed) en vez de buscar solo una parte sin decirlo. Un 403 o 429 (límite agotado) también
-da UNKNOWN.
+da UNKNOWN. Los resultados se leen página a página (`max_pages`); si `total_count` supera lo leído,
+UNKNOWN: una búsqueda truncada no se da por completa (VS-REV-1).
 
 Los candidatos no salen de la configuración de la instancia: los fija el job de investigación
 (`set_candidates`) con las CVE que las reglas dejan en B o C. Sin candidatos no se hace ninguna
@@ -26,14 +27,15 @@ from typing import Any
 from urllib.parse import urlencode
 
 from vs.sources.base import Connector, LicenseClass, Record, is_cve_id, register
-from vs.sources.github import RateLimiter, github_headers, github_token
-from vs.sources.http import SourceError, SourceIncomplete, Transport, get_ok, parse_json
-from vs.sources.nomisec import make_inspector, repo_signal
+from vs.sources.github import RateLimiter, github_get, github_headers, github_token, quota_for
+from vs.sources.http import SourceError, SourceIncomplete, Transport, parse_json
+from vs.sources.nomisec import make_inspector, next_link, repo_signal
 from vs.sources.poc import PocInspector
 
 DEFAULT_API_URL = "https://api.github.com"
 DEFAULT_MAX_CANDIDATES = 10
 DEFAULT_PER_PAGE = 30
+DEFAULT_MAX_PAGES = 4  # 120 repositorios por CVE; si hay más, UNKNOWN
 RATE_WITH_TOKEN = 30  # búsquedas por minuto (PLAN §4)
 RATE_WITHOUT_TOKEN = 10
 
@@ -93,7 +95,9 @@ class GithubSearchConnector(Connector):
         if not self.candidates:
             self.data_as_of = self._clock()
             return
+        max_pages = int(self.config.get("max_pages", DEFAULT_MAX_PAGES))
         headers = github_headers(self.config)
+        quota = quota_for(self.config)
         self._inspector = make_inspector(self)
         for cve in self.candidates:
             query = {
@@ -102,21 +106,34 @@ class GithubSearchConnector(Connector):
                 "order": "desc",
                 "per_page": per_page,
             }
-            url = f"{api}/search/repositories?{urlencode(query)}"
-            self.limiter.acquire()
-            resp = get_ok(self.transport, url, headers=headers)
-            when = _http_date(resp.header("Date"))
-            if self.data_as_of is None or when < self.data_as_of:
-                self.data_as_of = when  # la respuesta más vieja de la ejecución
-            data = parse_json(resp.body, url)
-            if not isinstance(data, dict) or not isinstance(data.get("items"), list):
-                raise SourceError("búsqueda de GitHub: respuesta sin 'items'")
-            if data.get("incomplete_results"):
-                raise SourceIncomplete(f"búsqueda de GitHub: resultados incompletos para {cve}")
-            total = data.get("total_count")
-            if isinstance(total, int) and total > len(data["items"]):
-                self.count("truncados")
-            yield {"cve": cve, "items": data["items"]}
+            url: str | None = f"{api}/search/repositories?{urlencode(query)}"
+            items: list[Any] = []
+            total: Any = None
+            pages = 0
+            while url is not None and pages < max_pages:
+                if not url.startswith(f"{api}/search/repositories?"):
+                    raise SourceError(f"búsqueda de GitHub: enlace fuera de {api}: {url}")
+                self.limiter.acquire()
+                resp = github_get(self.transport, url, headers=headers, quota=quota)
+                pages += 1
+                when = _http_date(resp.header("Date"))
+                if self.data_as_of is None or when < self.data_as_of:
+                    self.data_as_of = when  # la respuesta más vieja de la ejecución
+                data = parse_json(resp.body, url)
+                if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+                    raise SourceError("búsqueda de GitHub: respuesta sin 'items'")
+                if data.get("incomplete_results"):
+                    raise SourceIncomplete(f"búsqueda de GitHub: resultados incompletos para {cve}")
+                total = data.get("total_count")
+                items.extend(data["items"])
+                url = next_link(resp.header("Link"))
+            # Fail-closed (VS-REV-1): si quedan resultados sin leer, la búsqueda no es completa.
+            if isinstance(total, int) and total > len(items):
+                raise SourceIncomplete(
+                    f"búsqueda de GitHub: {len(items)} de {total} resultados para {cve} "
+                    f"({max_pages} páginas)"
+                )
+            yield {"cve": cve, "items": items}
         for k, v in self._inspector.stats.items():
             self.count(f"inspeccion_{k}", v)
 

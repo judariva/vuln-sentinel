@@ -31,6 +31,7 @@ from vs.feed.changes import (
     ChangeEntry,
     ChangeLog,
     CursorError,
+    EmptyHourError,
     Gone,
     hour_of,
 )
@@ -463,9 +464,18 @@ class FeedPublisher:
             doc.update(self.status.to_json())
         return self._json(f"/v1/feed/{feed}/changes", doc, HEAD)
 
-    def sealed_page(self, feed: str, hour: str, now: datetime) -> Document:
-        """`/v1/feed/{feed}/changes/{AAAA-MM-DDTHH}.json`: hora cerrada, inmutable."""
+    def sealed_page(
+        self, feed: str, hour: str, now: datetime, *, allow_empty: bool = True
+    ) -> Document:
+        """`/v1/feed/{feed}/changes/{AAAA-MM-DDTHH}.json`: hora cerrada, inmutable.
+
+        Solo se publican y firman las horas con cambios (`sealed_pages`). La API pide
+        `allow_empty=False`: una hora sin cambios no existe, como en el estático (VS-REV-1), en vez
+        de un 200 cuyo `.jws` no tiene firma guardada (503 en Azure).
+        """
         entries = self._log(feed).hour_entries(hour, now)
+        if not entries and not allow_empty:
+            raise EmptyHourError(f"la hora {hour} no tiene cambios: no hay página sellada")
         doc = {
             "schema_version": FEED_SCHEMA_VERSION,
             "kind": "changes",

@@ -35,7 +35,8 @@ from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import quote, urlsplit
 
-from vs.sources.http import SourceError, Transport, get_ok, parse_json, parse_ts
+from vs.sources.github import GithubQuota, RateLimited, github_get
+from vs.sources.http import SourceError, Transport, parse_json, parse_ts
 
 DEFAULT_API_URL = "https://api.github.com"
 NEW_ACCOUNT_DAYS = 30  # §5.3
@@ -332,6 +333,11 @@ class PocInspector:
 
     Presupuesto por ejecución: `max_inspections` repositorios. Fuera de presupuesto, o si la API
     falla, el repositorio queda sin inspeccionar (`suspicious = None`): nunca «limpio».
+
+    Cuota (`quota`): no empieza una inspección si lo que queda de la cuota de GitHub no pasa de la
+    reserva (`reserve`; por defecto, `GithubQuota.low`), y para del todo en cuanto GitHub corta por
+    límite. Así la inspección nunca deja sin cuota a las lecturas de GHSA y nomi-sec. Una misma URL
+    (el dueño repetido en varios repositorios) se pide una sola vez por ejecución.
     """
 
     def __init__(
@@ -346,6 +352,8 @@ class PocInspector:
         blob_kb: int = DEFAULT_BLOB_KB,
         allowed_download_domains: Iterable[str] = (),
         on_request: Callable[[], None] | None = None,
+        quota: GithubQuota | None = None,
+        reserve: int | None = None,
     ) -> None:
         self.transport = transport
         self.headers = dict(headers or {})
@@ -356,17 +364,34 @@ class PocInspector:
         self.blob_kb = blob_kb
         self.allowed = tuple(allowed_download_domains)
         self.on_request = on_request
+        # Sin cuota compartida, una propia: igual respeta los cortes de GitHub.
+        self.quota = quota if quota is not None else GithubQuota()
+        self.reserve = reserve
         self.used = 0
         self.stats: dict[str, int] = {}
+        self.rate_limited = False
+        self._cache: dict[str, Any] = {}
+        self._verdicts: dict[str, PocVerdict] = {}
 
     def _count(self, stat: str) -> None:
         self.stats[stat] = self.stats.get(stat, 0) + 1
 
     def _get(self, path: str) -> Any:
         url = f"{self.api_url}/{path}"
+        if url in self._cache:
+            return self._cache[url]
+        if self.rate_limited:
+            raise RateLimited(f"cuota de GitHub agotada: no se pide {url}")
         if self.on_request:
             self.on_request()
-        return parse_json(get_ok(self.transport, url, headers=self.headers).body, url)
+        try:
+            resp = github_get(self.transport, url, headers=self.headers, quota=self.quota)
+        except RateLimited:
+            self.rate_limited = True
+            raise
+        data = parse_json(resp.body, url)
+        self._cache[url] = data
+        return data
 
     def facts(
         self,
@@ -459,8 +484,13 @@ class PocInspector:
         fork: bool | None = None,
         repo_created_at: datetime | None = None,
     ) -> PocVerdict:
+        if full_name in self._verdicts:
+            return self._verdicts[full_name]
         if self.used >= self.max_inspections:
             self._count("sin_presupuesto")
+            return UNINSPECTED
+        if self.rate_limited or self.quota.low("core", self.reserve):
+            self._count("sin_cuota")
             return UNINSPECTED
         self.used += 1
         facts = self.facts(full_name, owner=owner, fork=fork, repo_created_at=repo_created_at)
@@ -470,4 +500,5 @@ class PocInspector:
             if verdict.suspicious
             else ("limpios" if verdict.suspicious is False else "incompletos")
         )
+        self._verdicts[full_name] = verdict
         return verdict

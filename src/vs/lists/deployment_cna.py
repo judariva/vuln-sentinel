@@ -2,17 +2,23 @@
 
 Cada entrada de `deployment_leg` (un nombre como «nginx», sacado de la cabecera `Server`) recibe
 sus pares vendor/product del CNA y sus prefijos CPE, como en el criterio v2, de los registros
-cvelistV5. Método, fijado antes de mirar el resultado y escrito en el YAML (`PAIRS_METHOD`):
+cvelistV5. Método, escrito en el YAML (`PAIRS_METHOD`):
 
 1. Registros: los de cvelistV5 con `state = PUBLISHED` y `datePublished` en los últimos
    `WINDOW_MONTHS` meses hasta la fecha de corte (`(corte - 36 meses, corte]`).
-2. «Contiene el nombre»: los términos del nombre (`slug`, separados por guiones) aparecen seguidos
-   y completos entre los términos de:
-   - el `product` de un par de `containers.cna.affected` (el `vendor` no cuenta: en «Apache HTTP
-     Server» el nombre está en el producto; un fabricante no es un producto);
+2. Producto exacto (método v2, VS-RULES-1, aprobado por Juan el 2026-11-30): el nombre de la
+   cabecera `Server` designa un servidor concreto, no una familia. «Apache» es Apache HTTP Server,
+   no los 335 productos de la Apache Software Foundation. Cada nombre lleva en `EXACT_PRODUCTS`
+   los nombres de producto que designa, y casan, normalizados (`slug`) e iguales:
+   - el `product` de un par de `containers.cna.affected` (el `vendor` no cuenta: hay CNA que
+     ponen el proyecto o «Unknown» como fabricante);
    - el componente `product` de un prefijo `cpe:2.3:<part>:<vendor>:<product>` de los `cpes` del
      CNA o de los ADP (por la misma razón, el `vendor` del CPE no cuenta).
-3. Una entrada recibe los pares y prefijos que contienen su nombre, con el número de registros de
+   Cada nombre exacto contiene el nombre de la cabecera (lo comprueba un test), así que el filtro
+   barato del volcado (`_quick`) sigue valiendo.
+   El método v1 («los términos del nombre aparecen seguidos y completos en el producto») metía
+   bibliotecas y extensiones: Commons Codec, TomEE o «LiteSpeed Cache Plugin for PrestaShop».
+3. Una entrada recibe los pares y prefijos de sus productos exactos, con el número de registros de
    la ventana en que aparece cada par. Sin ninguno, lleva `cna_missing_reason` y no casa nada.
 
 Entrada: el volcado diario de cvelistV5 (release `…_all_CVEs_at_midnight.zip.zip`). El recorrido
@@ -41,20 +47,32 @@ CACHE = CACHE_DIR / "cvelistV5-deployment"
 SOURCE_FILE = "_source.json"
 RELEASES_URL = "https://github.com/CVEProject/cvelistV5/releases"
 
+# Productos que designa cada nombre de la cabecera `Server` (método v2). Solo el servidor que
+# responde con esa cabecera: ni bibliotecas, ni extensiones, ni controladores que lo empaquetan.
+EXACT_PRODUCTS: dict[str, tuple[str, ...]] = {
+    "apache": ("Apache HTTP Server",),
+    "nginx": ("nginx", "NGINX Open Source", "NGINX Plus"),
+    "litespeed": ("LiteSpeed Web Server", "LiteSpeed Web Server Enterprise"),
+    "microsoft-iis": ("Microsoft IIS",),
+    "openresty": ("OpenResty",),
+}
+NO_EXACT = "el nombre no tiene productos exactos en EXACT_PRODUCTS"
+
 PAIRS_METHOD = {
-    "version": 1,
+    "version": 2,
     "source": "cvelistV5, volcado diario completo (release `…_all_CVEs_at_midnight.zip.zip`)",
     "records": (
         f"state PUBLISHED y datePublished en (cutoff_date - {WINDOW_MONTHS} meses, cutoff_date]"
     ),
     "match": (
-        "los términos del nombre (slug) aparecen seguidos y completos en el `product` de un par "
-        "de containers.cna.affected, o en el componente product de un prefijo CPE 2.3 del CNA o "
-        "de los ADP; el vendor no cuenta"
+        "el `product` de un par de containers.cna.affected, o el componente product de un "
+        "prefijo CPE 2.3 del CNA o de los ADP, normalizado (slug), es igual a uno de los "
+        "productos exactos del nombre (`exact_products`); el vendor no cuenta"
     ),
+    "exact_products": {k: list(v) for k, v in EXACT_PRODUCTS.items()},
     "output": (
-        "pares vendor/product del CNA y prefijos cpe:2.3:<part>:<vendor>:<product> que contienen "
-        "el nombre, con el número de registros de la ventana de cada par"
+        "pares vendor/product del CNA y prefijos cpe:2.3:<part>:<vendor>:<product> de los "
+        "productos exactos del nombre, con el número de registros de la ventana de cada par"
     ),
 }
 
@@ -84,16 +102,35 @@ def in_window(data: dict, cutoff: dt.date) -> bool:
     return published is not None and start < published <= cutoff
 
 
-def _record_hits(record: bytes, names: dict[str, list[str]]) -> dict[str, dict]:
-    """Por nombre: pares del CNA y prefijos CPE del registro que lo contienen."""
+def exact_slugs(name: str) -> frozenset[str]:
+    """Productos exactos del nombre, normalizados. Vacío si el nombre no tiene."""
+    return frozenset(slug(p) for p in EXACT_PRODUCTS.get(name, ()))
+
+
+def _record_hits(record: bytes, names: dict[str, frozenset[str]]) -> dict[str, dict]:
+    """Por nombre: pares del CNA y prefijos CPE del registro de sus productos exactos."""
     parsed = cvelist.parse(record)
     out: dict[str, dict] = {}
-    for name, needle in names.items():
-        cna = [tuple(p) for p in parsed["cna"] if contains(tokens(p[1]), needle)]
-        cpe = [c for c in parsed["cpe"] if contains(cpe_product_tokens(c), needle)]
+    for name, exact in names.items():
+        cna = [tuple(p) for p in parsed["cna"] if "-".join(tokens(p[1])) in exact]
+        cpe = [c for c in parsed["cpe"] if "-".join(cpe_product_tokens(c)) in exact]
         if cna or cpe:
             out[name] = {"cna": cna, "cpe": cpe}
     return out
+
+
+def select(records: dict[str, bytes], names: Iterable[str], cutoff: dt.date) -> dict[str, bytes]:
+    """Registros (en la ventana) con algún par o CPE exacto de los nombres.
+
+    Es lo que dejaría `scan_bulk` con el mismo volcado: sirve para recortar una caché hecha con un
+    método anterior, que casaba más registros.
+    """
+    exact = {n: exact_slugs(n) for n in names}
+    return {
+        cve: raw
+        for cve, raw in sorted(records.items())
+        if in_window(json.loads(raw), cutoff) and _record_hits(raw, exact)
+    }
 
 
 def _quick(raw: bytes, needles: Iterable[list[str]]) -> bool:
@@ -119,7 +156,9 @@ def _members(path: Path | BinaryIO) -> Iterator[tuple[str, bytes]]:
 
 def scan_bulk(path: Path | BinaryIO, names: Iterable[str], cutoff: dt.date) -> dict[str, bytes]:
     """Registros del volcado (en la ventana) que contienen alguno de los nombres."""
+    names = list(names)
     needles = {n: tokens(n) for n in names}
+    exact = {n: exact_slugs(n) for n in names}
     out: dict[str, bytes] = {}
     for filename, raw in _members(path):
         if not _quick(raw, needles.values()):
@@ -127,7 +166,7 @@ def scan_bulk(path: Path | BinaryIO, names: Iterable[str], cutoff: dt.date) -> d
         data = json.loads(raw)
         if not in_window(data, cutoff):
             continue
-        if _record_hits(raw, needles):
+        if _record_hits(raw, exact):
             cve = Path(filename).stem
             out[cve] = raw
     return out
@@ -161,7 +200,7 @@ def load_cache(cache_dir: Path = CACHE) -> tuple[dict[str, bytes], dict] | None:
 
 def pairs_for(names: Iterable[str], records: dict[str, bytes], cutoff: dt.date) -> dict[str, dict]:
     """Por nombre: `cna` (con registros por par), `cpe` y `records`, o el motivo si no hay."""
-    needles = {n: tokens(n) for n in names}
+    needles = {n: exact_slugs(n) for n in names}
     cna: dict[str, Counter] = {n: Counter() for n in needles}
     cpe: dict[str, set[str]] = {n: set() for n in needles}
     seen: dict[str, set[str]] = {n: set() for n in needles}
@@ -183,14 +222,19 @@ def pairs_for(names: Iterable[str], records: dict[str, bytes], cutoff: dt.date) 
             "cpe": sorted(cpe[name]),
             "records": len(seen[name]),
         }
+        if not needles[name]:
+            item["cna_missing_reason"] = item["cpe_missing_reason"] = NO_EXACT
+            out[name] = item
+            continue
         if not item["cna"]:
             item["cna_missing_reason"] = (
-                "ningún registro de la ventana tiene un par del CNA cuyo producto contenga "
-                "el nombre"
+                "ningún registro de la ventana tiene un par del CNA con uno de los productos "
+                "exactos del nombre"
             )
         if not item["cpe"]:
             item["cpe_missing_reason"] = (
-                "ningún registro de la ventana tiene un CPE cuyo producto contenga el nombre"
+                "ningún registro de la ventana tiene un CPE con uno de los productos exactos del "
+                "nombre"
             )
         out[name] = item
     return out

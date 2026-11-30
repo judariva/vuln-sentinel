@@ -35,6 +35,10 @@ class NotSealedError(ValueError):
     """La hora pedida aún no está cerrada (HTTP 404: se sirve el «head»)."""
 
 
+class EmptyHourError(NotSealedError):
+    """Hora cerrada sin cambios: no tiene página sellada ni firma (HTTP 404, como el estático)."""
+
+
 class Gone(Exception):  # noqa: N818 - nombre del código HTTP
     """Más allá de la retención (HTTP 410). Lleva el enlace al snapshot diario."""
 

@@ -11,6 +11,8 @@ Lectura: `GET /advisories?type=reviewed&sort=updated&direction=desc`, página a 
 de llegar al cursor, la ejecución es UNKNOWN (fail-closed), no una lectura parcial.
 
 Token opcional: la configuración nombra la variable de entorno (`token_env`), nunca el valor.
+La cuota de la API se comparte con nomi-sec (`vs.sources.github.GithubQuota`): agotada, UNKNOWN sin
+volver a llamar hasta el reinicio.
 Sin CVE no hay fila en el modelo (la clave es `cve_id`): esos avisos se cuentan y se saltan.
 """
 
@@ -24,7 +26,8 @@ from typing import Any
 from urllib.parse import urlencode
 
 from vs.sources.base import Connector, Entity, LicenseClass, Record, is_cve_id, register
-from vs.sources.http import SourceError, SourceIncomplete, get_ok, parse_json, parse_ts
+from vs.sources.github import github_get, quota_for
+from vs.sources.http import SourceError, SourceIncomplete, parse_json, parse_ts
 
 DEFAULT_API_URL = "https://api.github.com/advisories"
 DEFAULT_MAX_PAGES = 20
@@ -63,6 +66,7 @@ class GhsaConnector(Connector):
         query = {"type": "reviewed", "sort": "updated", "direction": "desc", "per_page": PER_PAGE}
         url: str | None = f"{api}?{urlencode(query)}"
         headers = self._headers()
+        quota = quota_for(self.config)
         pages = 0
         while url is not None:
             if not url.startswith(api):
@@ -73,7 +77,7 @@ class GhsaConnector(Connector):
                         f"GHSA: {max_pages} páginas sin llegar al cursor {self.since.isoformat()}"
                     )
                 return  # carga inicial: se lee hasta el tope (ver informe de T3)
-            resp = get_ok(self.transport, url, headers=headers)
+            resp = github_get(self.transport, url, headers=headers, quota=quota)
             page = parse_json(resp.body, url)
             if not isinstance(page, list):
                 raise SourceError("GHSA: la respuesta no es una lista")
