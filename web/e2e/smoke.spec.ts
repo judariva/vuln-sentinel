@@ -20,13 +20,14 @@ const SCREENS = [
   },
   { name: "Hoy", path: "/hoy", ready: (p: Page) => expect(p.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" })).toBeVisible() },
   { name: "Hoy (ejemplo)", h1: "Hoy", path: "/hoy?ejemplo", ready: (p: Page) => expect(p.getByTestId("radar-ratio")).toBeVisible() },
+  { name: "Alertas", path: "/alertas", ready: (p: Page) => expect(p.getByTestId("alerts-table")).toBeVisible() },
   {
     name: "Detalle de alerta",
     path: "/alertas/VS-CVE-2099-1001",
     ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible(),
   },
   { name: "Tendencias", path: "/tendencias", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
-  { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("sankey")).toBeVisible() },
+  { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Transparencia", path: "/transparencia", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
   { name: "Cómo funciona", path: "/como-funciona", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
   {
@@ -36,7 +37,7 @@ const SCREENS = [
     ready: (p: Page) => expect(p.getByTestId("alert-not-found")).toBeVisible(),
   },
   { name: "Página no encontrada", path: "/no-existe", ready: (p: Page) => expect(p.getByTestId("not-found")).toBeVisible() },
-  { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
+  { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
   { name: "Administración", path: "/gestion", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
   { name: "En vivo", h1: "Hoy en vivo", path: "/en-vivo", ready: (p: Page) => expect(p.getByTestId("flow-notice")).toBeVisible() },
   {
@@ -263,7 +264,7 @@ test("Inicio sin documento del día: alertas reales del feed, ninguna simulada; 
 
 test("título único por ruta (VS-FRONT-IA-1, cambio 1)", async ({ page }) => {
   const titles = new Map<string, string>();
-  for (const path of ["/", "/hoy", "/en-vivo", "/tendencias", "/transparencia", "/como-funciona", "/alertas/VS-CVE-2099-1001", "/no-existe"]) {
+  for (const path of ["/", "/hoy", "/alertas", "/en-vivo", "/tendencias", "/transparencia", "/como-funciona", "/alertas/VS-CVE-2099-1001", "/no-existe"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page).not.toHaveTitle("Portal");
@@ -289,6 +290,9 @@ test("la tarjeta entera lleva a la ficha, y la ficha vuelve a su origen (cambios
   // Con el teclado (Tab desde el enlace del nivel): el enlace de la tarjeta tiene foco visible, y
   // el contorno rodea la tarjeta entera (lo pinta su `::after`).
   await page.getByTestId("level-A").getByRole("link", { name: /qué significa el nivel A/ }).first().focus();
+  // Nivel → tipo de equipo (filtra Hoy, VS-FRONT-IA-2) → título de la tarjeta.
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("level-A").getByRole("link", { name: /ver las alertas de hoy de este tipo/ }).first()).toBeFocused();
   await page.keyboard.press("Tab");
   const link = page.getByTestId("level-A").getByRole("link", { name: /ficha de VS-CVE-2099-1001/ });
   await expect(link).toBeFocused();
@@ -310,6 +314,175 @@ test("404 y ficha inexistente con salida, sin «Reintentar» (cambio 5)", async 
   await expect(p404.getByRole("link", { name: "Volver a Hoy" })).toBeVisible();
   await p404.getByRole("link", { name: "Ir a Inicio" }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("Alertas con filtro en la URL: solo las de ese nivel, y el filtro se ve elegido (VS-FRONT-IA-2, 12)", async ({ page, request }) => {
+  const latest = await (await request.get("/v1/feed/alerts/latest.json")).json();
+  const wantA = (latest.alerts as { id: string; level: string }[]).filter((a) => a.level === "A").map((a) => a.id);
+  expect(wantA.length).toBeGreaterThan(0);
+  await page.goto("/alertas?nivel=A");
+  const table = page.getByTestId("alerts-table");
+  await expect(table).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(wantA.length);
+  for (const id of wantA) await expect(table.locator(`[data-alert="${id}"]`)).toBeVisible();
+  await expect(page.getByLabel("Nivel", { exact: true })).toHaveValue("A");
+  // El tipo de una fila filtra además por tipo, sin perder el nivel.
+  await table.locator("tbody tr").first().getByRole("link", { name: /filtrar por este tipo/ }).click();
+  await expect(page).toHaveURL(/\/alertas\?nivel=A&tipo=[a-z_]+$/);
+});
+
+test("Alertas: el buscador encuentra una CVE y el Enter basta (VS-FRONT-IA-2, 12)", async ({ page }) => {
+  await page.goto("/alertas");
+  await expect(page.getByTestId("alerts-table")).toBeVisible();
+  const box = page.getByLabel("Buscar por CVE");
+  await box.fill("cve-2099-1001");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/alertas\?q=cve-2099-1001$/);
+  await expect(page.getByTestId("alerts-table").locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByTestId("alerts-table")).toContainText("VS-CVE-2099-1001");
+});
+
+test("Alertas: un clic en cualquier punto de la fila abre la ficha; con Tab, foco visible (VS-FRONT-IA-2, 12)", async ({ page }) => {
+  await page.goto("/alertas");
+  const row = page.locator('[data-alert="VS-CVE-2099-1001"]');
+  await expect(row).toBeVisible();
+  // Clic en la celda de CVSS, que no es un enlace: lo recibe el `::after` del enlace del ID, que cubre
+  // la fila (por eso el clic va por coordenadas, como el de una persona).
+  const cell = await row.locator("td").nth(3).boundingBox();
+  await page.mouse.click(cell!.x + cell!.width / 2, cell!.y + cell!.height / 2);
+  await expect(page).toHaveURL(/\/alertas\/VS-CVE-2099-1001$/);
+  await expect(page.getByTestId("alert-do")).toBeVisible();
+  await page.getByRole("link", { name: "← Volver a Alertas" }).click();
+  await expect(page).toHaveURL(/\/alertas$/);
+  const link = page.locator('[data-alert="VS-CVE-2099-1001"]').getByRole("link", { name: /abrir la ficha/ });
+  await page.getByRole("button", { name: "Buscar" }).focus();
+  for (let i = 0; i < 20 && !(await link.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  expect(await link.evaluate((el) => getComputedStyle(el, "::after").outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/alertas\/VS-CVE-2099-1001$/);
+});
+
+test("Hoy con ?nivel=A&tipo=: solo esas tarjetas; la etiqueta de tipo filtra (VS-FRONT-IA-2, 9)", async ({ page }) => {
+  await page.goto("/hoy?nivel=A");
+  await expect(page.getByTestId("level-A").locator("article").first()).toBeVisible();
+  await expect(page.getByTestId("level-B")).toHaveCount(0);
+  await expect(page.getByTestId("level-C")).toHaveCount(0);
+  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /ver las alertas de hoy de este tipo/ });
+  await typeLink.click();
+  await expect(page).toHaveURL(/\/hoy\?tipo=[a-z_]+$/);
+  await expect(page.getByTestId("today-filters")).toContainText("Tipo de equipo:");
+});
+
+test("Hoy, «Cambios desde ayer»: los números salen de changes?since= de la API (VS-FRONT-IA-2, 13)", async ({ page, request }) => {
+  const head = await (await request.get("/v1/feed/alerts/changes?limit=1")).json();
+  const since = new Date(Date.parse(head.generated_at) - 24 * 3600_000).toISOString();
+  const page1 = await (await request.get(`/v1/feed/alerts/changes?since=${encodeURIComponent(`${since},VS-CVE-0000-0000`)}&limit=1000`)).json();
+  const types = new Map<string, Set<string>>();
+  for (const x of page1.entries as { id: string; type: string }[]) (types.get(x.id) ?? types.set(x.id, new Set()).get(x.id)!).add(x.type);
+  const fresh = [...types.values()].filter((t) => t.has("new")).length;
+  const up = [...types.values()].filter((t) => t.has("level_up") && !t.has("new")).length;
+  expect(fresh).toBeGreaterThan(0);
+  await page.goto("/hoy");
+  const block = page.getByTestId("changes-since");
+  await expect(block.getByTestId("changes-new")).toContainText(`Nuevas · ${fresh} ${fresh === 1 ? "caso" : "casos"}`);
+  await expect(block.getByTestId("changes-up")).toContainText(`Suben de nivel · ${up} ${up === 1 ? "caso" : "casos"}`);
+  // VS-CVE-2099-1001 entra en KEV a T3 (dentro de la ventana): sale en su grupo, con enlace a la ficha.
+  await expect(block.getByTestId("changes-kev").getByRole("link", { name: /VS-CVE-2099-1001/ })).toBeVisible();
+});
+
+test("indicador de fuentes: con todas, «● Fuentes N/N»; con una caída, «▲» y aviso en todas las páginas (VS-FRONT-IA-2, 10)", async ({ page, request }) => {
+  const head = await (await request.get("/v1/feed/all/changes?limit=1")).json();
+  const n = head.sources.length;
+  await page.goto("/como-funciona");
+  await expect(page.getByTestId("sources-indicator")).toHaveText(`●Fuentes ${n}/${n}`);
+  await expect(page.getByTestId("sources-banner")).toHaveCount(0);
+  // La misma cabecera con la primera fuente caída (el fixture se recupera antes del final del día).
+  await page.route("**/v1/feed/all/changes?limit=1", async (route) => {
+    const resp = await route.fetch();
+    const body = await resp.json();
+    body.sources[0] = { ...body.sources[0], status: "unknown", since: body.generated_at };
+    await route.fulfill({ response: resp, json: body });
+  });
+  for (const path of ["/hoy", "/alertas", "/tendencias"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("sources-indicator")).toHaveText(`▲Fuentes ${n - 1}/${n}`);
+    await expect(page.getByTestId("sources-banner")).toContainText(`Una fuente sin datos: ${head.sources[0].name}`);
+  }
+  await page.getByTestId("sources-indicator").click();
+  await expect(page).toHaveURL(/\/fuentes$/);
+  await expect(page.getByTestId("sources-table").locator('[data-status="unknown"]')).toContainText("Sin datos");
+  expect(await graveViolations(page)).toEqual([]);
+});
+
+test("V9: Alertas, la ficha y Transparencia comprueban la firma en el navegador; un byte cambiado no cuadra (VS-FRONT-IA-2, 14)", async ({ page }) => {
+  for (const path of ["/alertas", "/alertas/VS-CVE-2099-1001", "/transparencia"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("signature-note").first()).toHaveAttribute("data-verdict", "ok", { timeout: 10_000 });
+  }
+  // La misma lista con un byte cambiado por el camino: la firma no cuadra y se dice alto.
+  await page.route("**/v1/feed/alerts/latest.json", async (route) => {
+    const resp = await route.fetch();
+    const body = (await resp.text()).replace('"level":"A"', '"level":"B"');
+    await route.fulfill({ response: resp, body });
+  });
+  await page.goto("/alertas");
+  await expect(page.getByTestId("signature-note")).toHaveAttribute("data-verdict", "signature");
+  await expect(page.getByRole("alert")).toContainText("no cuadra");
+});
+
+/** Cuenta los `requestAnimationFrame` que se ejecutan en la página. */
+async function countFrames(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __frames: number };
+    w.__frames = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf((t) => (w.__frames++, cb(t)));
+    window.localStorage.setItem("vs-hoy-recorrido-v1", "1");
+  });
+}
+const frames = (page: Page) => page.evaluate(() => (window as unknown as { __frames: number }).__frames);
+const resetFrames = (page: Page) => page.evaluate(() => ((window as unknown as { __frames: number }).__frames = 0));
+
+test("En vivo deja de animar con document.hidden y vuelve al mostrarse (VS-FRONT-IA-2, rendimiento)", async ({ page }) => {
+  await countFrames(page);
+  await page.goto("/en-vivo?ejemplo");
+  await expect(page.getByTestId("live-scene")).toBeVisible();
+  // Fuera de pantalla no anima (también es parte del arreglo): se lleva a la vista.
+  await page.getByTestId("live-scene").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2500); // la escena arranca tras la carga
+  await resetFrames(page);
+  await page.waitForTimeout(500);
+  expect(await frames(page), "visible: la escena anima").toBeGreaterThan(5);
+  // Pestaña oculta: document.hidden y visibilitychange, como hace el navegador.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(200);
+  await resetFrames(page);
+  await page.waitForTimeout(1500);
+  expect(await frames(page), "oculta: ningún fotograma").toBe(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await resetFrames(page);
+  await page.waitForTimeout(500);
+  expect(await frames(page), "de nuevo visible: vuelve a animar").toBeGreaterThan(5);
+});
+
+test("En vivo con prefers-reduced-motion: ningún bucle de animación (VS-FRONT-IA-2, rendimiento)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await countFrames(page);
+  await page.goto("/en-vivo?ejemplo");
+  await expect(page.getByTestId("live-scene")).toBeVisible();
+  await page.waitForTimeout(2500);
+  await resetFrames(page);
+  await page.waitForTimeout(1500);
+  expect(await frames(page)).toBe(0);
 });
 
 test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
@@ -438,9 +611,20 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   const has = (m: string) => (recent.rows as { metric: string }[]).some((r) => r.metric === m);
   await expect(page.locator('[data-chart="ranking"]')).toHaveAttribute("data-status", has("alerts.by_vendor") ? "real" : "simulated");
   await expect(page.locator('[data-chart="radar"]')).toHaveAttribute("data-status", has("alerts.by_device_type") ? "real" : "simulated");
-  // Sin documento del día en el fixture: el flujo sale como en la demo, «simulado» (nunca vacío).
+  // El flujo O pasó a En vivo (VS-FRONT-IA-2, 11); aquí, frase de resumen, embudo y tipos de cambio.
+  await expect(page.locator('[data-chart="flujo"]')).toHaveCount(0);
+  await expect(page.getByTestId("trends-summary")).toContainText(`A ${sum("A")} · B ${sum("B")} · C ${sum("C")}`);
+  await expect(page.getByTestId("period-cards")).toBeVisible();
+  // Q y P reales: sus fabricantes y tipos enlazan a Alertas filtrada.
+  if (has("alerts.by_vendor")) await expect(page.getByTestId("ranking-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?fabricante=/);
+  if (has("alerts.by_device_type")) await expect(page.getByTestId("radar-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?tipo=/);
+  for (const id of ["waves", "year-grid", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
+  // En En vivo, el flujo sin documento del día sale como en la demo, «simulado» (nunca vacío).
+  await page.goto("/en-vivo");
   await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "simulated");
-  for (const id of ["waves", "year-grid", "ranking-q", "radar-p", "sankey"]) await expect(page.getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId("sankey")).toBeVisible();
+  await page.goto("/tendencias");
+  await expect(page.getByTestId("waves")).toBeVisible();
   await page.mouse.wheel(0, 2000);
   await page.waitForTimeout(1200);
   await expect(page.locator('[data-failed="true"]')).toHaveCount(0);

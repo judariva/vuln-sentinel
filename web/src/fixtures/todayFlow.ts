@@ -71,7 +71,7 @@ export function exampleFlow(opts: ExampleOptions = {}): { doc: TodayFlow; soluti
       rules: {
         eligible: lv !== "none",
         level: lv,
-        reason: lv === "A" ? ["A.kev_cisa"] : lv === "B" ? ["B.exploit:E2"] : lv === "C" ? ["C.rce_unauth"] : ["none.not_exposed"],
+        reason: lv === "A" ? ["A.kev_cisa"] : lv === "B" ? ["B.exploit:E2"] : lv === "C" ? ["C.rce_unauth"] : [],
         evaluated_at: iso(obs + 3),
       },
       agent: a,
@@ -151,7 +151,9 @@ export function exampleFlow(opts: ExampleOptions = {}): { doc: TodayFlow; soluti
     day: EXAMPLE_DAY,
     generated_at: new Date(END).toISOString().replace(".000Z", "Z"),
     complete: true,
-    counts: { ingested: 41 + cves.length, eligible: 3 + inv.length + 1, candidates: inv.length + 3, A: lv.A, B: lv.B, C: lv.C, none: lv.none },
+    // Como `build_today_flow` (VS-REV-1): cada CVE cuenta una vez en su nivel (`lv` ya incluye las 41
+    // sin listar) y las candidatas son las B y C.
+    counts: { ingested: 41 + cves.length, eligible: 3 + inv.length + 1, candidates: lv.B + lv.C, A: lv.A, B: lv.B, C: lv.C, none: lv.none },
     sources: SRC_ORDER.map((name) => ({
       name,
       status: "ok",

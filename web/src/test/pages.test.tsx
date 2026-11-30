@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { AlertDetailView } from "@/pages/AlertDetail";
-import { MetricsView } from "@/pages/Metrics";
+import { MetricsView, PeriodCards } from "@/pages/Metrics";
 import { CHANGES, LATEST, METRICS, RECORD, fakeFetch } from "./data";
 
 function renderAt(path: string) {
@@ -87,7 +87,10 @@ describe("Detalle de alerta", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES, calls)));
     renderAt("/alertas/VS-CVE-2099-1001");
     expect(await screen.findByText("Productos y rangos")).toBeInTheDocument();
-    expect(calls).toEqual(["/v1/vulns/VS-CVE-2099-1001.json"]);
+    // El registro, y su firma y la clave para comprobarla sobre los mismos bytes (V9, VS-FRONT-IA-2).
+    expect(calls.sort()).toEqual(["/.well-known/vuln-sentinel/keys.json", "/v1/vulns/VS-CVE-2099-1001.json", "/v1/vulns/VS-CVE-2099-1001.json.jws"]);
+    // Sin firma servida (el fetch falso da 404): «sin comprobar», nunca «comprobada».
+    expect(await screen.findByTestId("signature-note")).toHaveAttribute("data-verdict", "unavailable");
   });
 
   it("un id mal formado no llega a la API, y sale la ficha inexistente sin enlaces fuera", async () => {
@@ -127,7 +130,10 @@ describe("Detalle de alerta", () => {
     expect(todo).toHaveTextContent("Actualiza Examplesoft Exampled a una versión corregida: 1.4.2, 1.5.3, o posterior en su rama.");
     expect(todo).toHaveTextContent("Actúa hoy.");
     expect(todo).toHaveTextContent("Fecha límite de KEV: 22-03-2099 (CISA, agencias federales civiles de EE. UU.).");
-    expect(screen.getByTestId("alert-device")).toHaveTextContent("Tipo de equipo: Cortafuegos y VPN · Fabricante: Examplesoft");
+    // Tipo y fabricante enlazan a Alertas filtrada (VS-FRONT-IA-2): el texto para lectores de pantalla dice adónde.
+    expect(screen.getByTestId("alert-device")).toHaveTextContent(
+      "Tipo de equipo: Cortafuegos y VPN (ver todas las alertas de este tipo) · Fabricante: Examplesoft (ver todas las alertas de este fabricante)",
+    );
     // «Qué hacer» va antes que los productos y rangos.
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(h2.indexOf("Qué hacer")).toBeLessThan(h2.indexOf("Productos y rangos"));
@@ -171,13 +177,25 @@ describe("Detalle de alerta", () => {
 });
 
 describe("Métricas", () => {
-  it("pinta embudo, detección, ventaja sobre KEV y tipos", () => {
-    render(<MetricsView doc={METRICS} />);
-    for (const t of ["Embudo", "Tiempo de detección", "Ventaja sobre KEV", "Tipos de cambio"]) {
+  it("embudo y tipos de cambio, en Tendencias (PeriodCards, VS-FRONT-IA-2, 11)", () => {
+    render(<PeriodCards doc={METRICS} />);
+    for (const t of ["Embudo del periodo", "Tipos de cambio"]) {
       expect(screen.getByRole("heading", { name: t })).toBeInTheDocument();
     }
     // Embudo: 1100 ingeridas (es-ES no agrupa los números de 4 cifras) y 3 alertas.
     expect(screen.getByText("1100")).toBeInTheDocument();
+  });
+
+  it("Transparencia: detección y ventaja sobre KEV; sin embudo ni tipos", () => {
+    render(
+      <MemoryRouter>
+        <MetricsView doc={METRICS} />
+      </MemoryRouter>,
+    );
+    for (const t of ["Tiempo de detección", "Ventaja sobre KEV"]) {
+      expect(screen.getByRole("heading", { name: t })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("heading", { name: /Embudo|Tipos de cambio/ })).not.toBeInTheDocument();
     // Detección del último día con datos (35, no 99).
     expect(screen.getByText("35")).toBeInTheDocument();
     expect(screen.queryByText("99")).not.toBeInTheDocument();
@@ -185,23 +203,17 @@ describe("Métricas", () => {
 });
 
 describe("Pantallas restringidas", () => {
-  it.each([
-    ["/fuentes", "Fuentes"],
-    ["/gestion", "Administración"],
-  ])("%s se marca como «detrás de Access» y no llama a la API", async (path, title) => {
-    const fetchSpy = vi.fn(fakeFetch({}));
-    vi.stubGlobal("fetch", fetchSpy);
-    renderAt(path);
+  // Fuentes es pública desde VS-FRONT-IA-2 (punto 10): sus tests están en sources.test.tsx.
+  it("/gestion se marca como «detrás de Access» y la pantalla no llama a la API", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({}, calls)));
+    renderAt("/gestion");
     // La pantalla se carga aparte (lazy, T8b): se espera a que aparezca.
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(title);
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Administración");
     expect(screen.getByTestId("access-notice")).toHaveTextContent("Detrás de Access");
     expect(screen.getByTestId("access-notice")).toHaveTextContent("datos de ejemplo");
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("Fuentes muestra UNKNOWN para una fuente caída", async () => {
-    renderAt("/fuentes");
-    expect(await screen.findByText("UNKNOWN")).toBeInTheDocument();
+    // Solo la cabecera (indicador de fuentes), que `fakeFetch` no apunta.
+    expect(calls).toEqual([]);
   });
 });
 

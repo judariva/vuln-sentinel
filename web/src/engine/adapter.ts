@@ -23,7 +23,8 @@ export type HeadInput =
   | { status: "error" };
 
 export type FlowInput =
-  | { status: "ok"; doc: TodayFlow; example: boolean }
+  /** `bytes`: los bytes exactos que llegaron de la API, para comprobar su firma (V9). */
+  | { status: "ok"; doc: TodayFlow; example: boolean; bytes?: ArrayBuffer }
   | { status: "absent" }
   | { status: "error"; shape: boolean };
 

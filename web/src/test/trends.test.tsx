@@ -58,7 +58,7 @@ describe("pantalla Tendencias", () => {
     );
   }
 
-  it("pide el año que acaba el «ayer» de la API; Q, P y O sin su dato salen «simulado», nunca vacíos", async () => {
+  it("pide el año que acaba el «ayer» de la API; Q y P sin su dato salen «simulado», nunca vacíos; O ya no está (va a En vivo)", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/metrics/daily.json": METRICS }, calls)));
     renderAt("/tendencias");
@@ -72,8 +72,29 @@ describe("pantalla Tendencias", () => {
     }
     expect(within(screen.getByRole("figure", { name: /Radar/ })).getByTestId("pending-metric")).toHaveTextContent("Simulado hasta que la API publique alerts.by_device_type (PR #33)");
     expect(within(screen.getByRole("figure", { name: /Ranking/ })).getByTestId("pending-metric")).toHaveTextContent("alerts.by_vendor (PR #33)");
-    expect(await screen.findByTestId("sankey-summary")).toHaveTextContent("demo");
-    expect(screen.getByRole("figure", { name: /Flujo de fuentes/ })).toHaveAttribute("data-status", "simulated");
+    expect(screen.queryByRole("figure", { name: /Flujo de fuentes/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "En vivo" }).some((a) => a.getAttribute("href") === "/en-vivo#flujo")).toBe(true);
+    // Frase de resumen arriba, con las cifras de la API y el inicio de la serie (menos de 30 días).
+    expect(screen.getByTestId("trends-summary")).toHaveTextContent(
+      "Últimos 30 días, hasta el 28-02-2099: 3 alertas (A 1 · B 0 · C 2), en 1 día con dato. De los 30 anteriores no hay dato para comparar. La serie empieza el 28-02-2099.",
+    );
+    // Embudo y tipos de cambio, aquí (vienen de Transparencia).
+    expect(screen.getByRole("heading", { name: "Embudo del periodo" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tipos de cambio" })).toBeInTheDocument();
+  });
+
+  it("con alerts.by_vendor y alerts.by_device_type, el ranking y el radar enlazan a Alertas filtrada", async () => {
+    const rows = [
+      ...METRICS.rows,
+      { day: "2099-02-28", metric: "alerts.by_vendor", dimension: "A:Examplesoft", value: 1 },
+      { day: "2099-02-28", metric: "alerts.by_vendor", dimension: "C:Example Corp", value: 2 },
+      { day: "2099-02-28", metric: "alerts.by_device_type", dimension: "A:server", value: 1 },
+    ];
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/metrics/daily.json": { ...METRICS, rows } })));
+    renderAt("/tendencias");
+    const rank = await screen.findByTestId("ranking-links");
+    expect(within(rank).getByRole("link", { name: "Examplesoft" })).toHaveAttribute("href", "/alertas?fabricante=examplesoft");
+    expect(within(screen.getByTestId("radar-links")).getByRole("link", { name: "Servidores" })).toHaveAttribute("href", "/alertas?tipo=server");
   });
 
   it("mientras llegan los datos, cada gráfico ya ocupa su recuadro con su título (CLS, VS-FRONT-6)", async () => {
@@ -91,8 +112,6 @@ describe("pantalla Tendencias", () => {
       if (id === "anio") expect(stage.style.height).toBe("clamp(220px, 24vw, 300px)");
       else expect(stage.className).toContain("aspect-[16/7] min-h-[320px]");
     }
-    expect(within(screen.getByRole("figure", { name: /Flujo de fuentes/ })).getByText("Cargando el flujo de hoy…")).toBeInTheDocument();
-    expect(screen.getByRole("figure", { name: /Flujo de fuentes/ }).querySelector(".vs-stage")).not.toBeNull();
   });
 
   it("con ?ejemplo no llama a la API y todo va rotulado", async () => {
@@ -102,7 +121,7 @@ describe("pantalla Tendencias", () => {
     expect(await screen.findByTestId("example-tag")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
     // El ejemplo trae también alerts.by_vendor y alerts.by_device_type (C-1): Q y P salen «ejemplo».
-    for (const id of ["ondas", "anio", "ranking", "radar", "flujo"]) {
+    for (const id of ["ondas", "anio", "ranking", "radar"]) {
       expect(document.querySelector(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
     }
     expect(screen.queryAllByTestId("pending-metric")).toHaveLength(0);

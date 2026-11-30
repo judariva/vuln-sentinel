@@ -4,6 +4,7 @@ import type { Frame } from "@/charts/useLiveCanvas";
 import { ease, withAlpha } from "@/charts/fx";
 import { levelFill } from "@/charts/palette";
 import { squarify, type Rect } from "@/lib/hoy";
+import type { FlowDeviceType } from "@/engine/contract";
 import type { TreeType, TreeVendor } from "./data";
 
 /**
@@ -30,8 +31,27 @@ interface Cell {
 
 const lerpR = (a: Rect, b: Rect, k: number): Rect => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, w: a.w + (b.w - a.w) * k, h: a.h + (b.h - a.h) * k });
 
-export function BlockTree({ tree }: { tree: TreeType[] }) {
-  const [view, setView] = useState<number | null>(null);
+/**
+ * Con `onSelect` el tipo ampliado lo manda la página (VS-FRONT-IA-2, punto 9): sale de `?tipo=` y
+ * pulsar un tipo lo escribe en la URL, que filtra también las tarjetas de Hoy. Con `onOpenAlert`, un
+ * bloque con alerta del tipo ampliado abre su ficha.
+ */
+export function BlockTree({
+  tree,
+  selected,
+  onSelect,
+  onOpenAlert,
+}: {
+  tree: TreeType[];
+  selected?: FlowDeviceType | null;
+  onSelect?: (type: FlowDeviceType | null) => void;
+  onOpenAlert?: (id: string) => void;
+}) {
+  const [own, setOwn] = useState<number | null>(null);
+  const controlled = onSelect !== undefined;
+  const picked = controlled ? tree.findIndex((t) => t.type === selected) : -1;
+  const view = controlled ? (picked >= 0 ? picked : null) : own;
+  const setView = (i: number | null) => (controlled ? onSelect(i === null ? null : tree[i].type) : setOwn(i));
   const st = useRef({
     z: 0,
     vt: -1,
@@ -186,10 +206,14 @@ export function BlockTree({ tree }: { tree: TreeType[] }) {
   };
 
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (view !== null) return;
     const box = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - box.left;
     const y = e.clientY - box.top;
+    if (view !== null) {
+      const hit = st.current.drawn.find(({ c, r }) => c.ti === view && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+      if (hit?.c.v.alertId && onOpenAlert) onOpenAlert(hit.c.v.alertId);
+      return;
+    }
     const ti = st.current.types.findIndex((t) => x >= t.base.x && x <= t.base.x + t.base.w && y >= t.base.y && y <= t.base.y + t.base.h);
     if (ti >= 0) setView(ti);
   };
@@ -206,7 +230,11 @@ export function BlockTree({ tree }: { tree: TreeType[] }) {
       </div>
       {/* El pie va fuera de la rejilla: dentro se montaba sobre los bloques pequeños (D-10). */}
       <p className="mt-2 font-mono text-[11.5px] text-muted-foreground" aria-hidden="true">
-        {view !== null ? "Vuelve con «← Todos los equipos»." : "Pulsa un tipo de equipo para ampliarlo."}
+        {view !== null
+          ? `Vuelve con «← Todos los equipos».${onOpenAlert ? " Pulsa un bloque con alerta para abrir su ficha." : ""}`
+          : onSelect
+            ? "Pulsa un tipo de equipo para ampliarlo y filtrar las alertas."
+            : "Pulsa un tipo de equipo para ampliarlo."}
       </p>
       <div className="mt-1 flex flex-wrap gap-1.5" data-testid="block-map-list" aria-label="Ampliar un tipo de equipo" role="group">
         {tree.map((t, i) => (

@@ -173,6 +173,8 @@ export interface TreeVendor {
   level: AlertLevel | null;
   /** Producto de la alerta del bloque (lo que dice el detalle). */
   alert: string | null;
+  /** ID de esa alerta, para abrir su ficha desde el bloque (VS-FRONT-IA-2, punto 9). `null` si es simulada. */
+  alertId?: string | null;
 }
 export interface TreeType {
   type: FlowDeviceType;
@@ -204,11 +206,11 @@ export function blockTree(d: Day): { tree: TreeType[]; of: number } | null {
       const restN = [...m.values()].reduce((s, n) => s + n, 0) - keep.reduce((s, [, n]) => s + n, 0);
       const vendors: TreeVendor[] = keep.map(([name, n]) => {
         const a = alertOf(type, name);
-        return { name, n, level: a?.level ?? null, alert: a ? alertName(a, 40) : null };
+        return { name, n, level: a?.level ?? null, alert: a ? alertName(a, 40) : null, alertId: a?.id ?? null };
       });
       if (restN > 0) {
         const a = alertOf(type, "");
-        vendors.push({ name: "Otros", n: restN, level: a?.level ?? null, alert: a ? alertName(a, 40) : null });
+        vendors.push({ name: "Otros", n: restN, level: a?.level ?? null, alert: a ? alertName(a, 40) : null, alertId: a?.id ?? null });
       }
       return { type, label: DEVICE_KIND_LABEL[type], vendors: vendors.sort((x, y) => y.n - x.n) };
     })

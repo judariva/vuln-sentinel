@@ -66,12 +66,15 @@ export function alertDo(rec: VulnRecord): AlertDo {
   };
 }
 
-/** Tipo de equipo y fabricante, como se leen en la ficha. */
-export function deviceAndVendor(rec: VulnRecord): { device: string; vendor: string } {
+/**
+ * Tipo de equipo y fabricante, como se leen en la ficha. `type` y `vendorRaw` son los valores para
+ * filtrar Alertas (VS-FRONT-IA-2, punto 12); `null` si el registro no los trae.
+ */
+export function deviceAndVendor(rec: VulnRecord): { device: string; vendor: string; type: FlowDeviceType | null; vendorRaw: string | null } {
   const dt = rec.database_specific.vuln_sentinel.device_type;
-  const known = (FLOW_DEVICE_TYPES as readonly string[]).includes(dt ?? "") ? (dt as FlowDeviceType) : "unknown";
+  const type = (FLOW_DEVICE_TYPES as readonly string[]).includes(dt ?? "") ? (dt as FlowDeviceType) : null;
   const vendor = rec.affected?.map((a) => a.database_specific?.vendor).find(Boolean) ?? null;
-  return { device: DEVICE_KIND_LABEL[known], vendor: vendor ?? "no publicado" };
+  return { device: DEVICE_KIND_LABEL[type ?? "unknown"], vendor: vendor ?? "no publicado", type, vendorRaw: vendor };
 }
 
 /** Tira de historia del nivel: `C → B → A`, de la más antigua a la actual, sin repetir seguidas. */

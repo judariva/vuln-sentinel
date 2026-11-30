@@ -34,6 +34,13 @@ describe("contrato del documento del día", () => {
     ["CVE con nivel raro", (d: Record<string, unknown>) => ((d.cves as Record<string, unknown>[])[0].level_final = "D")],
     ["control con estado raro", (d: Record<string, unknown>) => ((d.controls as Record<string, unknown>[])[0].state = "ok")],
     ["recuento negativo", (d: Record<string, unknown>) => ((d.counts as Record<string, number>).A = -1)],
+    // VS-REV-1: recuentos enteros que cuadran, y motivos con la forma de `REASON_RE`.
+    ["recuento con decimales", (d: Record<string, unknown>) => ((d.counts as Record<string, number>).none += 0.5)],
+    ["niveles que no suman ingested", (d: Record<string, unknown>) => ((d.counts as Record<string, number>).none += 1)],
+    ["candidatas distintas de B + C", (d: Record<string, unknown>) => ((d.counts as Record<string, number>).candidates += 1)],
+    ["motivo que no es texto", (d: Record<string, unknown>) => (((d.cves as Record<string, Record<string, unknown>>[])[0].rules.reason as unknown) = [42])],
+    ["motivo con marcado", (d: Record<string, unknown>) => (((d.cves as Record<string, Record<string, unknown>>[])[0].rules.reason as unknown) = ["<img src=x>"])],
+    ["más de 8 motivos", (d: Record<string, unknown>) => (((d.cves as Record<string, Record<string, unknown>>[])[0].rules.reason as unknown) = Array(9).fill("A.kev_cisa"))],
     ["id que no es de alerta", (d: Record<string, unknown>) => ((d.cves as Record<string, unknown>[])[0].id = "<img src=x>")],
   ])("forma rota (%s) → no pasa", (_, breakIt) => {
     const d = clone(exampleFlow().doc) as unknown as Record<string, unknown>;

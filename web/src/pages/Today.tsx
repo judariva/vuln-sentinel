@@ -1,5 +1,7 @@
-import { useMemo } from "react";
-import { Link, useLocation } from "react-router";
+import { useMemo, type ReactNode } from "react";
+import { SignatureNote } from "@/components/SignatureNote";
+import { checkSignature } from "@/lib/signed";
+import { Link, useLocation, useNavigate } from "react-router";
 import { getTodayFlow } from "@/api/client";
 import type { VulnRecord } from "@/api/types";
 import { AlertCard, type AlertDetailFields } from "@/components/AlertCard";
@@ -9,12 +11,14 @@ import { config } from "@/config";
 import type { FlowInput } from "@/engine/adapter";
 import { exampleFlow11 } from "@/fixtures/todayFlow11";
 import { BlockTree } from "@/hoy/BlockTree";
+import { ChangesSinceBlock } from "@/hoy/ChangesSince";
 import { SIMULATED_OPEN, SIMULATED_TABS, SIMULATED_TREE, blockTree, fTabs, openRows, type OpenRow } from "@/hoy/data";
 import { OpenLines } from "@/hoy/OpenLines";
 import { Radar, type RadarTab } from "@/hoy/Radar";
 import { simulatedDay } from "@/home/simulated";
 import { useApi } from "@/hooks/useApi";
-import { LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
+import { parseFilters, withFilter, type AlertFilters } from "@/lib/alertsList";
+import { DEVICE_KIND_LABEL, LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
 import { detailOf, loadFeedAlerts, withRecord } from "@/lib/feedAlerts";
 import { utcTime } from "@/lib/format";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
@@ -61,7 +65,7 @@ function TodayExample() {
 function TodayReal() {
   const flow = useApi<FlowInput>("today-flow", getTodayFlow, REFRESH_MS);
   if (flow.status === "loading") return <Header day={null} mode="real" />;
-  if (flow.status === "ok" && flow.data.status === "ok") return <TodayFromFlow doc={flow.data.doc} />;
+  if (flow.status === "ok" && flow.data.status === "ok") return <TodayFromFlow doc={flow.data.doc} bytes={flow.data.bytes} />;
   return <TodayFromFeed why={flow.status === "ok" && flow.data.status === "absent" ? "absent" : "error"} />;
 }
 
@@ -70,11 +74,14 @@ function useRecords(alerts: DayAlert[]) {
   return useApi(`today-records:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve(new Map<string, VulnRecord | "error">())), REFRESH_MS);
 }
 
-function TodayFromFlow({ doc }: { doc: Parameters<typeof dayFromFlow>[0] }) {
+function TodayFromFlow({ doc, bytes }: { doc: Parameters<typeof dayFromFlow>[0]; bytes?: ArrayBuffer }) {
   // Memorizado: el `day` es la base de todos los cálculos de la vista (VS-PERF-HOY).
   const day = useMemo(() => dayFromFlow(doc), [doc]);
   const recs = useRecords(day.alerts);
-  return <TodayView day={day} mode="real" recs={recs.status === "ok" ? recs.data : null} recsError={recs.status === "error" ? recs.retry : undefined} />;
+  // V9: la firma del documento del día, sobre los mismos bytes que se pintan.
+  const sig = useApi(bytes ? `today-sig:${doc.generated_at}` : "today-sig:none", (signal) => (bytes ? checkSignature("/v1/today/flow.json", bytes, signal) : Promise.resolve(null)));
+  const note = bytes ? <SignatureNote check={sig.status === "ok" ? sig.data : null} what="el documento del día" /> : null;
+  return <TodayView day={day} mode="real" recs={recs.status === "ok" ? recs.data : null} recsError={recs.status === "error" ? recs.retry : undefined} note={note} />;
 }
 
 function TodayFromFeed({ why }: { why: "absent" | "error" }) {
@@ -146,6 +153,7 @@ function TodayView({
   details,
   why,
   recsError,
+  note,
 }: {
   day: Day;
   mode: Mode;
@@ -153,8 +161,18 @@ function TodayView({
   details?: Map<string, AlertDetailFields>;
   why?: "absent" | "error";
   recsError?: () => void;
+  /** Lo que dice la firma del documento del día (V9), bajo la cabecera. */
+  note?: ReactNode;
 }) {
   const fromDoc = mode !== "feed";
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  // Filtros de la URL (VS-FRONT-IA-2, punto 9): `?nivel=` y `?tipo=`. `?ejemplo` se conserva.
+  const { filters, ignored } = useMemo(() => parseFilters(search), [search]);
+  const filtered = Boolean(filters.nivel || filters.tipo);
+  const setFilter = (key: "nivel" | "tipo", value: string | null) => navigate({ search: withFilter(search, key, value) }, { replace: true });
+  const shownLevels = filters.nivel ? [filters.nivel] : LEVELS;
+  const shownAlerts = useMemo(() => day.alerts.filter((a) => (!filters.nivel || a.level === filters.nivel) && (!filters.tipo || a.device === filters.tipo)), [day, filters]);
   // Con documento, el número del día; sin él, las del feed (no hay otro número).
   const count = fromDoc ? day.alerted : day.alerts.length;
   const tabs = useMemo((): RadarTab[] => {
@@ -191,6 +209,7 @@ function TodayView({
   return (
     <>
       <Header day={day} mode={mode} why={why} />
+      {note}
 
       {/* F · «N de M» */}
       <div data-chart="radar" data-status={fromDoc ? (mode === "example" ? "example" : "real") : "simulated"}>
@@ -207,6 +226,9 @@ function TodayView({
           )}
         </p>
       </div>
+
+      {/* Cambios desde ayer (VS-FRONT-IA-2, punto 13): del feed real; en el ejemplo no hay ayer. */}
+      {mode !== "example" ? <ChangesSinceBlock /> : null}
 
       {/* Las alertas, por nivel, con su equipo */}
       <section aria-labelledby="hoy-alertas" className="vs-section">
@@ -229,9 +251,10 @@ function TodayView({
             </button>
           </p>
         ) : null}
+        <TodayFilters filters={filters} ignored={ignored} shown={shownAlerts.length} total={day.alerts.length} onChange={setFilter} />
         <div className="mt-6 space-y-8">
-          {LEVELS.map((lv) => {
-            const items = day.alerts.filter((a) => a.level === lv);
+          {shownLevels.map((lv) => {
+            const items = shownAlerts.filter((a) => a.level === lv);
             return (
               <div key={lv} data-testid={`level-${lv}`} aria-labelledby={`hoy-nivel-${lv}`} role="region">
                 <h3 id={`hoy-nivel-${lv}`} className="vs-lvhead">
@@ -239,7 +262,7 @@ function TodayView({
                   {LEVEL_TEXT[lv]} · {items.length} {items.length === 1 ? "alerta" : "alertas"}
                 </h3>
                 {items.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Ninguna hoy.</p>
+                  <p className="text-sm text-muted-foreground">{filtered ? "Ninguna con estos filtros." : "Ninguna hoy."}</p>
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {items.map((a) => (
@@ -299,7 +322,12 @@ function TodayView({
         </h2>
         <p className="vs-lead">El tamaño es la cantidad. Los bloques con alerta laten en su color.</p>
         <div className="relative mt-6" data-chart="bloques" data-status={tree.simulated ? "simulated" : mode === "example" ? "example" : "real"}>
-          <BlockTree tree={tree.tree} />
+          <BlockTree
+            tree={tree.tree}
+            selected={filters.tipo}
+            onSelect={(t) => setFilter("tipo", t)}
+            onOpenAlert={tree.simulated ? undefined : (id) => navigate(`${PATHS.detail}/${encodeURIComponent(id)}`, { state: { from: `${PATHS.today}${search}` } })}
+          />
           {tree.simulated ? <Simulated missing="cves[].device_type y cves[].vendor (flow 1.1.0)">reparto de un día normal</Simulated> : null}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
@@ -328,7 +356,18 @@ function TodayView({
                     <td>{t.label}</td>
                     <td>{v.name}</td>
                     <td>{v.n}</td>
-                    <td>{v.alert ? `${v.level} · ${v.alert}` : "—"}</td>
+                    <td>
+                      {v.alert && v.alertId && !tree.simulated ? (
+                        <Link className="underline underline-offset-4" to={`${PATHS.detail}/${encodeURIComponent(v.alertId)}`} state={{ from: `${PATHS.today}${search}` }}>
+                          {`${v.level} · ${v.alert}`}
+                          <span className="sr-only">: ficha de {v.alertId}</span>
+                        </Link>
+                      ) : v.alert ? (
+                        `${v.level} · ${v.alert}`
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                 )),
               )}
@@ -343,6 +382,64 @@ function TodayView({
         </Link>
       </p>
     </>
+  );
+}
+
+const chip = "inline-flex h-7 items-center rounded-md border px-2 text-xs underline-offset-4 hover:underline";
+
+/**
+ * Filtros de Hoy (VS-FRONT-IA-2, punto 9). Enlaces, no botones: cada filtro es una dirección que se
+ * puede guardar y compartir (`/hoy?nivel=A&tipo=router`). El tipo se elige también en el mapa de
+ * bloques y en la etiqueta de tipo de cada tarjeta.
+ */
+function TodayFilters({
+  filters,
+  ignored,
+  shown,
+  total,
+  onChange,
+}: {
+  filters: AlertFilters;
+  ignored: string[];
+  shown: number;
+  total: number;
+  onChange: (key: "nivel" | "tipo", value: string | null) => void;
+}) {
+  const { search } = useLocation();
+  const to = (key: "nivel" | "tipo", value: string | null) => ({ pathname: PATHS.today, search: withFilter(search, key, value) });
+  return (
+    <div className="mt-4 space-y-2" data-testid="today-filters">
+      <nav aria-label="Filtrar por nivel" className="flex flex-wrap items-center gap-1.5 text-sm">
+        <span className="mr-1 text-xs text-muted-foreground">Nivel:</span>
+        {[null, ...LEVELS].map((lv) => {
+          const on = (filters.nivel ?? null) === lv;
+          return (
+            <Link key={lv ?? "todos"} to={to("nivel", lv)} replace aria-current={on ? "true" : undefined} className={`${chip} ${on ? "bg-secondary font-semibold" : "text-muted-foreground"}`}>
+              {lv ? `${lv} · ${LEVEL_TEXT[lv]}` : "Todos"}
+            </Link>
+          );
+        })}
+      </nav>
+      {filters.tipo ? (
+        <p className="text-sm">
+          Tipo de equipo: <b className="font-medium">{DEVICE_KIND_LABEL[filters.tipo]}</b>.{" "}
+          <button type="button" className="underline underline-offset-4" onClick={() => onChange("tipo", null)}>
+            Quitar el filtro de tipo
+          </button>
+        </p>
+      ) : null}
+      {ignored.length ? (
+        <p role="status" className="text-sm">
+          <span aria-hidden="true">! </span>No se ha entendido el filtro {ignored.join(" ni el filtro ")} de la dirección: no se aplica.
+        </p>
+      ) : null}
+      {filters.nivel || filters.tipo ? (
+        <p aria-live="polite" className="text-sm text-muted-foreground" data-testid="today-filter-count">
+          {`${shown.toLocaleString("es-ES")} de ${total.toLocaleString("es-ES")} alertas listadas con estos filtros.`}
+          {filters.tipo ? " El tipo sale de cada alerta; si no se conoce, la alerta no entra en el filtro." : ""}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
