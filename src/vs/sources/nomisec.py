@@ -13,6 +13,9 @@ Cada repositorio da una señal `exploit` con `origin = github` (contrato de `vs.
 heurísticas `poc_suspicious` (`vs.sources.poc`) se aplican con la API de GitHub a los repositorios
 nuevos (creados después del cursor o en un fichero de CVE nuevo), con un presupuesto por ejecución.
 Los demás quedan sin inspeccionar (`suspicious = None`) salvo lo que ya dicen sus metadatos (fork).
+La inspección es lo único prescindible: se para antes de gastar la reserva de la cuota de GitHub que
+necesitan las lecturas de GHSA y de este conector (`GithubQuota.low`). Los ficheros de
+raw.githubusercontent.com no cuentan contra esa cuota.
 No se guarda la descripción del repositorio (texto de terceros, posible inyección: THR-001) ni las
 estrellas (cambian cada hora y no deciden nada).
 """
@@ -25,7 +28,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from vs.sources.base import Connector, LicenseClass, Record, is_cve_id, register
-from vs.sources.github import github_headers
+from vs.sources.github import GithubQuota, github_get, github_headers, quota_for
 from vs.sources.http import SourceError, SourceIncomplete, get_ok, parse_json, parse_ts
 from vs.sources.poc import (
     DEFAULT_BLOB_KB,
@@ -65,6 +68,8 @@ def make_inspector(conn: Connector, *, on_request=None) -> PocInspector:
         headers=github_headers(cfg),
         api_url=cfg.get("github_api_url", DEFAULT_GITHUB_API),
         max_inspections=int(cfg.get("max_inspections", DEFAULT_MAX_INSPECTIONS)),
+        quota=quota_for(cfg),
+        reserve=int(cfg["inspect_reserve"]) if "inspect_reserve" in cfg else None,
         blob_kb=int(cfg.get("blob_kb", DEFAULT_BLOB_KB)),
         allowed_download_domains=tuple(cfg.get("allowed_download_domains") or ()),
         on_request=on_request,
@@ -132,12 +137,17 @@ class NomiSecConnector(Connector):
     # El repositorio se actualiza varias veces al día (dos commits en seis horas el 2026-11-26).
     freshness_threshold = timedelta(hours=24)
     _headers: Mapping[str, str] = {}
+    _quota: GithubQuota = GithubQuota()
     _inspector: PocInspector | None = None
 
-    def _get_json(self, url: str, base: str) -> tuple[Any, str | None]:
+    def _get_json(self, url: str, base: str, *, api: bool = True) -> tuple[Any, str | None]:
+        """GET bajo `base`. La API cuenta contra la cuota; raw.githubusercontent.com, no."""
         if not url.startswith(base):
             raise SourceError(f"PoC-in-GitHub: enlace fuera de {base}: {url}")
-        resp = get_ok(self.transport, url, headers=self._headers)
+        if api:
+            resp = github_get(self.transport, url, headers=self._headers, quota=self._quota)
+        else:
+            resp = get_ok(self.transport, url, headers=self._headers)
         return parse_json(resp.body, url), resp.header("Link")
 
     def _commits(self, api: str) -> list[tuple[str, datetime]]:
@@ -199,6 +209,7 @@ class NomiSecConnector(Connector):
         raw_base = self.config.get("raw_base_url", DEFAULT_RAW_BASE_URL)
         max_files = int(self.config.get("max_files", DEFAULT_MAX_FILES))
         self._headers = github_headers(self.config)
+        self._quota = quota_for(self.config)
         inspect = bool(self.config.get("inspect", True))
         self._inspector = make_inspector(self) if inspect else None
 
@@ -220,7 +231,7 @@ class NomiSecConnector(Connector):
                 f"PoC-in-GitHub: {len(latest)} ficheros cambiados, más que el tope {max_files}"
             )
         for path, (sha, cve, status) in sorted(latest.items()):
-            repos, _ = self._get_json(f"{raw_base}{sha}/{path}", raw_base)
+            repos, _ = self._get_json(f"{raw_base}{sha}/{path}", raw_base, api=False)
             if not isinstance(repos, list):
                 raise SourceError(f"PoC-in-GitHub: {path} no es una lista")
             yield {"cve": cve, "repos": repos, "status": status}
