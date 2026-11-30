@@ -19,7 +19,8 @@ const SCREENS = [
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001", ready: "timeline" },
   { slug: "tendencias", path: "/tendencias", ready: "year-summary" },
   { slug: "tendencias-ejemplo", path: "/tendencias?ejemplo", ready: "sankey" },
-  { slug: "metricas", path: "/metricas", ready: null },
+  { slug: "transparencia", path: "/transparencia", ready: null },
+  { slug: "como-funciona", path: "/como-funciona", ready: "howto" },
   { slug: "fuentes", path: "/fuentes", ready: "access-notice" },
   { slug: "administracion", path: "/gestion", ready: "access-notice" },
   // «En vivo» (ADR-0028): con los datos reales del fixture de la API y con el documento de ejemplo.

@@ -17,9 +17,11 @@ const MetricsChart = lazy(() => import("@/pages/MetricsCharts"));
 export function MetricsPage() {
   const state = useApi("metrics", (signal) => getMetricsDaily(signal));
   return (
-    <section aria-labelledby="metricas-titulo" className="space-y-6">
-      <h1 id="metricas-titulo" className="text-2xl font-semibold tracking-tight">
-        Métricas
+    <section aria-labelledby="transparencia-titulo" className="space-y-6">
+      {/* Antes «Métricas» (VS-FRONT-IA-1, decisión 2). El reparto de sus piezas entre Tendencias y
+          esta página es de la fase 2. */}
+      <h1 id="transparencia-titulo" className="text-2xl font-semibold tracking-tight">
+        Transparencia
       </h1>
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}

@@ -28,6 +28,10 @@ function renderAt(path: string) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** IDs de las fichas a las que enlazan unos enlaces (los demás, fuera). */
+const toDetail = (links: HTMLElement[]) =>
+  links.map((a) => a.getAttribute("href") ?? "").filter((h) => h.startsWith("/alertas/")).map((h) => decodeURIComponent(h.slice("/alertas/".length)));
+
 describe("el mismo número del día en portada, Hoy y En vivo", () => {
   it("portada: total, alertas y CVE de las tarjetas", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": doc })));
@@ -37,7 +41,8 @@ describe("el mismo número del día en portada, Hoy y En vivo", () => {
     expect(steps[3]).toBe(want.alerted);
     const kpis = [...screen.getByTestId("kpis").querySelectorAll("[data-value]")].map((e) => Number(e.getAttribute("data-value")));
     expect(kpis.slice(2)).toEqual([want.byLevel.A, want.byLevel.B, want.byLevel.C]);
-    const ids = within(screen.getByTestId("alert-cards")).getAllByRole("link").map((a) => a.textContent);
+    // Cada tarjeta enlaza a su ficha (VS-FRONT-IA-1); el otro enlace es el del nivel.
+    const ids = toDetail(within(screen.getByTestId("alert-cards")).getAllByRole("link"));
     expect(ids).toEqual(want.alerts.map((a) => a.id));
   });
 
@@ -60,7 +65,7 @@ describe("el mismo número del día en portada, Hoy y En vivo", () => {
     expect(ratio).toHaveAttribute("data-m", String(want.total));
     expect(ratio).toHaveAttribute("data-n", String(want.alerted));
     for (const lv of ["A", "B", "C"] as const) {
-      const links = within(screen.getByTestId(`level-${lv}`)).queryAllByRole("link").map((a) => a.textContent);
+      const links = toDetail(within(screen.getByTestId(`level-${lv}`)).queryAllByRole("link"));
       expect(links).toEqual(want.alerts.filter((a) => a.level === lv).map((a) => a.id));
     }
   });

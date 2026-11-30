@@ -2,19 +2,25 @@ import { describe, expect, it } from "vitest";
 import type { MetricRow } from "@/api/types";
 import type { TodayFlow } from "@/engine/contract";
 import { exampleFlow } from "@/fixtures/todayFlow";
-import { bumpOf, flowGraph, flowSimulated, radarOf, waves30, yearOf } from "@/lib/trendCharts";
+import { bumpOf, flowGraph, flowSimulated, radarOf, waves30, wavesExample, yearExample, yearOf } from "@/lib/trendCharts";
 import doc11 from "./fixtures/today-flow-1.1.0.json";
 
 const row = (day: string, metric: string, dimension: string, value: number): MetricRow => ({ day, metric, dimension, value }) as MetricRow;
 
 describe("E y N", () => {
-  it("con alguna fila son reales y un día sin fila es «sin dato», no cero", () => {
-    const rows = [row("2099-02-28", "funnel.alerted", "A", 1), row("2099-02-28", "funnel.alerted", "C", 2)];
+  it("con alguna fila son reales: E empieza en el primer día con dato y un hueco entre medias es «sin dato», no cero", () => {
+    const rows = [
+      row("2099-02-20", "funnel.alerted", "B", 1),
+      row("2099-02-28", "funnel.alerted", "A", 1),
+      row("2099-02-28", "funnel.alerted", "C", 2),
+    ];
     const e = waves30(rows, "2099-02-28");
     expect(e.simulated).toBe(false);
-    expect(e.days).toHaveLength(30);
-    expect(e.days[29].v).toEqual({ A: 1, B: 0, C: 2 });
-    expect(e.days[28].v).toBeNull();
+    // Decisión 5 (VS-FRONT-IA-1): solo días reales, sin relleno antes del primero.
+    expect(e.days).toHaveLength(9);
+    expect(e.days[0]).toEqual({ day: "2099-02-20", v: { A: 0, B: 1, C: 0 } });
+    expect(e.days[8].v).toEqual({ A: 1, B: 0, C: 2 });
+    expect(e.days[7].v).toBeNull();
     const y = yearOf(rows, "2099-02-28");
     expect(y.simulated).toBe(false);
     // Empieza en lunes y acaba en el último día.
@@ -22,11 +28,22 @@ describe("E y N", () => {
     expect(y.days.at(-1)).toEqual({ day: "2099-02-28", v: 3, A: 1 });
   });
 
-  it("sin ninguna fila, la serie de la demo, rotulada", () => {
+  it("sin ninguna fila: E vacía y N todo «sin dato», nunca la demo (decisión 5)", () => {
     const e = waves30([], "2099-02-28");
+    expect(e.simulated).toBe(false);
+    expect(e.days).toEqual([]);
+    const y = yearOf([], "2099-02-28");
+    expect(y.simulated).toBe(false);
+    expect(y.days.every((d) => d.v === null)).toBe(true);
+  });
+
+  it("la demo solo existe para el modo ejemplo, rotulada", () => {
+    const e = wavesExample([], "2099-02-28");
     expect(e.simulated).toBe(true);
     expect(e.days[29].v).toEqual({ A: 2, B: 2, C: 2 });
-    expect(yearOf([], "2099-02-28").simulated).toBe(true);
+    expect(yearExample([], "2099-02-28").simulated).toBe(true);
+    // Con filas de ejemplo, los 30 días enteros.
+    expect(wavesExample([row("2099-02-28", "funnel.alerted", "A", 1)], "2099-02-28").days).toHaveLength(30);
   });
 });
 
