@@ -130,6 +130,24 @@ const isTime = (v: unknown): v is string => isStr(v) && !Number.isNaN(Date.parse
 const LEVELS = new Set(["A", "B", "C", "none"]);
 const STATES = new Set(["active", "blocked", "degraded", "planned"]);
 const ID_RE = /^VS-CVE-\d{4}-\d{4,}$/;
+/** Recuento: entero no negativo (VS-REV-1: antes valía cualquier número). */
+const isCount = (v: unknown): v is number => isNum(v) && Number.isInteger(v);
+/** Motivo de las reglas, como lo filtra `src/vs/feed/today.py` (`REASON_RE`, como mucho 8). */
+const REASON_RE = /^[ABC]\.[a-z_]{1,40}(:[a-z0-9_.-]{1,40})?$/i;
+const MAX_REASONS = 8;
+export const isReasonList = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_REASONS && v.every((r) => isStr(r) && REASON_RE.test(r));
+
+/**
+ * Recuentos del día coherentes (VS-REV-1), como los construye `build_today_flow`: cada CVE cuenta una
+ * vez en su nivel (A + B + C + none = ingested), las elegibles no superan a las revisadas y las
+ * candidatas son las B y C.
+ */
+export function countsAddUp(c: Record<string, unknown>): boolean {
+  const k = ["ingested", "eligible", "candidates", "A", "B", "C", "none"];
+  if (!k.every((x) => isCount(c[x]))) return false;
+  const n = c as Record<string, number>;
+  return n.A + n.B + n.C + n.none === n.ingested && n.eligible <= n.ingested && n.candidates === n.B + n.C;
+}
 
 function isAgent(a: unknown): a is FlowAgent {
   if (!isObj(a) || !isObj(a.fetched)) return false;
@@ -148,7 +166,7 @@ function isCve(c: unknown): c is FlowCve {
   if (!isObj(c) || !isObj(c.rules)) return false;
   return (
     isStr(c.id) && ID_RE.test(c.id) && isStr(c.source) && isTime(c.observed_at) &&
-    LEVELS.has(c.rules.level as string) && Array.isArray(c.rules.reason) && isTime(c.rules.evaluated_at) &&
+    LEVELS.has(c.rules.level as string) && isReasonList(c.rules.reason) && isTime(c.rules.evaluated_at) &&
     (c.agent === null || isAgent(c.agent)) && LEVELS.has(c.level_final as string) &&
     (c.published_at === null || isTime(c.published_at))
   );
@@ -158,7 +176,7 @@ export function isTodayFlow(d: unknown): d is TodayFlow {
   if (!isObj(d) || d.kind !== "today-flow" || !isStr(d.schema_version) || !d.schema_version.startsWith("1.")) return false;
   if (!isStr(d.day) || !isTime(d.generated_at) || typeof d.complete !== "boolean") return false;
   const c = d.counts;
-  if (!isObj(c) || !["ingested", "eligible", "candidates", "A", "B", "C", "none"].every((k) => isNum(c[k]))) return false;
+  if (!isObj(c) || !countsAddUp(c)) return false;
   if (!Array.isArray(d.sources) || !d.sources.every((s) => isObj(s) && isStr(s.name) && isStr(s.status) && isTime(s.since))) return false;
   if (!Array.isArray(d.cves) || !d.cves.every(isCve)) return false;
   if (!Array.isArray(d.in_progress) || !Array.isArray(d.publish_runs)) return false;
