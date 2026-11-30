@@ -12,6 +12,8 @@ export const PATHS = {
   home: "/",
   today: "/hoy",
   live: "/en-vivo",
+  /** Lista de alertas (VS-FRONT-IA-2, punto 12). La ficha cuelga de ella: `/alertas/{id}`. */
+  alerts: "/alertas",
   detail: "/alertas",
   /** Antes «Métricas» en `/metricas`, que ahora redirige aquí (VS-FRONT-IA-1, decisión 2). */
   transparency: "/transparencia",
@@ -38,6 +40,7 @@ export function collidesWithApi(path: string): boolean {
 export const SCREEN_NAME: Record<string, string> = {
   [PATHS.home]: "Inicio",
   [PATHS.today]: "Hoy",
+  [PATHS.alerts]: "Alertas",
   [PATHS.live]: "En vivo",
   [PATHS.transparency]: "Transparencia",
   [PATHS.trends]: "Tendencias",

@@ -11,6 +11,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { config } from "@/config";
 import { useApi } from "@/hooks/useApi";
 import { alertDo, deviceAndVendor, levelStrip, productName } from "@/lib/alertDo";
+import { normVendor } from "@/lib/alertsList";
 import { utc } from "@/lib/format";
 import { cveRecordUrl, osvRecordUrl } from "@/lib/refs";
 import { buildTimeline, describeEvents } from "@/lib/timeline";
@@ -85,6 +86,11 @@ export function AlertNotFound({ id }: { id: string }) {
       </p>
       <ul className="grid gap-1.5 text-sm">
         <li>
+          <Link className="underline underline-offset-4" to={cve ? `${PATHS.alerts}?q=${encodeURIComponent(cve)}` : PATHS.alerts}>
+            {cve ? `Buscar ${cve} en Alertas` : "Buscar en Alertas"}
+          </Link>
+        </li>
+        <li>
           <Link className="underline underline-offset-4" to={PATHS.today}>
             Ver las alertas de hoy
           </Link>
@@ -131,7 +137,24 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
           {record.withdrawn ? <Badge variant="destructive">Retirada</Badge> : null}
         </div>
         <p className="text-sm" data-testid="alert-device">
-          Tipo de equipo: <b className="font-medium">{who.device}</b> · Fabricante: <b className="font-medium">{who.vendor}</b>
+          Tipo de equipo:{" "}
+          {who.type ? (
+            <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?tipo=${encodeURIComponent(who.type)}`}>
+              {who.device}
+              <span className="sr-only"> (ver todas las alertas de este tipo)</span>
+            </Link>
+          ) : (
+            <b className="font-medium">{who.device}</b>
+          )}{" "}
+          · Fabricante:{" "}
+          {who.vendorRaw ? (
+            <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?fabricante=${encodeURIComponent(normVendor(who.vendorRaw))}`}>
+              {who.vendor}
+              <span className="sr-only"> (ver todas las alertas de este fabricante)</span>
+            </Link>
+          ) : (
+            <b className="font-medium">{who.vendor}</b>
+          )}
         </p>
         {record.summary ? <p>{record.summary}</p> : null}
         <p className="text-sm text-muted-foreground">

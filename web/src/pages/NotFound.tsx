@@ -26,6 +26,11 @@ export function NotFoundPage() {
       <p className="max-w-[62ch]">Esta dirección no existe en el portal. Puede que el enlace esté mal o que la página haya cambiado de sitio.</p>
       <ul className="grid gap-1.5 text-sm">
         <li>
+          <Link className="underline underline-offset-4" to={cve ? `${PATHS.alerts}?q=${encodeURIComponent(cve)}` : PATHS.alerts}>
+            {cve ? `Buscar ${cve} en Alertas` : "Buscar una CVE en Alertas"}
+          </Link>
+        </li>
+        <li>
           <Link className="underline underline-offset-4" to={PATHS.today}>
             Volver a Hoy
           </Link>

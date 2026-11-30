@@ -11,11 +11,12 @@ import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
 /**
  * Menú (VS-FRONT-IA-1, decisión 1): Hoy · Alertas · Tendencias · En vivo, y la marca lleva a Inicio.
- * «Alertas» no entra hasta que exista su página (fase 2): nada de enlaces rotos. Administración sale
- * del menú y del pie: solo se abre por su URL.
+ * «Alertas» entra con su página (VS-FRONT-IA-2, punto 12); también queda activa en la ficha, que
+ * cuelga de ella. Administración sale del menú y del pie: solo se abre por su URL.
  */
 const NAV: { to: string; label: string }[] = [
   { to: PATHS.today, label: "Hoy" },
+  { to: PATHS.alerts, label: "Alertas" },
   { to: PATHS.trends, label: "Tendencias" },
   { to: PATHS.live, label: "En vivo" },
 ];

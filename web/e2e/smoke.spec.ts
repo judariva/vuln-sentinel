@@ -20,6 +20,7 @@ const SCREENS = [
   },
   { name: "Hoy", path: "/hoy", ready: (p: Page) => expect(p.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" })).toBeVisible() },
   { name: "Hoy (ejemplo)", h1: "Hoy", path: "/hoy?ejemplo", ready: (p: Page) => expect(p.getByTestId("radar-ratio")).toBeVisible() },
+  { name: "Alertas", path: "/alertas", ready: (p: Page) => expect(p.getByTestId("alerts-table")).toBeVisible() },
   {
     name: "Detalle de alerta",
     path: "/alertas/VS-CVE-2099-1001",
@@ -263,7 +264,7 @@ test("Inicio sin documento del día: alertas reales del feed, ninguna simulada; 
 
 test("título único por ruta (VS-FRONT-IA-1, cambio 1)", async ({ page }) => {
   const titles = new Map<string, string>();
-  for (const path of ["/", "/hoy", "/en-vivo", "/tendencias", "/transparencia", "/como-funciona", "/alertas/VS-CVE-2099-1001", "/no-existe"]) {
+  for (const path of ["/", "/hoy", "/alertas", "/en-vivo", "/tendencias", "/transparencia", "/como-funciona", "/alertas/VS-CVE-2099-1001", "/no-existe"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page).not.toHaveTitle("Portal");
@@ -310,6 +311,53 @@ test("404 y ficha inexistente con salida, sin «Reintentar» (cambio 5)", async 
   await expect(p404.getByRole("link", { name: "Volver a Hoy" })).toBeVisible();
   await p404.getByRole("link", { name: "Ir a Inicio" }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("Alertas con filtro en la URL: solo las de ese nivel, y el filtro se ve elegido (VS-FRONT-IA-2, 12)", async ({ page, request }) => {
+  const latest = await (await request.get("/v1/feed/alerts/latest.json")).json();
+  const wantA = (latest.alerts as { id: string; level: string }[]).filter((a) => a.level === "A").map((a) => a.id);
+  expect(wantA.length).toBeGreaterThan(0);
+  await page.goto("/alertas?nivel=A");
+  const table = page.getByTestId("alerts-table");
+  await expect(table).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(wantA.length);
+  for (const id of wantA) await expect(table.locator(`[data-alert="${id}"]`)).toBeVisible();
+  await expect(page.getByLabel("Nivel", { exact: true })).toHaveValue("A");
+  // El tipo de una fila filtra además por tipo, sin perder el nivel.
+  await table.locator("tbody tr").first().getByRole("link", { name: /filtrar por este tipo/ }).click();
+  await expect(page).toHaveURL(/\/alertas\?nivel=A&tipo=[a-z_]+$/);
+});
+
+test("Alertas: el buscador encuentra una CVE y el Enter basta (VS-FRONT-IA-2, 12)", async ({ page }) => {
+  await page.goto("/alertas");
+  await expect(page.getByTestId("alerts-table")).toBeVisible();
+  const box = page.getByLabel("Buscar por CVE");
+  await box.fill("cve-2099-1001");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/alertas\?q=cve-2099-1001$/);
+  await expect(page.getByTestId("alerts-table").locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByTestId("alerts-table")).toContainText("VS-CVE-2099-1001");
+});
+
+test("Alertas: un clic en cualquier punto de la fila abre la ficha; con Tab, foco visible (VS-FRONT-IA-2, 12)", async ({ page }) => {
+  await page.goto("/alertas");
+  const row = page.locator('[data-alert="VS-CVE-2099-1001"]');
+  await expect(row).toBeVisible();
+  // Clic en la celda de CVSS, que no es un enlace: lo recibe el `::after` del enlace del ID, que cubre
+  // la fila (por eso el clic va por coordenadas, como el de una persona).
+  const cell = await row.locator("td").nth(3).boundingBox();
+  await page.mouse.click(cell!.x + cell!.width / 2, cell!.y + cell!.height / 2);
+  await expect(page).toHaveURL(/\/alertas\/VS-CVE-2099-1001$/);
+  await expect(page.getByTestId("alert-do")).toBeVisible();
+  await page.getByRole("link", { name: "← Volver a Alertas" }).click();
+  await expect(page).toHaveURL(/\/alertas$/);
+  const link = page.locator('[data-alert="VS-CVE-2099-1001"]').getByRole("link", { name: /abrir la ficha/ });
+  await page.getByRole("button", { name: "Buscar" }).focus();
+  for (let i = 0; i < 20 && !(await link.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  expect(await link.evaluate((el) => getComputedStyle(el, "::after").outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/alertas\/VS-CVE-2099-1001$/);
 });
 
 test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {

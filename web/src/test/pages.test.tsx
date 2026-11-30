@@ -127,7 +127,10 @@ describe("Detalle de alerta", () => {
     expect(todo).toHaveTextContent("Actualiza Examplesoft Exampled a una versión corregida: 1.4.2, 1.5.3, o posterior en su rama.");
     expect(todo).toHaveTextContent("Actúa hoy.");
     expect(todo).toHaveTextContent("Fecha límite de KEV: 22-03-2099 (CISA, agencias federales civiles de EE. UU.).");
-    expect(screen.getByTestId("alert-device")).toHaveTextContent("Tipo de equipo: Cortafuegos y VPN · Fabricante: Examplesoft");
+    // Tipo y fabricante enlazan a Alertas filtrada (VS-FRONT-IA-2): el texto para lectores de pantalla dice adónde.
+    expect(screen.getByTestId("alert-device")).toHaveTextContent(
+      "Tipo de equipo: Cortafuegos y VPN (ver todas las alertas de este tipo) · Fabricante: Examplesoft (ver todas las alertas de este fabricante)",
+    );
     // «Qué hacer» va antes que los productos y rangos.
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(h2.indexOf("Qué hacer")).toBeLessThan(h2.indexOf("Productos y rangos"));
