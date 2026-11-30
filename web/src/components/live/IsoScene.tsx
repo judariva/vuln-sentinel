@@ -237,8 +237,21 @@ export const IsoScene = forwardRef<IsoSceneHandle, { model: Model; plans: Plan[]
       followRef.current = follow;
     }, [follow]);
 
+    // Último valor escrito de cada atributo (VS-FRONT-IA-2, rendimiento de En vivo): solo se escribe
+    // lo que cambia. Reescribir todos los atributos y el texto de la etiqueta en cada fotograma
+    // invalidaba estilo y maquetación 60 veces por segundo (691 layouts en 10 s).
+    const written = useRef(new WeakMap<Element, Record<string, string>>());
+
     useImperativeHandle(ref, () => ({
       draw(t: number) {
+        const seen = written.current;
+        const setAttr = (el: Element, k: string, v: string) => {
+          let c = seen.get(el);
+          if (!c) seen.set(el, (c = {}));
+          if (c[k] === v) return;
+          c[k] = v;
+          el.setAttribute(k, v);
+        };
         let n = 0, qn = 0, wn = 0, busy = false;
         let fx = NaN, fy = NaN;
         for (const p of plans) {
@@ -258,49 +271,56 @@ export const IsoScene = forwardRef<IsoSceneHandle, { model: Model; plans: Plan[]
           const d = dots.current[n], g = glows.current[n];
           n++;
           if (!d || !g) continue;
-          d.setAttribute("cx", q[0].toFixed(1));
-          d.setAttribute("cy", q[1].toFixed(1));
-          d.setAttribute("r", hot ? "5.2" : "3.4");
-          d.setAttribute("fill", levelFill(s.lv));
-          d.setAttribute("stroke", hot ? "var(--floor-side)" : "none");
-          d.setAttribute("visibility", "visible");
-          g.setAttribute("visibility", hot ? "visible" : "hidden");
+          setAttr(d, "cx", q[0].toFixed(1));
+          setAttr(d, "cy", q[1].toFixed(1));
+          setAttr(d, "r", hot ? "5.2" : "3.4");
+          setAttr(d, "fill", levelFill(s.lv));
+          setAttr(d, "stroke", hot ? "var(--floor-side)" : "none");
+          setAttr(d, "visibility", "visible");
+          setAttr(g, "visibility", hot ? "visible" : "hidden");
           if (hot) {
-            g.setAttribute("cx", q[0].toFixed(1));
-            g.setAttribute("cy", q[1].toFixed(1));
-            g.setAttribute("fill", levelFill(s.lv));
+            setAttr(g, "cx", q[0].toFixed(1));
+            setAttr(g, "cy", q[1].toFixed(1));
+            setAttr(g, "fill", levelFill(s.lv));
           }
           if (followRef.current === p.track.id) [fx, fy] = q;
         }
         for (let k = n; k < POOL; k++) {
-          dots.current[k]?.setAttribute("visibility", "hidden");
-          glows.current[k]?.setAttribute("visibility", "hidden");
+          const d = dots.current[k], g = glows.current[k];
+          if (d) setAttr(d, "visibility", "hidden");
+          if (g) setAttr(g, "visibility", "hidden");
         }
         const showF = !Number.isNaN(fx);
-        ring.current?.setAttribute("visibility", showF ? "visible" : "hidden");
-        tag.current?.setAttribute("visibility", showF ? "visible" : "hidden");
+        if (ring.current) setAttr(ring.current, "visibility", showF ? "visible" : "hidden");
+        if (tag.current) setAttr(tag.current, "visibility", showF ? "visible" : "hidden");
         if (showF) {
-          ring.current?.setAttribute("cx", String(fx));
-          ring.current?.setAttribute("cy", String(fy));
-          tag.current?.setAttribute("x", String(fx + 14));
-          tag.current?.setAttribute("y", String(fy - 12));
-          if (tag.current) tag.current.textContent = followRef.current;
+          if (ring.current) {
+            setAttr(ring.current, "cx", String(fx));
+            setAttr(ring.current, "cy", String(fy));
+          }
+          if (tag.current) {
+            setAttr(tag.current, "x", String(fx + 14));
+            setAttr(tag.current, "y", String(fy - 12));
+            // El texto, solo si cambia: cambiarlo obliga a maquetar.
+            if (tag.current.textContent !== followRef.current) tag.current.textContent = followRef.current;
+          }
         }
         // Haz a fetch_url mientras investiga: sin traza en orden no se pinta qué leyó en cada paso.
         const a = pr(14, 0, 3 * H + 0.9), b = pr(FETCH[0], FETCH[1], 1.3 * H + 0.4);
         if (beam.current) {
-          beam.current.setAttribute("visibility", busy ? "visible" : "hidden");
-          beam.current.setAttribute("x1", String(a[0]));
-          beam.current.setAttribute("y1", String(a[1]));
-          beam.current.setAttribute("x2", String(b[0]));
-          beam.current.setAttribute("y2", String(b[1]));
-          beam.current.setAttribute("stroke-dashoffset", reduced ? "0" : String(-t * 40));
+          setAttr(beam.current, "visibility", busy ? "visible" : "hidden");
+          setAttr(beam.current, "x1", String(a[0]));
+          setAttr(beam.current, "y1", String(a[1]));
+          setAttr(beam.current, "x2", String(b[0]));
+          setAttr(beam.current, "y2", String(b[1]));
+          // Oculto, el haz no se mueve: no se reescribe su desplazamiento.
+          if (busy) setAttr(beam.current, "stroke-dashoffset", reduced ? "0" : String(-t * 40));
         }
         if (agentRing.current) {
-          agentRing.current.setAttribute("visibility", busy ? "visible" : "hidden");
-          agentRing.current.setAttribute("cx", String(a[0]));
-          agentRing.current.setAttribute("cy", String(a[1]));
-          agentRing.current.setAttribute("r", String(reduced ? 14 : 13 + Math.sin(t * 6) * 2.5));
+          setAttr(agentRing.current, "visibility", busy ? "visible" : "hidden");
+          setAttr(agentRing.current, "cx", String(a[0]));
+          setAttr(agentRing.current, "cy", String(a[1]));
+          if (busy) setAttr(agentRing.current, "r", String(reduced ? 14 : 13 + Math.sin(t * 6) * 2.5));
         }
         // Compuertas: se encienden cuando un expediente pasa por ellas (al terminar la investigación).
         for (const k of ["ver", "max"] as const) {
@@ -313,10 +333,10 @@ export const IsoScene = forwardRef<IsoSceneHandle, { model: Model; plans: Plan[]
             col = k === "ver" ? stateColor(ag.claims_rejected ? "blocked" : "active") : stateColor(ag.blocked_downgrade ? "blocked" : "active");
           }
           const at = pr(...(k === "ver" ? GATE_CITES : GATE_MAX), 1.1 * H + 0.3);
-          el.setAttribute("visibility", col ? "visible" : "hidden");
-          el.setAttribute("cx", String(at[0]));
-          el.setAttribute("cy", String(at[1]));
-          if (col) el.setAttribute("fill", col);
+          setAttr(el, "visibility", col ? "visible" : "hidden");
+          setAttr(el, "cx", String(at[0]));
+          setAttr(el, "cy", String(at[1]));
+          if (col) setAttr(el, "fill", col);
         }
       },
     }), [plans, reduced]);

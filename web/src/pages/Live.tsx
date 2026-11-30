@@ -389,12 +389,30 @@ function SolutionLine({ sol, short }: { sol: Solution | "error" | undefined; sho
 
 // -- vista --------------------------------------------------------------------------------------
 
+const REDUCE = "(prefers-reduced-motion: reduce)";
+
+/**
+ * `prefers-reduced-motion`, también si cambia con la página abierta (VS-FRONT-IA-2): al activarlo, la
+ * escena se para en su fotograma quieto sin recargar.
+ */
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => typeof matchMedia === "function" && matchMedia(REDUCE).matches);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const mq = matchMedia(REDUCE);
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+  return reduced;
+}
+
 function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
   const model = useMemo(() => buildModel(data.flow, data.head), [data.flow, data.head]);
   const plans = useMemo(() => plan(model.tracks), [model]);
   const planById = useMemo(() => new Map(plans.map((p) => [p.track.id, p])), [plans]);
   const ranked = useMemo(() => topItems(model, data.summary, data.flowDoc?.cves), [model, data.summary, data.flowDoc]);
-  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = useReducedMotion();
   const animated = model.tracks.length > 0;
 
   const [selected, setSelected] = useState<StationKey | null>(null);

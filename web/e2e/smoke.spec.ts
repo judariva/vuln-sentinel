@@ -431,6 +431,60 @@ test("V9: Alertas, la ficha y Transparencia comprueban la firma en el navegador;
   await expect(page.getByRole("alert")).toContainText("no cuadra");
 });
 
+/** Cuenta los `requestAnimationFrame` que se ejecutan en la página. */
+async function countFrames(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __frames: number };
+    w.__frames = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => raf((t) => (w.__frames++, cb(t)));
+    window.localStorage.setItem("vs-hoy-recorrido-v1", "1");
+  });
+}
+const frames = (page: Page) => page.evaluate(() => (window as unknown as { __frames: number }).__frames);
+const resetFrames = (page: Page) => page.evaluate(() => ((window as unknown as { __frames: number }).__frames = 0));
+
+test("En vivo deja de animar con document.hidden y vuelve al mostrarse (VS-FRONT-IA-2, rendimiento)", async ({ page }) => {
+  await countFrames(page);
+  await page.goto("/en-vivo?ejemplo");
+  await expect(page.getByTestId("live-scene")).toBeVisible();
+  // Fuera de pantalla no anima (también es parte del arreglo): se lleva a la vista.
+  await page.getByTestId("live-scene").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2500); // la escena arranca tras la carga
+  await resetFrames(page);
+  await page.waitForTimeout(500);
+  expect(await frames(page), "visible: la escena anima").toBeGreaterThan(5);
+  // Pestaña oculta: document.hidden y visibilitychange, como hace el navegador.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(200);
+  await resetFrames(page);
+  await page.waitForTimeout(1500);
+  expect(await frames(page), "oculta: ningún fotograma").toBe(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await resetFrames(page);
+  await page.waitForTimeout(500);
+  expect(await frames(page), "de nuevo visible: vuelve a animar").toBeGreaterThan(5);
+});
+
+test("En vivo con prefers-reduced-motion: ningún bucle de animación (VS-FRONT-IA-2, rendimiento)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await countFrames(page);
+  await page.goto("/en-vivo?ejemplo");
+  await expect(page.getByTestId("live-scene")).toBeVisible();
+  await page.waitForTimeout(2500);
+  await resetFrames(page);
+  await page.waitForTimeout(1500);
+  expect(await frames(page)).toBe(0);
+});
+
 test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
   await page.goto("/metricas");
   await expect(page).toHaveURL(/\/transparencia$/);
