@@ -17,6 +17,7 @@ const SourcesPage = lazy(() => import("@/pages/Sources").then((m) => ({ default:
 const AdminPage = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.AdminPage })));
 const LivePage = lazy(() => import("@/pages/Live").then((m) => ({ default: m.LivePage })));
 const TrendsPage = lazy(() => import("@/pages/Trends").then((m) => ({ default: m.TrendsPage })));
+const AlertsPage = lazy(() => import("@/pages/Alerts").then((m) => ({ default: m.AlertsPage })));
 const HowToPage = lazy(() => import("@/pages/HowTo").then((m) => ({ default: m.HowToPage })));
 
 /** Ruta antigua → la nueva, con la búsqueda y el ancla (un marcador a `/metricas?x#y` sigue sirviendo). */
@@ -50,6 +51,14 @@ export function App() {
             element={
               <Page>
                 <LivePage />
+              </Page>
+            }
+          />
+          <Route
+            path={PATHS.alerts}
+            element={
+              <Page>
+                <AlertsPage />
               </Page>
             }
           />

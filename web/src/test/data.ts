@@ -95,11 +95,17 @@ export const METRICS: MetricsDaily = {
   ],
 };
 
-/** `fetch` falso que responde por ruta. Registra las URL pedidas. */
+/** Petición del indicador de fuentes de la cabecera (VS-FRONT-IA-2): sale en todas las páginas. */
+export const HEADER_SOURCES_URL = "/v1/feed/all/changes?limit=1";
+
+/**
+ * `fetch` falso que responde por ruta. Registra las URL pedidas, salvo la del indicador de fuentes de
+ * la cabecera, que no es de la pantalla (los tests de cada pantalla miran solo lo suyo).
+ */
 export function fakeFetch(routes: Record<string, unknown>, calls: string[] = []) {
   return async (input: RequestInfo | URL): Promise<Response> => {
     const url = String(input);
-    calls.push(url);
+    if (!url.endsWith(HEADER_SOURCES_URL)) calls.push(url);
     const path = url.replace(/^https?:\/\/[^/]+/, "").split("?")[0];
     if (path in routes) {
       return new Response(JSON.stringify(routes[path]), { status: 200, headers: { "Content-Type": "application/json" } });

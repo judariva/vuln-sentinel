@@ -19,12 +19,33 @@ export interface FeedAlerts {
   alerts: DayAlert[];
 }
 
-/** Sin documento del día: las alertas del feed, como `DayAlert` (sin tipo ni nota: los da el registro). */
+const isDevice = (t: unknown): t is FlowDeviceType => typeof t === "string" && (FLOW_DEVICE_TYPES as readonly string[]).includes(t);
+
+/**
+ * Sin documento del día: las alertas del feed, como `DayAlert`. Con `latest.json` 1.1.0, el tipo de
+ * equipo, el fabricante, el producto y el CVSS salen de su entrada (VS-FRONT-IA-2, punto 9: así el
+ * filtro por tipo de Hoy funciona sin esperar a los registros). Con un 1.0.0, los da el registro.
+ */
 export async function loadFeedAlerts(signal: AbortSignal): Promise<FeedAlerts> {
   const [changes, latest] = await Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)]);
   const s = summarizeToday(changes.generatedAt || latest.generated_at, changes.entries, latest.alerts);
+  const byId = new Map(latest.alerts.map((a) => [a.id, a]));
   const alerts = LEVELS.flatMap((lv) =>
-    s.byLevel[lv].map((a) => ({ id: a.id, level: lv, source: "feed", observedAt: a.lastChange, publishedAt: null, vendor: null, product: null, device: null, cvss: null, epss: null })),
+    s.byLevel[lv].map((a) => {
+      const l = byId.get(a.id);
+      return {
+        id: a.id,
+        level: lv,
+        source: "feed",
+        observedAt: a.lastChange,
+        publishedAt: null,
+        vendor: l?.vendor ?? null,
+        product: l?.product ?? null,
+        device: isDevice(l?.device_type) ? l.device_type : null,
+        cvss: typeof l?.cvss_score === "number" ? l.cvss_score : null,
+        epss: null,
+      };
+    }),
   );
   return { day: s.day, generatedAt: s.generatedAt, alerts };
 }
@@ -34,8 +55,9 @@ export function withRecord(a: DayAlert, rec: VulnRecord | "error" | undefined): 
   if (!rec || rec === "error") return a;
   const named = rec.affected?.find((x) => x.database_specific?.vendor || x.database_specific?.product)?.database_specific;
   const dt = rec.database_specific.vuln_sentinel.device_type;
-  const device = (FLOW_DEVICE_TYPES as readonly string[]).includes(dt ?? "") ? (dt as FlowDeviceType) : a.device;
-  return { ...a, vendor: a.vendor ?? named?.vendor ?? null, product: a.product ?? named?.product ?? null, device, publishedAt: a.publishedAt ?? rec.published };
+  const device = isDevice(dt) ? dt : a.device;
+  // El nombre del registro manda: `latest.json` lo trae normalizado (minúsculas) y la tarjeta lo enseña.
+  return { ...a, vendor: named?.vendor ?? a.vendor ?? null, product: named?.product ?? a.product ?? null, device, publishedAt: a.publishedAt ?? rec.published };
 }
 
 /** Lo que dicen las tarjetas de su registro firmado: arreglo, mientras tanto y resumen. */

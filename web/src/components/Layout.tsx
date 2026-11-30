@@ -3,6 +3,7 @@ import * as m from "motion/react-m";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
+import { SourcesBanner, SourcesIndicator, useHeaderSources } from "@/components/SourcesIndicator";
 import { Separator } from "@/components/ui/separator";
 import { config } from "@/config";
 import { cn } from "@/lib/utils";
@@ -11,11 +12,12 @@ import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
 /**
  * Menú (VS-FRONT-IA-1, decisión 1): Hoy · Alertas · Tendencias · En vivo, y la marca lleva a Inicio.
- * «Alertas» no entra hasta que exista su página (fase 2): nada de enlaces rotos. Administración sale
- * del menú y del pie: solo se abre por su URL.
+ * «Alertas» entra con su página (VS-FRONT-IA-2, punto 12); también queda activa en la ficha, que
+ * cuelga de ella. Administración sale del menú y del pie: solo se abre por su URL.
  */
 const NAV: { to: string; label: string }[] = [
   { to: PATHS.today, label: "Hoy" },
+  { to: PATHS.alerts, label: "Alertas" },
   { to: PATHS.trends, label: "Tendencias" },
   { to: PATHS.live, label: "En vivo" },
 ];
@@ -25,7 +27,8 @@ type FootLink = { label: string; to?: string; href?: string; restricted?: boolea
 const FOOT: FootLink[] = [
   { label: "Cómo funciona", to: PATHS.howto },
   { label: "Transparencia", to: PATHS.transparency },
-  { label: "Fuentes", to: PATHS.sources, restricted: true },
+  // Pública desde VS-FRONT-IA-2 (punto 10): datos reales, sin candado.
+  { label: "Fuentes", to: PATHS.sources },
   // El ancla no puede parecer un color hexadecimal: lo vigila test/units.test.tsx.
   { label: "Feed y API", to: `${PATHS.howto}#usar-el-feed` },
   { label: "Claves de firma", href: `${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json` },
@@ -50,7 +53,6 @@ export function ThemeToggle() {
     <Button
       variant="outline"
       size="sm"
-      className="ml-auto md:ml-0"
       aria-label={next === "light" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
       onClick={() => {
         applyTheme(next);
@@ -66,6 +68,8 @@ export function ThemeToggle() {
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
+  const example = new URLSearchParams(location.search).has("ejemplo");
+  const sources = useHeaderSources(example);
   // Un título por ruta (cambio 1): pestañas, historial, marcadores y buscadores.
   useEffect(() => {
     document.title = titleFor(location.pathname, config.brandName);
@@ -102,9 +106,14 @@ export function Layout({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
-        <ThemeToggle />
+        {/* Tema: junto a la marca en móvil; al final de la fila desde `md`. */}
+        <div className="ml-auto md:order-last md:ml-0">
+          <ThemeToggle />
+        </div>
+        <SourcesIndicator state={sources} example={example} />
       </header>
       <Separator />
+      <SourcesBanner state={sources} />
       {/* «En vivo» usa el ancho de la referencia de diseño (1320 px): la escena y el panel lateral
           no caben legibles en el de las demás pantallas. */}
       {/* Portada y Hoy: la columna de 1.200 px de la demo aprobada (VS-FRONT-5), más el margen. */}

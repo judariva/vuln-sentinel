@@ -18,7 +18,7 @@ const BEAM: Record<RunStatus, { animated: boolean; dashed: boolean; color: strin
   unknown: { animated: false, dashed: true, color: "var(--state-degraded)", label: "UNKNOWN" },
 };
 
-export function SourceBeams({ sources }: { sources: SourceHealth[] }) {
+export function SourceBeams({ sources }: { sources: Pick<SourceHealth, "name" | "status">[] }) {
   const container = useRef<HTMLDivElement>(null);
   const core = useRef<HTMLDivElement>(null);
   const refs = useMemo<RefObject<HTMLDivElement | null>[]>(() => sources.map(() => createRef<HTMLDivElement>()), [sources]);

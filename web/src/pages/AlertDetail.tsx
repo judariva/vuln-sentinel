@@ -1,6 +1,8 @@
 import { Fragment } from "react";
 import { Link, useLocation, useParams } from "react-router";
-import { ApiError, getVuln } from "@/api/client";
+import { ApiError } from "@/api/client";
+import { SignatureNote } from "@/components/SignatureNote";
+import { getVulnSigned, type SignatureCheck } from "@/lib/signed";
 import type { VulnRecord } from "@/api/types";
 import { ExternalLink } from "@/components/ExternalLink";
 import { LevelBadge } from "@/components/LevelBadge";
@@ -11,6 +13,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { config } from "@/config";
 import { useApi } from "@/hooks/useApi";
 import { alertDo, deviceAndVendor, levelStrip, productName } from "@/lib/alertDo";
+import { normVendor } from "@/lib/alertsList";
 import { utc } from "@/lib/format";
 import { cveRecordUrl, osvRecordUrl } from "@/lib/refs";
 import { buildTimeline, describeEvents } from "@/lib/timeline";
@@ -34,7 +37,8 @@ function useBack(): { to: string; label: string } {
 
 export function AlertDetailPage() {
   const { id = "" } = useParams();
-  const state = useApi(`vuln:${id}`, (signal) => getVuln(id, signal));
+  // El registro y su firma, comprobada sobre los mismos bytes que se pintan (V9).
+  const state = useApi(`vuln:${id}`, (signal) => getVulnSigned(id, signal));
   const back = useBack();
   const notFound = state.status === "error" && state.error instanceof ApiError && state.error.kind === "notfound";
   return (
@@ -61,7 +65,7 @@ export function AlertDetailPage() {
           <LoadError error={state.error} onRetry={state.retry} />
         </>
       )}
-      {state.status === "ok" && <AlertDetailView record={state.data} />}
+      {state.status === "ok" && <AlertDetailView record={state.data.doc} signature={state.data.signature} />}
     </section>
   );
 }
@@ -84,6 +88,11 @@ export function AlertNotFound({ id }: { id: string }) {
         que el identificador esté mal.
       </p>
       <ul className="grid gap-1.5 text-sm">
+        <li>
+          <Link className="underline underline-offset-4" to={cve ? `${PATHS.alerts}?q=${encodeURIComponent(cve)}` : PATHS.alerts}>
+            {cve ? `Buscar ${cve} en Alertas` : "Buscar en Alertas"}
+          </Link>
+        </li>
         <li>
           <Link className="underline underline-offset-4" to={PATHS.today}>
             Ver las alertas de hoy
@@ -109,7 +118,7 @@ export function AlertNotFound({ id }: { id: string }) {
   );
 }
 
-export function AlertDetailView({ record }: { record: VulnRecord }) {
+export function AlertDetailView({ record, signature }: { record: VulnRecord; signature?: SignatureCheck }) {
   const ext = record.database_specific.vuln_sentinel;
   const sig = ext.signals;
   const timeline = buildTimeline(record);
@@ -131,7 +140,24 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
           {record.withdrawn ? <Badge variant="destructive">Retirada</Badge> : null}
         </div>
         <p className="text-sm" data-testid="alert-device">
-          Tipo de equipo: <b className="font-medium">{who.device}</b> · Fabricante: <b className="font-medium">{who.vendor}</b>
+          Tipo de equipo:{" "}
+          {who.type ? (
+            <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?tipo=${encodeURIComponent(who.type)}`}>
+              {who.device}
+              <span className="sr-only"> (ver todas las alertas de este tipo)</span>
+            </Link>
+          ) : (
+            <b className="font-medium">{who.device}</b>
+          )}{" "}
+          · Fabricante:{" "}
+          {who.vendorRaw ? (
+            <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?fabricante=${encodeURIComponent(normVendor(who.vendorRaw))}`}>
+              {who.vendor}
+              <span className="sr-only"> (ver todas las alertas de este fabricante)</span>
+            </Link>
+          ) : (
+            <b className="font-medium">{who.vendor}</b>
+          )}
         </p>
         {record.summary ? <p>{record.summary}</p> : null}
         <p className="text-sm text-muted-foreground">
@@ -187,6 +213,7 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
             </a>{" "}
             · <Link className="underline underline-offset-4" to={`${PATHS.howto}#firma`}>cómo comprobarla</Link>
           </p>
+          {signature !== undefined ? <SignatureNote check={signature} what="esta ficha" /> : null}
         </CardContent>
       </Card>
 

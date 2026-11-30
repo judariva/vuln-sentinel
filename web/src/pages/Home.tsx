@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { getJson, getMetricsDaily, getTodayFlow } from "@/api/client";
+import { getMetricsDaily, getTodayFlow } from "@/api/client";
 import { METRIC } from "@/api/metrics";
 import type { MetricRow, VulnRecord } from "@/api/types";
 import { GravityCloud, simulatedCloud, type GravityAlert, type GravityPoint } from "@/charts/GravityCloud";
@@ -22,7 +22,8 @@ import { detailOf, loadFeedAlerts, withRecord, type FeedAlerts } from "@/lib/fee
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
 import { utcTime } from "@/lib/format";
 import { addDays, dailyAlerts } from "@/lib/trends";
-import { verifyDetached, type Jwk, type Verdict } from "@/lib/verify";
+import { checkSignature, loadKeys } from "@/lib/signed";
+import type { Verdict } from "@/lib/verify";
 import { PATHS } from "@/routes";
 import type { DayCol, PipeStep } from "@/home/Scenes3D";
 
@@ -53,13 +54,6 @@ const CARDS = 6;
 /** `feed`: sin documento del día; alertas reales del feed, recuento del día simulado. */
 type Mode = "real" | "example" | "feed";
 type Recs = Map<string, VulnRecord | "error">;
-
-const isJwks = (d: unknown): d is { keys: Jwk[] } =>
-  typeof d === "object" && d !== null && Array.isArray((d as { keys?: unknown }).keys) && (d as { keys: unknown[] }).keys.every((k) => typeof k === "object" && k !== null);
-
-function loadKeys(signal: AbortSignal) {
-  return getJson("/.well-known/vuln-sentinel/keys.json", signal, undefined, isJwks);
-}
 
 export function HomePage() {
   const { search } = useLocation();
@@ -337,7 +331,7 @@ function HomeView({
       </section>
 
       {/* 7 · Firma */}
-      <Signature day={day} mode={mode} />
+      <Signature day={day} mode={mode} bytes={flow && "bytes" in flow ? flow.bytes : undefined} />
     </article>
   );
 }
@@ -779,27 +773,24 @@ function Cards({ day, mode, recs: given, recsError }: { day: Day; mode: Mode; re
 
 // -- 7 · Firma -------------------------------------------------------------------------------------------
 
-/** Documento del día (bytes exactos), su firma y la clave: lo que hace falta para comprobarla aquí. */
-async function loadSignature(signal: AbortSignal): Promise<{ verdict: Verdict; keys: Jwk[] }> {
-  const raw = async (path: string) => {
-    const r = await fetch(`${config.apiBaseUrl}${path}`, { credentials: "same-origin", signal });
-    if (!r.ok) throw new Error(`La API respondió ${r.status} en ${path}`);
-    return r;
-  };
-  const [doc, jws, jwks] = await Promise.all([
-    raw(FLOW_PATH).then((r) => r.arrayBuffer()),
-    raw(`${FLOW_PATH}.jws`).then((r) => r.text()),
-    loadKeys(signal),
-  ]);
-  return { verdict: await verifyDetached(doc, jws, jwks.keys), keys: jwks.keys };
+/**
+ * La firma del documento del día se comprueba sobre los MISMOS bytes que pinta la portada (`bytes`, de
+ * `getTodayFlow`). Antes se pedía otra copia del documento para comprobarla (hallazgo de VS-REV-1):
+ * entre las dos lecturas el documento podía cambiar, y el «Firma válida» no hablaba de lo pintado.
+ */
+async function loadSignature(bytes: ArrayBuffer, signal: AbortSignal): Promise<{ verdict: Verdict } | null> {
+  const check = await checkSignature(FLOW_PATH, bytes, signal);
+  // Sin firma que leer, «sin comprobar» (la vista ya lo dice cuando no hay veredicto).
+  if (!check.ok && check.reason === "unavailable") throw new Error("firma no disponible");
+  return { verdict: check as Verdict };
 }
 
 const FLOW_PATH = "/v1/today/flow.json";
 
-function Signature({ day, mode }: { day: Day | null; mode: Mode }) {
+function Signature({ day, mode, bytes }: { day: Day | null; mode: Mode; bytes?: ArrayBuffer }) {
   const real = mode === "real" && day ? day : null;
   const keys = useApi("home-keys", loadKeys, REFRESH_MS);
-  const sig = useApi(real ? `home-sig:${real.generatedAt}` : "home-sig:none", (signal) => (real ? loadSignature(signal) : Promise.resolve(null)));
+  const sig = useApi(real && bytes ? `home-sig:${real.generatedAt}` : "home-sig:none", (signal) => (real && bytes ? loadSignature(bytes, signal) : Promise.resolve(null)));
   const verdict = sig.status === "ok" ? sig.data?.verdict : undefined;
   const key = keys.status === "ok" ? (keys.data.keys.find((k) => verdict && k.kid === verdict.kid) ?? keys.data.keys[0]) : undefined;
   const alg = key?.alg ? `${key.alg}${key.crv ? ` (ECDSA ${key.crv})` : ""}` : keys.status === "error" ? "desconocido (no se pudo leer la clave)" : "…";

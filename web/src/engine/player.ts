@@ -47,39 +47,66 @@ export function useReplay(opts: {
     pausedRef.current = paused;
   }, [paused]);
 
+  // Despierta el bucle cuando vuelve a poder correr (pantalla, pestaña o «reanudar»).
+  const wake = useRef<() => void>(() => {});
+
   useEffect(() => {
     const el = target.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((e) => (onScreen.current = e.some((x) => x.isIntersecting)));
+    const io = new IntersectionObserver((e) => {
+      onScreen.current = e.some((x) => x.isIntersecting);
+      wake.current();
+    });
     io.observe(el);
     return () => io.disconnect();
   }, [target]);
 
+  /**
+   * El bucle solo pide fotogramas mientras puede avanzar (VS-FRONT-IA-2, rendimiento de En vivo):
+   * en pausa, fuera de pantalla o con la pestaña oculta (`document.hidden`) se PARA, en vez de seguir
+   * pidiendo `requestAnimationFrame` sin hacer nada (601 vueltas en 10 s con la pestaña oculta).
+   */
   useEffect(() => {
     if (!enabled) return;
     let raf = 0, last = 0, lastUi = 0;
+    const canRun = () => !pausedRef.current && onScreen.current && !document.hidden;
     const loop = (now: number) => {
+      raf = 0;
+      if (!canRun()) {
+        last = 0;
+        return;
+      }
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       last = now;
-      const running = !pausedRef.current && onScreen.current && document.visibilityState !== "hidden";
-      if (running) {
-        tRef.current += (dt * SPEED) / 60;
-        if (tRef.current >= windowMin) tRef.current = 0;
-        try {
-          frame.current(tRef.current);
-        } catch (err) {
-          console.error("escena: fallo en un fotograma", err);
-        }
-        if (now - lastUi > UI_MS) {
-          lastUi = now;
-          setT(tRef.current);
-        }
+      tRef.current += (dt * SPEED) / 60;
+      if (tRef.current >= windowMin) tRef.current = 0;
+      try {
+        frame.current(tRef.current);
+      } catch (err) {
+        console.error("escena: fallo en un fotograma", err);
+      }
+      if (now - lastUi > UI_MS) {
+        lastUi = now;
+        setT(tRef.current);
       }
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    const start = () => {
+      if (!raf && canRun()) raf = requestAnimationFrame(loop);
+    };
+    wake.current = start;
+    document.addEventListener("visibilitychange", start);
+    start();
+    return () => {
+      wake.current = () => {};
+      document.removeEventListener("visibilitychange", start);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, [enabled, windowMin]);
+
+  useEffect(() => {
+    if (!paused) wake.current();
+  }, [paused]);
 
   const toggle = useCallback(() => setPaused((p) => !p), []);
   const seek = useCallback((x: number) => {

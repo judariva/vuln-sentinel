@@ -64,6 +64,8 @@ const OUT = path.resolve(process.argv[2] ?? path.join(ROOT, "local", "tmp", "lig
 const SCREENS = [
   { slug: "portada", path: "/" },
   { slug: "hoy", path: "/hoy" },
+  // Lista de alertas (VS-FRONT-IA-2, punto 12).
+  { slug: "alertas", path: "/alertas" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001" },
   { slug: "tendencias", path: "/tendencias" },
   // Antes «metricas» (`/metricas` redirige aquí, VS-FRONT-IA-1).
@@ -88,8 +90,8 @@ export function selectScreens(value) {
  * de Hoy, y Tendencias, los de Métricas, ADR-0030).
  */
 export const THRESHOLDS = {
-  mobile: { portada: 85, hoy: 85, detalle: 90, tendencias: 85, transparencia: 85, "como-funciona": 90, fuentes: 90, administracion: 90, "en-vivo": 85 },
-  desktop: { portada: 90, hoy: 90, detalle: 90, tendencias: 90, transparencia: 90, "como-funciona": 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
+  mobile: { portada: 85, hoy: 85, alertas: 90, detalle: 90, tendencias: 85, transparencia: 85, "como-funciona": 90, fuentes: 90, administracion: 90, "en-vivo": 85 },
+  desktop: { portada: 90, hoy: 90, alertas: 90, detalle: 90, tendencias: 90, transparencia: 90, "como-funciona": 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
 };
 
 async function waitFor(url, ms = 60_000) {

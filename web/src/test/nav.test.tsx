@@ -33,14 +33,13 @@ function renderAt(path: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("menú y pie", () => {
-  it("menú: Hoy · Tendencias · En vivo; la marca lleva a Inicio; ni Portada, ni Métricas, ni Gestión", async () => {
+  it("menú: Hoy · Alertas · Tendencias · En vivo; la marca lleva a Inicio; ni Portada, ni Métricas, ni Gestión", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/hoy");
     const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Hoy", "Tendencias", "En vivo"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Hoy", "Alertas", "Tendencias", "En vivo"]);
+    expect(within(nav).getByRole("link", { name: "Alertas" })).toHaveAttribute("href", "/alertas");
     expect(screen.getByRole("link", { name: `${config.brandName}: Inicio` })).toHaveAttribute("href", "/");
-    // «Alertas» no entra hasta que exista su página (fase 2): ningún enlace a /alertas suelto.
-    expect(within(nav).queryByRole("link", { name: "Alertas" })).not.toBeInTheDocument();
   });
 
   it("pie: Cómo funciona · Transparencia · Fuentes · Feed y API · Claves de firma (Código solo con su URL configurada); sin Gestión", () => {
