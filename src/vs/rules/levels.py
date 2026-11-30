@@ -9,7 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import IntEnum
 
-RULES_VERSION = "1"
+# Sube con cada cambio de las reglas que puede cambiar un nivel (registro en PLAN.md §5.2):
+# 1 → versión inicial (F2) y los arreglos de VS-RULES-1;
+# 2 → CWE-494 en RCE_CWES (VS-RULES-2).
+RULES_VERSION = "2"
 
 
 class Level(IntEnum):

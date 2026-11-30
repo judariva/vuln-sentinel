@@ -195,6 +195,15 @@ def engine(audience=PUBLIC, recent_days=14, baselines_done=SOURCES) -> RuleEngin
         (["CWE-121"], RCE_NET, None, ImpactClass.RCE),
         (["CWE-94"], None, "total", ImpactClass.RCE),
         (["CWE-94"], None, "partial", ImpactClass.OTHER),
+        # CWE-494 (descarga de código sin comprobar integridad), reglas v2 (VS-RULES-2).
+        (
+            ["CWE-494"],
+            "CVSS:4.0/AV:N/AC:H/AT:N/PR:H/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
+            None,
+            "rce",
+        ),
+        (["CWE-494"], None, "total", ImpactClass.RCE),
+        (["CWE-494"], "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N", None, ImpactClass.OTHER),
         (["CWE-287"], "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N", None, "auth_bypass"),
         (["CWE-287"], "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N", None, ImpactClass.OTHER),
         (["CWE-22"], "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N", None, "arbitrary_rw"),

@@ -468,6 +468,65 @@ def test_failed_static_write_is_retried_by_the_next_publish(fresh_db_url, tmp_pa
         assert (feed / f"v1/vulns/VS-{cve}.json.jws").is_file()
 
 
+@pytest.mark.db
+def test_new_record_format_republishes_untouched_alerts_once(fresh_db_url, tmp_path):
+    """VS-RULES-2: una A que nadie toca recibe los campos nuevos del registro una sola vez.
+
+    Simula lo de producción: el registro guardado es del formato 1 (sin `vendor`/`product`) y
+    `job_state` no tiene `record_format`. Ninguna ingesta nueva toca la CVE.
+    """
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert ingest.run(s, transport=transport(2), clock=lambda: T2) == 0
+    assert publish.run(s, clock=lambda: T2 + timedelta(minutes=1)) == 0
+    ident = f"VS-{NEW_KEV_KNOWN}"
+    assert scalar(fresh_db_url, "SELECT level FROM feed_record WHERE id = :i", i=ident) == "A"
+    state = scalar(fresh_db_url, "SELECT value FROM job_state WHERE name = 'publish'")
+    assert state["record_format"] == publish.RECORD_FORMAT
+
+    def ext() -> dict:
+        body = scalar(fresh_db_url, "SELECT body FROM feed_record WHERE id = :i", i=ident)
+        return json.loads(bytes(body))["database_specific"]["vuln_sentinel"]
+
+    names = (ext()["vendor"], ext()["product"])
+    assert all(names)
+    old = json.loads(
+        bytes(scalar(fresh_db_url, "SELECT body FROM feed_record WHERE id = :i", i=ident))
+    )
+    for key in ("vendor", "product"):
+        old["database_specific"]["vuln_sentinel"].pop(key)
+    execute(
+        fresh_db_url,
+        "UPDATE feed_record SET body = :b WHERE id = :i",
+        b=json.dumps(old, sort_keys=True, separators=(",", ":")).encode(),
+        i=ident,
+    )
+    execute(
+        fresh_db_url, "UPDATE job_state SET value = value - 'record_format' WHERE name = 'publish'"
+    )
+    changes = "SELECT count(*) FROM feed_change WHERE id = :i AND feed = 'alerts'"
+    before = scalar(fresh_db_url, changes, i=ident)
+
+    assert publish.run(s, clock=lambda: T3) == 0
+    assert (ext()["vendor"], ext()["product"]) == names
+    assert scalar(fresh_db_url, changes, i=ident) == before + 1
+    latest = json.loads(
+        bytes(
+            scalar(
+                fresh_db_url,
+                "SELECT body FROM feed_signature WHERE path = :p",
+                p="/v1/feed/alerts/latest.json",
+            )
+        )
+    )
+    entry = next(a for a in latest["alerts"] if a["id"] == ident)
+    assert (entry["vendor"], entry["product"]) == names
+
+    # Ya con la versión guardada: otra ejecución no republica nada.
+    assert publish.run(s, clock=lambda: T3 + timedelta(minutes=1)) == 0
+    assert scalar(fresh_db_url, changes, i=ident) == before + 1
+
+
 def test_jobs_fail_without_database(tmp_path, monkeypatch):
     """Sin VS_DATABASE_URL cada job sale con 2 (configuración), nunca con 0."""
     monkeypatch.delenv("VS_DATABASE_URL", raising=False)

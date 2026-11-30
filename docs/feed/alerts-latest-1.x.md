@@ -49,9 +49,14 @@ Esquemas: [`schema/alerts-latest-1.1.0.json`](../../schema/alerts-latest-1.1.0.j
 | `database_specific.vuln_sentinel.vendor` | Primer nombre normalizable (`vs.feed.devices.normalize_name`): el de la CVE, el del primer producto que lo tenga o, como respaldo, el de KEV (`vendorProject`). Ausente si no hay. |
 | `database_specific.vuln_sentinel.product` | La misma regla con el producto. |
 
-Es la misma cadena que usa el documento del día (`vs.store._day_product`). Un registro que no se
-ha vuelto a publicar desde VS-API-4 no los lleva todavía: su entrada sale con `null` hasta su
-siguiente cambio.
+Es la misma cadena que usa el documento del día (`vs.store._day_product`).
+
+**Relleno (VS-RULES-2).** El job `publish` solo republica lo que se toca, así que una A antigua sin
+hechos nuevos se quedaba con el registro anterior a VS-API-4 (`vendor`/`product` en `null`, como
+CVE-2016-5195 el 30-11). Ahora `job_state` guarda la versión del formato del registro
+(`RECORD_FORMAT`) y una huella de `config/device-types.yaml`. Si cambia cualquiera de las dos, la
+primera ejecución republica **una vez** todas las CVE con nivel. Las que cambian dejan una entrada
+`updated` en `all` y en `alerts` (sin cambio de nivel); las que no, ninguna.
 
 ### CVE retiradas
 

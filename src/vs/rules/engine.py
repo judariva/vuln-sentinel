@@ -185,6 +185,7 @@ class Evaluation:
             "exploit_rule": self.exploit_rule.value if self.exploit_rule else None,
             "result_level": self.result_level.label,
             "rules_version": self.rules_version,
+            "computed_level": self.computed_level.label,
         }
 
 

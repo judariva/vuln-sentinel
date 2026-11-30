@@ -21,6 +21,7 @@ las páginas selladas y el sha256 de cada registro.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -87,6 +88,38 @@ BACKFILL_LIMIT = 500
 STORED_BODIES = frozenset({LATEST_PATH, KEYS_PATH})
 # Ejecuciones de publish que se recuerdan en `job_state` para `publish_runs` (hoy y ayer).
 MAX_DAY_RUNS = 400
+# Versión de lo que lleva el registro OSV (`vs.feed.osv.build_record`). Solo se republica lo que
+# se toca, así que un campo nuevo no llegaba a las CVE con nivel que nadie volvía a tocar: las A
+# antiguas siguieron con `vendor`/`product` nulos tras VS-API-4. Al subir esta versión, la primera
+# ejecución republica **una vez** todas las CVE con nivel; las que no cambian no dejan entrada
+# (`FeedPublisher.publish` compara el contenido). Historial:
+# 1 → hasta VS-API-4 (sin `vendor`/`product` en el registro guardado);
+# 2 → `vendor`/`product` de VS-API-4, con el respaldo de KEV de VS-DATA-1 (VS-RULES-2).
+RECORD_FORMAT = "2"
+
+
+def device_table_digest(path: Path) -> str:
+    """Huella del contenido de `device-types.yaml` (su `version` es la del formato, no la de los
+    pares: VS-DATA-1 añadió pares sin subirla). `none` sin fichero."""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    except FileNotFoundError:
+        return "none"
+
+
+def format_backfill(state: dict, alerting: Iterable[str], device_table: str = "") -> set[str]:
+    """CVE que hay que republicar porque el registro que se construiría ya no es el guardado.
+
+    Dos motivos, los dos de una sola vez: cambió el formato del registro (`RECORD_FORMAT`) o la
+    tabla de tipos de equipo (`device_table`, el `device_type` del registro y de `latest.json`).
+    `alerting` son los ids publicados con nivel (`VS-CVE-…`). Idempotente: con lo guardado en
+    `job_state` igual, nada. `flow.json` no lo necesita: recalcula el tipo en cada ejecución.
+    """
+    same_format = state.get("record_format") == RECORD_FORMAT
+    same_table = state.get("device_table", device_table) == device_table
+    if same_format and same_table:
+        return set()
+    return {i.removeprefix("VS-") for i in alerting}
 
 
 def stores_body(path: str) -> bool:
@@ -314,6 +347,10 @@ def run(
         touched = touched_since(
             session, int(state.get("run_id", 0)), max_run, int(state.get("history_id", 0))
         )
+        alerting = alerting_ids(session)
+        device_table = device_table_digest(settings.config_dir / "device-types.yaml")
+        reformat = format_backfill(state, alerting, device_table)
+        touched |= reformat
         backfill = unsigned_record_ids(session, BACKFILL_LIMIT)
         pub = FeedPublisher(audience, feed_cfg, signer, lists, devices=settings.device_types())
         # Lo tocado (para comparar con lo publicado), todo lo que tiene nivel (alerts/latest.json)
@@ -321,7 +358,7 @@ def run(
         pub.restore(
             load_feed_records(
                 session,
-                {alert_id(c) for c in touched} | alerting_ids(session) | set(backfill),
+                {alert_id(c) for c in touched} | alerting | set(backfill),
             ),
             load_feed_entries(session, horizon),
             last_feed_modified(session),
@@ -371,6 +408,8 @@ def run(
                 **status.to_json(),
                 "day_runs": [[ts(at), n] for at, n in day_runs],
                 "flow_closed": (now.date() - timedelta(days=1)).isoformat(),
+                "record_format": RECORD_FORMAT,
+                "device_table": device_table,
             },
             now,
         )
@@ -391,6 +430,8 @@ def run(
         documents=docs,
         signed=len(signed),
         backfill=len(set(backfill) - changed),
+        reformat=len(reformat),
+        reformat_changed=len({alert_id(c) for c in reformat} & changed),
         modified=ts(now),
         unknown_sources=[s.source for s in status.sources if s.unknown],
     )

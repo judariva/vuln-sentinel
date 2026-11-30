@@ -257,7 +257,7 @@ El nivel solo sube. Bajarlo exige un acto manual de Juan, que queda registrado.
 
 | Clase | Criterio (cualquiera) |
 |---|---|
-| `rce` | CWE ∈ {77, 78, 94, 95, 502, 787, 416, 190, 191, 119, 121, 122, 120, 917, 1336} con CVSS C:H/I:H o con SSVC `technical_impact = total` (VS-RULES-1: `total` sin CWE de ejecución ya no basta) |
+| `rce` | CWE ∈ {77, 78, 94, 95, 494, 502, 787, 416, 190, 191, 119, 121, 122, 120, 917, 1336} con CVSS C:H/I:H o con SSVC `technical_impact = total` (VS-RULES-1: `total` sin CWE de ejecución ya no basta) |
 | `auth_bypass` | CWE ∈ {287, 288, 290, 294, 306, 862, 863, 639, 1390} con `PR:N` |
 | `arbitrary_rw` | CWE ∈ {22, 23, 36, 73, 434, 611, 918} con C:H o I:H |
 | `other` | El resto, incluidos **solo DoS** (CVSS C:N/I:N, o CWE ∈ {400, 770, 835, 674, 1333}) y las fugas de versión o de información de bajo impacto |
@@ -273,6 +273,15 @@ B exige `impact_class ≠ other`. Además, el exploit tiene que corresponder a e
 CPE.
 
 **`rce_sin_auth`**: `impact_class = rce` ∧ CVSS `AV:N/PR:N/UI:N`.
+
+**Registro de versiones de las reglas** (`RULES_VERSION` en `vs.rules.levels`, va en cada fila de
+`rule_evaluation` y en `rules.rules_version` del documento del día). Sube con cada cambio que puede
+cambiar un nivel. Un nivel ya publicado no baja al subirla (CTL-001).
+
+| Versión | Cambio | Efecto medido (30 días de cvelistV5, 16 372 CVE; A/B/C) |
+|---|---|---|
+| 1 | Reglas de F2 y los arreglos de VS-RULES-1 (despliegue exacto, `total` con CWE de ejecución, E4 por referencia del CNA de fabricante) | 29/2/88 → 29/3/14 |
+| 2 | CWE-494 (descarga de código sin comprobar su integridad) en `rce` (VS-RULES-2) | 29/3/14 → 29/4/14: una B (N-central, E3); 20 CVE pasan a `rce`, 19 sin cambio de nivel |
 
 ### 5.3 «Exploit público funcional»
 
@@ -415,7 +424,7 @@ un `id` de clave primaria que el borrador no tenía.
 | `vulnerability` | `cve_id` (PK), cna, cvss (vector y fuente), cwe[], `impact_class`, `source_published_at`, `observed_at`, `withdrawn_at`, `baseline` |
 | `affected_product` | id, `cve_id`, vendor, product, cpe, purl, ecosystem, `ranges` (jsonb), `range_source`, `category`, timestamps |
 | `signal` | id, `cve_id`, `kind`, `value` jsonb, source, url, `baseline`, timestamps. Solo inserción |
-| `rule_evaluation` | id, `cve_id`, `evaluated_at`, `trigger_signal_id`, `eligible` (5.1), `exposed`, `impact_class`, `exploit_rule`, `result_level` (A, B, C o none), `rules_version`. **Una fila por evaluación** (R5) |
+| `rule_evaluation` | id, `cve_id`, `evaluated_at`, `trigger_signal_id`, `eligible` (5.1), `exposed`, `impact_class`, `exploit_rule`, `result_level` (A, B, C o none; `none` si no es elegible), `rules_version`, `computed_level` (lo que dan las reglas con todo lo visto, sea o no elegible; 0004, VS-RULES-2). **Una fila por evaluación** (R5) |
 | `alert` | `alert_id`, `cve_id`, level, `reason[]`, status, `first_published_at`, `modified_at` |
 | `alert_level_history` | `alert_id`, `level_from`, `level_to`, `reason[]`, `trigger_signal_id`, `decided_by`, `at` |
 | `ai_call` | id, `alert_id`, kind, model, `proposed_level`, `final_level`, tokens, `cost_usd`, `trace_id`, `dossier`, `blocked_downgrade` |

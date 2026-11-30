@@ -75,6 +75,25 @@ Se comprueban en este orden (el de PLAN §5 y `assess`); gana el primero:
 | `no_exploit_evidence` | §5.2/§5.3: expuesto e impacto mínimo, sin exploit público funcional y no es RCE sin autenticación. |
 | `other` | las reglas dieron nivel pero el publicado es `none`. No debería darse: se cuenta, no se inventa un motivo. |
 
+#### Cómo leer `rules` cuando la evaluación del día no es elegible (VS-RULES-2)
+
+`rules` es la evaluación del día que cuenta en el embudo (`day_evaluation`), no el nivel que
+tendrían las reglas. Si esa evaluación no es elegible, `rules.level` es `none` **por definición**
+(§9), aunque la CVE siga en A. Es el caso de una A antigua a la que llega un dato nuevo que no
+cambia su nivel (un PoC, el EPSS, una actualización de cvelistV5):
+
+```json
+"rules": { "eligible": false, "exposed": false, "impact_class": "rce", "level": "none", "reason": [], … },
+"level_final": "A", "decided_by": "rules", "discard_reason": "alerted"
+```
+
+Es coherente: `level_final` es el publicado, que no baja solo, y `decided_by` dice quién lo fijó.
+El portal lo pinta como «heredado» (`web/src/lib/live.ts`). `exposed: false` tampoco contradice la
+A: la regla A no exige producto expuesto (PLAN §5.2). Desde la migración 0004 la base de datos
+guarda además `rule_evaluation.computed_level`, lo que dan las reglas con todo lo visto; no se
+publica en 1.1.0. El barrido de A cuya última evaluación es `none` está en
+`scripts/audit_inherited_levels.py`.
+
 #### Normalización de `vendor` y `product`
 
 Minúsculas, sin acentos (NFKD), los caracteres fuera de `a-z 0-9 espacio . _ + & / , ( ) ' -` pasan
