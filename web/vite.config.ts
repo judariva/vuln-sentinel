@@ -26,5 +26,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     css: false,
+    // D2: mayor que `asyncUtilTimeout` (15 s, src/test/setup.ts), para que un test que espera por
+    // estado nunca lo corte el tope de vitest (5 s por defecto) antes que su propia espera.
+    testTimeout: 30_000,
   },
 });

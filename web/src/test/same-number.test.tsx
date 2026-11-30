@@ -73,7 +73,7 @@ describe("el mismo número del día en portada, Hoy y En vivo", () => {
   it("En vivo: entrada del día y alertas por nivel", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": doc })));
     renderAt("/en-vivo");
-    expect(await screen.findByTestId("bay-ingested", {}, { timeout: 4000 })).toHaveTextContent(new RegExp(`^${want.total}(?!\\d)`));
+    expect(await screen.findByTestId("bay-ingested")).toHaveTextContent(new RegExp(`^${want.total}(?!\\d)`));
     const levels = [...screen.getByTestId("bay-levels").querySelectorAll("b")].map((b) => Number(b.textContent));
     expect(levels.slice(0, 3)).toEqual([want.byLevel.A, want.byLevel.B, want.byLevel.C]);
   });

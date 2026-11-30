@@ -1,0 +1,87 @@
+name: prodcheck
+
+# Comprobación de producción diaria en solo lectura (B3/B4): `python -m vs.prodcheck` contra el
+# origen público, por el borde. Documento del día (1.1.0, sumas, alerted ⇔ nivel, nivel nunca por
+# debajo de las reglas, 8 fuentes), alerts/latest.json 1.1.0, firmas con la clave publicada y su
+# caso negativo (un byte alterado tiene que fallar), hora cerrada, métricas nuevas y V10, y la
+# página /alertas. Las cabezas sin firma (`signing_unavailable`) y el nivel heredado (A2) se
+# informan; las alertas con tipo `unknown` (A1), una fuente que no está en ok y `vendor_null` > 0
+# solo avisan.
+#
+# El sitio está detrás de Cloudflare Access: sin un service token el job no puede leerlo. Mientras
+# no esté configurado, el job sale «saltado», nunca en verde. Detalle en docs/ci/prodcheck.md.
+#
+# Avisos: si falla, el workflow falla (GitHub avisa por correo a quien modificó por última vez el
+# cron) y el último paso publica en ntfy, como el vigilante externo (watchdog.yml).
+#
+# Configuración (sin ningún valor en el repo, regla 8):
+#   vars.VS_PRODCHECK_ENABLED      'true' para activarlo.
+#   secrets.VS_FEED_BASE_URL       URL base del origen (https), la misma que usa el vigilante.
+#   secrets.VS_ACCESS_CLIENT_ID    service token de Cloudflare Access (solo lectura del sitio).
+#   secrets.VS_ACCESS_CLIENT_SECRET
+#   vars.VS_PRODCHECK_MAX_UNKNOWN_ALERTS  aviso si más alertas tienen tipo unknown. Vacío: 10.
+#   vars.VS_PRODCHECK_VENDOR_NULL     `warn` o `fail`: qué hace una alerta sin fabricante. Vacío: warn.
+#   vars.VS_NTFY_SERVER, secrets.VS_NTFY_TOPIC, secrets.VS_NTFY_TOKEN  los mismos que watchdog.yml.
+
+on:
+  schedule:
+    # Una vez al día, a las 07:23 UTC: después del job diario de métricas y fuera del minuto 0.
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prodcheck
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: vars.VS_PRODCHECK_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Actions fijadas por SHA (tag entre comentarios), las mismas que en ci.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Instalar dependencias
+        run: uv sync --locked --no-dev
+      - name: Comprobar producción
+        env:
+          VS_FEED_BASE_URL: ${{ secrets.VS_FEED_BASE_URL }}
+          VS_ACCESS_CLIENT_ID: ${{ secrets.VS_ACCESS_CLIENT_ID }}
+          VS_ACCESS_CLIENT_SECRET: ${{ secrets.VS_ACCESS_CLIENT_SECRET }}
+          MAX_UNKNOWN_ALERTS: ${{ vars.VS_PRODCHECK_MAX_UNKNOWN_ALERTS }}
+          VENDOR_NULL: ${{ vars.VS_PRODCHECK_VENDOR_NULL }}
+        # La herramienta nunca imprime la URL base ni las cabeceras de Access: solo rutas y códigos.
+        run: >-
+          uv run --no-sync python -m vs.prodcheck
+          --max-unknown-alerts "${MAX_UNKNOWN_ALERTS:-10}"
+          --vendor-null "${VENDOR_NULL:-warn}"
+      - name: Aviso a ntfy
+        if: failure()
+        env:
+          NTFY_SERVER: ${{ vars.VS_NTFY_SERVER }}
+          NTFY_TOPIC: ${{ secrets.VS_NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.VS_NTFY_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$NTFY_SERVER" ] || [ -z "$NTFY_TOPIC" ] || [ -z "$NTFY_TOKEN" ]; then
+            echo "::warning::ntfy sin configurar: queda solo el correo de GitHub"
+            exit 0
+          fi
+          case "$NTFY_SERVER" in
+            https://*) ;;
+            *) echo "::error::VS_NTFY_SERVER debe ser https"; exit 1 ;;
+          esac
+          curl -fsS --max-time 20 --retry 2 \
+            -H "Authorization: Bearer ${NTFY_TOKEN}" \
+            -H "Title: vuln-sentinel: comprobación de producción en rojo" \
+            -H "Priority: high" \
+            -H "Tags: warning" \
+            -H "Click: ${RUN_URL}" \
+            --data-binary "La comprobación diaria de producción ha fallado. El detalle está en la ejecución del workflow." \
+            "${NTFY_SERVER%/}/${NTFY_TOPIC}" > /dev/null
