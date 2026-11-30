@@ -121,7 +121,7 @@ def audit(instance: Instance, rows: Iterable[Record | Mapping[str, Any]]) -> Non
         lc, licensee = _row_license(row)
         try:
             ok = instance.admits(lc, licensee)
-        except (LicenseError, ValueError):
+        except LicenseError, ValueError:
             ok = False
         if not ok:
             bad.append((lc, licensee))

@@ -10,7 +10,8 @@ Cómo se valida un cambio antes de llegar a `main` (VS-CI-1). Los workflows est�
 - falla si alguno ha fallado o se ha cancelado;
 - acepta los jobs **saltados** por sus rutas;
 - exige que `changes`, `infra`, `test`, `secretos` y `lighthouse` hayan pasado, porque corren
-  siempre (`lighthouse` es el agregado de la matriz y pasa si la matriz se salta).
+  siempre (`lighthouse` es el agregado de la matriz y pasa si la matriz se salta). `image` entra
+  como los demás filtrados: si corre, tiene que pasar.
 
 Así, un PR solo de documentación no espera a Lighthouse, y un fallo en cualquier job bloquea.
 
@@ -19,14 +20,22 @@ Así, un PR solo de documentación no espera a Lighthouse, y un fallo en cualqui
 En un **PR** se mira lo que cambia el PR (el commit de fusión contra su base). En **`main`**, en la
 **cola de fusión**, **cada noche** (03:17 UTC) y **a mano**, corre todo.
 
-| Ruta cambiada | `terraform` | `web` | `lighthouse` |
-|---|:-:|:-:|:-:|
-| `.github/workflows/ci.yml`, `.github/scripts/**` | sí | sí | sí |
-| `infra/terraform/**` | sí | | |
-| `web/**` | | sí | sí |
-| `src/vs/api/**`, `tests/portal_fixture.py`, `pyproject.toml`, `uv.lock` | | sí | sí |
-| resto de `src/**`, `tests/**`, `config/**`, `schema/**` | | sí | |
-| cualquier otra (`docs/**`, `*.md`, otros workflows, `Dockerfile`…) | | | |
+| Ruta cambiada | `terraform` | `web` | `lighthouse` | `image` |
+|---|:-:|:-:|:-:|:-:|
+| `.github/workflows/ci.yml`, `.github/scripts/**` | sí | sí | sí | sí |
+| `infra/terraform/**` | sí | | | |
+| `Dockerfile`, `infra/compose/**` | | | | sí |
+| `web/package.json`, `web/package-lock.json` | | sí | sí | sí |
+| resto de `web/**` | | sí | sí | |
+| `pyproject.toml`, `uv.lock` | | sí | sí | sí |
+| `src/vs/api/**`, `tests/portal_fixture.py` | | sí | sí | |
+| resto de `src/**`, `tests/**`, `config/**`, `schema/**` | | sí | | |
+| cualquier otra (`docs/**`, `*.md`, otros workflows…) | | | | |
+
+`image` construye las dos imágenes (`Dockerfile` e `infra/compose/Dockerfile`) **sin publicarlas** y
+les pasa la prueba de humo de `images.yml`: importa la API y las migraciones sin red y comprueba que
+no corre como root. Sin secretos ni login en ningún registro; solo `contents: read`. Así un cambio de
+base o de dependencias falla en el PR y no al fusionar en `main`.
 
 Corren **siempre**, cambie lo que cambie:
 

@@ -438,7 +438,7 @@ class Fetcher:
             return status, None
         try:
             return status, json.loads(body)
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except UnicodeDecodeError, json.JSONDecodeError:
             # Un 200 que no es JSON suele ser la página de login del proveedor de identidad.
             return -2, None
 
@@ -454,7 +454,7 @@ def _status_detail(status: int) -> str:
 def _error_code(body: bytes) -> str | None:
     try:
         doc = json.loads(body)
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except UnicodeDecodeError, json.JSONDecodeError:
         return None
     return doc.get("error") if isinstance(doc, Mapping) else None
 
