@@ -108,6 +108,58 @@ WHERE s.kind = 'kev_cisa'
         AND h.at < s.observed_at
   );
 
+-- name: kev_coherence_a
+-- V10 (VS-API-4), coherencia de A con KEV: de las A del día (la misma evaluación que
+-- funnel.alerted), cuántas tienen una señal kev_cisa guardada antes del final del día.
+WITH ev AS (
+    SELECT DISTINCT ON (cve_id) cve_id, result_level
+    FROM rule_evaluation
+    WHERE evaluated_at >= CAST(:day AS date) AND evaluated_at < CAST(:day AS date) + 1
+    ORDER BY cve_id,
+             eligible DESC,
+             CASE result_level WHEN 'A' THEN 3 WHEN 'B' THEN 2 WHEN 'C' THEN 1 ELSE 0 END DESC,
+             evaluated_at DESC,
+             id DESC
+)
+SELECT
+    count(*) AS a_total,
+    count(*) FILTER (WHERE EXISTS (
+        SELECT 1 FROM signal s
+        WHERE s.cve_id = ev.cve_id
+          AND s.kind = 'kev_cisa'
+          AND s.observed_at < CAST(:day AS date) + 1
+    )) AS a_in_kev
+FROM ev
+WHERE result_level = 'A';
+
+-- name: kev_coherence_kev
+-- V10 (VS-API-4): las altas de KEV del día (primera señal kev_cisa observada ese día, sin ninguna
+-- de carga inicial) con su fecha de alta en el catálogo (dateAdded) y nuestra primera A hasta el
+-- final del día. first_a_at NULL = el KEV del día no salió A. job-daily calcula la ventaja en días
+-- (date_added menos el día de la primera A; positivo = vuln-sentinel dio la A antes).
+WITH kev AS (
+    SELECT cve_id,
+           min(observed_at)          AS kev_observed_at,
+           bool_or(baseline)         AS any_baseline,
+           min(value->>'date_added') AS date_added
+    FROM signal
+    WHERE kind = 'kev_cisa'
+    GROUP BY cve_id
+), first_a AS (
+    SELECT a.cve_id, min(h.at) AS first_a_at
+    FROM alert_level_history h
+    JOIN alert a ON a.alert_id = h.alert_id
+    WHERE h.level_to = 'A'
+      AND h.at < CAST(:day AS date) + 1
+    GROUP BY a.cve_id
+)
+SELECT kev.cve_id, kev.date_added, first_a.first_a_at
+FROM kev
+LEFT JOIN first_a USING (cve_id)
+WHERE NOT kev.any_baseline
+  AND kev.kev_observed_at >= CAST(:day AS date) AND kev.kev_observed_at < CAST(:day AS date) + 1
+ORDER BY kev.cve_id;
+
 -- name: cost_vs_donations_monthly
 -- Transparencia: coste real del mes frente a lo recibido. Las donaciones van en sats; la conversión
 -- a EUR, si se muestra, se hace con el precio del día de recepción y se declara como estimación.
