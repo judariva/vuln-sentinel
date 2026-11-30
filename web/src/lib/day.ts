@@ -30,19 +30,27 @@ export const DEVICE_KINDS: readonly DeviceKind[] = FLOW_DEVICE_TYPES.filter((t):
 
 export const DEVICE_KIND_LABEL: Record<FlowDeviceType, string> = {
   firewall_vpn: "Cortafuegos y VPN",
-  router: "Routers",
-  server: "Servidores",
-  database: "Bases de datos",
-  endpoint: "Portátiles y PC",
-  mobile: "Móviles",
-  cloud: "Servicios en la nube",
-  unknown: "Tipo desconocido",
+  router: "Router",
+  server: "Servidor",
+  database: "Base de datos",
+  endpoint: "Equipo de usuario",
+  mobile: "Móvil",
+  cloud: "Nube",
+  unknown: "Sin clasificar",
 };
 
+/** Nombre del nivel (`level.X.name`): insignias, títulos y filtros. */
 export const LEVEL_TEXT: Record<AlertLevel, string> = {
-  A: "Se está explotando",
-  B: "Exploit público",
-  C: "Permite tomar el control",
+  A: "A · Explotada",
+  B: "B · Exploit público",
+  C: "C · Toma de control sin exploit",
+};
+
+/** Nombre corto del nivel (`level.X.chart`): solo rótulos de gráficos, donde el largo se corta. */
+export const LEVEL_CHART_TEXT: Record<AlertLevel, string> = {
+  A: "A · Explotada",
+  B: "B · Exploit público",
+  C: "C · Toma de control",
 };
 
 export interface DayAlert {

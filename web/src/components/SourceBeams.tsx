@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils";
  */
 
 const BEAM: Record<RunStatus, { animated: boolean; dashed: boolean; color: string; label: string }> = {
-  ok: { animated: true, dashed: false, color: "var(--muted-foreground)", label: "OK" },
-  // Parcial y UNKNOWN son estados, no niveles: color de degradado (nunca el de B ni el rojo de A),
+  ok: { animated: true, dashed: false, color: "var(--muted-foreground)", label: "Responde" },
+  // Parcial y sin datos son estados, no niveles: color de degradado (nunca el de B ni el rojo de A),
   // y se distinguen además por el trazo (continuo o discontinuo) y por el rótulo.
-  partial: { animated: true, dashed: false, color: "var(--state-degraded)", label: "parcial" },
-  unknown: { animated: false, dashed: true, color: "var(--state-degraded)", label: "UNKNOWN" },
+  partial: { animated: true, dashed: false, color: "var(--state-degraded)", label: "Parcial" },
+  unknown: { animated: false, dashed: true, color: "var(--state-degraded)", label: "Sin datos" },
 };
 
 export function SourceBeams({ sources }: { sources: Pick<SourceHealth, "name" | "status">[] }) {
@@ -23,8 +23,8 @@ export function SourceBeams({ sources }: { sources: Pick<SourceHealth, "name" | 
   const core = useRef<HTMLDivElement>(null);
   const refs = useMemo<RefObject<HTMLDivElement | null>[]>(() => sources.map(() => createRef<HTMLDivElement>()), [sources]);
   const unknown = sources.filter((s) => s.status === "unknown").length;
-  const summary = `${sources.length} fuentes hacia el núcleo; ${unknown} en UNKNOWN: ${sources
-    .map((s) => `${s.name} ${BEAM[s.status].label}`)
+  const summary = `${sources.length} fuentes hacia el núcleo; ${unknown} sin datos: ${sources
+    .map((s) => `${s.name}: ${BEAM[s.status].label}`)
     .join(", ")}.`;
 
   return (

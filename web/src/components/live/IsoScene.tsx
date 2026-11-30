@@ -139,12 +139,21 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
   const grid: ReactNode[] = [];
   for (let x = fx0 + 3; x < fx1; x += 3) grid.push(<polyline key={`gx${x}`} points={pts([[x, fy0, 0], [x, fy1, 0]])} stroke={v("grid")} strokeWidth={1} />);
   for (let y = fy0 + 3; y < fy1; y += 3) grid.push(<polyline key={`gy${y}`} points={pts([[fx0, y, 0], [fx1, y, 0]])} stroke={v("grid")} strokeWidth={1} />);
-  const zone = (r: readonly number[], txt: string, at: P3) => {
-    const [x0, y0, x1, y1] = r, q = pr(...at);
+  // `txt` en varias líneas cuando una sola no cabe entre tuberías (cada línea, 14 unidades más abajo).
+  const zone = (r: readonly number[], txt: string | string[], at: P3) => {
+    const [x0, y0, x1, y1] = r, q = pr(...at), lines = typeof txt === "string" ? [txt] : txt;
     return (
-      <g key={txt}>
+      <g key={lines.join(" ")}>
         <Poly4 A={[[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]]} fill="none" stroke={v("muted-foreground")} strokeWidth={1} strokeDasharray="2 4" />
-        <text x={q[0]} y={q[1]} fontSize={12.5} fill={v("muted-foreground")} textAnchor="middle">{txt}</text>
+        <text x={q[0]} y={q[1]} fontSize={12.5} fill={v("muted-foreground")} textAnchor="middle">
+          {lines.length === 1
+            ? lines[0]
+            : lines.map((l, i) => (
+                <tspan key={l} x={q[0]} y={q[1] + i * 14}>
+                  {i < lines.length - 1 ? `${l} ` : l}
+                </tspan>
+              ))}
+        </text>
       </g>
     );
   };
@@ -161,8 +170,10 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
         <Poly4 A={[[fx1, fy0, 0], [fx1, fy1, 0], [fx1, fy1, -t], [fx1, fy0, -t]]} fill={v("floor-side")} />
         <Poly4 A={[[fx0, fy0, 0], [fx1, fy0, 0], [fx1, fy1, 0], [fx0, fy1, 0]]} fill={v("floor")} stroke={v("border")} strokeWidth={1} />
         {grid}
-        {zone(UNTRUSTED, "Contenido no confiable · TB-003", [-11, 8.6, 0])}
-        {zone(SANDBOX, "Sandbox de solo lectura · TB-003", [14, 7.6, 0])}
+        {zone(UNTRUSTED, "Contenido externo, no confiable", [-11, 8.6, 0])}
+        {/* En dos líneas, en el hueco entre la tubería y la esquina de la zona: en una sola, la
+            tubería de abajo la cruzaba (no hay franja recta entre ella y el borde del suelo). */}
+        {zone(SANDBOX, ["Lectura", "sin ejecución"], [8.6, 2.3, 0])}
         {SRC_Y.map((sy) => <Pipe key={sy} P={[[-12, sy], [-5, sy], [-5, 0]]} />)}
         <Pipe P={[[-5, 0], [0, 0], [7, 0], [14, 0], [21, 0], [28, 0], [37, 0]]} />
         <Pipe P={[[7, 0], [7, 6.5], [21, 6.5], [21, 0]]} />
@@ -180,7 +191,7 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
           <g key={`src${i}`}>
             <Box at={[-12.4, sy]} w={1.9} d={2.3} h={2.4 * H} leds={name === undefined ? v("state-planned") : bad ? stateColor("degraded") : v("state-active")} />
             <text x={q[0] - 8} y={q[1] + 2} fontSize={13} textAnchor="end" fontWeight={600} fill={bad ? stateColor("degraded") : v("foreground")}>
-              {name === undefined ? "—" : `${name}${bad ? ` · ${model.sources[i].status}` : ""}`}
+              {name === undefined ? "—" : `${name}${bad ? ` · ${model.sources[i].status.toLowerCase() === "partial" ? "Parcial" : "Sin datos"}` : ""}`}
             </text>
           </g>
         );
@@ -188,7 +199,7 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
       <g>
         <polygon points={`${rules[0]},${rules[1] - r} ${rules[0] + r * 1.6},${rules[1]} ${rules[0]},${rules[1] + r} ${rules[0] - r * 1.6},${rules[1]}`} fill={v("face-top")} stroke={v("edge")} strokeWidth={1.4} />
         <text x={rules[0] - 22} y={rules[1] + 4} fontSize={13} textAnchor="end" fontWeight={600} fill={v("foreground")}>Reglas A · B · C</text>
-        <text x={rules[0] - 22} y={rules[1] + 19} fontSize={11.5} textAnchor="end" fill={v("muted-foreground")}>deterministas, sin IA</text>
+        <text x={rules[0] - 22} y={rules[1] + 19} fontSize={11.5} textAnchor="end" fill={v("muted-foreground")}>sin IA</text>
       </g>
       <g>
         <Box at={FEED.at} w={FEED.w} d={FEED.d} h={FEED.h * H} />

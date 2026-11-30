@@ -64,7 +64,7 @@ export function ChangesSinceBlock() {
         </p>
       ) : state.status === "error" ? (
         <p role="status" className="text-sm" data-testid="changes-since-error">
-          <span aria-hidden="true">! </span>No se pudieron leer los cambios desde ayer: no sabemos qué ha cambiado. No significa que no haya cambios.{" "}
+          <span aria-hidden="true">! </span>No se pudieron leer los cambios de las últimas 24 horas. Eso no significa que no los haya.{" "}
           <button type="button" className="underline underline-offset-4" onClick={state.retry}>
             Reintentar
           </button>
@@ -72,12 +72,12 @@ export function ChangesSinceBlock() {
       ) : (
         <>
           <p className="vs-lead">
-            Del {utc(state.data.since)} al {utc(state.data.until)}, en el feed de alertas.
+            Del {utc(state.data.since)} al {utc(state.data.until)}, según el feed de alertas.
             {state.data.complete ? "" : " La ventana tiene más cambios de los que se leen de una vez: las listas pueden ir cortas."}
           </p>
           {state.data.fresh.length + state.data.up.length + state.data.kev.length === 0 && state.data.kevUnknown === 0 ? (
             <p className="mt-4 text-sm" data-testid="changes-since-empty">
-              Ninguna alerta nueva, ninguna sube de nivel y ninguna entra en KEV en estas 24 horas.
+              Ningún cambio desde ayer.
             </p>
           ) : (
             <div className="mt-4 grid gap-6 sm:grid-cols-3">
@@ -87,13 +87,18 @@ export function ChangesSinceBlock() {
                 title="Entran en KEV"
                 items={state.data.kev}
                 testId="changes-kev"
-                note={state.data.kevUnknown ? `De ${state.data.kevUnknown} no se pudo leer la ficha: no sabemos si entraron en KEV.` : undefined}
+                note={
+                  !state.data.kevUnknown
+                    ? undefined
+                    : state.data.kevUnknown === 1
+                      ? "No se pudo leer 1 ficha: no sabemos si entró en KEV."
+                      : `No se pudieron leer ${state.data.kevUnknown.toLocaleString("es-ES")} fichas: no sabemos si entraron en KEV.`
+                }
               />
             </div>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Fuente: /v1/feed/alerts/changes?since= y la ficha firmada de cada CVE (fecha en que se observó en KEV). Una alerta nueva que además sube cuenta como
-            nueva.
+            Fuente: /v1/feed/alerts/changes?since= y, para KEV, la ficha firmada de cada CVE. Una alerta nueva que además sube cuenta como nueva.
           </p>
         </>
       )}

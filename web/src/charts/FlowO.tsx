@@ -191,7 +191,7 @@ export function FlowO({ data }: { data: FlowGraph }) {
         <>
           <b>{n.label}</b>
           <br />
-          {fmt(n.value)} avisos{data.via === "simulated" ? " (simulado)" : ""}
+          {fmt(n.value)} avisos{data.via === "simulated" ? " (ejemplo)" : ""}
         </>
       ),
     };
@@ -201,7 +201,7 @@ export function FlowO({ data }: { data: FlowGraph }) {
     <div className={STAGE_WIDE} onPointerLeave={() => (hoverId.current = null)}>
       <LiveCanvas testId="sankey" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 1.8 }} />
       {data.via === "simulated" ? (
-        <Simulated missing="el documento del día (/v1/today/flow.json)">el flujo de la demo</Simulated>
+        <Simulated example missing="el documento del día (/v1/today/flow.json)">el flujo de la demo</Simulated>
       ) : data.partial ? (
         <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
           el documento va recortado: los hilos son un mínimo

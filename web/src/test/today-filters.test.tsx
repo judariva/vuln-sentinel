@@ -51,7 +51,7 @@ describe("Hoy con filtros en la URL", () => {
     renderAt("/hoy");
     await waitFor(() => expect(cards()).toEqual(["VS-CVE-2099-1001", "VS-CVE-2099-1004"]));
     const card = screen.getAllByRole("article")[0];
-    expect(within(card).getByRole("link", { name: /Servidores/ })).toHaveAttribute("href", "/hoy?tipo=server");
+    expect(within(card).getByRole("link", { name: /^Servidor ?\(Ver las alertas de hoy de este tipo de equipo\)$/ })).toHaveAttribute("href", "/hoy?tipo=server");
   });
 
   it("?nivel=A deja solo el grupo A, y el enlace del nivel se ve elegido", async () => {
@@ -60,8 +60,8 @@ describe("Hoy con filtros en la URL", () => {
     await waitFor(() => expect(cards()).toEqual(["VS-CVE-2099-1001"]));
     expect(screen.queryByTestId("level-C")).not.toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Filtrar por nivel" });
-    expect(within(nav).getByRole("link", { current: true })).toHaveTextContent("A · Se está explotando");
-    expect(screen.getByTestId("today-filter-count")).toHaveTextContent("1 de 2 alertas listadas");
+    expect(within(nav).getByRole("link", { current: true })).toHaveTextContent("A · Explotada");
+    expect(screen.getByTestId("today-filter-count")).toHaveTextContent("Alertas listadas con estos filtros: 1 de 2.");
   });
 
   it("?tipo=router filtra por tipo, y «Quitar el filtro de tipo» lo borra de la URL", async () => {
@@ -88,6 +88,6 @@ describe("Hoy con filtros en la URL", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES)));
     renderAt("/hoy?nivel=Z");
     await waitFor(() => expect(cards()).toHaveLength(2));
-    expect(screen.getByText(/No se ha entendido el filtro nivel/)).toBeInTheDocument();
+    expect(screen.getByText(/No se entiende el filtro nivel de la dirección\. No se aplica\./)).toBeInTheDocument();
   });
 });

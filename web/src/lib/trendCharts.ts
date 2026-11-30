@@ -1,6 +1,7 @@
 import type { MetricRow } from "@/api/types";
 import type { TodayFlow } from "@/engine/contract";
 import { seeded } from "@/charts/fx";
+import { LEVEL_CHART_TEXT } from "./day";
 import { discardOf, type DeviceType } from "./flow11";
 import { addDays, dailyAlerts, series } from "./trends";
 
@@ -153,13 +154,13 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
 // -- P · radar por tipo de equipo -----------------------------------------------------------------------
 
 export const RADAR_AXES: { type: DeviceType; label: string }[] = [
-  { type: "server", label: "Servidores" },
+  { type: "server", label: "Servidor" },
   { type: "cloud", label: "Nube" },
-  { type: "endpoint", label: "Portátiles" },
+  { type: "endpoint", label: "Equipo de usuario" },
   { type: "firewall_vpn", label: "Cortafuegos y VPN" },
-  { type: "router", label: "Routers" },
-  { type: "database", label: "Bases de datos" },
-  { type: "mobile", label: "Móviles" },
+  { type: "router", label: "Router" },
+  { type: "database", label: "Base de datos" },
+  { type: "mobile", label: "Móvil" },
 ];
 
 export interface Radar {
@@ -215,18 +216,19 @@ export interface FlowGraph {
 }
 
 const CLEAN: Record<string, string> = {
-  rejected: "Retiradas",
+  rejected: "Retirada",
   not_eligible_baseline: "Carga inicial",
-  not_eligible_old: "Antiguas sin señal nueva",
-  no_product: "Sin producto o versión",
+  not_eligible_old: "Antigua, sin novedades",
+  no_product: "Sin producto",
 };
 const RULES: Record<string, string> = {
-  not_exposed: "No expuestas",
-  no_impact: "No toman el control",
-  no_exploit_evidence: "Sin evidencia",
+  not_exposed: "No expuesto a Internet",
+  no_impact: "Impacto insuficiente",
+  no_exploit_evidence: "Sin exploit",
   other: "Otro",
 };
-const LEVEL_LABEL: Record<Lv, string> = { A: "A · se explota", B: "B · exploit público", C: "C · toma el control" };
+// Rótulo de gráfico: el nombre corto (`level.X.chart`); el largo no cabe a 390 px.
+const LEVEL_LABEL: Record<Lv, string> = LEVEL_CHART_TEXT;
 
 /** Del documento del día, CVE a CVE: fuente → limpieza → reglas y nivel. */
 export function flowGraph(doc: TodayFlow): FlowGraph {
@@ -254,7 +256,7 @@ export function flowGraph(doc: TodayFlow): FlowGraph {
         continue;
       }
       add(s.id, "m:pass");
-      if (lv === "none") add("m:pass", node({ id: "r:none", label: "Sin nivel", col: 2, tone: "drop" }).id);
+      if (lv === "none") add("m:pass", node({ id: "r:none", label: "Sin alerta", col: 2, tone: "drop" }).id);
       else add("m:pass", node({ id: `l:${lv}`, label: LEVEL_LABEL[lv], col: 2, tone: lv }).id);
     }
   }

@@ -125,12 +125,12 @@ function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void 
           Hoy en vivo
         </h1>
         <p className="max-w-[70ch] text-muted-foreground">
-          Las CVE del día cruzan la tubería. Cada estación es un control de seguridad, con su estado sacado de los datos. A la derecha, las que más importan y qué hacer con ellas.
+          Las CVE pasan por las fuentes, las reglas y la firma. Puedes ver el estado de cada control y las alertas que requieren atención.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={onTour}>
-          Recorrido (4 pasos)
+          Recorrido (5 pasos)
         </Button>
         {example ? null : (
           <Button variant="outline" size="sm" asChild>
@@ -166,13 +166,15 @@ const FRAME_BARE = "border-0 bg-transparent p-0";
 function FunnelSection({ data }: { data: LiveData }) {
   const k = funnelOf(data);
   const example = !!data.example;
-  const status = example ? "example" : k.via === "simulated" || k.simulatedStages.length ? "simulated" : "real";
+  // Sin ninguna vía, las cifras son las de la demo: «ejemplo» (glosario). «Simulado» queda para las
+  // etapas que la vía del feed no da.
+  const status = example || k.via === "simulated" ? "example" : k.simulatedStages.length ? "simulated" : "real";
   const ready = useAfterLoad();
   const [scene] = useState(() => scenesAllowed());
   const waiting = (
     <div className={STAGE_WIDE} data-testid="funnel-k-loading">
       <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
-        cargando la escena…
+        Cargando la escena…
       </span>
     </div>
   );
@@ -183,10 +185,10 @@ function FunnelSection({ data }: { data: LiveData }) {
       title="Embudo del día"
       data={
         k.via === "flow"
-          ? "recuento por etapa y alertas por nivel del documento del día"
+          ? "Recuento por etapa y alertas por nivel, del documento del día."
           : k.via === "feed"
-            ? "CVE con cambios hoy y su nivel, del feed completo; las dos etapas del medio no las da esta vía"
-            : "ninguna vía respondió: la escena de la demo"
+            ? "CVE revisadas hoy y su nivel, del feed completo. Las etapas intermedias no salen por esta vía."
+            : "No responden las fuentes. Se muestran datos de ejemplo."
       }
       source={example ? "fixtures/todayFlow.ts" : k.via === "flow" ? "/v1/today/flow.json" : k.via === "feed" ? "/v1/feed/all/changes" : "—"}
       status={status}
@@ -222,8 +224,8 @@ function FunnelSection({ data }: { data: LiveData }) {
         caption="Recuento por etapa del embudo del día"
         head={["Etapa", "Avisos", "Dato"]}
         rows={[
-          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), k.simulatedStages.includes(i) ? "simulado" : "real"]])),
-          ...(["A", "B", "C"] as const).map((l) => [`Nivel ${l}`, formatCount(k.out[l]), k.via === "simulated" ? "simulado" : "real"]),
+          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), k.via === "simulated" ? "ejemplo" : k.simulatedStages.includes(i) ? "simulado" : "real"]])),
+          ...(["A", "B", "C"] as const).map((l) => [`Nivel ${l}`, formatCount(k.out[l]), k.via === "simulated" ? "ejemplo" : "real"]),
         ]}
       />
     </ChartFrame>
@@ -251,9 +253,9 @@ function LiveCharts({ data }: { data: LiveData }) {
         data={
           beat?.via === "flow"
             ? beat.simulatedRuns
-              ? "estado de cada fuente hoy y sus tramos sin respuesta; la hora y el volumen de cada lectura, simulados"
-              : "cada lectura de cada fuente con su hora y lo que trajo, y sus tramos sin respuesta"
-            : "estado actual de cada fuente y desde cuándo; las lecturas, simuladas"
+              ? "Estado de cada fuente y sus tramos sin respuesta. La hora y el volumen de cada lectura, simulados."
+              : "Cada lectura de cada fuente, con su hora y lo que trajo, y los tramos sin respuesta."
+            : "Estado actual de cada fuente y desde cuándo. Las lecturas, simuladas."
         }
         source={example ? "fixtures/todayFlow.ts" : beat?.via === "flow" ? "/v1/today/flow.json" : "/v1/feed/all/changes (cabeza)"}
         status={example ? "example" : "real"}
@@ -279,7 +281,7 @@ function LiveCharts({ data }: { data: LiveData }) {
           </div>
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
-            <span aria-hidden="true">! </span>No se pudo leer el estado de las fuentes: es desconocido, no «sin novedades».
+            <span aria-hidden="true">! </span>No se pudo leer el estado de las fuentes: no sabemos si hay novedades.
           </p>
         )}
       </ChartFrame>
@@ -289,8 +291,8 @@ function LiveCharts({ data }: { data: LiveData }) {
         title="Pulso de las 24 horas"
         data={
           data.pulse?.via === "flow"
-            ? "avisos del documento del día por hora en que se observaron, y las alertas en su hora"
-            : "CVE con cambios en cada hora del día (UTC) en el feed completo, y las que tenían nivel"
+            ? "CVE revisadas en cada hora del día (UTC) y las que acabaron en alerta."
+            : "CVE con cambios en cada hora del día (UTC) en el feed completo, y las que tenían nivel."
         }
         source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? "/v1/feed/all/changes")}
         status={example ? "example" : "real"}
@@ -315,7 +317,7 @@ function LiveCharts({ data }: { data: LiveData }) {
           </div>
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
-            <span aria-hidden="true">! </span>No se pudo leer el feed completo: el pulso del día es desconocido.
+            <span aria-hidden="true">! </span>No se pudo leer el feed completo: no sabemos cómo va el día.
           </p>
         )}
       </ChartFrame>
@@ -358,7 +360,7 @@ export function StatePill({ st, n }: { st: ControlState; n?: number }) {
 function Lv({ lv, className }: { lv: string; className?: string }) {
   const l = lv === "A" || lv === "B" || lv === "C" ? lv : "none";
   return (
-    <span aria-label={l === "none" ? "sin nivel" : `nivel ${l}`} className={cn("inline-grid min-w-[18px] place-items-center rounded px-1 text-[11.5px] font-extrabold", levelClass[l], className)}>
+    <span aria-label={l === "none" ? "sin alerta" : `nivel ${l}`} className={cn("inline-grid min-w-[18px] place-items-center rounded px-1 text-[11.5px] font-extrabold", levelClass[l], className)}>
       {l === "none" ? "—" : l}
     </span>
   );
@@ -368,9 +370,10 @@ const toneColor: Record<Tone, string> = { signal: "var(--signal)", muted: "var(-
 const hhmm = (iso: string) => iso.slice(11, 16);
 const clockOf = (model: Model, t: number) => hhmm(new Date(model.windowStart + t * 60_000).toISOString());
 const fmtUsd = (n: number) => n.toFixed(2).replace(".", ",");
+const plural = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
 
 function SolutionLine({ sol, short }: { sol: Solution | "error" | undefined; short?: boolean }) {
-  if (sol === undefined) return <span className="text-muted-foreground">Buscando la solución en su registro…</span>;
+  if (sol === undefined) return <span className="text-muted-foreground">Buscando la versión corregida en su registro…</span>;
   if (sol === "error") return <span className="text-muted-foreground">No se pudo leer su registro: abre la ficha.</span>;
   if (sol.fix) {
     return short ? (
@@ -379,12 +382,12 @@ function SolutionLine({ sol, short }: { sol: Solution | "error" | undefined; sho
       </span>
     ) : (
       <span>
-        Actualiza {sol.product ? <b>{sol.product}</b> : "el producto"} a la versión <b>{sol.fix}</b> o posterior.
+        Actualiza {sol.product ? <b>{sol.product}</b> : "el producto"} a <b>{sol.fix}</b> o posterior.
       </span>
     );
   }
-  if (sol.mitigation) return short ? <span>Sin parche: <b>mitiga</b></span> : <span>Sin parche todavía. Mitigación: {sol.mitigation}</span>;
-  return <span className="text-muted-foreground">El registro no trae versión que corrige ni mitigación.</span>;
+  if (sol.mitigation) return short ? <span>Sin versión corregida · <b>Mientras tanto</b></span> : <span>Mientras tanto: {sol.mitigation}</span>;
+  return <span className="text-muted-foreground">El registro no trae versión corregida. Sigue el aviso del fabricante.</span>;
 }
 
 // -- vista --------------------------------------------------------------------------------------
@@ -506,7 +509,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
               <span data-testid="live-clock">{timeLabel}</span>
             </span>
             <span className="pointer-events-auto flex items-center gap-1.5">
-              {data.example ? <span className="rounded-full border border-dashed border-muted-foreground px-2" data-testid="example-tag">datos de ejemplo</span> : null}
+              {data.example ? <span className="rounded-full border border-dashed border-muted-foreground px-2" data-testid="example-tag">Datos de ejemplo</span> : null}
               {animated && !reduced ? (
                 <Button variant="outline" size="sm" aria-pressed={replay.paused} onClick={replay.toggle}>
                   {replay.paused ? "Seguir" : "Pausar"}
@@ -522,20 +525,20 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
 
         <Card aria-labelledby="top-h" className={cn("grid gap-2.5 px-4 py-3.5", tour >= 0 && "border-signal")} data-testid="top-panel">
           <h2 id="top-h" className="flex items-center justify-between gap-2 text-sm font-semibold">
-            Lo que importa hoy <span className="text-xs font-normal text-muted-foreground">nivel A → C, y lo más reciente</span>
+            Lo que importa hoy <span className="text-xs font-normal text-muted-foreground">De A a C, y lo más reciente primero.</span>
           </h2>
           <TopList model={model} items={top} planById={planById} t={t} follow={follow} summaryOk={data.flow.status === "ok" || data.summary !== null} anyToday={ranked.length > 0}
             solutionOf={solutionOf}
             onPick={(id) => { setFollow((f) => (f === id ? null : id)); setSelected(null); setTour(-1); }} />
           <div className="grid gap-2 border-t pt-2.5 text-[13px]" aria-live="polite" data-testid="detail">
             {tour >= 0 ? (
-              <Tour step={tour} onNext={() => (tour >= 3 ? endTour() : setTour(tour + 1))} onSkip={endTour} />
+              <Tour step={tour} onNext={() => (tour >= TOUR.length - 1 ? endTour() : setTour(tour + 1))} onSkip={endTour} />
             ) : selected ? (
               <StationPanel k={selected} model={model} t={t} onClose={() => setSelected(null)} />
             ) : follow ? (
               <CveDetail item={top.find((x) => x.id === follow)} plan={planById.get(follow)} model={model} t={t} sol={solutionOf(follow)} record={records.status === "ok" ? records.data[follow] : undefined} />
             ) : (
-              <p className="text-xs text-muted-foreground">Pulsa una CVE para ver su camino y qué hacer, o una estación para ver qué control es y su prueba.</p>
+              <p className="text-xs text-muted-foreground">Pulsa una CVE para ver qué hacer. Pulsa un control para ver su estado y su prueba.</p>
             )}
           </div>
         </Card>
@@ -561,8 +564,8 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
 function FlowNotice({ flow }: { flow: FlowInput }) {
   const text =
     flow.status === "absent"
-      ? "La API todavía no publica el documento del día (ADR-0029). Aquí solo sale lo real que ya existe: la salud de las fuentes, las alertas del día y su solución. Agente, citas, max(reglas, IA) y firma salen «previsto»."
-      : "No se pudo leer el documento del día: lo que depende de él sale «desconocido», nunca como un día tranquilo.";
+      ? "La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas del día y su versión corregida. Agente, citas y firma salen como «previsto»."
+      : "No se pudo leer el documento del día: lo que depende de él sale como «sin datos», nunca como un día tranquilo.";
   return (
     <p role="note" className="rounded-lg border border-dashed px-3 py-2 text-[13px] text-muted-foreground" data-testid="flow-notice" data-flow={flow.status}>
       {text}
@@ -580,6 +583,7 @@ function Legend() {
         </span>
       ))}
       <span>· sin dato no hay «activo»</span>
+      <span>Lo previsto sale en gris discontinuo.</span>
     </div>
   );
 }
@@ -590,7 +594,7 @@ function TopList({ model, items, planById, t, follow, onPick, solutionOf, summar
 }) {
   const { pathname, search } = useLocation();
   const from = `${pathname}${search}`;
-  if (!summaryOk) return <p className="text-xs text-muted-foreground">No se pudo leer el feed de alertas: no se sabe qué importa hoy.</p>;
+  if (!summaryOk) return <p className="text-xs text-muted-foreground">No se pudo leer el feed de alertas: no sabemos qué pide actuar hoy.</p>;
   if (!items.length) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -635,14 +639,14 @@ function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan
   const steps: [string, ReactNode, boolean][] = [];
   if (plan) {
     const c = plan.track, a = c.agent, at = (x: number) => clockOf(model, x);
-    steps.push([at(c.tObs), <>Entra por {c.source}{c.late ? " (atrasada: la fuente estuvo en UNKNOWN)" : ""}</>, c.tObs > t]);
+    steps.push([at(c.tObs), <>Entra por {c.source}{c.late ? " (con retraso: la fuente estuvo sin datos)" : ""}</>, c.tObs > t]);
     steps.push([at(plan.tRules), <>Reglas: nivel <Lv lv={c.rulesLevel} /> · <code className="font-mono text-[11.5px]">{c.reason[0]}</code></>, plan.tRules > t]);
     if (a && c.tStart !== null && c.tEnd !== null) {
-      steps.push([at(c.tStart), <>El agente lee con <code className="font-mono text-[11.5px]">fetch_url</code>: {a.fetched.record} registro, {a.fetched.advisory} aviso, {a.fetched.code} código{a.blocked_urls ? `; ${a.blocked_urls} host fuera de la lista, bloqueado (CTL-004)` : ""}. {a.steps} de {a.max_steps} pasos</>, c.tStart > t]);
+      steps.push([at(c.tStart), <>El agente lee con <code className="font-mono text-[11.5px]">fetch_url</code> (solo GET, dominios permitidos): {a.fetched.record} registro, {a.fetched.advisory} aviso, {a.fetched.code} código{a.blocked_urls ? `; ${a.blocked_urls} host fuera de la lista, bloqueado (CTL-004)` : ""}. {a.steps} de {a.max_steps} pasos</>, c.tStart > t]);
       if (c.outcome !== "humano") {
         steps.push([at(c.tEnd), <>Expediente con esquema válido (CTL-022); {a.claims_accepted} de {a.claims_accepted + a.claims_rejected} citas verificadas (CTL-002)</>, c.tEnd > t]);
       }
-      steps.push([at(c.tEnd), c.outcome === "bloqueada" ? <>Propone {a.proposed} · max = <Lv lv={c.final} /> (CTL-001)</> : c.outcome === "sube" ? <>E5 verificado · max = <Lv lv={c.final} /></> : c.outcome === "humano" ? <>Tope de pasos: revisión humana (CTL-006)</> : <>Confirma <Lv lv={c.final} /></>, c.tEnd > t]);
+      steps.push([at(c.tEnd), c.outcome === "bloqueada" ? <>La IA propone {a.proposed} · nivel final <Lv lv={c.final} /></> : c.outcome === "sube" ? <>Exploit verificado (E5) · nivel final <Lv lv={c.final} /></> : c.outcome === "humano" ? <>Tope de pasos alcanzado: pasa a revisión humana</> : <>Confirma <Lv lv={c.final} /></>, c.tEnd > t]);
     }
     if (plan.pub !== null) steps.push([at(plan.pub), <>Firmada en la publicación de las {at(plan.pub)} (CTL-014)</>, plan.pub > t]);
   } else if (record && record !== "error") {
@@ -705,7 +709,7 @@ function StationPanel({ k, model, t, onClose }: { k: StationKey; model: Model; t
         </>
       ) : null}
       {info.statics.map(([id, tx]) => (
-        <p key={id}><code className="font-mono text-[11.5px]">{id}</code> {tx} <span className="text-xs text-muted-foreground">(propiedad fija, sin estado)</span></p>
+        <p key={id}><code className="font-mono text-[11.5px]">{id}</code> {tx} <span className="text-xs text-muted-foreground">(control fijo, sin estado)</span></p>
       ))}
       <div><Button variant="outline" size="sm" onClick={onClose}>Cerrar</Button></div>
     </>
@@ -713,10 +717,11 @@ function StationPanel({ k, model, t, onClose }: { k: StationKey; model: Model; t
 }
 
 const TOUR: [string, string][] = [
-  ["Entrada", "Las CVE llegan de fuentes públicas. Si una fuente no responde, sale UNKNOWN y nunca se toma por un día tranquilo."],
-  ["Agente acotado", "Solo investiga candidatas B y C. Lee, no ejecuta. Cada cita se verifica y la IA nunca baja el nivel de las reglas."],
-  ["Firma", "Todo lo publicado se firma con una clave que la API no tiene. Cualquiera puede comprobarlo."],
-  ["Lo previsto se ve como previsto", "Lo que no opera hoy o no tiene dato sale en gris discontinuo o como desconocido: nunca activo."],
+  ["Entrada", "Las CVE llegan de fuentes públicas. Si una no responde, sale «sin datos» y nunca se toma por un día tranquilo."],
+  ["Reglas", "Reglas fijas y públicas deciden el nivel. Sin IA."],
+  ["Agente acotado", "El agente investiga candidatas a B y C. Lee el código sin ejecutarlo. Un verificador comprueba cada cita."],
+  ["Firma", "Todo lo publicado va firmado con una clave que la API no tiene. Cualquiera puede comprobarlo."],
+  ["Lo previsto se ve como previsto", "Lo previsto sale en gris discontinuo."],
 ];
 
 function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
@@ -761,7 +766,7 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
         <small className="ml-1 text-sm font-normal text-muted-foreground">CVE hoy</small>
       </div>
       {model.sources.length ? (
-        <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_34px] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
+        <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_minmax(34px,max-content)] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
           {model.sources.map((s, i) => {
             const down = !isSourceOk(s.status);
             return (
@@ -770,7 +775,7 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
                 <span className="h-1.5 overflow-hidden rounded bg-surface-2">
                   {per ? <i className="block h-full rounded" style={{ width: `${((per[i] / mx) * 100).toFixed(0)}%`, background: down ? stateColor("degraded") : "var(--signal)" }} /> : null}
                 </span>
-                <span className="text-right tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? s.status.toUpperCase().slice(0, 3) : per ? per[i] : "OK"}</span>
+                <span className="text-right whitespace-nowrap tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? (s.status.toLowerCase() === "partial" ? "PAR" : "SIN DATOS") : per ? per[i] : "OK"}</span>
               </span>
             );
           })}
@@ -834,7 +839,10 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
             </div>
           </div>
           {/* Sin registro único de llamadas no hay orden de pasos: recuento por tipo (ADR-0029). */}
-          <p className="text-[12.5px]"><code className="font-mono">fetch_url</code> → {a.fetched.record} registro, {a.fetched.advisory} aviso, {a.fetched.code} código (se lee, no se ejecuta){a.blocked_urls ? `; ${a.blocked_urls} bloqueada (CTL-004)` : ""}</p>
+          <p className="text-[12.5px]">
+            Leyó {plural(a.fetched.record, "registro", "registros")}, {plural(a.fetched.advisory, "aviso", "avisos")} y {plural(a.fetched.code, "fichero de código", "ficheros de código")} (se leen, no se ejecutan).
+            {a.blocked_urls ? ` ${a.blocked_urls} bloqueada (CTL-004).` : ""}
+          </p>
         </>
       ) : (
         <p className="text-xs text-muted-foreground">Sin investigación en curso en este momento de la repetición.{queue ? ` ${queue} en cola.` : ""}</p>
@@ -851,7 +859,7 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
 function LogBay({ model, t }: { model: Model; t: number }) {
   const shown: LogEvent[] = model.events.filter((e) => e.t <= t).slice(-9).reverse();
   return (
-    <Bay id="bay-log" title="Registro de controles" chip="hora · control · qué hizo">
+    <Bay id="bay-log" title="Registro de controles" chip="Hora · control · qué hizo">
       {shown.length ? (
         <ol className="grid gap-1 text-[12.5px]" aria-live="polite" aria-relevant="additions" data-testid="control-log">
           {shown.map((e, i) => (

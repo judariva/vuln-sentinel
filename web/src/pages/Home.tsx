@@ -154,7 +154,7 @@ function HomeView({
           {day ? `${longDay(day.generatedAt)} · ${utcTime(day.generatedAt)}` : "Hoy"}
           {mode === "example" ? (
             <span data-testid="example-tag" className="ml-2 rounded border border-dashed border-muted-foreground px-1.5">
-              datos de ejemplo
+              Datos de ejemplo
             </span>
           ) : null}
           {sim ? (

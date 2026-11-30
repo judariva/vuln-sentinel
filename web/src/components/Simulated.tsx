@@ -7,12 +7,16 @@ import { cn } from "@/lib/utils";
  * aprobada, y lo dice con este rótulo, el mismo de la galería («simulado · …»), abajo a la
  * izquierda de la escena.
  *
+ * Con `example`, el rótulo dice «ejemplo»: la pieza entera son datos inventados de la demo
+ * (glosario: «ejemplo»), no una serie que la web rellena junto a datos reales («simulado»).
+ *
  * Es texto HTML (lo leen los lectores de pantalla y axe). `missing` dice qué falta en la API.
  */
-export function Simulated({ children, missing, className }: { children?: ReactNode; missing?: string; className?: string }) {
+export function Simulated({ children, missing, className, example = false }: { children?: ReactNode; missing?: string; className?: string; example?: boolean }) {
   return (
-    <span data-testid="simulated-tag" className={cn("vs-lb", className)} style={className ? undefined : { left: 12, bottom: 10 }}>
-      simulado{children ? <> · {children}</> : null}
+    <span data-testid={example ? "example-demo-tag" : "simulated-tag"} className={cn("vs-lb", className)} style={className ? undefined : { left: 12, bottom: 10 }}>
+      {example ? "ejemplo" : "simulado"}
+      {children ? <> · {children}</> : null}
       {missing ? <span className="sr-only"> (la API todavía no publica {missing})</span> : null}
     </span>
   );

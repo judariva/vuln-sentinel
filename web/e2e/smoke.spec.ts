@@ -156,7 +156,7 @@ test("Hoy (ejemplo): F con sus pestañas (también con el teclado), tarjetas, H 
   expect(n).toBeGreaterThan(0);
   expect(m).toBeGreaterThan(n);
   // Pestañas: con las flechas se pasa de una a otra y el panel cambia.
-  const tab = page.getByRole("tab", { name: "Por qué se descartan" });
+  const tab = page.getByRole("tab", { name: "Por qué no alerta" });
   await tab.focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Por fabricante" })).toHaveAttribute("aria-selected", "true");
@@ -292,7 +292,7 @@ test("la tarjeta entera lleva a la ficha, y la ficha vuelve a su origen (cambios
   await page.getByTestId("level-A").getByRole("link", { name: /qué significa el nivel A/ }).first().focus();
   // Nivel → tipo de equipo (filtra Hoy, VS-FRONT-IA-2) → título de la tarjeta.
   await page.keyboard.press("Tab");
-  await expect(page.getByTestId("level-A").getByRole("link", { name: /ver las alertas de hoy de este tipo/ }).first()).toBeFocused();
+  await expect(page.getByTestId("level-A").getByRole("link", { name: /Ver las alertas de hoy de este tipo de equipo/ }).first()).toBeFocused();
   await page.keyboard.press("Tab");
   const link = page.getByTestId("level-A").getByRole("link", { name: /ficha de VS-CVE-2099-1001/ });
   await expect(link).toBeFocused();
@@ -368,7 +368,7 @@ test("Hoy con ?nivel=A&tipo=: solo esas tarjetas; la etiqueta de tipo filtra (VS
   await expect(page.getByTestId("level-A").locator("article").first()).toBeVisible();
   await expect(page.getByTestId("level-B")).toHaveCount(0);
   await expect(page.getByTestId("level-C")).toHaveCount(0);
-  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /ver las alertas de hoy de este tipo/ });
+  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /Ver las alertas de hoy de este tipo de equipo/ });
   await typeLink.click();
   await expect(page).toHaveURL(/\/hoy\?tipo=[a-z_]+$/);
   await expect(page.getByTestId("today-filters")).toContainText("Tipo de equipo:");
@@ -407,7 +407,7 @@ test("indicador de fuentes: con todas, «● Fuentes N/N»; con una caída, «�
   for (const path of ["/hoy", "/alertas", "/tendencias"]) {
     await page.goto(path);
     await expect(page.getByTestId("sources-indicator")).toHaveText(`▲Fuentes ${n - 1}/${n}`);
-    await expect(page.getByTestId("sources-banner")).toContainText(`Una fuente sin datos: ${head.sources[0].name}`);
+    await expect(page.getByTestId("sources-banner")).toContainText(`${head.sources[0].name} no da datos desde el `);
   }
   await page.getByTestId("sources-indicator").click();
   await expect(page).toHaveURL(/\/fuentes$/);
@@ -428,7 +428,7 @@ test("V9: Alertas, la ficha y Transparencia comprueban la firma en el navegador;
   });
   await page.goto("/alertas");
   await expect(page.getByTestId("signature-note")).toHaveAttribute("data-verdict", "signature");
-  await expect(page.getByRole("alert")).toContainText("no cuadra");
+  await expect(page.getByRole("alert")).toContainText("no es válida para los datos que ves");
 });
 
 /** Cuenta los `requestAnimationFrame` que se ejecutan en la página. */
@@ -565,7 +565,7 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
     }
   } else {
     // Si la API no publica la salud de las fuentes, es desconocida: nunca «todo bien».
-    await expect(latido.getByRole("status")).toContainText("desconocido");
+    await expect(latido.getByRole("status")).toContainText("no sabemos si hay novedades");
     await expect(latido.getByText(/✓|: OK/)).toHaveCount(0);
   }
   await expect(pulso.getByText("/v1/feed/all/changes", { exact: true })).toBeVisible();
@@ -619,9 +619,10 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   if (has("alerts.by_vendor")) await expect(page.getByTestId("ranking-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?fabricante=/);
   if (has("alerts.by_device_type")) await expect(page.getByTestId("radar-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?tipo=/);
   for (const id of ["waves", "year-grid", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
-  // En En vivo, el flujo sin documento del día sale como en la demo, «simulado» (nunca vacío).
+  // En En vivo, el flujo sin documento del día sale como en la demo, «ejemplo» (nunca vacío).
   await page.goto("/en-vivo");
-  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "simulated");
+  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "example");
+  await expect(page.locator('[data-chart="flujo"]').getByTestId("example-demo-tag")).toContainText("ejemplo · el flujo de la demo");
   await expect(page.getByTestId("sankey")).toBeVisible();
   await page.goto("/tendencias");
   await expect(page.getByTestId("waves")).toBeVisible();

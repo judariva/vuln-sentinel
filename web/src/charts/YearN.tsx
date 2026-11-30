@@ -144,7 +144,7 @@ export function YearN({ data }: { data: Year }) {
       <LiveCanvas testId="year-grid" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 2.4 }} />
       {data.simulated ? (
         <span className="absolute top-2 left-3">
-          <Simulated className="relative" missing="alertas por día">el año de la demo</Simulated>
+          <Simulated example className="relative" missing="alertas por día">el año de la demo</Simulated>
         </span>
       ) : null}
     </div>

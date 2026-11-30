@@ -92,7 +92,7 @@ export function PeriodCards({ doc }: { doc: MetricsDaily }) {
   const types = changesByType(doc.rows).map((t) => ({ ...t, label: changeLabel(t.type) }));
   return (
     <div className="grid gap-4 lg:grid-cols-2" data-testid="period-cards">
-        <ChartCard title="Embudo del periodo" description={`Ingeridas → elegibles → candidatas → A, B o C, del ${doc.from} al ${doc.to}.`}>
+        <ChartCard title="Embudo del periodo" description="CVE revisadas, candidatas y alertas A, B o C en todo el periodo.">
           <LazyChart spec={{ kind: "funnel", data: steps }} label="Gráfica del embudo" />
           <Table className="mt-4">
             <TableCaption className="sr-only">Embudo en cifras</TableCaption>
@@ -162,7 +162,7 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
         {/* V7, siempre visible y arriba: lo que se nos escapó. */}
-        <ChartCard title="Explotadas sin alerta" description="Altas en CISA KEV de productos expuestos que no tenían antes una alerta A o B nuestra, en el periodo.">
+        <ChartCard title="Explotadas sin alerta" description="Altas en CISA KEV de productos expuestos sin una alerta A o B previa.">
           <div data-testid="v7">
             {miss === null ? (
               <p className="text-sm">Todavía sin datos: la API no publica esta cifra en el periodo.</p>
@@ -210,13 +210,13 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
           </div>
         </ChartCard>
 
-        <ChartCard title="Alertas por día y nivel" description="Lo que despierta a alguien: A, B y C de cada día.">
+        <ChartCard title="Alertas por día y nivel" description="A, B y C de cada día.">
           <LazyChart spec={{ kind: "perDay", data: perDay }} label="Alertas por día y nivel" />
         </ChartCard>
 
         <ChartCard
           title="Tiempo de detección"
-          description={`p50 y p95 por nivel, en minutos, del ${det.day ?? "—"}: desde que la fuente publica hasta la alerta.`}
+          description={`Desde que la fuente publica el hecho hasta la alerta. Mediana y p95, en minutos, del ${det.day ?? "—"}.`}
         >
           <LazyChart spec={{ kind: "detection", data: det.byLevel }} label="Tiempo de detección por nivel" />
           <Table className="mt-4">

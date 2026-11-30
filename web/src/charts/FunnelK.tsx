@@ -344,7 +344,7 @@ export function FunnelK({ data }: { data: FunnelData }) {
       testId="funnel-k"
     >
       {data.via === "simulated" || data.simulatedStages.length ? (
-        <Simulated missing="el recuento por etapa del día">{data.via === "simulated" ? "las cifras son las de la demo" : "las partículas son una muestra; las cifras, las del día"}</Simulated>
+        <Simulated example={data.via === "simulated"} missing="el recuento por etapa del día">{data.via === "simulated" ? "las cifras son las de la demo" : "las partículas son una muestra; las cifras, las del día"}</Simulated>
       ) : (
         <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
           las partículas son una muestra; las cifras, las del día

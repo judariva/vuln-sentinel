@@ -86,10 +86,10 @@ export class ErrorBoundary extends Component<Props, State> {
         <AlertDescription>
           <p title={error.message}>
             {chunk
-              ? "Falta una parte de la versión que tienes abierta. Recarga la página para usar la nueva."
-              : "Algo falló al pintarla. Recarga la página; si se repite, vuelve más tarde."}
+              ? "Recarga la página para usar la nueva."
+              : "Recarga la página. Si se repite, vuelve más tarde."}
           </p>
-          <p className="text-foreground">El estado de las alertas es desconocido: no significa que no las haya.</p>
+          <p className="text-foreground">Mientras tanto, no sabemos si hay alertas: no significa que no las haya.</p>
           <div className="mt-2">
             <Button size="sm" variant="outline" onClick={() => this.reload()}>
               <RotateCw aria-hidden="true" />

@@ -40,7 +40,7 @@ export function AlertsPage() {
         <h1 id="alertas-titulo" className="vs-h1">
           Alertas
         </h1>
-        <p className="vs-lead max-w-[62ch]">Todo lo que está en alerta ahora, de la más urgente a la menos. Busca una CVE o filtra por nivel, tipo de equipo y fabricante.</p>
+        <p className="vs-lead max-w-[62ch]">Alertas activas, de A a C. Busca una CVE o filtra por nivel, tipo de equipo y fabricante.</p>
       </header>
       {state.status === "loading" ? <Loading label="Cargando las alertas…" /> : null}
       {state.status === "error" ? <LoadError error={state.error} onRetry={state.retry} /> : null}
@@ -67,19 +67,19 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
       {ignored.length ? (
         <p role="status" className="text-sm">
           <span aria-hidden="true">! </span>
-          No se ha entendido el filtro {ignored.join(" ni el filtro ")} de la dirección: no se aplica.
+          No se entiende el filtro {ignored.join(" ni el filtro ")} de la dirección. No se aplica.
         </p>
       ) : null}
       {!detailed ? (
         <p role="status" className="text-sm text-muted-foreground">
-          El feed todavía no publica el tipo de equipo ni el fabricante de cada alerta: esas columnas salen «sin dato».
+          Este feed 1.0.0 no incluye todos los datos de esta tabla.
         </p>
       ) : null}
       <p aria-live="polite" className="text-sm" data-testid="alerts-count">
         {all.length === 0
           ? null
           : filtered
-            ? `${shown.length.toLocaleString("es-ES")} de ${all.length.toLocaleString("es-ES")} alertas con estos filtros.`
+            ? `Coincidencias con estos filtros: ${shown.length.toLocaleString("es-ES")} de ${all.length.toLocaleString("es-ES")}.`
             : `${all.length.toLocaleString("es-ES")} ${all.length === 1 ? "alerta activa" : "alertas activas"}.`}{" "}
         {filtered ? (
           <Link className="underline underline-offset-4" to={PATHS.alerts}>
@@ -99,7 +99,8 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
         <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
           /v1/feed/alerts/latest.json
         </a>
-        , generado el {when(generatedAt)} UTC. El CVSS solo se enseña: el nivel no depende de él. «Sin fecha» en KEV: la CVE no está en el
+        , generado el {when(generatedAt)} UTC. La nota CVSS se muestra, pero no decide el nivel. La fecha límite de KEV solo obliga a las agencias federales civiles de EE. UU. Para
+        los demás, sirve de referencia. «Sin fecha» en KEV: la CVE no está en el
         catálogo de CISA o CISA no fija plazo.
       </p>
     </>
@@ -145,7 +146,7 @@ function Filters({
           <option value="">Todos</option>
           {ALERT_LEVELS.map((lv) => (
             <option key={lv} value={lv}>
-              {lv} · {LEVEL_TEXT[lv]}
+              {LEVEL_TEXT[lv]}
             </option>
           ))}
         </select>
@@ -249,7 +250,7 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
                 {a.product ? <span className="text-muted-foreground"> · {a.product}</span> : null}
               </TableCell>
               <TableCell className="font-mono">{typeof a.cvss_score === "number" ? a.cvss_score.toFixed(1) : <span className="font-sans text-muted-foreground">sin dato</span>}</TableCell>
-              <TableCell className="font-mono">{a.kev_due_date ? dayEs(a.kev_due_date) : <span className="font-sans text-muted-foreground">sin fecha</span>}</TableCell>
+              <TableCell className="font-mono">{a.kev_due_date ? dayEs(a.kev_due_date) : <span className="font-sans text-muted-foreground">Sin fecha</span>}</TableCell>
               <TableCell className="font-mono">{when(a.first_alerted_at)}</TableCell>
               <TableCell className="font-mono">
                 <Link className={linkOnTop} to={`${href}#historia`} state={from}>

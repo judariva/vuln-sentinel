@@ -25,15 +25,15 @@ export interface Bar {
 }
 
 export const DISCARD_LABEL: Record<DiscardReason, string> = {
-  alerted: "Piden actuar (A, B o C)",
-  rejected: "Retiradas por su autor",
-  not_eligible_baseline: "De la carga inicial, sin nada nuevo",
-  not_eligible_old: "Antiguas y sin señal nueva",
-  no_product: "Sin producto o versión concretos",
-  not_exposed: "Producto no expuesto o poco usado",
-  no_impact: "No permiten tomar el control",
-  no_exploit_evidence: "Sin evidencia suficiente",
-  other: "Otro motivo",
+  alerted: "Alerta",
+  rejected: "Retirada",
+  not_eligible_baseline: "Carga inicial",
+  not_eligible_old: "Antigua, sin novedades",
+  no_product: "Sin producto",
+  not_exposed: "No expuesto a Internet",
+  no_impact: "Impacto insuficiente",
+  no_exploit_evidence: "Sin exploit",
+  other: "Otro",
 };
 
 export interface FTabs {

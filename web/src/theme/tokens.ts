@@ -25,10 +25,10 @@ export const levelClass: Record<Level, string> = {
 };
 
 export const levelLabel: Record<Level, string> = {
-  A: "Nivel A · explotación activa",
-  B: "Nivel B · exploit público",
-  C: "Nivel C · RCE sin exploit",
-  none: "Sin nivel",
+  A: "A · Explotada",
+  B: "B · Exploit público",
+  C: "C · Toma de control sin exploit",
+  none: "Sin alerta",
 };
 
 export function asLevel(raw: unknown): Level {

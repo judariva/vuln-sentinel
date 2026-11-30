@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router";
 import { DeviceThumb } from "@/components/DeviceThumb";
-import { DEVICE_KIND_LABEL, LEVEL_TEXT, alertName, type DayAlert } from "@/lib/day";
+import { LEVEL_ACTION } from "@/lib/alertDo";
+import { DEVICE_KIND_LABEL, alertName, type DayAlert } from "@/lib/day";
 import { PATHS } from "@/routes";
 
 /**
@@ -50,12 +51,12 @@ export function AlertCard({ alert, detail, simulated }: { alert: DayAlert; detai
           <span className="sr-only">: qué significa el nivel {lv}</span>
         </Link>
         <span className="text-[12.5px] text-muted-foreground">
-          {LEVEL_TEXT[lv]} ·{" "}
+          {LEVEL_ACTION[lv]} ·{" "}
           {alert.device && !simulated ? (
             // El tipo filtra Hoy por ese tipo (VS-FRONT-IA-2, punto 9). Por encima del `::after` del título.
             <Link to={`${PATHS.today}?tipo=${encodeURIComponent(alert.device)}`} className="relative z-10 underline-offset-4 hover:text-foreground hover:underline">
               {DEVICE_KIND_LABEL[alert.device]}
-              <span className="sr-only"> (ver las alertas de hoy de este tipo)</span>
+              <span className="sr-only"> (Ver las alertas de hoy de este tipo de equipo)</span>
             </Link>
           ) : alert.device ? (
             DEVICE_KIND_LABEL[alert.device]

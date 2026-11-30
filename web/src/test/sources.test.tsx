@@ -46,7 +46,7 @@ describe("indicador de la cabecera", () => {
   it("todas con datos: «● Fuentes 2/2», sin aviso", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": HEAD_OK })));
     renderAt("/como-funciona");
-    const ind = await screen.findByRole("link", { name: /^Fuentes 2\/2: las 2 con datos/ });
+    const ind = await screen.findByRole("link", { name: /^Fuentes 2\/2: 2 de 2 fuentes con datos\. Ver el estado de las fuentes$/ });
     expect(ind).toHaveAttribute("href", "/fuentes");
     expect(ind).toHaveTextContent("●Fuentes 2/2");
     expect(screen.queryByTestId("sources-banner")).not.toBeInTheDocument();
@@ -55,10 +55,10 @@ describe("indicador de la cabecera", () => {
   it("una fuente caída: «▲ Fuentes 1/2» y el aviso, con texto, en cualquier página", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": HEAD_DOWN })));
     renderAt("/como-funciona");
-    const ind = await screen.findByRole("link", { name: /^Fuentes 1\/2: 1 sin datos/ });
+    const ind = await screen.findByRole("link", { name: /^Fuentes 1\/2: 1 de 2 fuentes con datos\. Ver el estado de las fuentes$/ });
     expect(ind).toHaveTextContent("▲Fuentes 1/2");
     const banner = await screen.findByTestId("sources-banner");
-    expect(banner).toHaveTextContent("Una fuente sin datos: ghsa desde el 2099-03-01 13:25 UTC");
+    expect(banner).toHaveTextContent("ghsa no da datos desde el 2099-03-01 13:25 UTC. Los datos de hoy pueden estar incompletos. Ver el estado de las fuentes.");
   });
 
   it("si la API falla, «Fuentes ?», nunca «todo bien»", async () => {
@@ -69,7 +69,7 @@ describe("indicador de la cabecera", () => {
 });
 
 describe("/fuentes pública", () => {
-  it("sin candado ni «Detrás de Access»; estado, desde cuándo falla y última lectura correcta; sin texto de error", async () => {
+  it("sin candado ni «Acceso restringido»; estado, desde cuándo falla y última lectura correcta; sin texto de error", async () => {
     vi.stubGlobal(
       "fetch",
       // El documento del día real (contrato 1.1.0) con estas lecturas: uno inventado no pasa el contrato.
@@ -80,11 +80,11 @@ describe("/fuentes pública", () => {
     expect(screen.queryByTestId("access-notice")).not.toBeInTheDocument();
     const ghsa = table.querySelector('[data-status="unknown"]') as HTMLElement;
     expect(ghsa).toHaveTextContent("Sin datos");
-    expect(within(ghsa).getByTestId("failing-since")).toHaveTextContent("falla desde 2099-03-01 13:25 UTC");
+    expect(within(ghsa).getByTestId("failing-since")).toHaveTextContent("Sin datos desde 2099-03-01 13:25 UTC");
     expect(ghsa).toHaveTextContent("2099-03-01 13:05 UTC");
     expect(document.body).not.toHaveTextContent("NetworkError");
     expect(document.body).not.toHaveTextContent("network");
-    expect(screen.getByTestId("sources-summary")).toHaveTextContent("1 de 2 fuente está sin datos");
+    expect(screen.getByTestId("sources-summary")).toHaveTextContent("Hay fuentes sin datos. Lo que depende de ellas no se puede confirmar.");
     const foot = screen.getByRole("navigation", { name: "Pie" });
     expect(within(foot).getByRole("link", { name: "Fuentes" })).toHaveAttribute("href", "/fuentes");
   });

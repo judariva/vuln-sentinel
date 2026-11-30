@@ -233,8 +233,8 @@ export function BlockTree({
         {view !== null
           ? `Vuelve con «← Todos los equipos».${onOpenAlert ? " Pulsa un bloque con alerta para abrir su ficha." : ""}`
           : onSelect
-            ? "Pulsa un tipo de equipo para ampliarlo y filtrar las alertas."
-            : "Pulsa un tipo de equipo para ampliarlo."}
+            ? "Pulsa un tipo de equipo para ver el detalle y filtrar las alertas."
+            : "Pulsa un tipo de equipo para ver el detalle."}
       </p>
       <div className="mt-1 flex flex-wrap gap-1.5" data-testid="block-map-list" aria-label="Ampliar un tipo de equipo" role="group">
         {tree.map((t, i) => (

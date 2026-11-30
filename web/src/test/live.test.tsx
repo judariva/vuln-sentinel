@@ -82,8 +82,8 @@ describe("pantalla En vivo", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     renderAt("/en-vivo");
     expect(await screen.findByRole("heading", { level: 1, name: "Hoy en vivo" })).toBeInTheDocument();
-    expect(screen.getByText(/Las CVE del día cruzan la tubería/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Recorrido (4 pasos)" })).toBeInTheDocument();
+    expect(screen.getByText(/Las CVE pasan por las fuentes, las reglas y la firma/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recorrido (5 pasos)" })).toBeInTheDocument();
     expect(screen.queryByTestId("flow-notice")).toBeNull();
   });
 
@@ -92,9 +92,20 @@ describe("pantalla En vivo", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": CHANGES, "/v1/feed/all/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST }, [])));
     renderAt("/en-vivo");
     await screen.findByTestId("flow-notice");
-    expect(within(screen.getByTestId("detail")).queryByText(/Recorrido · 1 de 4/)).toBeNull();
-    screen.getByRole("button", { name: "Recorrido (4 pasos)" }).click();
-    expect(await within(screen.getByTestId("detail")).findByText(/Recorrido · 1 de 4/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("detail")).queryByText(/Recorrido · 1 de 5/)).toBeNull();
+    screen.getByRole("button", { name: "Recorrido (5 pasos)" }).click();
+    const detail = screen.getByTestId("detail");
+    expect(await within(detail).findByText(/Recorrido · 1 de 5/)).toBeInTheDocument();
+    // Paso 2, las reglas (`live.tour.2`); el último, lo previsto (`data.planned`), también en la leyenda.
+    within(detail).getByRole("button", { name: "Siguiente" }).click();
+    expect(await within(detail).findByText(/Recorrido · 2 de 5/)).toBeInTheDocument();
+    expect(within(detail).getByText("Reglas fijas y públicas deciden el nivel. Sin IA.")).toBeInTheDocument();
+    for (const n of [3, 4, 5]) {
+      within(detail).getByRole("button", { name: "Siguiente" }).click();
+      expect(await within(detail).findByText(new RegExp(`Recorrido · ${n} de 5`))).toBeInTheDocument();
+    }
+    expect(within(detail).getByRole("button", { name: "Terminar" })).toBeInTheDocument();
+    expect(screen.getAllByText("Lo previsto sale en gris discontinuo.")).toHaveLength(2);
     window.localStorage.removeItem("vs-hoy-recorrido-v1");
   });
 
@@ -102,7 +113,7 @@ describe("pantalla En vivo", () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch({}, calls)));
     renderAt("/en-vivo?ejemplo");
-    expect(await screen.findByTestId("example-tag")).toHaveTextContent("datos de ejemplo");
+    expect(await screen.findByTestId("example-tag")).toHaveTextContent("Datos de ejemplo");
     expect(calls).toEqual([]);
   });
 });

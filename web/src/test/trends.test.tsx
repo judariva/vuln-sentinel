@@ -64,14 +64,18 @@ describe("pantalla Tendencias", () => {
     renderAt("/tendencias");
     expect(await screen.findByTestId("waves-summary")).toHaveTextContent("al 2099-02-28: A 1 · B 0 · C 2");
     expect(calls).toContain("/v1/metrics/daily.json?from=2098-03-02&to=2099-02-28");
-    for (const name of [/Ranking de fabricantes/, /Radar por tipo de equipo/]) {
+    for (const name of ["Puesto de cada fabricante por semana", "Alertas por tipo de equipo"]) {
       const fig = screen.getByRole("figure", { name });
       expect(fig).toHaveAttribute("data-status", "simulated");
       expect(within(fig).getAllByTestId("simulated-tag").length).toBeGreaterThan(0);
       expect(within(fig).queryByTestId("chart-planned")).toBeNull();
     }
-    expect(within(screen.getByRole("figure", { name: /Radar/ })).getByTestId("pending-metric")).toHaveTextContent("Simulado hasta que la API publique alerts.by_device_type (PR #33)");
-    expect(within(screen.getByRole("figure", { name: /Ranking/ })).getByTestId("pending-metric")).toHaveTextContent("alerts.by_vendor (PR #33)");
+    const radarNote = within(screen.getByRole("figure", { name: "Alertas por tipo de equipo" })).getByTestId("pending-metric");
+    expect(radarNote).toHaveTextContent("Simulado hasta que la API publique esta serie.");
+    expect(radarNote).toHaveAttribute("data-metric", "alerts.by_device_type");
+    const rankNote = within(screen.getByRole("figure", { name: "Puesto de cada fabricante por semana" })).getByTestId("pending-metric");
+    expect(rankNote).toHaveTextContent("Simulado hasta que la API publique esta serie.");
+    expect(rankNote).toHaveAttribute("data-metric", "alerts.by_vendor");
     expect(screen.queryByRole("figure", { name: /Flujo de fuentes/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "En vivo" }).some((a) => a.getAttribute("href") === "/en-vivo#flujo")).toBe(true);
     // Frase de resumen arriba, con las cifras de la API y el inicio de la serie (menos de 30 días).
@@ -94,7 +98,7 @@ describe("pantalla Tendencias", () => {
     renderAt("/tendencias");
     const rank = await screen.findByTestId("ranking-links");
     expect(within(rank).getByRole("link", { name: "Examplesoft" })).toHaveAttribute("href", "/alertas?fabricante=examplesoft");
-    expect(within(screen.getByTestId("radar-links")).getByRole("link", { name: "Servidores" })).toHaveAttribute("href", "/alertas?tipo=server");
+    expect(within(screen.getByTestId("radar-links")).getByRole("link", { name: "Servidor" })).toHaveAttribute("href", "/alertas?tipo=server");
   });
 
   it("mientras llegan los datos, cada gráfico ya ocupa su recuadro con su título (CLS, VS-FRONT-6)", async () => {
@@ -102,7 +106,7 @@ describe("pantalla Tendencias", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     renderAt("/tendencias");
     expect(await screen.findByText("Cargando las series del año…")).toBeInTheDocument();
-    for (const [id, name] of [["ondas", /Ondas de 30 días/], ["anio", /Un año de alertas/], ["ranking", /Ranking de fabricantes/], ["radar", /Radar por tipo/]] as const) {
+    for (const [id, name] of [["ondas", "Alertas por día y nivel, últimos 30 días"], ["anio", "Un año de alertas"], ["ranking", "Puesto de cada fabricante por semana"], ["radar", "Alertas por tipo de equipo"]] as const) {
       const fig = screen.getByRole("figure", { name });
       expect(fig).toHaveAttribute("data-chart", id);
       expect(fig).toHaveAttribute("data-status", "loading");
