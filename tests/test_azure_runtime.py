@@ -32,6 +32,7 @@ from vs.feed.sign import (
     SigningUnavailable,
     UnavailableSigner,
     b64url,
+    jwk_thumbprint,
     jwks,
     sign_detached,
     verify_detached,
@@ -552,12 +553,60 @@ class _Feed:
     key_id = KID
 
 
+class _FeedDerived:
+    key_id = None  # marca real: el kid sale de la clave (VS-BRAND-1)
+
+
 def test_signer_key_vault_when_uri_present(monkeypatch):
     monkeypatch.setenv("IDENTITY_ENDPOINT", ENDPOINT)
     monkeypatch.setenv("IDENTITY_HEADER", HEADER)
     monkeypatch.setenv("AZURE_CLIENT_ID", CLIENT)
     env = {**ENTRA_ENV, "VS_SIGNING_KEY_URI": f"{VAULT}/keys/feed-signing-es256"}
-    assert isinstance(Settings.from_env(env).signer(_Feed()), KeyVaultSigner)
+    assert isinstance(Settings.from_env(env).signer(_FeedDerived()), KeyVaultSigner)
+
+
+def _kv_settings(monkeypatch, vault):
+    """`Settings.signer` con Key Vault simulado: el mismo camino que el job de publicación."""
+    monkeypatch.setenv("IDENTITY_ENDPOINT", ENDPOINT)
+    monkeypatch.setenv("IDENTITY_HEADER", HEADER)
+    monkeypatch.setenv("AZURE_CLIENT_ID", CLIENT)
+    env = {**ENTRA_ENV, "VS_SIGNING_KEY_URI": f"{VAULT}/keys/feed-signing-es256"}
+    real = KeyVaultSigner.from_uri
+
+    def from_uri(uri, kid, tokens, **kw):
+        assert kid is None  # en producción el kid nunca sale de la configuración
+        return real(uri, kid, FixedToken(), transport=vault)
+
+    monkeypatch.setattr(KeyVaultSigner, "from_uri", staticmethod(from_uri))
+    return Settings.from_env(env)
+
+
+def test_key_vault_kid_is_the_rfc7638_thumbprint(monkeypatch):
+    vault = FakeVault()
+    signer = _kv_settings(monkeypatch, vault).signer(_FeedDerived())
+    expected = jwk_thumbprint(vault.key.public_jwk())
+    assert signer.kid == expected
+    assert signer.public_jwk()["kid"] == expected
+    assert verify_detached(sign_detached(DOC, signer), DOC, jwks([signer]), [expected]) == expected
+
+
+def test_key_vault_kid_mismatch_with_brand_fails_at_start(monkeypatch):
+    vault = FakeVault()
+    settings = _kv_settings(monkeypatch, vault)
+    with pytest.raises(SettingsError, match="huella RFC 7638"):
+        settings.signer(_Feed())  # key_id fijo que no es la huella de la clave
+
+    class Pinned:
+        key_id = jwk_thumbprint(vault.key.public_jwk())
+
+    assert settings.signer(Pinned()).kid == Pinned.key_id
+
+
+def test_api_in_azure_without_key_does_not_know_the_kid():
+    signer = Settings.from_env(ENTRA_ENV).signer(_FeedDerived(), required=False)
+    assert isinstance(signer, UnavailableSigner)
+    with pytest.raises(SigningUnavailable):
+        _ = signer.kid
 
 
 def test_signer_in_azure_never_uses_dev_key():

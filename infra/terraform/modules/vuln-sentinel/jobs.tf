@@ -70,7 +70,7 @@ resource "azurerm_container_app_job" "this" {
         value = local.identity[each.key].name
       }
       dynamic "env" {
-        for_each = merge(local.db_env, local.heartbeat_env, local.traces_env, each.value.env)
+        for_each = merge(local.db_env, local.brand_env, local.heartbeat_env, local.traces_env, each.value.env)
         content {
           name  = env.key
           value = env.value

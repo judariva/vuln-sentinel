@@ -138,11 +138,31 @@ variable "signing_key_id" {
   description = <<-EOT
     Clave de firma del feed (ADR-0008), creada por la plataforma (vending, P-4): EC P-256, solo
     sign y verify, no exportable. Su key_id SIN versión (https://<vault>.vault.azure.net/keys/<nombre>):
-    el código resuelve la versión vigente y la usa como `kid`. Tiene que estar en key_vault_id.
+    el código resuelve la versión vigente. El `kid` del feed es la huella RFC 7638 de esa clave
+    (VS-BRAND-1, docs/feed/keys.md). Tiene que estar en key_vault_id.
   EOT
   validation {
     condition     = can(regex("^https://[a-z0-9-]+\\.vault\\.azure\\.net/keys/[A-Za-z0-9-]+$", var.signing_key_id))
     error_message = "signing_key_id: key_id de Key Vault sin versión (https://<vault>.vault.azure.net/keys/<nombre>)."
+  }
+}
+
+variable "brand_file" {
+  type        = string
+  default     = "brand.yaml"
+  description = <<-EOT
+    Marca de la instancia (ADR-0016), como `VS_BRAND` de la API y de todos los jobs: un nombre
+    relativo a config/ de la imagen o una ruta absoluta. Por defecto, la marca real que genera el
+    build de la imagen (images.yml, `python -m vs.feed.brand`). Nunca la de ejemplo: en producción el
+    código no arranca con ella (VS-BRAND-1).
+  EOT
+  validation {
+    condition = (
+      can(regex("^[A-Za-z0-9_./-]+\\.ya?ml$", var.brand_file))
+      && !strcontains(var.brand_file, "..")
+      && !endswith(var.brand_file, "brand.example.yaml")
+    )
+    error_message = "brand_file: un .yaml (nombre en config/ o ruta absoluta), sin '..' y que no sea brand.example.yaml."
   }
 }
 
