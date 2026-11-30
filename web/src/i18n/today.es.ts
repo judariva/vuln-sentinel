@@ -84,7 +84,6 @@ export default {
   "today.open.fixUnknown": "hay arreglo; fecha desconocida",
 
   // -- L · bloques por tipo de equipo -----------------------------------------------------------------
-  "today.blocks.title": "Avisos por tipo de equipo",
   "today.blocks.h2": "Los avisos de hoy por tipo de equipo y fabricante",
   "today.blocks.lead": "El tamaño es la cantidad. Los bloques con alerta laten en su color.",
   "today.blocks.simulated": "reparto de un día normal",

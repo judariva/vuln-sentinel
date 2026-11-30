@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+// `t` es el tiempo del lienzo: el texto va con `tr`.
+import { t as tr } from "@/i18n";
 import type { AlertLevel } from "@/lib/day";
 import { LiveCanvas } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
@@ -63,10 +65,10 @@ export function GravityCloud({ cloud, alerts }: { cloud: readonly GravityPoint[]
     ctx.lineWidth = 1;
     ctx.fillStyle = dark ? pal.levelA : pal.fg;
     ctx.textAlign = "left";
-    ctx.fillText("Zona de ataques probables", L + 8, T + 12);
+    ctx.fillText(tr("home.gravity.zone"), L + 8, T + 12);
     ctx.fillStyle = pal.signal;
     ctx.textAlign = "right";
-    ctx.fillText("Nota muy alta, casi nadie la usa", R - 8, Y(0.1) + 12);
+    ctx.fillText(tr("home.gravity.highScore"), R - 8, Y(0.1) + 12);
     ctx.strokeStyle = pal.hair;
     ctx.fillStyle = pal.muted;
     ctx.textAlign = "center";
@@ -92,11 +94,11 @@ export function GravityCloud({ cloud, alerts }: { cloud: readonly GravityPoint[]
       ctx.fillText(txt, L - 8, Y(p));
     }
     ctx.textAlign = "center";
-    ctx.fillText("Gravedad según su nota (CVSS)", (L + R) / 2, h - 12);
+    ctx.fillText(tr("home.gravity.axisX"), (L + R) / 2, h - 12);
     ctx.save();
     ctx.translate(16, (T + B) / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillText("Probabilidad de uso en 30 días (EPSS)", 0, 0);
+    ctx.fillText(tr("home.gravity.axisY"), 0, 0);
     ctx.restore();
     // Nube: sin brillo (corrección 4 del brief).
     ctx.fillStyle = pal.lineStrong;

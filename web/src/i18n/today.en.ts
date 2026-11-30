@@ -86,7 +86,6 @@ export default {
   "today.open.fixUnknown": "fix available; date unknown",
 
   // -- L · blocks by device type ------------------------------------------------------------------------
-  "today.blocks.title": "Advisories by device type",
   "today.blocks.h2": "Today's advisories by device type and vendor",
   "today.blocks.lead": "Size is the count. Blocks with an alert pulse in their color.",
   "today.blocks.simulated": "split from a typical day",
