@@ -104,3 +104,17 @@ cases:
       why: el núcleo corre en servidores, puestos, routers y móviles }
   - { cve: CVE-2021-22204, vendor: ExifTool, product: ExifTool, want: unknown,
       why: biblioteca y herramienta que va en cualquier equipo }
+  # -- VS-DATA-1 (30-11): alertas reales de producción que salían unknown ---------------------------
+  # Las dos de KEV llegan con `affected` en n/a: fabricante y producto son los de KEV
+  # (`vendorProject`, `product`), el respaldo de `vs.store._day_product`.
+  - { cve: CVE-2026-123158, vendor: OpenBSD, product: OpenSSH, want: server }
+  - { cve: CVE-2026-97677, vendor: IBM, product: Langflow OSS,
+      cpe: "cpe:2.3:a:ibm:langflow_oss:1.0.0:*:*:*:*:*:*:*", want: server }
+  - { cve: CVE-2018-19320, vendor: GIGABYTE, product: Multiple Products, want: endpoint,
+      why: de KEV; driver gdrv.sys de utilidades de escritorio de Windows }
+  - { cve: CVE-2016-5195, vendor: Linux, product: Kernel, want: unknown,
+      why: de KEV; el núcleo corre en cualquier tipo de equipo (A1) }
+  - { cve: CVE-2026-131914, vendor: Idunno, product: AntiCsrf, want: unknown,
+      why: biblioteca de ASP.NET }
+  - { cve: CVE-2026-129713, vendor: Danfoss, product: AK-SM8xxA, want: unknown,
+      why: controlador industrial (OT/IoT); el tipo IoT está en «Después» de la lista de cierre }

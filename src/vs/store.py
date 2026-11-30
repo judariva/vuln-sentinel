@@ -32,6 +32,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from vs.feed.changes import ChangeEntry
+from vs.feed.devices import normalize_name
 from vs.feed.osv import alert_id
 from vs.feed.publish import StoredSignature
 from vs.feed.today import TODAY_PATH, AiCallOfDay, CveOfDay, Queued, RunOfDay
@@ -798,18 +799,48 @@ def latest_epss(session: Session, cve_ids: Any) -> dict[str, tuple[Any, Any]]:
     return out
 
 
+def kev_names(session: Session, cve_ids: Any) -> dict[str, tuple[Any, Any]]:
+    """`cve_id → (vendorProject, product)` de la última señal KEV `open` de cada CVE."""
+    stmt = (
+        select(Signal.cve_id, Signal.value)
+        .where(
+            Signal.cve_id.in_(cve_ids),
+            Signal.kind == "kev_cisa",
+            Signal.license_class == LicenseClass.OPEN,
+        )
+        .order_by(Signal.cve_id, Signal.observed_at.desc(), Signal.id.desc())
+    )
+    out: dict[str, tuple[Any, Any]] = {}
+    for cve, value in session.execute(stmt):
+        if cve not in out:
+            v = value if isinstance(value, dict) else {}
+            out[cve] = (v.get("vendor_project"), v.get("product"))
+    return out
+
+
+def _named(*candidates: Any) -> Any:
+    """El primer valor que es un nombre (no `n/a`, `unknown`…), sin normalizar; o None."""
+    return next((c for c in candidates if normalize_name(c)), None)
+
+
 def _day_product(
-    v: Vulnerability, products: list[AffectedProduct], lists: RuleLists
+    v: Vulnerability,
+    products: list[AffectedProduct],
+    lists: RuleLists,
+    kev: tuple[Any, Any] | None = None,
 ) -> tuple[str | None, str | None, str | None, tuple[str, ...]]:
     """(fabricante, producto, categoría expuesta, CPE) de una CVE para el documento del día.
 
-    Fabricante y producto: los de `vulnerability` y, si faltan, los del primer `affected_product`
-    que los tenga (sin normalizar: lo hace `vs.feed.today`). La categoría, con las listas de las
-    reglas (`producto_expuesto`) sobre la CVE y sus productos, como `assess`; sin listas, la que
-    se guardó con el producto al ingerirlo.
+    Fabricante y producto: los de `vulnerability` y, si faltan o son un marcador vacío de CVE 5
+    (`n/a`), los del primer `affected_product` que los tenga; y, como último respaldo, los de KEV
+    (`vendorProject`, `product`), que traen las CVE antiguas en A con `affected` en `n/a`
+    (VS-DATA-1). Sin normalizar: lo hace `vs.feed.today`. KEV no entra en la categoría: esa sale
+    de las mismas referencias que usan las reglas (`producto_expuesto`), como `assess`; sin
+    listas, la que se guardó con el producto al ingerirlo.
     """
-    vendor = v.vendor or next((p.vendor for p in products if p.vendor), None)
-    product = v.product or next((p.product for p in products if p.product), None)
+    kev_vendor, kev_product = kev or (None, None)
+    vendor = _named(v.vendor, *(p.vendor for p in products), kev_vendor)
+    product = _named(v.product, *(p.product for p in products), kev_product)
     refs = [ProductRef(v.vendor, v.product)]
     refs += [ProductRef(p.vendor, p.product, p.cpe, p.purl) for p in products]
     found = producto_expuesto(refs, lists)
@@ -832,8 +863,9 @@ def cve_products(
         .order_by(AffectedProduct.cve_id, AffectedProduct.id)
     ):
         products.setdefault(p.cve_id, []).append(p)
+    kev = kev_names(session, ids)
     return {
-        v.cve_id: _day_product(v, products.get(v.cve_id, []), lists)
+        v.cve_id: _day_product(v, products.get(v.cve_id, []), lists, kev.get(v.cve_id))
         for v in session.scalars(
             select(Vulnerability).where(
                 Vulnerability.cve_id.in_(ids), Vulnerability.license_class == LicenseClass.OPEN
@@ -946,6 +978,7 @@ def load_day(
             .order_by(AffectedProduct.cve_id, AffectedProduct.id)
         ):
             products.setdefault(p.cve_id, []).append(p)
+        kev = kev_names(session, day_cves)
         for cve, ev in sorted(chosen.items()):
             v = vulns.get(cve)
             if v is None:  # sin registro `open` de la CVE: no sale
@@ -954,7 +987,7 @@ def load_day(
             level = levels.get(cve, "none")
             score, score_date = epss.get(cve, (None, None))
             prods = products.get(cve, [])
-            vendor, product, category, cpes = _day_product(v, prods, lists)
+            vendor, product, category, cpes = _day_product(v, prods, lists, kev.get(cve))
             out.cves.append(
                 CveOfDay(
                     cve_id=cve,

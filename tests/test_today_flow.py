@@ -833,7 +833,8 @@ def test_call_log_is_ordered_and_only_records(config, policy):
 # -- firma y API -------------------------------------------------------------------------------
 
 
-def presigned_flow(now=NOW, days=(DAY,)):
+def presigned_flow(now=NOW, days=(DAY,), serve_at=None):
+    """Documentos firmados por publish a la hora `now`; la API responde a la hora `serve_at`."""
     _, pub = run_day()
     docs = []
     for d in days:
@@ -845,7 +846,7 @@ def presigned_flow(now=NOW, days=(DAY,)):
     keys = keys_row(pub, {})
     pub.signer = UnavailableSigner(CONFIG.key_id)  # como la API en Azure: sin clave
     pub.load_signatures([row for _d, _j, row, _e in signed] + [keys[1]])
-    client, _ = make_app(publisher=pub, now=now)
+    client, _ = make_app(publisher=pub, now=serve_at or now)
     return client, signed
 
 
@@ -881,6 +882,19 @@ def test_api_retention_and_errors():
     for method in ("post", "put", "delete", "patch"):
         resp = getattr(client, method)(TODAY_PATH)
         assert resp.status_code == 405 and resp.headers["allow"] == "GET"
+
+
+def test_today_path_never_serves_yesterday_as_today():
+    """VS-REV-1: publish no corrió tras medianoche; el guardado en «today» es de ayer."""
+    client, _ = presigned_flow(serve_at=NOW + timedelta(days=1))
+    for path in (TODAY_PATH, TODAY_PATH + ".jws"):
+        resp = client.get(path)
+        assert resp.status_code == 404, path
+        assert resp.headers["cache-control"] == "no-store"
+        assert f"del {DAY.isoformat()}" in resp.text
+    # El de ayer sigue servido por su fecha, dentro de la retención.
+    assert client.get(day_path(DAY)).status_code == 200
+    assert client.get(day_path(DAY) + ".jws").status_code == 200
 
 
 def test_api_never_computes_the_document_on_the_fly():

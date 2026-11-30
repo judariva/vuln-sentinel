@@ -1,8 +1,12 @@
-"""Reintentos acotados de `UrllibTransport` (T13). Sin red: `_get_once` simulado."""
+"""Reintentos acotados de `UrllibTransport` (T13) y fechas de las fuentes (`parse_ts`).
+
+Sin red: `_get_once` simulado."""
+
+from datetime import UTC
 
 import pytest
 
-from vs.sources.http import NetworkError, Response, UrllibTransport
+from vs.sources.http import NetworkError, Response, SourceError, UrllibTransport, parse_ts
 
 
 def transport(statuses: list[int]) -> tuple[UrllibTransport, list[float], list[str]]:
@@ -64,3 +68,25 @@ def test_rate_limits_are_not_retried():
         t, sleeps, calls = transport([status])
         assert t.get("https://example.invalid/x").status == status
         assert len(calls) == 1 and not sleeps
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        # VS-REV-1: la zona no se toma como fracción.
+        ("2026-11-30T10:20:30.123+02:00", "2026-11-30T08:20:30.123000+00:00"),
+        ("2026-11-30T10:20:30.123-05:30", "2026-11-30T15:50:30.123000+00:00"),
+        # OSV da nanosegundos: se recortan a microsegundos sin perder la zona.
+        ("2026-11-30T10:20:30.123456789Z", "2026-11-30T10:20:30.123456+00:00"),
+        ("2026-11-30T10:20:30.5+01:00", "2026-11-30T09:20:30.500000+00:00"),
+        ("2026-11-30T10:20:30+02:00", "2026-11-30T08:20:30+00:00"),
+        ("2026-11-30T10:20:30.123", "2026-11-30T10:20:30.123000+00:00"),  # sin zona: UTC
+    ],
+)
+def test_parse_ts_keeps_the_offset_with_fractions(raw, expected):
+    assert parse_ts(raw, "t").astimezone(UTC).isoformat() == expected
+
+
+def test_parse_ts_rejects_garbage():
+    with pytest.raises(SourceError):
+        parse_ts("2026-11-30T10:20:30.123+zz", "t")

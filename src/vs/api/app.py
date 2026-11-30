@@ -30,6 +30,7 @@ Reglas:
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -168,6 +169,15 @@ def _day(raw: str, name: str) -> date:
         return date.fromisoformat(raw)
     except ValueError:
         raise BadRequestError(f"{name} debe ser una fecha AAAA-MM-DD") from None
+
+
+def _flow_day(body: bytes) -> str | None:
+    """El campo `day` (AAAA-MM-DD) de un documento del día guardado; None si no lo trae."""
+    try:
+        value = json.loads(body).get("day")
+    except (ValueError, AttributeError):
+        return None
+    return value if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) else None
 
 
 def _month(raw: str, name: str) -> date:
@@ -324,8 +334,8 @@ def create_app(cfg: ApiConfig) -> FastAPI:
         if feed not in FEEDS:
             return error(404, "not_found", f"feed no válido: {feed}")
         try:
-            return pub.sealed_page(feed, hour, cfg.clock())
-        except NotSealedError as exc:
+            return pub.sealed_page(feed, hour, cfg.clock(), allow_empty=False)
+        except NotSealedError as exc:  # también `EmptyHourError`: hora sin cambios
             return error(404, "not_found", str(exc))
         except Gone as exc:
             return pub.gone_document(f"/v1/feed/{feed}/changes/{hour}.json", exc)
@@ -400,6 +410,18 @@ def create_app(cfg: ApiConfig) -> FastAPI:
         doc = pub.stored_document(path)
         if doc is None:
             return error(404, "not_found", "documento del día aún no publicado")
+        if day is None:
+            # `/v1/today/…` solo sirve el documento del día UTC en curso (VS-REV-1). Si publish no
+            # ha corrido desde medianoche, el guardado es de ayer: mismo 404 que «aún no
+            # publicado», que el portal ya trata como «En vivo sin documento del día». El de ayer
+            # sigue en `/v1/days/{AAAA-MM-DD}/flow.json`.
+            stored_day = _flow_day(doc.body)
+            if stored_day != cfg.clock().date().isoformat():
+                return error(
+                    404,
+                    "not_found",
+                    f"documento del día aún no publicado (el último es del {stored_day or '?'})",
+                )
         return doc
 
     @app.get(TODAY_PATH)

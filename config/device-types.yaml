@@ -175,6 +175,27 @@ rules:
       - { vendor: php group, product: php }
       - { vendor: php, product: php }
 
+  # -- VS-DATA-1 (30-11): alertas reales de producción que salían `unknown` ------------------------
+  # Fabricante y producto de la CVE o, si vienen en `n/a`, de KEV (`vendorProject`, `product`).
+  # Se quedan en `unknown` a propósito, sin regla:
+  #   - linux / kernel (CVE-2016-5195): corre en cualquier tipo de equipo (decisión de A1).
+  #   - idunno / anticsrf: biblioteca de ASP.NET; las bibliotecas de un ecosistema no tienen tipo.
+  #   - danfoss / ak-sm800a: controlador industrial (OT/IoT). El tipo «IoT/embebido» está en
+  #     «Después» de la lista de cierre y la taxonomía es cerrada: no se fuerza a otro tipo.
+  - device_type: server
+    why: alertas del 30-11; sshd y aplicaciones web que se instalan en un servidor propio
+    pairs:
+      - { vendor: openbsd, product: openssh }
+      - { vendor: ibm, product: langflow oss }
+    terms: [langflow]
+
+  - device_type: endpoint
+    why: >-
+      KEV «GIGABYTE / Multiple Products» (CVE-2018-19320 a 19323) es el driver gdrv.sys de las
+      utilidades de escritorio de Windows (App Center, AORUS Graphics Engine, OC Guru)
+    pairs:
+      - { vendor: gigabyte, product: multiple products }
+
   - device_type: server
     why: aplicaciones y plataformas que se instalan en un servidor propio
     pairs:
