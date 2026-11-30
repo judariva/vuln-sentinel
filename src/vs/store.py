@@ -681,7 +681,40 @@ def inherited_levels(session: Session, levels: Iterable[str] = ("A",)) -> list[I
     return [InheritedLevel(*r) for r in rows]
 
 
-def load_feed_entries(session: Session, horizon: datetime) -> dict[str, list[ChangeEntry]]:
+def encode_types(entry: ChangeEntry) -> str:
+    """Valor de `feed_change.type` (VS-API-5, sin migración: la columna es texto).
+
+    Todos los tipos separados por comas, el de más prioridad primero; una entrada sin `types`
+    (anterior a 1.1.0) guarda solo su tipo, como antes. Así `split_part(type, ',', 1)` es siempre el
+    tipo principal.
+    """
+    return ",".join(entry.types) if entry.types is not None else entry.type
+
+
+def decode_change(
+    feed_id: str,
+    modified: datetime,
+    level: str,
+    value: str,
+    sha256: str,
+    types_since: datetime | None,
+) -> ChangeEntry:
+    """Entrada del índice desde una fila de `feed_change`.
+
+    `types_since` es el primer `modified` guardado con `types` (`job_state` de `publish`). Las filas
+    anteriores, o todas si es None, salen sin `types`: no se sabe qué otros tipos tuvieron y sus
+    horas selladas deben seguir con los mismos bytes.
+    """
+    types = tuple(value.split(","))
+    with_types = types_since is not None and modified >= types_since
+    return ChangeEntry(
+        feed_id, modified, Level.parse(level), types[0], sha256, types if with_types else None
+    )
+
+
+def load_feed_entries(
+    session: Session, horizon: datetime, types_since: datetime | None = None
+) -> dict[str, list[ChangeEntry]]:
     out: dict[str, list[ChangeEntry]] = {"all": [], "alerts": []}
     rows = session.scalars(
         select(FeedChange)
@@ -689,7 +722,7 @@ def load_feed_entries(session: Session, horizon: datetime) -> dict[str, list[Cha
         .order_by(FeedChange.feed, FeedChange.modified, FeedChange.id)
     )
     for r in rows:
-        out[r.feed].append(ChangeEntry(r.id, r.modified, Level.parse(r.level), r.type, r.sha256))
+        out[r.feed].append(decode_change(r.id, r.modified, r.level, r.type, r.sha256, types_since))
     return out
 
 
@@ -730,7 +763,7 @@ def save_feed(
                     modified=e.modified,
                     id=e.id,
                     level=e.level.label,
-                    type=e.type,
+                    type=encode_types(e),
                     sha256=e.sha256,
                 )
                 .on_conflict_do_nothing()

@@ -18,6 +18,10 @@ FEED_SCHEMA_VERSION = "1.0.0"  # cabecera X-VS-Schema y schema/feed-1.0.0.json
 # VS-API-4: `alerts/latest.json` 1.1.0, cambio compatible (schema/alerts-latest-1.1.0.json,
 # docs/feed/alerts-latest-1.x.md). La cabecera X-VS-Schema sigue siendo la del feed.
 ALERTS_LATEST_SCHEMA_VERSION = "1.1.0"
+# VS-API-5: índice de cambios 1.1.0 (`types[]` por entrada), cambio compatible
+# (schema/changes-1.1.0.json, docs/feed/changes-1.x.md). Una hora sellada solo con entradas
+# anteriores sigue en 1.0.0, con sus bytes y su firma de entonces.
+CHANGES_SCHEMA_VERSION = "1.1.0"
 OSV_SCHEMA_VERSION = "1.9.2"  # ADR-0007
 DEFAULT_RETENTION_DAYS = 30  # ADR-0019, punto 4
 DEFAULT_PAGE_LIMIT = 1000  # ADR-0019, punto 2

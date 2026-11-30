@@ -38,6 +38,7 @@ from vs.feed.changes import (
 )
 from vs.feed.config import (
     ALERTS_LATEST_SCHEMA_VERSION,
+    CHANGES_SCHEMA_VERSION,
     FEED_SCHEMA_VERSION,
     HEAD_TTL_SECONDS,
     FeedConfig,
@@ -192,6 +193,18 @@ def latest_entry(
         "withdrawn": withdrawn is not None,
         "withdrawn_at": withdrawn,
     }
+
+
+def changes_page_version(entries: Iterable[ChangeEntry]) -> str:
+    """Versión de una página sellada (VS-API-5).
+
+    Una hora cerrada es inmutable: si todas sus entradas son anteriores a 1.1.0 (sin `types`), se
+    sirve en 1.0.0 con los mismos bytes que se firmaron entonces. En cuanto lleva una entrada con
+    `types`, es 1.1.0. La cabeza (`changes_head`) no es inmutable y va siempre en 1.1.0.
+    """
+    if any(e.types is not None for e in entries):
+        return CHANGES_SCHEMA_VERSION
+    return FEED_SCHEMA_VERSION
 
 
 def classify(
@@ -349,7 +362,7 @@ class FeedPublisher:
         record = build(modified, [*old_changes, *new_changes])
         body = canonical_bytes(record)
         digest = sha256_hex(body)
-        entry = ChangeEntry(ident, modified, level, types[0], digest)
+        entry = ChangeEntry(ident, modified, level, types[0], digest, tuple(types))
         self.logs["all"].append(entry)
         if level is not Level.NONE or (prev is not None and prev.level is not Level.NONE):
             self.logs["alerts"].append(entry)
@@ -495,7 +508,7 @@ class FeedPublisher:
         limit = self.config.page_limit if limit is None else limit
         entries, nxt, more = log.page(since, limit, self.config.max_page_limit, now)
         doc = {
-            "schema_version": FEED_SCHEMA_VERSION,
+            "schema_version": CHANGES_SCHEMA_VERSION,
             "kind": "changes",
             "feed": feed,
             "sealed": False,
@@ -522,7 +535,7 @@ class FeedPublisher:
         if not entries and not allow_empty:
             raise EmptyHourError(f"la hora {hour} no tiene cambios: no hay página sellada")
         doc = {
-            "schema_version": FEED_SCHEMA_VERSION,
+            "schema_version": changes_page_version(entries),
             "kind": "changes",
             "feed": feed,
             "sealed": True,
@@ -575,6 +588,7 @@ __all__ = [
     "Gone",
     "PublishStats",
     "StoredSignature",
+    "changes_page_version",
     "classify",
     "latest_entry",
 ]
