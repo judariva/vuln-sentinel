@@ -18,6 +18,8 @@ import pytest
 from tests.fakes import FakeTransport, fixture_bytes, ok
 from vs.instance import load_instance
 from vs.model import schema
+from vs.rules.exploit import ExploitRule, exploit_rules
+from vs.rules.lists import EMPTY_LISTS
 from vs.sources import (
     BUILTIN,
     cisa_kev,
@@ -29,6 +31,7 @@ from vs.sources import (
     metasploit,
     nomisec,
     osv,
+    vendor_cnas,
 )
 from vs.sources.base import (
     ENTITY_COLUMNS,
@@ -541,6 +544,79 @@ def test_cvelist_record_mismatch_is_unknown():
     s = cve_setup()
     s.transport.routes[CVE_131916] = ok(fixture_bytes("cvelistv5", "CVE-2026-103406.json"))
     _assert_unknown(run(s.connector), "no contiene")
+
+
+def _ref_record(assigner: str, vendors: list[str], tags: list[str]) -> dict:
+    """Registro sintético con una referencia del CNA (VS-RULES-1, E4 por referencia)."""
+    return {
+        "cveMetadata": {
+            "cveId": "CVE-2026-990001",
+            "state": "PUBLISHED",
+            "assignerShortName": assigner,
+            "datePublished": "2026-11-20T10:00:00.000Z",
+        },
+        "containers": {
+            "cna": {
+                "affected": [{"vendor": v, "product": "Producto de ejemplo"} for v in vendors],
+                "references": [
+                    {"url": "https://example.org/issues/1", "tags": tags},
+                    {"url": "https://example.org/advisory", "tags": ["vendor-advisory"]},
+                ],
+            },
+            "adp": [
+                {
+                    "providerMetadata": {"shortName": "CISA-ADP"},
+                    "references": [{"url": "https://example.org/adp-poc", "tags": ["exploit"]}],
+                }
+            ],
+        },
+    }
+
+
+def _ref_signals(raw: dict) -> list[Record]:
+    conn = cvelistv5.CveListV5Connector()
+    return [r for r in conn.normalize(raw) if r.kind == "exploit"]
+
+
+def test_cvelist_vendor_cna_exploit_reference_is_e4():
+    sigs = _ref_signals(_ref_record("GitLab", ["GitLab"], ["exploit", "issue-tracking"]))
+    assert len(sigs) == 1
+    s = sigs[0]
+    assert s.entity is Entity.SIGNAL and s.url == "https://example.org/issues/1"
+    assert s.value["origin"] == "reference" and s.value["by"] == "cve_record"
+    assert s.value["cna"] == "GitLab" and s.value["tags"] == ["exploit", "issue-tracking"]
+    assert exploit_rules([s.value], None, EMPTY_LISTS) == [ExploitRule.E4]
+
+
+@pytest.mark.parametrize(
+    ("assigner", "vendors", "tags"),
+    [
+        ("VulDB", ["Tenda"], ["exploit"]),  # CNA de investigación
+        ("VulnCheck", ["FFmpeg"], ["exploit"]),
+        ("WPScan", ["Unknown"], ["exploit"]),
+        ("mitre", ["n/a"], ["exploit"]),
+        ("GitLab", ["Wireshark Foundation"], ["exploit"]),  # de fabricante, pero producto ajeno
+        ("GitLab", ["GitLab", "Wireshark Foundation"], ["exploit"]),
+        ("GitLab", ["GitLab"], ["issue-tracking"]),  # sin la etiqueta
+        ("CNA-desconocido", ["Acme"], ["exploit"]),  # fuera de la lista: nada (fail-closed)
+    ],
+)
+def test_cvelist_exploit_reference_needs_the_vendor_cna(assigner, vendors, tags):
+    assert _ref_signals(_ref_record(assigner, vendors, tags)) == []
+
+
+def test_vendor_cnas_list_is_valid_and_excludes_research_cnas():
+    cnas = vendor_cnas.load()
+    for name in ("vulncheck", "vuldb", "wpscan", "mitre"):
+        assert name in cnas.excluded and name not in cnas.vendors_by_cna
+    assert cnas.owns("gitlab", ["GitLab "])  # sin distinguir mayúsculas ni espacios
+    with pytest.raises(ValueError, match="excluido"):
+        vendor_cnas.parse(
+            {
+                "excluded": [{"short_name": "VulDB"}],
+                "cnas": [{"short_name": "VulDB", "vendors": ["x"]}],
+            }
+        )
 
 
 def test_cvelist_rejected_record_is_withdrawn():
