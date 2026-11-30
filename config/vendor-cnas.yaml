@@ -1,0 +1,132 @@
+# CNA de fabricante (VS-RULES-1, aprobado por Juan el 2026-11-30). Lista explícita y versionada.
+#
+# Para qué: la regla E4 por referencia (PLAN.md §5.3, `vs.rules.exploit`) cuenta una referencia del
+# registro CVE etiquetada `exploit` solo si la pone el propio fabricante del producto. El conector
+# cvelistV5 (`vs.sources.cvelistv5`) emite la señal `exploit` con `origin = reference` y
+# `by = cve_record` solo si se cumplen las dos condiciones:
+#   1. el CNA del registro (`cveMetadata.assignerShortName`) está en `cnas`, y
+#   2. todos los `vendor` de `containers.cna.affected` están en los `vendors` de ese CNA (un CNA
+#      de fabricante también asigna CVE de terceros: GitLab, por ejemplo, las de Wireshark).
+# Solo cuentan las referencias del contenedor del CNA, no las de los ADP.
+#
+# Lo que no está en `cnas` no emite nada (fail-closed). `excluded` documenta los CNA que etiquetan
+# mucho y no son fabricantes; están fuera aunque alguien los añada por error a `cnas` (lo comprueba
+# un test).
+#
+# Nombres tal como aparecen en cvelistV5 (assignerShortName y affected.vendor), comprobados en los
+# registros de 2026-10-30 a 2026-11-29. Se comparan sin distinguir mayúsculas ni espacios de más.
+version: 1
+excluded:
+  - short_name: VulnCheck
+    reason: CNA de investigación; asigna CVE de productos de terceros
+  - short_name: VulDB
+    reason: CNA de investigación; etiqueta como exploit casi todo lo que publica (517 de 695 registros)
+  - short_name: WPScan
+    reason: CNA de investigación de extensiones de WordPress (422 de 423 registros con la etiqueta)
+  - short_name: mitre
+    reason: CNA de último recurso; no es fabricante
+cnas:
+  - short_name: GitLab
+    vendors: [GitLab]
+  - short_name: Circutor
+    vendors: [Circutor]
+  - short_name: rapid7
+    vendors: [Rapid7]
+  - short_name: microsoft
+    vendors: [Microsoft]
+  - short_name: oracle
+    vendors: [Oracle Corporation]
+  - short_name: Chrome
+    vendors: [Google]
+  - short_name: adobe
+    vendors: [Adobe]
+  - short_name: ibm
+    vendors: [IBM]
+  - short_name: JetBrains
+    vendors: [JetBrains]
+  - short_name: apache
+    vendors: [Apache Software Foundation]
+  - short_name: dell
+    vendors: [Dell]
+  - short_name: mozilla
+    vendors: [Mozilla]
+  - short_name: cisco
+    vendors: [Cisco, Splunk]
+  - short_name: fortinet
+    vendors: [Fortinet]
+  - short_name: f5
+    vendors: [F5]
+  - short_name: NetScaler
+    vendors: [Citrix, Citrix NetScaler]
+  - short_name: palo_alto
+    vendors: [Palo Alto Networks]
+  - short_name: ivanti
+    vendors: [Ivanti]
+  - short_name: sonicwall
+    vendors: [SonicWall]
+  - short_name: vmware
+    vendors: [VMware]
+  - short_name: atlassian
+    vendors: [Atlassian]
+  - short_name: WatchGuard
+    vendors: [WatchGuard]
+  - short_name: N-able
+    vendors: [N-able]
+  - short_name: SolarWinds
+    vendors: [SolarWinds]
+  - short_name: ProgressSoftware
+    vendors: [Progress Software]
+  - short_name: checkpoint
+    vendors: [checkpoint]
+  - short_name: Zyxel
+    vendors: [Zyxel]
+  - short_name: synology
+    vendors: [Synology]
+  - short_name: hpe
+    vendors: [Hewlett Packard Enterprise (HPE), Hewlett Packard Enterprise]
+  - short_name: jenkins
+    vendors: [Jenkins Project]
+  - short_name: Gitea
+    vendors: [Gitea]
+  - short_name: drupal
+    vendors: [Drupal]
+  - short_name: Joomla
+    vendors: [Joomla! Project]
+  - short_name: TYPO3
+    vendors: [TYPO3]
+  - short_name: mongodb
+    vendors: [MongoDB]
+  - short_name: elastic
+    vendors: [Elastic]
+  - short_name: GRAFANA
+    vendors: [Grafana]
+  - short_name: Mattermost
+    vendors: [Mattermost]
+  - short_name: ConnectWise
+    vendors: [ConnectWise]
+  - short_name: TPLink
+    vendors: [TP-Link Systems Inc.]
+  - short_name: Ubiquiti
+    vendors: [Ubiquiti Inc]
+  - short_name: NETGEAR
+    vendors: [NETGEAR]
+  - short_name: ASUS
+    vendors: [ASUS]
+  - short_name: ASUSTOR1
+    vendors: [ASUSTOR Inc.]
+  - short_name: Axis
+    vendors: [Axis Communications AB]
+  - short_name: huawei
+    vendors: [Huawei]
+  - short_name: siemens
+    vendors: [Siemens]
+  - short_name: apple
+    vendors: [Apple]
+  - short_name: sap
+    vendors: [SAP_SE]
+  - short_name: Zohocorp
+    vendors: [Zohocorp]
+  - short_name: openssl
+    vendors: [OpenSSL]
+  - short_name: php
+    vendors: [PHP Group]
