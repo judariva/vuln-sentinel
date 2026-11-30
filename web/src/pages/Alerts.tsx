@@ -96,7 +96,8 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
         <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
           /v1/feed/alerts/latest.json
         </a>
-        , generado el {when(generatedAt)} UTC. El CVSS solo se enseña: el nivel no depende de él.
+        , generado el {when(generatedAt)} UTC. El CVSS solo se enseña: el nivel no depende de él. «Sin fecha» en KEV: la CVE no está en el
+        catálogo de CISA o CISA no fija plazo.
       </p>
     </>
   );
@@ -220,10 +221,8 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
                 ) : null}
               </TableHead>
               <TableCell>
-                <span className="inline-flex items-center gap-2">
-                  <LevelBadge level={lv} />
-                  <span className="text-xs text-muted-foreground">{LEVEL_TEXT[lv] ?? ""}</span>
-                </span>
+                {/* La insignia dice el nivel con su letra y, a los lectores de pantalla, qué significa. */}
+                <LevelBadge level={lv} />
               </TableCell>
               <TableCell>
                 {a.device_type ? (
@@ -247,7 +246,7 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
                 {a.product ? <span className="text-muted-foreground"> · {a.product}</span> : null}
               </TableCell>
               <TableCell className="font-mono">{typeof a.cvss_score === "number" ? a.cvss_score.toFixed(1) : <span className="font-sans text-muted-foreground">sin dato</span>}</TableCell>
-              <TableCell className="font-mono">{a.kev_due_date ? dayEs(a.kev_due_date) : <span className="font-sans text-muted-foreground">no está en KEV o sin fecha</span>}</TableCell>
+              <TableCell className="font-mono">{a.kev_due_date ? dayEs(a.kev_due_date) : <span className="font-sans text-muted-foreground">sin fecha</span>}</TableCell>
               <TableCell className="font-mono">{when(a.first_alerted_at)}</TableCell>
               <TableCell className="font-mono">
                 <Link className={linkOnTop} to={`${href}#historia`} state={from}>
