@@ -147,6 +147,8 @@ class FeedChange(Base):
     level: Mapped[str] = mapped_column(ALERT_LEVEL)
     type: Mapped[str] = mapped_column(Text)
     sha256: Mapped[str] = mapped_column(Text)
+    # 0005 (VS-API-5B): todos los tipos, `type` el primero. NULL en lo publicado antes de 1.1.0.
+    types: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
 
 
 class FeedSignature(Base):

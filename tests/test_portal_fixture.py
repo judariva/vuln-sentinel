@@ -79,6 +79,62 @@ def test_fixture_metrics_and_cost_without_donations():
     assert cost.status_code == 200 and b"donation" not in cost.content
 
 
+def _daily(client: TestClient) -> list[dict]:
+    return json.loads(client.get("/v1/metrics/daily.json").content)["rows"]
+
+
+def test_fixture_metrics_are_coherent_for_the_preview():
+    """VS-API-5: la vista previa enseña datos de verdad en V5, V6, V7 y V10."""
+    rows = _daily(TestClient(make_app()))
+    by = Counter()
+    value: dict[tuple[str, str, str], float] = {}
+    for r in rows:
+        by[r["metric"]] += 1
+        value[(r["day"], r["metric"], r["dimension"])] = r["value"]
+    days = sorted({r["day"] for r in rows})
+    assert len(days) == 30
+    # V5: detección solo para los niveles con alertas ese día.
+    for (day, metric, level), _v in value.items():
+        if metric.startswith("detection."):
+            assert value[(day, "funnel.alerted", level)] > 0, (day, metric, level)
+    for day in days:
+        for level in ("A", "B", "C"):
+            has = (day, "detection.p50_minutes", level) in value
+            assert has == (value[(day, "funnel.alerted", level)] > 0)
+            assert has == ((day, "detection.p95_minutes", level) in value)
+    # V6: `kev_lead.n` todos los días; la mediana solo con casos.
+    for day in days:
+        n = value[(day, "kev_lead.n", "")]
+        assert ((day, "kev_lead.p50_minutes", "") in value) == (n > 0)
+    assert sum(value[(d, "kev_lead.n", "")] for d in days) > 0
+    # V7: todos los días, con algún día con fallos.
+    assert by["misses.count"] == 30
+    assert sum(value[(d, "misses.count", "")] for d in days) > 0
+    # V10: las partes cuadran y hay casos de los dos lados.
+    for day in days:
+        a_total = value[(day, "kev_coherence.a_total", "")]
+        assert value[(day, "kev_coherence.a_in_kev", "")] <= a_total
+        assert a_total == value[(day, "funnel.alerted", "A")]
+        not_a = [k for k in value if k[0] == day and k[1] == "kev_coherence.kev_not_a_cve"]
+        assert value[(day, "kev_coherence.kev_not_a", "")] == len(not_a)
+        leads = [k for k in value if k[0] == day and k[1] == "kev_coherence.lead_days"]
+        assert value[(day, "kev_coherence.lead_days_n", "")] == len(leads)
+        assert value[(day, "kev_coherence.kev_total", "")] == len(not_a) + len(leads)
+    assert by["kev_coherence.kev_not_a_cve"] > 0 and by["kev_coherence.lead_days"] > 0
+    assert sum(value[(d, "kev_coherence.a_in_kev", "")] for d in days) > 0
+
+
+def test_fixture_changes_carry_types():
+    """VS-API-5: la A del montaje entra en KEV y sube en el mismo cambio: `types` lleva los dos."""
+    client = TestClient(make_app())
+    head = json.loads(client.get("/v1/feed/alerts/changes").content)
+    assert head["schema_version"] == "1.1.0"
+    assert all(e["types"][0] == e["type"] for e in head["entries"])
+    exposed = [e for e in head["entries"] if e["id"] == alert_id(CVE_EXPOSED)]
+    assert exposed[-1]["level"] == "A"
+    assert exposed[-1]["types"] == ["level_up", "kev_added"]
+
+
 def test_fixture_admin_is_closed():
     client = TestClient(make_app())
     # Sin Access configurado, /admin cierra con 403 (T6).
@@ -146,15 +202,15 @@ def test_volume_zero_is_the_base_fixture():
 
 FEED_SCHEMA = json.loads((ROOT / "schema" / "feed-1.0.0.json").read_text("utf-8"))
 FLOW_SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text("utf-8"))
+CHANGES_SCHEMA = json.loads((ROOT / "schema" / "changes-1.1.0.json").read_text("utf-8"))
 
 
 def test_head_carries_modified_and_sources_like_publish():
     client = TestClient(make_app())
     for feed in ("all", "alerts"):
         head = json.loads(client.get(f"/v1/feed/{feed}/changes").content)
-        jsonschema.Draft202012Validator({**FEED_SCHEMA, "$ref": "#/$defs/changes_page"}).validate(
-            head
-        )
+        assert head["schema_version"] == "1.1.0"  # VS-API-5: la cabeza va siempre en 1.1.0
+        jsonschema.Draft202012Validator(CHANGES_SCHEMA).validate(head)
         assert head["modified"].startswith("2099-03-01")
         names = {s["name"]: s["status"] for s in head["sources"]}
         assert names == dict.fromkeys(

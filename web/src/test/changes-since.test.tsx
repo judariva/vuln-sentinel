@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChangeEntry, ChangesPage, VulnRecord } from "@/api/types";
 import { ChangesSinceBlock } from "@/hoy/ChangesSince";
-import { cursorAt, groupChanges } from "@/lib/changesSince";
+import { cursorAt, groupChanges, knownKev, needRecords } from "@/lib/changesSince";
 import { CHANGES, DAY, fakeFetch, RECORD } from "./data";
 
 /** «Cambios desde ayer» (VS-FRONT-IA-2, punto 13). Todo ficticio. */
@@ -38,6 +38,32 @@ describe("agrupar (puro)", () => {
     expect(g.kevUnknown).toBe(2);
   });
 
+  it("1.1.0: con types[] el KEV sale del índice y no hace falta la ficha (VS-API-5)", () => {
+    const t = (id: string, at: string, level: ChangeEntry["level"], types: string[]) => ({ ...e(id, at, level, types[0]), types });
+    const entries = [
+      t("VS-CVE-2099-1001", `${DAY}T16:05:00Z`, "A", ["level_up", "kev_added"]), // KEV y sube: las dos cosas
+      t("VS-CVE-2099-0002", `${DAY}T11:00:00Z`, "B", ["level_up", "poc_added"]), // sube, no entra en KEV
+      e("VS-CVE-2099-0003", `${DAY}T09:00:00Z`, "C", "level_up"), // anterior a 1.1.0: mira la ficha
+      t("VS-CVE-2099-0003", `${DAY}T12:00:00Z`, "C", ["updated"]),
+    ];
+    const g = groupChanges(entries, SINCE, new Map());
+    expect(g.up.map((x) => x.id)).toEqual(["VS-CVE-2099-1001", "VS-CVE-2099-0003", "VS-CVE-2099-0002"]);
+    expect(g.kev.map((x) => x.id)).toEqual(["VS-CVE-2099-1001"]);
+    expect(g.kevUnknown).toBe(1); // solo 0003, que tiene una entrada sin types y sin ficha
+    expect(knownKev(entries)).toEqual(new Set(["VS-CVE-2099-1001", "VS-CVE-2099-0002"]));
+    expect(needRecords(entries)).toEqual(["VS-CVE-2099-0003"]);
+  });
+
+  it("sin types[] pide las mismas fichas que antes", () => {
+    const entries = [
+      e("VS-CVE-2099-0001", `${DAY}T10:00:00Z`, "C", "new"),
+      e("VS-CVE-2099-0003", `${DAY}T11:30:00Z`, "A", "kev_added"),
+      e("VS-CVE-2099-1001", `${DAY}T16:05:00Z`, "A", "level_up"),
+    ];
+    expect(needRecords(entries)).toEqual(["VS-CVE-2099-0001", "VS-CVE-2099-1001"]);
+    expect(knownKev(entries).size).toBe(0);
+  });
+
   it("KEV observado antes de la ventana no cuenta", () => {
     const old = structuredClone(RECORD);
     old.database_specific.vuln_sentinel.signals.kev.observed_at = "2099-02-01T00:00:00Z";
@@ -67,6 +93,21 @@ describe("bloque en Hoy", () => {
     expect(screen.getByTestId("changes-kev")).toHaveTextContent("Entran en KEV · 1 caso");
     expect(screen.getByTestId("changes-kev")).toHaveTextContent("De 2 no se pudo leer la ficha");
     expect(calls.some((u) => u.includes("/v1/feed/alerts/changes?since=2099-02-28T18%3A00%3A00.000Z%2CVS-CVE-0000-0000"))).toBe(true);
+  });
+
+  it("con un índice 1.1.0 no lee ninguna ficha para saber si entró en KEV", async () => {
+    const calls: string[] = [];
+    const page: ChangesPage = {
+      ...CHANGES,
+      schema_version: "1.1.0",
+      entries: CHANGES.entries.map((x) => ({ ...x, types: x.id === "VS-CVE-2099-1001" ? [x.type, "kev_added"] : [x.type] })),
+    };
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": page }, calls)));
+    renderBlock();
+    const kev = await screen.findByTestId("changes-kev");
+    expect(kev).toHaveTextContent("Entran en KEV · 1 caso");
+    expect(kev).not.toHaveTextContent("no se pudo leer la ficha");
+    expect(calls.some((u) => u.includes("/v1/vulns/"))).toBe(false);
   });
 
   it("vacío honesto", async () => {

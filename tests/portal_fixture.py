@@ -60,7 +60,7 @@ from vs.feed.publish import HEAD, FeedPublisher, FeedStatus
 from vs.feed.today import TODAY_PATH, CveOfDay, DayInputs, RunOfDay, build_today_flow, day_path
 from vs.instance import load_instance
 from vs.jobs.publish import presign
-from vs.metrics.daily import alert_breakdown
+from vs.metrics.daily import alert_breakdown, kev_coherence, kev_lead
 from vs.metrics.store import MemoryMetricsReader, MetricRow
 from vs.rules.engine import Evaluation, RuleEngine, day_evaluation
 from vs.rules.lists import ProductRef, producto_expuesto
@@ -332,8 +332,35 @@ def day(volume: int = 0, flow: bool = False) -> tuple[FeedPublisher, dict | None
     return pub, doc
 
 
+DETECTION = {  # (p50, p95) en minutos del nivel el día i; solo si ese día hubo alertas del nivel
+    "A": lambda i: (35.0 + i % 7, 140.0 + i % 11),
+    "B": lambda i: (48.0 + i % 9, 210.0 + i % 13),
+    "C": lambda i: (22.0 + i % 5, 95.0 + i % 17),
+}
+
+
+def _kev_rows(i: int, d) -> list[tuple[str, str, datetime | None]]:
+    """Altas de KEV del día i para V10, como las da `kev_coherence_kev`: una cada 5 días.
+
+    Los días 10, 20… la CVE ya tenía A desde el último día con A del embudo (`i % 3 == 0`), así que
+    la ventaja cuadra con `funnel.alerted:A`; los días 5, 15 y 25 entra en KEV una CVE sin A.
+    """
+    if i % 5:
+        return []
+    cve = f"CVE-2099-{3000 + i}"  # ficticia
+    if i % 10 == 5:
+        return [(cve, d.isoformat(), None)]
+    first_a = datetime.combine(d - timedelta(days=i % 3), datetime.min.time(), tzinfo=UTC)
+    return [(cve, d.isoformat(), first_a + timedelta(hours=9))]
+
+
 def metric_rows() -> list[MetricRow]:
-    """Métricas sintéticas de 30 días hasta ayer (nombres propuestos en web/src/api/metrics.ts)."""
+    """Métricas sintéticas de 30 días hasta ayer (nombres de web/src/api/metrics.ts).
+
+    Coherentes entre sí (VS-API-5): la detección (V5) solo sale para los niveles con alertas ese
+    día; V6 lleva su número de casos (`kev_lead.n`, también 0); V7 (`misses.count`) sale todos los
+    días; V10 (`kev_coherence.*`) sale de la misma función que `job-daily`.
+    """
     rows: list[MetricRow] = []
     end = NOW.date() - timedelta(days=1)
     for i in range(30):
@@ -341,19 +368,12 @@ def metric_rows() -> list[MetricRow]:
         ingested = 540 + (i * 37) % 120
         eligible = 60 + (i * 11) % 25
         candidate = 6 + i % 5
+        alerted = {"A": int(i % 3 == 0), "B": int(i % 4 == 0), "C": 1 + i % 2}
         rows += [
             MetricRow(d, "funnel.ingested", "", float(ingested)),
             MetricRow(d, "funnel.eligible", "", float(eligible)),
             MetricRow(d, "funnel.candidate", "", float(candidate)),
-            MetricRow(d, "funnel.alerted", "A", float(i % 3 == 0)),
-            MetricRow(d, "funnel.alerted", "B", float(i % 4 == 0)),
-            MetricRow(d, "funnel.alerted", "C", float(1 + i % 2)),
-            MetricRow(d, "detection.p50_minutes", "A", 35.0 + i % 7),
-            MetricRow(d, "detection.p95_minutes", "A", 140.0 + i % 11),
-            MetricRow(d, "detection.p50_minutes", "B", 48.0 + i % 9),
-            MetricRow(d, "detection.p95_minutes", "B", 210.0 + i % 13),
-            MetricRow(d, "detection.p50_minutes", "C", 22.0 + i % 5),
-            MetricRow(d, "detection.p95_minutes", "C", 95.0 + i % 17),
+            *(MetricRow(d, "funnel.alerted", lv, float(n)) for lv, n in alerted.items()),
             MetricRow(d, "changes.by_type", "new", float(ingested)),
             MetricRow(d, "changes.by_type", "level_up", float(i % 3)),
             MetricRow(d, "changes.by_type", "kev_added", float(i % 5 == 0)),
@@ -361,12 +381,20 @@ def metric_rows() -> list[MetricRow]:
             MetricRow(d, "changes.by_type", "fix_released", float(10 + i % 6)),
             MetricRow(d, "cost.eur", "azure", 2.4 + (i % 4) * 0.1),
             MetricRow(d, "cost.eur", "cloudflare", 0.2),
+            MetricRow(d, "misses.count", "", float(i % 10 == 7)),
         ]
-        if i % 6 == 0:
-            rows.append(MetricRow(d, "kev_lead.p50_minutes", "", 600.0 + i * 40))
+        for lv, n in alerted.items():
+            if n:
+                p50, p95 = DETECTION[lv](i)
+                rows.append(MetricRow(d, "detection.p50_minutes", lv, p50))
+                rows.append(MetricRow(d, "detection.p95_minutes", lv, p95))
+        # V6: un caso cada 6 días (horas de ventaja de la primera B o C sobre KEV).
+        rows += kev_lead(d, [10.0 + i * 2 / 3] if i % 6 == 0 else [])
+        kev = _kev_rows(i, d)
+        in_kev = sum(1 for _c, added, first in kev if first is not None and first.date() == d)
+        rows += kev_coherence(d, alerted["A"], min(in_kev, alerted["A"]), kev)
         # VS-API-2: cada alerta del embudo, con un fabricante y un tipo ficticios. Mismo cálculo que
         # job-daily (`alert_breakdown`): cada desglose suma `funnel.alerted` de su nivel.
-        alerted = {"A": int(i % 3 == 0), "B": int(i % 4 == 0), "C": 1 + i % 2}
         items = []
         for n, (level, count) in enumerate(alerted.items()):
             for k in range(count):
