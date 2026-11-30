@@ -136,9 +136,10 @@ la ficha de cada CVE de la ventana. Y V6 (`kev_lead.p50_minutes`) no decía cuá
    `schema/changes-1.1.0.json`. Cada entrada **añade** `types[]`: todos los tipos del cambio, en
    orden de prioridad, con `type` el primero. `type` no cambia. Contrato:
    `docs/feed/changes-1.x.md`.
-2. **Sin migración.** `feed_change.type` es texto: guarda los tipos separados por comas, el
-   principal primero. `job_state` de `publish` guarda `types_since`, la primera ejecución con
-   1.1.0. Las filas anteriores salen sin `types`: no se sabe qué otros tipos tuvieron.
+2. **Migración aditiva `0005`** (VS-API-5B): columna `feed_change.types`, `text[]` nullable, sin
+   relleno. `type` sigue llevando un solo valor, el de más prioridad; `types`, la lista completa.
+   Las filas anteriores quedan en NULL, se leen como `[type]` y salen sin `types`: no se sabe qué
+   otros tipos tuvieron.
 3. **Las horas ya selladas no cambian.** Una hora cerrada solo con entradas anteriores sigue en
    1.0.0, con sus bytes y su firma. La cabeza va siempre en 1.1.0.
 4. **V6** publica `kev_lead.n`, el número de casos del día, siempre (también 0), como
@@ -146,7 +147,9 @@ la ficha de cada CVE de la ventana. Y V6 (`kev_lead.p50_minutes`) no decía cuá
 
 **Alternativas descartadas.**
 
-- *Columna nueva `types`:* necesita migración y el contenido cabe en la columna de texto.
+- *Tipos separados por comas en `type`, sin migración* (primera versión de VS-API-5): mete un
+  dato compuesto en una columna de texto, obliga a desplegar la API y los jobs a la vez y deja la
+  vuelta atrás con un `UPDATE` a mano. Con la columna nueva, una API anterior sigue leyendo `type`.
 - *Rehacer `types` de las entradas antiguas desde el registro (`changes[]`):* cambiaría los bytes
   de horas ya selladas y firmadas, que la caché sirve como inmutables.
 - *Una entrada `kev_added` aparte:* serían dos entradas del mismo cambio, y el índice exige
@@ -156,5 +159,6 @@ la ficha de cada CVE de la ventana. Y V6 (`kev_lead.p50_minutes`) no decía cuá
 
 - Durante la retención (30 días) conviven entradas con y sin `types`. El cliente usa `types` si
   está y, si no, `type`.
-- `changes.by_type` sigue contando cada entrada por su tipo principal
-  (`split_part(type, ',', 1)`).
+- `changes.by_type` sigue contando cada entrada por su tipo principal (`type`), sin cambios.
+- El despliegue necesita la migración `0005` antes que la API y los jobs nuevos. No hace falta
+  desplegarlos a la vez: una API anterior ignora la columna.

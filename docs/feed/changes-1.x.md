@@ -44,11 +44,27 @@ Cómo leerlo:
 
 ### Cómo se guarda
 
-Sin migración. `feed_change.type` es texto y guarda los tipos separados por comas, el principal
-primero (`level_up,kev_added`). `job_state` de `publish` guarda `types_since`, el `now` de la
-primera ejecución con 1.1.0. Las filas con `modified` anterior salen sin `types`; la API lee el
-mismo `types_since`, así que sirve los mismos bytes que firmó el job. `changes.by_type` cuenta cada
-entrada por su tipo principal (`split_part(type, ',', 1)`), como antes.
+Migración aditiva `0005` (VS-API-5B):
+
+| Columna de `feed_change` | Tipo | Qué lleva |
+|---|---|---|
+| `type` | `text` | un solo valor, el de más prioridad, como en 1.0.0 |
+| `types` | `text[]`, nullable | la lista completa, con `type` el primero; NULL en las filas anteriores a `0005` |
+
+- `types` NULL se lee como `[type]`. En el JSON la entrada sale **sin** `types`, como se firmó.
+  Así las horas ya selladas conservan sus bytes y su firma.
+- Una API anterior a `0005` no lee `types` y sigue con `type`: se puede desplegar la API y los jobs
+  por separado, y volver atrás sin tocar datos.
+- `changes.by_type` cuenta cada entrada por `type`, como antes.
+- Despliegue: la migración `0005` va antes que la API y los jobs nuevos.
+
+| Prueba | Qué comprueba |
+|---|---|
+| `test_types_round_trip_through_the_columns` | `type` + `types` ida y vuelta; NULL sale sin `types` |
+| `test_type_column_is_what_a_1_0_api_reads` | `type` es siempre un solo tipo válido de 1.0.0 |
+| `test_legacy_rows_restore_to_the_same_1_0_bytes` | filas con `types` NULL dan las mismas horas 1.0.0 |
+| `test_migration_0005_adds_types_without_touching_old_rows` | la migración es aditiva y reversible (PostgreSQL) |
+| `test_migration_matches_model` | migración y modelo no divergen (PostgreSQL) |
 
 ## Ejemplo
 

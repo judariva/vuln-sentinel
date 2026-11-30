@@ -89,11 +89,7 @@ class DbFeed:
     def _load(self, session: Session, state: dict[str, Any]) -> FeedPublisher:
         pub = self._empty()
         horizon = self.clock() - timedelta(days=self.config.retention_days)
-        # VS-API-5: `types_since` lo fija publish; sin él (aún no ha corrido con 1.1.0), ninguna
-        # entrada lleva `types`, igual que en el job.
-        since = state.get("types_since")
-        with_types = _parse_ts(since) if since else None
-        pub.restore(load_feed_records(session), load_feed_entries(session, horizon, with_types))
+        pub.restore(load_feed_records(session), load_feed_entries(session, horizon))
         pub.load_signatures(load_signatures(session))  # ADR-0026: lo que firmó publish
         status = status_from_state(state)
         if status is not None:

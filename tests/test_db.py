@@ -102,6 +102,41 @@ def test_migration_matches_model(migrated):
     assert diff == [], diff
 
 
+def test_migration_0005_adds_types_without_touching_old_rows(db_url):
+    """0005 (VS-API-5B) es aditiva: una fila de 0004 se queda con su `type` y `types` NULL; sin la
+    columna, la consulta de una API anterior sigue funcionando; y la vuelta atrás no pierde `type`.
+    """
+    upgrade(db_url, "0004")
+    engine = create_engine(db_url)
+    old_read = "SELECT feed, modified, id, level, type, sha256 FROM feed_change ORDER BY modified"
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO feed_change (feed, modified, id, level, type, sha256)"
+                    " VALUES ('all', :m, 'VS-CVE-2099-0001', 'C', 'new', :s)"
+                ),
+                {"m": _at(9), "s": "0" * 64},
+            )
+        upgrade(db_url)
+        with engine.begin() as conn:
+            assert conn.execute(text("SELECT type, types FROM feed_change")).one() == ("new", None)
+            conn.execute(
+                text(
+                    "INSERT INTO feed_change (feed, modified, id, level, type, types, sha256)"
+                    " VALUES ('all', :m, 'VS-CVE-2099-0001', 'A', 'level_up', :t, :s)"
+                ),
+                {"m": _at(10), "t": ["level_up", "kev_added"], "s": "0" * 64},
+            )
+            assert [r.type for r in conn.execute(text(old_read))] == ["new", "level_up"]
+        downgrade(db_url, "0004")
+        with engine.begin() as conn:
+            assert [r.type for r in conn.execute(text(old_read))] == ["new", "level_up"]
+    finally:
+        engine.dispose()
+        downgrade(db_url)
+
+
 def _seed_source(conn) -> None:
     conn.execute(
         text(

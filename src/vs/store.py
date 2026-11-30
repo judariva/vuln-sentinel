@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -681,40 +681,42 @@ def inherited_levels(session: Session, levels: Iterable[str] = ("A",)) -> list[I
     return [InheritedLevel(*r) for r in rows]
 
 
-def encode_types(entry: ChangeEntry) -> str:
-    """Valor de `feed_change.type` (VS-API-5, sin migración: la columna es texto).
+def change_columns(entry: ChangeEntry) -> dict[str, Any]:
+    """Columnas `type` y `types` de `feed_change` para una entrada (0005, VS-API-5B).
 
-    Todos los tipos separados por comas, el de más prioridad primero; una entrada sin `types`
-    (anterior a 1.1.0) guarda solo su tipo, como antes. Así `split_part(type, ',', 1)` es siempre el
-    tipo principal.
+    `type` lleva un solo valor, el de más prioridad, como en 1.0.0: una API anterior a 0005 lo sigue
+    leyendo igual. `types` lleva la lista completa, o NULL si la entrada no la tiene.
     """
-    return ",".join(entry.types) if entry.types is not None else entry.type
+    return {
+        "type": entry.type,
+        "types": list(entry.types) if entry.types is not None else None,
+    }
 
 
 def decode_change(
     feed_id: str,
     modified: datetime,
     level: str,
-    value: str,
+    type_: str,
+    types: Sequence[str] | None,
     sha256: str,
-    types_since: datetime | None,
 ) -> ChangeEntry:
     """Entrada del índice desde una fila de `feed_change`.
 
-    `types_since` es el primer `modified` guardado con `types` (`job_state` de `publish`). Las filas
-    anteriores, o todas si es None, salen sin `types`: no se sabe qué otros tipos tuvieron y sus
-    horas selladas deben seguir con los mismos bytes.
+    `types` NULL (fila anterior a 0005) se lee como `[type]`, pero la entrada sale sin `types`: no
+    se sabe qué otros tipos tuvo y su hora sellada debe seguir con los mismos bytes.
     """
-    types = tuple(value.split(","))
-    with_types = types_since is not None and modified >= types_since
     return ChangeEntry(
-        feed_id, modified, Level.parse(level), types[0], sha256, types if with_types else None
+        feed_id,
+        modified,
+        Level.parse(level),
+        type_,
+        sha256,
+        tuple(types) if types is not None else None,
     )
 
 
-def load_feed_entries(
-    session: Session, horizon: datetime, types_since: datetime | None = None
-) -> dict[str, list[ChangeEntry]]:
+def load_feed_entries(session: Session, horizon: datetime) -> dict[str, list[ChangeEntry]]:
     out: dict[str, list[ChangeEntry]] = {"all": [], "alerts": []}
     rows = session.scalars(
         select(FeedChange)
@@ -722,7 +724,7 @@ def load_feed_entries(
         .order_by(FeedChange.feed, FeedChange.modified, FeedChange.id)
     )
     for r in rows:
-        out[r.feed].append(decode_change(r.id, r.modified, r.level, r.type, r.sha256, types_since))
+        out[r.feed].append(decode_change(r.id, r.modified, r.level, r.type, r.types, r.sha256))
     return out
 
 
@@ -763,8 +765,8 @@ def save_feed(
                     modified=e.modified,
                     id=e.id,
                     level=e.level.label,
-                    type=encode_types(e),
                     sha256=e.sha256,
+                    **change_columns(e),
                 )
                 .on_conflict_do_nothing()
             )

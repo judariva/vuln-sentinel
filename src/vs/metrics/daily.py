@@ -181,11 +181,9 @@ def load_queries(path: Path = QUERIES) -> dict[str, str]:
     return {parts[i]: parts[i + 1].strip().rstrip(";") for i in range(1, len(parts), 2)}
 
 
-# VS-API-5: `feed_change.type` lleva todos los tipos separados por comas, el principal primero
-# (`vs.store.encode_types`). `changes.by_type` sigue contando una entrada por su tipo principal.
 _CHANGES = text(
-    "SELECT split_part(type, ',', 1) AS kind, count(*) FROM feed_change WHERE feed = 'all'"
-    " AND modified >= CAST(:day AS date) AND modified < CAST(:day AS date) + 1 GROUP BY kind"
+    "SELECT type, count(*) FROM feed_change WHERE feed = 'all'"
+    " AND modified >= CAST(:day AS date) AND modified < CAST(:day AS date) + 1 GROUP BY type"
 )
 _COST = text("SELECT provider, sum(amount_eur) FROM cost_daily WHERE day = :day GROUP BY provider")
 _DONATIONS = text(

@@ -122,19 +122,6 @@ def format_backfill(state: dict, alerting: Iterable[str], device_table: str = ""
     return {i.removeprefix("VS-") for i in alerting}
 
 
-def types_since(state: dict, now: datetime) -> datetime:
-    """Desde cuándo el índice guarda `types` (1.1.0, VS-API-5), de `job_state`.
-
-    La primera ejecución con este código lo fija en su `now`: lo guardado antes tiene un solo tipo
-    y sale sin `types`, así que las horas ya selladas conservan sus bytes y su firma. Lo que publica
-    esa ejecución y las siguientes es posterior (`FeedPublisher._tick`) y sale con `types`.
-    """
-    value = state.get("types_since")
-    if not value:
-        return now
-    return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-
-
 def stores_body(path: str) -> bool:
     """¿La API sirve este documento tal cual lo guardó publish? (ADR-0026, ADR-0029)."""
     return path in STORED_BODIES or path == TODAY_PATH or DAY_PATH_RE.fullmatch(path) is not None
@@ -364,7 +351,6 @@ def run(
         device_table = device_table_digest(settings.config_dir / "device-types.yaml")
         reformat = format_backfill(state, alerting, device_table)
         touched |= reformat
-        with_types = types_since(state, now)
         backfill = unsigned_record_ids(session, BACKFILL_LIMIT)
         pub = FeedPublisher(audience, feed_cfg, signer, lists, devices=settings.device_types())
         # Lo tocado (para comparar con lo publicado), todo lo que tiene nivel (alerts/latest.json)
@@ -374,7 +360,7 @@ def run(
                 session,
                 {alert_id(c) for c in touched} | alerting | set(backfill),
             ),
-            load_feed_entries(session, horizon, with_types),
+            load_feed_entries(session, horizon),
             last_feed_modified(session),
         )
         before = {feed: len(log_) for feed, log_ in pub.logs.items()}
@@ -424,7 +410,6 @@ def run(
                 "flow_closed": (now.date() - timedelta(days=1)).isoformat(),
                 "record_format": RECORD_FORMAT,
                 "device_table": device_table,
-                "types_since": ts(with_types),
             },
             now,
         )

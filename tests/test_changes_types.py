@@ -1,5 +1,6 @@
 """Índice de cambios 1.1.0 (VS-API-5): `types[]` por entrada, compatibilidad con 1.0.0, horas ya
-selladas con sus bytes, firma, y cómo se guarda en `feed_change` sin migración.
+selladas con sus bytes, firma, y cómo se guarda en `feed_change` (`type` + `types`, migración
+0005, VS-API-5B).
 
 Contrato: `docs/feed/changes-1.x.md`. CVE ficticias (CVE-2099-*), con el montaje de
 `tests/test_feed.py`: C a T1, B a T2 (exploit), A a T3 (KEV).
@@ -21,9 +22,8 @@ from vs.feed.config import CHANGES_SCHEMA_VERSION, FEED_SCHEMA_VERSION
 from vs.feed.osv import CHANGE_TYPES, alert_id, canonical_bytes
 from vs.feed.publish import FeedPublisher, changes_page_version
 from vs.feed.sign import SignatureError, verify_detached
-from vs.jobs.publish import types_since
 from vs.rules.levels import Level
-from vs.store import decode_change, encode_types
+from vs.store import change_columns, decode_change
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_1_1 = json.loads((ROOT / "schema" / "changes-1.1.0.json").read_text("utf-8"))
@@ -163,8 +163,8 @@ def test_1_1_only_adds_types_to_1_0():
 def legacy_publisher():
     """(motor, publicador con el índice de antes de 1.1.0, el mismo con `types`).
 
-    Lo de antes se reproduce cargando las entradas sin `types`, como salen de `feed_change` para
-    las filas anteriores a `types_since`."""
+    Lo de antes se reproduce cargando las entradas sin `types`, como salen de `feed_change` las
+    filas anteriores a 0005 (`types` NULL)."""
     engine, pub = run_day()
     records = [(i, body, lvl) for i, (body, _sha, lvl) in pub.published_records().items()]
     legacy = {
@@ -250,34 +250,38 @@ def test_head_with_types_is_signed_over_its_exact_bytes():
         verify_detached(jws, doc.body.replace(b'"types":["level_up",', b'"types":["new",'), keys)
 
 
-# -- feed_change sin migración ---------------------------------------------------------------------
+# -- feed_change: `type` y `types` (migración 0005, VS-API-5B) -------------------------------------
 
 
-def test_types_round_trip_through_the_type_column():
+def test_types_round_trip_through_the_columns():
     typed = ChangeEntry(EXPOSED, T3, Level.A, "level_up", SHA, ("level_up", "kev_added"))
     legacy = ChangeEntry(EXPOSED, T1, Level.C, "new", SHA)
-    assert encode_types(typed) == "level_up,kev_added"
-    assert encode_types(legacy) == "new"
-    back = decode_change(EXPOSED, T3, "A", "level_up,kev_added", SHA, types_since=T2)
-    assert back == typed
-    # Antes de `types_since`, o sin él, la fila sale como antes: sin `types`.
-    assert decode_change(EXPOSED, T1, "C", "new", SHA, types_since=T2) == legacy
-    assert decode_change(EXPOSED, T3, "A", "level_up", SHA, types_since=None).types is None
+    # `type` lleva un solo valor, el de más prioridad; `types`, la lista o NULL.
+    assert change_columns(typed) == {"type": "level_up", "types": ["level_up", "kev_added"]}
+    assert change_columns(legacy) == {"type": "new", "types": None}
+    assert decode_change(EXPOSED, T3, "A", "level_up", ["level_up", "kev_added"], SHA) == typed
+    # NULL (fila anterior a 0005) se lee como `[type]`, pero sale como antes: sin `types`.
+    assert decode_change(EXPOSED, T1, "C", "new", None, SHA) == legacy
     # Una sola en una fila nueva: `types` de un elemento.
-    assert decode_change(EXPOSED, T3, "A", "updated", SHA, T3).types == ("updated",)
+    assert decode_change(EXPOSED, T3, "A", "updated", ["updated"], SHA).types == ("updated",)
+
+
+def test_type_column_is_what_a_1_0_api_reads():
+    """Una API anterior a 0005 solo lee `type`: tiene que ser un único tipo válido de 1.0.0 en
+    todas las filas que escribe publish, para que su `ChangeEntry` (sin `types`) lo acepte."""
+    _engine, pub = run_day()
+    for log in pub.logs.values():
+        for e in log.entries():
+            cols = change_columns(e)
+            assert "," not in cols["type"] and cols["type"] in CHANGE_TYPES
+            old = ChangeEntry(e.id, e.modified, e.level, cols["type"], e.sha256)
+            assert old.to_json() == {k: v for k, v in e.to_json().items() if k != "types"}
 
 
 def test_restored_index_gives_the_same_pages():
     """Guardar y recargar (como hacen publish y la API) da los mismos bytes en cabeza y horas."""
     _engine, pub = run_day()
-    since = T1
-    rows = {
-        f: [
-            decode_change(e.id, e.modified, e.level.label, encode_types(e), e.sha256, since)
-            for e in log.entries()
-        ]
-        for f, log in pub.logs.items()
-    }
+    rows = {f: [_saved_and_loaded(e) for e in log.entries()] for f, log in pub.logs.items()}
     records = [(i, body, lvl) for i, (body, _sha, lvl) in pub.published_records().items()]
     _e, api = make()
     api.restore(records, rows)
@@ -288,7 +292,27 @@ def test_restored_index_gives_the_same_pages():
         ]
 
 
-def test_types_since_is_fixed_on_the_first_run():
-    assert types_since({}, T3) == T3
-    assert types_since({"types_since": "2099-03-01T13:05:00Z"}, T3) == T1
-    assert types_since({"types_since": "2099-03-01T13:05:00.000001Z"}, T3) > T1
+def _saved_and_loaded(e: ChangeEntry) -> ChangeEntry:
+    """Lo que hacen `save_feed` y `load_feed_entries` con una entrada, sin base de datos."""
+    cols = change_columns(e)
+    return decode_change(e.id, e.modified, e.level.label, cols["type"], cols["types"], e.sha256)
+
+
+def test_legacy_rows_restore_to_the_same_1_0_bytes():
+    """Filas de antes de 0005 (`types` NULL): recargadas, sus horas selladas salen en 1.0.0 con
+    los mismos bytes que el índice de antes."""
+    _engine, old, _pub = legacy_publisher()
+    rows = {
+        f: [
+            decode_change(e.id, e.modified, e.level.label, e.type, None, e.sha256)
+            for e in log.entries()
+        ]
+        for f, log in old.logs.items()
+    }
+    records = [(i, body, lvl) for i, (body, _sha, lvl) in old.published_records().items()]
+    _e, api = make()
+    api.restore(records, rows)
+    for feed in ("all", "alerts"):
+        assert [d.body for d in api.sealed_pages(feed, LATER)] == [
+            d.body for d in old.sealed_pages(feed, LATER)
+        ]

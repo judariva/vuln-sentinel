@@ -529,31 +529,31 @@ def test_new_record_format_republishes_untouched_alerts_once(fresh_db_url, tmp_p
 
 @pytest.mark.db
 def test_change_types_through_the_database(fresh_db_url, tmp_path, monkeypatch):
-    """VS-API-5: `types[]` sin migración, de publish a la API, y las horas ya selladas intactas.
+    """VS-API-5B: `types[]` en `feed_change.types` (0005), de publish a la API, y las horas ya
+    selladas intactas.
 
-    Simula lo de producción: lo publicado antes de 1.1.0 no tiene `types_since` en `job_state`.
-    La primera ejecución con 1.1.0 lo fija; la hora anterior sigue en 1.0.0 y la nueva lleva
-    `types`. La API sirve los mismos bytes que firmó publish.
+    Simula lo de producción: lo publicado antes de 0005 tiene `types` NULL. La hora anterior sigue
+    en 1.0.0 y la nueva lleva `types`. La API sirve los mismos bytes que firmó publish.
     """
     s = settings(tmp_path, fresh_db_url)
     assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
     assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0  # hora 09
-    execute(
-        fresh_db_url, "UPDATE job_state SET value = value - 'types_since' WHERE name = 'publish'"
-    )
+    execute(fresh_db_url, "UPDATE feed_change SET types = NULL")  # filas de antes de 0005
     assert ingest.run(s, transport=transport(2), clock=lambda: T2) == 0
     first_1_1 = T1 + timedelta(hours=2, minutes=5)  # hora 11
     assert publish.run(s, clock=lambda: first_1_1) == 0
-    state = scalar(fresh_db_url, "SELECT value FROM job_state WHERE name = 'publish'")
-    assert state["types_since"] == "2026-11-26T11:05:00Z"
     ident = f"VS-{NEW_KEV_KNOWN}"
     stored = rows(
         fresh_db_url,
-        "SELECT type FROM feed_change WHERE id = :i AND feed = 'all' ORDER BY modified",
+        "SELECT type, types FROM feed_change WHERE id = :i AND feed = 'all' ORDER BY modified",
         i=ident,
     )
-    last = stored[-1][0].split(",")
-    assert last[0] == "level_up" and "kev_added" in last  # entra en KEV y sube a A
+    assert stored[0][1] is None  # la de la hora 09, de antes de 0005
+    main_type, last = stored[-1][0], list(stored[-1][1])
+    # Entra en KEV y sube a A: `type` lleva un solo valor y `types`, todos.
+    assert main_type == "level_up" == last[0] and "kev_added" in last
+    singles = "SELECT count(*) FROM feed_change WHERE type LIKE '%,%'"
+    assert scalar(fresh_db_url, singles) == 0
 
     sealer = T1 + timedelta(hours=4)  # 13:00: las horas 09 y 11 ya están cerradas
     assert publish.run(s, clock=lambda: sealer) == 0
@@ -566,7 +566,7 @@ def test_change_types_through_the_database(fresh_db_url, tmp_path, monkeypatch):
     entry = next(e for e in new["entries"] if e["id"] == ident)
     assert entry["types"] == last and entry["type"] == "level_up"
 
-    # `changes.by_type` sigue contando cada entrada por su tipo principal.
+    # `changes.by_type` cuenta cada entrada por su tipo principal (`type`).
     assert daily.run(s, ["2026-11-26"]) == 0
     by_type = dict(
         rows(
