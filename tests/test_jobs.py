@@ -65,6 +65,26 @@ def db_url():
         admin.dispose()
 
 
+@pytest.fixture
+def fresh_db_url():
+    """Base de datos desechable para un solo test (la de `db_url` la comparte el módulo)."""
+    if not URL:
+        pytest.skip("sin VS_TEST_DATABASE_URL")
+    admin_url = make_url(normalize_url(URL))
+    name = f"vs_test_{uuid.uuid4().hex[:12]}"
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{name}"'))
+    url = admin_url.set(database=name).render_as_string(hide_password=False)
+    try:
+        upgrade(url)
+        yield url
+    finally:
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+
 def settings(tmp: Path, url: str | None, dist: Path | None = None) -> Settings:
     instance = tmp / "instance.yaml"
     instance.write_text(
@@ -420,6 +440,32 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
             assert doc.status_code == 200 and jws_resp.status_code == 200, path
             assert verify_detached(jws_resp.text, doc.content, keys_api.json()), path
         assert client.get("/v1/feed/all/changes.jws").status_code == 503
+
+
+class _BrokenWriter:
+    """Destino estático que falla (disco lleno, R2 caído)."""
+
+    def put(self, doc) -> None:
+        raise OSError("destino estático no disponible")
+
+
+@pytest.mark.db
+def test_failed_static_write_is_retried_by_the_next_publish(fresh_db_url, tmp_path):
+    """VS-REV-1: si el estático falla, la BD no da por publicado lo que no se escribió."""
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    with pytest.raises(OSError):
+        publish.run(s, writer=_BrokenWriter(), clock=lambda: T1 + timedelta(minutes=1))
+    # Nada confirmado: ni registros del feed ni firmas ni el estado de publish.
+    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_record") == 0
+    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_signature") == 0
+    # La siguiente ejecución lo escribe todo.
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=2)) == 0
+    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_record") == 2
+    feed = tmp_path / "feed"
+    for cve in ("CVE-2026-131916", KNOWN_IN_KEV):
+        assert (feed / f"v1/vulns/VS-{cve}.json").is_file()
+        assert (feed / f"v1/vulns/VS-{cve}.json.jws").is_file()
 
 
 def test_jobs_fail_without_database(tmp_path, monkeypatch):

@@ -6,6 +6,7 @@ listas son las de fixture (`tests/fixtures/lists/*.rules.yaml`), no las reales d
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -488,6 +489,37 @@ def test_recent_window_is_configurable():
     published = T1 - timedelta(days=10)
     assert engine(recent_days=14).ingest([vuln(cve, published=published)], now=T1).alerts
     assert not engine(recent_days=7).ingest([vuln(cve, published=published)], now=T1).alerts
+
+
+def test_future_published_date_is_not_recent():
+    """VS-REV-1: una fuente da por error `source_published_at` de mañana; no es elegible hoy."""
+    cve = "CVE-2099-3013"
+    tomorrow = vuln(cve, published=T1 + timedelta(days=1))
+    res = engine().ingest([tomorrow], now=T1)
+    assert res.alerts == [] and not res.evaluations[0].eligible
+    # El límite: publicada justo ahora sí es reciente.
+    assert engine().ingest([vuln(cve, published=T1)], now=T1).evaluations[0].eligible
+
+
+def test_withdrawn_cve_keeps_its_level_until_the_policy_is_decided():
+    """VS-REV-1, confirmado: una CVE en A que pasa a REJECTED sigue en A.
+
+    `assess` no mira `withdrawn_at` y ningún camino automático baja un nivel (solo
+    `manual_set_level`). El registro del feed lleva `withdrawn`, pero la alerta sigue en
+    `alerts/latest.json`. La política de retirada la decide Juan (informe VS-DATA-1): cuando se
+    decida, este test cambia con ella.
+    """
+    e = engine()
+    cve = "CVE-2099-3014"
+    first = [vuln(cve, published=T1), kev(cve)]
+    e.ingest(first, now=T1)
+    assert e.level(cve) is Level.A
+    t2 = T1 + timedelta(hours=1)
+    base = vuln(cve, published=T1, observed=t2)
+    withdrawn = replace(base, value={**base.value, "withdrawn_at": t2.isoformat()})
+    e.ingest([withdrawn], now=t2)
+    assert assess(cve, [*first, withdrawn], LISTS).level is Level.A
+    assert e.level(cve) is Level.A
 
 
 def test_dos_with_exploit_on_exposed_product_does_not_alert_b():

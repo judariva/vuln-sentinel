@@ -121,3 +121,19 @@ def test_closed_days_are_inside_the_retention():
 def test_sealed_page_errors(path, status):
     client, *_ = presigned()
     assert client.get(path).status_code == status
+
+
+def test_closed_hour_without_changes_does_not_exist():
+    """VS-REV-1: una hora cerrada sin cambios no se firma; antes daba 200 y su `.jws`, 503."""
+    client, _pub, signed, _keys = presigned()
+    empty = (NOW - timedelta(hours=2)).strftime("%Y-%m-%dT%H")  # 2099-03-02T08: sin entradas
+    path = f"/v1/feed/all/changes/{empty}.json"
+    assert path not in {doc.path for doc, _jws, _row, _exp in signed}
+    for p in (path, path + ".jws"):
+        resp = client.get(p)
+        assert resp.status_code == 404, p
+        assert resp.json()["error"] == "not_found"
+    # Las horas con cambios siguen con su página y su firma.
+    sealed = next(doc.path for doc, _j, _r, _e in signed if "/changes/" in doc.path)
+    assert client.get(sealed).status_code == 200
+    assert client.get(sealed + ".jws").status_code == 200

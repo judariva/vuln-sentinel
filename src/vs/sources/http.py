@@ -182,11 +182,13 @@ def parse_ts(value: Any, what: str) -> datetime:
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
     # OSV da nanosegundos; `fromisoformat` admite como mucho microsegundos.
+    # Solo los dígitos seguidos tras el punto son la fracción; lo demás (`+02:00`) es la zona.
     if "." in text:
         head, _, rest = text.partition(".")
-        digits = "".join(c for c in rest if c.isdigit())
-        tz = rest[len(digits) :]
-        text = f"{head}.{digits[:6]}{tz}"
+        n = 0
+        while n < len(rest) and rest[n].isdigit():
+            n += 1
+        text = f"{head}.{rest[:n][:6]}{rest[n:]}"
     try:
         ts = datetime.fromisoformat(text)
     except ValueError as exc:
