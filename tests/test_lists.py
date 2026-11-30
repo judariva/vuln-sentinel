@@ -14,7 +14,7 @@ import yaml
 from vs.lists import build_exposed_products as bep
 from vs.lists import build_trusted_authors as bta
 from vs.lists import cvelist, deployment, deployment_cc, deployment_cna
-from vs.lists.common import months_before
+from vs.lists.common import months_before, slug
 from vs.lists.schema import EMAIL_RE, validate_authors, validate_exposed
 from vs.rules.lists import ProductRef, parse_lists, producto_expuesto
 
@@ -357,7 +357,7 @@ DEP_SURVEY = json.dumps(
 ).encode()
 
 
-def test_deployment_pairs_follow_the_contains_rule():
+def test_deployment_pairs_follow_the_exact_product_rule():
     pairs = deployment_cna.pairs_for(["nginx", "microsoft-iis"], DEP_RECORDS, CUTOFF)
     nginx = pairs["nginx"]
     assert nginx["cna"] == [
@@ -372,6 +372,71 @@ def test_deployment_pairs_follow_the_contains_rule():
     assert deployment_cna.contains(["ingress", "nginx"], ["nginx"])
     assert not deployment_cna.contains(["nginxish"], ["nginx"])
     assert deployment_cna.contains(["microsoft", "iis", "x"], ["microsoft", "iis"])
+
+
+# VS-RULES-1: con «el producto contiene el nombre», `apache` metía toda la ASF y `litespeed` el
+# plugin de caché de PrestaShop. Nombres de producto tal como los publican los CNA.
+FAMILY_RECORDS = {
+    "CVE-2026-92001": _cve_record(
+        "CVE-2026-92001",
+        "2026-05-01T10:00:00Z",
+        [("Apache Software Foundation", "Apache HTTP Server")],
+        ["cpe:2.3:a:apache_software_foundation:apache_http_server:*:*:*:*:*:*:*:*"],
+    ),
+    "CVE-2026-92002": _cve_record(
+        "CVE-2026-92002",
+        "2026-05-02T10:00:00Z",
+        [
+            ("Apache Software Foundation", "Apache Commons Codec"),
+            ("Apache Software Foundation", "Apache TomEE"),
+            ("Apache Software Foundation", "Apache Syncope"),
+            ("Apache Software Foundation", "Apache Iggy"),
+        ],
+        ["cpe:2.3:a:apache_software_foundation:apache_tomee:*:*:*:*:*:*:*:*"],
+    ),
+    "CVE-2026-92003": _cve_record(
+        "CVE-2026-92003",
+        "2026-05-03T10:00:00Z",
+        [
+            ("LiteSpeed Technologies", "LiteSpeed Cache Plugin for Prestashop"),
+            ("litespeedtech", "LiteSpeed Cache"),
+            ("litespeedtech", "LiteSpeed Web Server"),
+        ],
+    ),
+    "CVE-2026-92004": _cve_record(
+        "CVE-2026-92004", "2026-05-04T10:00:00Z", [("Kubernetes", "ingress-nginx")]
+    ),
+}
+
+
+def test_deployment_pairs_are_exact_products_not_families():
+    pairs = deployment_cna.pairs_for(["apache", "litespeed", "nginx"], FAMILY_RECORDS, CUTOFF)
+    assert pairs["apache"]["cna"] == [
+        {"vendor": "Apache Software Foundation", "product": "Apache HTTP Server", "records": 1}
+    ]
+    assert pairs["apache"]["cpe"] == ["cpe:2.3:a:apache_software_foundation:apache_http_server"]
+    assert pairs["litespeed"]["cna"] == [
+        {"vendor": "litespeedtech", "product": "LiteSpeed Web Server", "records": 1}
+    ]
+    assert pairs["nginx"]["cna"] == [] and pairs["nginx"]["cna_missing_reason"]
+    # El recorte de una caché del método v1 deja solo los registros con un producto exacto.
+    names = ["apache", "litespeed", "nginx"]
+    assert sorted(deployment_cna.select(FAMILY_RECORDS, names, CUTOFF)) == [
+        "CVE-2026-92001",
+        "CVE-2026-92003",
+    ]
+    # Un nombre sin productos exactos no casa nada y lo dice.
+    other = deployment_cna.pairs_for(["caddy"], FAMILY_RECORDS, CUTOFF)["caddy"]
+    assert other["cna"] == [] and other["cna_missing_reason"] == deployment_cna.NO_EXACT
+
+
+def test_exact_products_contain_their_header_name():
+    """El filtro barato del volcado (`_quick`) busca los términos del nombre: cada producto exacto
+    tiene que contenerlos, o `scan_bulk` lo perdería."""
+    for name, products in deployment_cna.EXACT_PRODUCTS.items():
+        needle = deployment_cna.tokens(name)
+        for p in products:
+            assert deployment_cna.contains(deployment_cna.tokens(p), needle), (name, p)
 
 
 def test_deployment_scan_bulk_reads_nested_zip():
@@ -697,6 +762,24 @@ def test_committed_deployment_leg_comes_from_survey():
     assert names <= deployment_cc.INSTALLABLE and not names & deployment_cc.SERVICE
 
 
+def test_committed_deployment_leg_is_not_the_whole_family():
+    """Regresión VS-RULES-1: la entrada `apache` es Apache HTTP Server, no la ASF entera."""
+    lists = parse_lists(_committed("exposed-products.yaml"), None)
+    asf = "Apache Software Foundation"
+    httpd = producto_expuesto([ProductRef(asf, "Apache HTTP Server")], lists)
+    assert httpd is not None and httpd.id == "deployment--apache"
+    for product in ("Apache Commons Codec", "Apache TomEE", "Apache Syncope", "Apache Iggy"):
+        assert producto_expuesto([ProductRef(asf, product)], lists) is None, product
+    prestashop = ProductRef("LiteSpeed Technologies", "LiteSpeed Cache Plugin for Prestashop")
+    assert producto_expuesto([prestashop], lists) is None
+    nginx = producto_expuesto([ProductRef("F5", "NGINX Open Source")], lists)
+    assert nginx is not None and nginx.id == "deployment--nginx"
+    leg = _committed("exposed-products.yaml")["deployment_leg"]
+    exact = {n: deployment_cna.exact_slugs(n) for n in deployment_cna.EXACT_PRODUCTS}
+    for p in leg["products"]:
+        assert all(slug(c["product"]) in exact[p["name"]] for c in p["cna"]), p["id"]
+
+
 def test_cc_survey_matches_cached_wat():
     """Si los prefijos WAT están en `.cache/`, la encuesta se regenera idéntica."""
     survey = json.loads(CC_SURVEY)
@@ -726,6 +809,9 @@ def test_committed_lists_match_cached_inputs():
         cutoff = dt.date.fromisoformat(doc["cutoff_date"])
         records = cvelist.load_cached(bep.included_cves(data, cutoff))
         dep = deployment_cna.load_cache() or ({}, {})
+        # Una caché de un método anterior trae registros de más: se recorta como en el `main`.
+        names = [p["name"] for p in doc["deployment_leg"]["products"]]
+        dep = (deployment_cna.select(dep[0], names, cutoff), dep[1])
         if (
             bep.sha256_bytes(data) == doc["inputs"][0]["sha256"]
             and cvelist.records_hash(records) == doc["inputs"][1]["sha256"]

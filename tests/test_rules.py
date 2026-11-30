@@ -184,7 +184,17 @@ def engine(audience=PUBLIC, recent_days=14, baselines_done=SOURCES) -> RuleEngin
         (["CWE-78"], "AV:N/AC:L/Au:N/C:C/I:C/A:C", None, ImpactClass.RCE),  # CVSS v2
         (["CWE-787"], DOS_NET, None, ImpactClass.OTHER),  # memoria, pero solo DoS
         (["CWE-787"], "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:H", None, ImpactClass.OTHER),
-        (["CWE-20"], None, "total", ImpactClass.RCE),  # SSVC technical_impact = total
+        # SSVC `total` solo da rce con un CWE de ejecución (VS-RULES-1).
+        (["CWE-20"], None, "total", ImpactClass.OTHER),
+        (["CWE-79"], "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N", "total", "other"),  # XSS
+        (["CWE-613"], None, "total", ImpactClass.OTHER),  # expiración de sesión
+        ([], None, "total", ImpactClass.OTHER),
+        (["CWE-121"], None, "total", ImpactClass.RCE),  # pila, sin CVSS del CNA
+        (["CWE-119"], "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:H", "total", "rce"),
+        (["CWE-119"], RCE_NET, None, ImpactClass.RCE),
+        (["CWE-121"], RCE_NET, None, ImpactClass.RCE),
+        (["CWE-94"], None, "total", ImpactClass.RCE),
+        (["CWE-94"], None, "partial", ImpactClass.OTHER),
         (["CWE-287"], "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N", None, "auth_bypass"),
         (["CWE-287"], "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N", None, ImpactClass.OTHER),
         (["CWE-22"], "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N", None, "arbitrary_rw"),

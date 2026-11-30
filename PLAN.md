@@ -257,7 +257,7 @@ El nivel solo sube. Bajarlo exige un acto manual de Juan, que queda registrado.
 
 | Clase | Criterio (cualquiera) |
 |---|---|
-| `rce` | CWE ∈ {77, 78, 94, 95, 502, 787, 416, 190, 191, 122, 120, 917, 1336} con CVSS C:H/I:H, o `technical_impact = total` |
+| `rce` | CWE ∈ {77, 78, 94, 95, 502, 787, 416, 190, 191, 119, 121, 122, 120, 917, 1336} con CVSS C:H/I:H o con SSVC `technical_impact = total` (VS-RULES-1: `total` sin CWE de ejecución ya no basta) |
 | `auth_bypass` | CWE ∈ {287, 288, 290, 294, 306, 862, 863, 639, 1390} con `PR:N` |
 | `arbitrary_rw` | CWE ∈ {22, 23, 36, 73, 434, 611, 918} con C:H o I:H |
 | `other` | El resto, incluidos **solo DoS** (CVSS C:N/I:N, o CWE ∈ {400, 770, 835, 674, 1333}) y las fugas de versión o de información de bajo impacto |
@@ -280,7 +280,9 @@ CPE.
 - **E2**: entrada de Exploit-DB de tipo distinto de `dos`, con el CVE.
 - **E3**: `ssvc.exploitation = poc`.
 - **E4**: repositorio cuyo autor está en `config/trusted-exploit-authors.yaml`, **o** que el
-  registro CVE o el aviso del fabricante enlazan como exploit.
+  registro CVE o el aviso del fabricante enlazan como exploit. Del registro CVE solo cuenta la
+  etiqueta `exploit` que pone el CNA cuando es el fabricante del producto
+  (`config/vendor-cnas.yaml`, VS-RULES-1).
 - **E5**: el agente lee el código **sin ejecutarlo** y confirma, con citas a líneas concretas, que
   implementa el exploit con el impacto del CVE. Solo puede llevar de C a B.
 

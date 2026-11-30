@@ -34,10 +34,12 @@ from vs.lists import cvelist, deployment, deployment_cna
 from vs.lists.common import ROOT, dump_yaml, fetch, months_before, parse_date, sha256_bytes, slug
 
 GENERATOR = "vs.lists.build_exposed_products"
-GENERATOR_VERSION = "4.0.0"
+GENERATOR_VERSION = "4.1.0"
 # v4 (decisión de Juan del 2026-11-26, T14): la pata de despliegue entra en `producto_expuesto` con
 # sus pares del CNA y sus CPE (`vs.lists.deployment_cna`). Las reglas de los productos de KEV no
 # cambian (RULES_VERSION sigue en 3).
+# 4.1.0 (VS-RULES-1, 2026-11-30): los pares de la pata de despliegue salen por producto exacto
+# (`deployment_cna.PAIRS_METHOD` v2), no por «el producto contiene el nombre».
 CRITERION_VERSION = 4
 RULES_VERSION = 3
 WINDOW_MONTHS = 36
@@ -287,8 +289,9 @@ de mirar ningún caso; R7):
   7. Pata de despliegue («los servidores web/proxy y de identidad de mayor despliegue»): ver
      `deployment_leg`. N y la fuente se fijaron antes de ver ningún resultado. v4: cada entrada
      lleva sus pares del CNA y sus prefijos CPE (`deployment_leg.pairs_method`: registros
-     cvelistV5 de los últimos 36 meses cuyo `product` o CPE contiene el nombre) y las reglas la
-     cargan como producto (`producto_expuesto`). Sin pares ni CPE, no casa nada.
+     cvelistV5 de los últimos 36 meses cuyo `product` o CPE es uno de los productos exactos del
+     nombre, `exact_products`) y las reglas la cargan como producto (`producto_expuesto`). Sin
+     pares ni CPE, no casa nada.
 
 Formato de cada producto:
   - id: estable (fabricante--producto canónicos), nunca se reutiliza
@@ -989,7 +992,12 @@ def main(argv: list[str] | None = None) -> int:
             dep_source = {"url": url, "sha256": deployment_cna.file_sha256(args.cvelist_bulk)}
             deployment_cna.save_cache(dep_records, dep_source)
         elif (cached := deployment_cna.load_cache()) is not None:
-            dep_records, dep_source = cached
+            # Una caché de un método anterior puede traer registros de más: se recorta a lo que
+            # daría `scan_bulk` con el mismo volcado y se guarda así.
+            dep_source = cached[1]
+            dep_records = deployment_cna.select(cached[0], names, args.cutoff)
+            if dep_records.keys() != cached[0].keys():
+                deployment_cna.save_cache(dep_records, dep_source)
     doc = build(data, args.cutoff, records, survey, dep_records, dep_source)
     args.output.write_text(render(doc), encoding="utf-8")
     print(f"{args.output}: {doc['stats']}")
