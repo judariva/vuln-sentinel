@@ -7,7 +7,8 @@ import { SourcesBanner, SourcesIndicator, useHeaderSources } from "@/components/
 import { Separator } from "@/components/ui/separator";
 import { config } from "@/config";
 import { cn } from "@/lib/utils";
-import { PATHS, titleFor } from "@/routes";
+import { getLang, t, type Lang } from "@/i18n";
+import { altPath, paths, titleFor } from "@/routes";
 import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
 /**
@@ -15,26 +16,76 @@ import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
  * «Alertas» entra con su página (VS-FRONT-IA-2, punto 12); también queda activa en la ficha, que
  * cuelga de ella. Administración sale del menú y del pie: solo se abre por su URL.
  */
-const NAV: { to: string; label: string }[] = [
-  { to: PATHS.today, label: "Hoy" },
-  { to: PATHS.alerts, label: "Alertas" },
-  { to: PATHS.trends, label: "Tendencias" },
-  { to: PATHS.live, label: "En vivo" },
-];
+function nav(): { to: string; label: string }[] {
+  const P = paths();
+  return [
+    { to: P.today, label: t("nav.today") },
+    { to: P.alerts, label: t("nav.alerts") },
+    { to: P.trends, label: t("nav.trends") },
+    { to: P.live, label: t("nav.live") },
+  ];
+}
 
 /** Pie: Cómo funciona · Transparencia · Fuentes · Feed y API · Claves de firma · Código. */
 type FootLink = { label: string; to?: string; href?: string; restricted?: boolean };
-const FOOT: FootLink[] = [
-  { label: "Cómo funciona", to: PATHS.howto },
-  { label: "Transparencia", to: PATHS.transparency },
-  // Pública desde VS-FRONT-IA-2 (punto 10): datos reales, sin candado.
-  { label: "Fuentes", to: PATHS.sources },
-  // El ancla no puede parecer un color hexadecimal: lo vigila test/units.test.tsx.
-  { label: "Feed y API", to: `${PATHS.howto}#usar-el-feed` },
-  { label: "Claves de firma", href: `${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json` },
-  // Sin URL configurada (repositorio privado), no hay enlace.
-  ...(config.repoUrl ? [{ label: "Código", href: config.repoUrl }] : []),
-];
+function foot(): FootLink[] {
+  const P = paths();
+  return [
+    { label: t("nav.howto"), to: P.howto },
+    { label: t("nav.transparency"), to: P.transparency },
+    // Pública desde VS-FRONT-IA-2 (punto 10): datos reales, sin candado.
+    { label: t("nav.sources"), to: P.sources },
+    // El ancla no puede parecer un color hexadecimal: lo vigila test/units.test.tsx.
+    { label: t("foot.feed"), to: `${P.howto}#usar-el-feed` },
+    { label: t("foot.keys"), href: `${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json` },
+    // Sin URL configurada (repositorio privado), no hay enlace.
+    ...(config.repoUrl ? [{ label: t("foot.code"), href: config.repoUrl }] : []),
+  ];
+}
+
+/**
+ * Selector de idioma (VS-I18N-1): la misma pantalla en el otro idioma, con la búsqueda y el ancla.
+ * El texto es el nombre del otro idioma, en ese idioma (`lang` y `hreflang`).
+ */
+function LangSwitch() {
+  const { pathname, search, hash } = useLocation();
+  const other: Lang = getLang() === "es" ? "en" : "es";
+  return (
+    <Link
+      to={`${altPath(pathname, other)}${search}${hash}`}
+      hrefLang={other}
+      lang={other}
+      aria-label={t("nav.lang.label")}
+      data-testid="lang-switch"
+      className="inline-flex min-h-8 items-center rounded-md border px-2 text-sm text-muted-foreground hover:text-foreground"
+    >
+      {t("nav.lang.switch")}
+    </Link>
+  );
+}
+
+/**
+ * `<html lang>` y los `hreflang` de la página (es, en y `x-default`, que es el español). Las URL son
+ * absolutas, del origen en que se sirve el portal.
+ */
+function useHeadLang(pathname: string) {
+  useEffect(() => {
+    const lang = getLang();
+    document.documentElement.lang = lang;
+    const head = document.head;
+    head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((n) => n.remove());
+    const origin = window.location.origin;
+    const es = altPath(pathname, "es");
+    const en = altPath(pathname, "en");
+    for (const [hl, href] of [["es", es], ["en", en], ["x-default", es]] as const) {
+      const link = document.createElement("link");
+      link.rel = "alternate";
+      link.hreflang = hl;
+      link.href = `${origin}${href}`;
+      head.appendChild(link);
+    }
+  }, [pathname]);
+}
 
 const footClass = "rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
 
@@ -53,7 +104,7 @@ export function ThemeToggle() {
     <Button
       variant="outline"
       size="sm"
-      aria-label={next === "light" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+      aria-label={next === "light" ? t("nav.theme.light") : t("nav.theme.dark")}
       onClick={() => {
         applyTheme(next);
         safeStorage()?.setItem(THEME_KEY, next);
@@ -61,7 +112,7 @@ export function ThemeToggle() {
       }}
     >
       {next === "light" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-      <span className="hidden sm:inline">{next === "light" ? "Claro" : "Oscuro"}</span>
+      <span className="hidden sm:inline">{next === "light" ? t("nav.theme.light.short") : t("nav.theme.dark.short")}</span>
     </Button>
   );
 }
@@ -74,24 +125,26 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.title = titleFor(location.pathname, config.brandName);
   }, [location.pathname]);
+  useHeadLang(location.pathname);
+  const P = paths();
   return (
     <div className="min-h-screen">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
-        Saltar al contenido
+        {t("nav.skip")}
       </a>
-      {/* Móvil: marca y tema en la primera fila; la navegación debajo, en una sola línea que se
-          desplaza si no cabe. Desde `md`, todo en una fila. */}
+      {/* Móvil: marca, idioma y tema en la primera fila; la navegación debajo, en una sola línea que
+          se desplaza si no cabe. Desde `md`, todo en una fila. */}
       <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:py-4">
-        <Link to={PATHS.home} className="rounded-sm text-lg font-semibold tracking-tight" aria-label={`${config.brandName}: Inicio`}>
+        <Link to={P.home} className="rounded-sm text-lg font-semibold tracking-tight" aria-label={t("nav.brand.label", { brand: config.brandName })}>
           {config.brandName}
         </Link>
         <nav
-          aria-label="Principal"
+          aria-label={t("nav.main")}
           // `relative`: los textos `sr-only` (posición absoluta) se quedan dentro de la barra que se
           // desplaza; sin él escapaban y ensanchaban la página en móvil.
           className="relative order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:flex-1 md:px-0"
         >
-          {NAV.map((item) => (
+          {nav().map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -106,8 +159,9 @@ export function Layout({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
-        {/* Tema: junto a la marca en móvil; al final de la fila desde `md`. */}
-        <div className="ml-auto md:order-last md:ml-0">
+        {/* Idioma y tema: junto a la marca en móvil; al final de la fila desde `md`. */}
+        <div className="ml-auto flex items-center gap-2 md:order-last md:ml-0">
+          <LangSwitch />
           <ThemeToggle />
         </div>
         <SourcesIndicator state={sources} example={example} />
@@ -123,7 +177,7 @@ export function Layout({ children }: { children: ReactNode }) {
         // pantalla (se carga aparte). Sin esto, CLS 0,47 en Lighthouse (VS-FRONT-IA-1).
         className={cn(
           "mx-auto min-h-svh space-y-6 px-4 py-6",
-          location.pathname === PATHS.live ? "max-w-[1320px]" : location.pathname === PATHS.home || location.pathname === PATHS.today ? "max-w-[1232px]" : "max-w-6xl",
+          location.pathname === P.live ? "max-w-[1320px]" : location.pathname === P.home || location.pathname === P.today ? "max-w-[1232px]" : "max-w-6xl",
         )}
       >
         {/*
@@ -141,9 +195,9 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
       <Separator />
       <footer className="mx-auto max-w-6xl px-4 py-6">
-        <nav aria-label="Pie">
+        <nav aria-label={t("nav.footer")}>
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {FOOT.map((f) => (
+            {foot().map((f) => (
               <li key={f.label}>
                 {f.to ? (
                   <Link to={f.to} className={cn(footClass, "inline-flex items-center gap-1")}>
@@ -151,7 +205,7 @@ export function Layout({ children }: { children: ReactNode }) {
                     {f.restricted ? (
                       <>
                         <LockKeyhole className="size-3" aria-hidden="true" />
-                        <span className="sr-only">(con acceso restringido)</span>
+                        <span className="sr-only">{t("nav.restricted")}</span>
                       </>
                     ) : null}
                   </Link>

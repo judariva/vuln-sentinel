@@ -10,10 +10,12 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { config } from "@/config";
 import { FLOW_DEVICE_TYPES } from "@/engine/contract";
 import { useApi } from "@/hooks/useApi";
-import { dayEs } from "@/lib/alertDo";
 import { ALERT_LEVELS, filterAlerts, hasDetailFields, hasFilters, parseFilters, sortAlerts, vendorsOf, withFilter } from "@/lib/alertsList";
 import { DEVICE_KIND_LABEL, LEVEL_TEXT } from "@/lib/day";
-import { PATHS } from "@/routes";
+import { fmtDay, t, tp } from "@/i18n";
+import "@/i18n/alerts";
+import { rt } from "@/i18n/rich";
+import { paths } from "@/routes";
 
 /**
  * Alertas (VS-FRONT-IA-2, punto 12): ¿qué está en alerta ahora, y dónde está esta CVE? La lista de
@@ -26,9 +28,9 @@ const fieldClass = "h-9 rounded-md border border-input bg-background px-2 text-s
 
 /** `2099-03-01T13:05:00Z` → `2099-03-01 13:05` (la cabecera de la columna ya dice UTC). */
 function when(ts: string | null | undefined): string {
-  if (!ts) return "sin dato";
+  if (!ts) return t("alerts.noData");
   const d = new Date(ts);
-  return Number.isNaN(d.getTime()) ? "sin dato" : d.toISOString().slice(0, 16).replace("T", " ");
+  return Number.isNaN(d.getTime()) ? t("alerts.noData") : d.toISOString().slice(0, 16).replace("T", " ");
 }
 
 export function AlertsPage() {
@@ -38,14 +40,14 @@ export function AlertsPage() {
     <section aria-labelledby="alertas-titulo" className="space-y-6">
       <header className="space-y-2">
         <h1 id="alertas-titulo" className="vs-h1">
-          Alertas
+          {t("alerts.title")}
         </h1>
-        <p className="vs-lead max-w-[62ch]">Alertas activas, de A a C. Busca una CVE o filtra por nivel, tipo de equipo y fabricante.</p>
+        <p className="vs-lead max-w-[62ch]">{t("alerts.lead")}</p>
       </header>
-      {state.status === "loading" ? <Loading label="Cargando las alertas…" /> : null}
+      {state.status === "loading" ? <Loading label={t("alerts.loading")} /> : null}
       {state.status === "error" ? <LoadError error={state.error} onRetry={state.retry} /> : null}
       {state.status === "ok" ? <AlertsView alerts={state.data.doc.alerts} generatedAt={state.data.doc.generated_at} /> : null}
-      {state.status === "ok" ? <SignatureNote check={state.data.signature} what="la lista de alertas" /> : null}
+      {state.status === "ok" ? <SignatureNote check={state.data.signature} what={t("alerts.signature.what")} /> : null}
     </section>
   );
 }
@@ -67,41 +69,46 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
       {ignored.length ? (
         <p role="status" className="text-sm">
           <span aria-hidden="true">! </span>
-          No se entiende el filtro {ignored.join(" ni el filtro ")} de la dirección. No se aplica.
+          {t("alerts.filter.ignored", { x: ignored.join(t("alerts.filter.ignored.join")) })}
         </p>
       ) : null}
       {!detailed ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Este feed 1.0.0 no incluye todos los datos de esta tabla.
+          {t("alerts.legacy")}
         </p>
       ) : null}
       <p aria-live="polite" className="text-sm" data-testid="alerts-count">
         {all.length === 0
           ? null
           : filtered
-            ? `Coincidencias con estos filtros: ${shown.length.toLocaleString("es-ES")} de ${all.length.toLocaleString("es-ES")}.`
-            : `${all.length.toLocaleString("es-ES")} ${all.length === 1 ? "alerta activa" : "alertas activas"}.`}{" "}
+            ? t("alerts.count.filtered", { n: shown.length, total: all.length })
+            : tp("alerts.count", all.length)}{" "}
         {filtered ? (
-          <Link className="underline underline-offset-4" to={PATHS.alerts}>
-            Quitar los filtros
+          <Link className="underline underline-offset-4" to={paths().alerts}>
+            {t("alerts.clear")}
           </Link>
         ) : null}
       </p>
       {all.length === 0 ? (
-        <p data-testid="alerts-empty">Ninguna alerta activa.</p>
+        <p data-testid="alerts-empty">{t("alerts.empty")}</p>
       ) : shown.length === 0 ? (
-        <p data-testid="alerts-empty-filtered">Ninguna alerta con estos filtros.</p>
+        <p data-testid="alerts-empty-filtered">{t("alerts.empty.filtered")}</p>
       ) : (
         <AlertsTable alerts={shown} search={search} />
       )}
       <p className="text-xs text-muted-foreground">
-        Fuente:{" "}
-        <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
-          /v1/feed/alerts/latest.json
-        </a>
-        , generado el {when(generatedAt)} UTC. La nota CVSS se muestra, pero no decide el nivel. La fecha límite de KEV solo obliga a las agencias federales civiles de EE. UU. Para
-        los demás, sirve de referencia. «Sin fecha» en KEV: la CVE no está en el
-        catálogo de CISA o CISA no fija plazo.
+        {t("alerts.foot.source")}{" "}
+        {rt(
+          "alerts.foot",
+          {
+            src: () => (
+              <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
+                /v1/feed/alerts/latest.json
+              </a>
+            ),
+          },
+          { when: when(generatedAt) },
+        )}
       </p>
     </>
   );
@@ -127,23 +134,23 @@ function Filters({
   };
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <form role="search" aria-label="Buscar una CVE" onSubmit={submit} className="flex items-end gap-2">
+      <form role="search" aria-label={t("alerts.search.form")} onSubmit={submit} className="flex items-end gap-2">
         <div className="grid gap-1">
           <label htmlFor={`${ids}-q`} className="text-xs text-muted-foreground">
-            Buscar por CVE
+            {t("alerts.search.label")}
           </label>
           <input id={`${ids}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="CVE-2026-1234" className={`${fieldClass} w-48 font-mono`} />
         </div>
         <button type="submit" className={`${fieldClass} px-3`}>
-          Buscar
+          {t("alerts.search.button")}
         </button>
       </form>
       <div className="grid gap-1">
         <label htmlFor={`${ids}-nivel`} className="text-xs text-muted-foreground">
-          Nivel
+          {t("alerts.filter.level")}
         </label>
         <select id={`${ids}-nivel`} value={filters.nivel ?? ""} onChange={(e) => onChange("nivel", e.target.value || null)} className={fieldClass}>
-          <option value="">Todos</option>
+          <option value="">{t("alerts.filter.all")}</option>
           {ALERT_LEVELS.map((lv) => (
             <option key={lv} value={lv}>
               {LEVEL_TEXT[lv]}
@@ -153,23 +160,23 @@ function Filters({
       </div>
       <div className="grid gap-1">
         <label htmlFor={`${ids}-tipo`} className="text-xs text-muted-foreground">
-          Tipo de equipo
+          {t("alerts.filter.type")}
         </label>
         <select id={`${ids}-tipo`} value={filters.tipo ?? ""} disabled={!detailed} onChange={(e) => onChange("tipo", e.target.value || null)} className={fieldClass}>
-          <option value="">Todos</option>
-          {FLOW_DEVICE_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {DEVICE_KIND_LABEL[t]}
+          <option value="">{t("alerts.filter.all")}</option>
+          {FLOW_DEVICE_TYPES.map((dt) => (
+            <option key={dt} value={dt}>
+              {DEVICE_KIND_LABEL[dt]}
             </option>
           ))}
         </select>
       </div>
       <div className="grid gap-1">
         <label htmlFor={`${ids}-fab`} className="text-xs text-muted-foreground">
-          Fabricante
+          {t("alerts.filter.vendor")}
         </label>
         <select id={`${ids}-fab`} value={filters.fabricante ?? ""} disabled={!detailed} onChange={(e) => onChange("fabricante", e.target.value || null)} className={fieldClass}>
-          <option value="">Todos</option>
+          <option value="">{t("alerts.filter.all")}</option>
           {/* Un fabricante de la URL que no está en la lista sigue elegido: la tabla dirá que no hay ninguna. */}
           {filters.fabricante && !vendors.includes(filters.fabricante) ? <option value={filters.fabricante}>{filters.fabricante}</option> : null}
           {vendors.map((v) => (
@@ -189,22 +196,22 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
   const from = useFrom();
   return (
     <Table data-testid="alerts-table">
-      <TableCaption className="sr-only">Alertas activas: una fila por CVE. Toda la fila abre su ficha.</TableCaption>
+      <TableCaption className="sr-only">{t("alerts.table.caption")}</TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">Alerta</TableHead>
-          <TableHead scope="col">Nivel</TableHead>
-          <TableHead scope="col">Tipo de equipo</TableHead>
-          <TableHead scope="col">Fabricante y producto</TableHead>
-          <TableHead scope="col">CVSS</TableHead>
-          <TableHead scope="col">Fecha límite de KEV</TableHead>
-          <TableHead scope="col">Primera alerta (UTC)</TableHead>
-          <TableHead scope="col">Último cambio (UTC)</TableHead>
+          <TableHead scope="col">{t("alerts.col.alert")}</TableHead>
+          <TableHead scope="col">{t("alerts.col.level")}</TableHead>
+          <TableHead scope="col">{t("alerts.col.type")}</TableHead>
+          <TableHead scope="col">{t("alerts.col.product")}</TableHead>
+          <TableHead scope="col">{t("alerts.col.cvss")}</TableHead>
+          <TableHead scope="col">{t("alerts.col.kevDue")}</TableHead>
+          <TableHead scope="col">{t("alerts.col.first")}</TableHead>
+          <TableHead scope="col">{t("alerts.col.last")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {alerts.map((a) => {
-          const href = `${PATHS.detail}/${encodeURIComponent(a.id)}`;
+          const href = `${paths().detail}/${encodeURIComponent(a.id)}`;
           const lv = a.level as "A" | "B" | "C";
           return (
             // `relative`: el `::after` del enlace del ID cubre la fila entera (toda la fila abre la ficha).
@@ -216,11 +223,11 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
                   className="underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
                 >
                   {a.id}
-                  <span className="sr-only">: abrir la ficha</span>
+                  <span className="sr-only">{t("alerts.row.open")}</span>
                 </Link>
                 {a.withdrawn ? (
                   <span className="ml-2 rounded border border-current px-1 font-sans text-xs" data-testid="withdrawn">
-                    Retirada{a.withdrawn_at ? ` el ${dayEs(a.withdrawn_at)}` : ""}
+                    {a.withdrawn_at ? t("alerts.withdrawn.on", { date: fmtDay(a.withdrawn_at) }) : t("alerts.withdrawn")}
                   </span>
                 ) : null}
               </TableHead>
@@ -230,32 +237,32 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
               </TableCell>
               <TableCell>
                 {a.device_type ? (
-                  <Link className={linkOnTop} to={{ pathname: PATHS.alerts, search: withFilter(search, "tipo", a.device_type) }}>
+                  <Link className={linkOnTop} to={{ pathname: paths().alerts, search: withFilter(search, "tipo", a.device_type) }}>
                     {DEVICE_KIND_LABEL[a.device_type]}
-                    <span className="sr-only"> (filtrar por este tipo)</span>
+                    <span className="sr-only">{t("alerts.row.filterType")}</span>
                   </Link>
                 ) : (
-                  <span className="text-muted-foreground">sin dato</span>
+                  <span className="text-muted-foreground">{t("alerts.noData")}</span>
                 )}
               </TableCell>
               <TableCell className="whitespace-normal">
                 {a.vendor ? (
-                  <Link className={linkOnTop} to={{ pathname: PATHS.alerts, search: withFilter(search, "fabricante", a.vendor) }}>
+                  <Link className={linkOnTop} to={{ pathname: paths().alerts, search: withFilter(search, "fabricante", a.vendor) }}>
                     {a.vendor}
-                    <span className="sr-only"> (filtrar por este fabricante)</span>
+                    <span className="sr-only">{t("alerts.row.filterVendor")}</span>
                   </Link>
                 ) : (
-                  <span className="text-muted-foreground">fabricante sin dato</span>
+                  <span className="text-muted-foreground">{t("alerts.vendor.noData")}</span>
                 )}
                 {a.product ? <span className="text-muted-foreground"> · {a.product}</span> : null}
               </TableCell>
-              <TableCell className="font-mono">{typeof a.cvss_score === "number" ? a.cvss_score.toFixed(1) : <span className="font-sans text-muted-foreground">sin dato</span>}</TableCell>
-              <TableCell className="font-mono">{a.kev_due_date ? dayEs(a.kev_due_date) : <span className="font-sans text-muted-foreground">Sin fecha</span>}</TableCell>
+              <TableCell className="font-mono">{typeof a.cvss_score === "number" ? a.cvss_score.toFixed(1) : <span className="font-sans text-muted-foreground">{t("alerts.noData")}</span>}</TableCell>
+              <TableCell className="font-mono">{a.kev_due_date ? fmtDay(a.kev_due_date) : <span className="font-sans text-muted-foreground">{t("alerts.kev.none")}</span>}</TableCell>
               <TableCell className="font-mono">{when(a.first_alerted_at)}</TableCell>
               <TableCell className="font-mono">
                 <Link className={linkOnTop} to={`${href}#historia`} state={from}>
                   {when(a.level_changed_at ?? a.modified)}
-                  <span className="sr-only">: ver la historia de {a.id}</span>
+                  <span className="sr-only">{t("alerts.row.history", { id: a.id })}</span>
                 </Link>
               </TableCell>
             </TableRow>

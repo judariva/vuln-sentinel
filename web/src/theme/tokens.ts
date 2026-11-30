@@ -3,6 +3,7 @@
  * las variables y de las clases de Tailwind que salen de ellas. Así los colores de A, B y C son los
  * mismos en todo el portal (insignias, gráficas, línea de tiempo).
  */
+import { labels } from "@/i18n";
 
 export type Level = "A" | "B" | "C" | "none";
 export const ALERT_LEVELS = ["A", "B", "C"] as const;
@@ -24,12 +25,13 @@ export const levelClass: Record<Level, string> = {
   none: "bg-level-none text-level-foreground",
 };
 
-export const levelLabel: Record<Level, string> = {
-  A: "A · Explotada",
-  B: "B · Exploit público",
-  C: "C · Toma de control sin exploit",
-  none: "Sin alerta",
-};
+/** Nombre de cada nivel en el idioma activo (`level.*.name`). */
+export const levelLabel: Record<Level, string> = labels({
+  A: "level.A.name",
+  B: "level.B.name",
+  C: "level.C.name",
+  none: "level.none.name",
+});
 
 export function asLevel(raw: unknown): Level {
   return raw === "A" || raw === "B" || raw === "C" ? raw : "none";

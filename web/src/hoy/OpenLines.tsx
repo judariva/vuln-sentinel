@@ -2,6 +2,9 @@ import { LiveCanvas } from "@/charts/LiveCanvas";
 import type { Frame } from "@/charts/useLiveCanvas";
 import { ease, glowDot, withAlpha } from "@/charts/fx";
 import { levelFill } from "@/charts/palette";
+// `t` es el tiempo de la animación en este fichero: el texto va con `tr`.
+import { t as tr } from "@/i18n";
+import "@/i18n/today";
 import type { OpenRow } from "./data";
 
 /**
@@ -50,7 +53,7 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
       ctx.moveTo(X(d), top - 14);
       ctx.lineTo(X(d), h - 30);
       ctx.stroke();
-      if (d) ctx.fillText(d < 0 ? `hace ${-d} d` : `en ${d} d`, X(d), h - 16);
+      if (d) ctx.fillText(d < 0 ? tr("today.open.ago", { d: String(-d) }) : tr("today.open.in", { d: String(d) }), X(d), h - 16);
     }
     ctx.strokeStyle = pal.signal;
     ctx.beginPath();
@@ -58,7 +61,7 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
     ctx.lineTo(nowX, h - 30);
     ctx.stroke();
     ctx.fillStyle = pal.signal;
-    ctx.fillText("hoy", nowX, h - 16);
+    ctx.fillText(tr("today.open.today"), nowX, h - 16);
     rows.forEach((o, i) => {
       const y = top + i * rh + rh / 2;
       const c = levelFill(pal, o.level);
@@ -72,8 +75,8 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
       ctx.fillText(name, 12, y - 8);
       ctx.font = MONO;
       ctx.fillStyle = pal.muted;
-      const tail = o.fix === null ? " · sin arreglo" : o.fix === "unknown" ? " · arreglo: fecha desconocida" : "";
-      ctx.fillText(`${o.level} · abierta hace ${-o.pub} d${tail}`, 12, y + 9);
+      const tail = o.fix === null ? tr("today.open.tail.noFix") : o.fix === "unknown" ? tr("today.open.tail.unknown") : "";
+      ctx.fillText(`${tr("today.open.row", { level: o.level, d: String(-o.pub) })}${tail}`, 12, y + 9);
       ctx.lineCap = "round";
       ctx.strokeStyle = pal.hair;
       ctx.lineWidth = 8;
@@ -145,7 +148,7 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
         ctx.stroke();
         ctx.fillStyle = dark ? c : pal.fg;
         ctx.textAlign = "center";
-        ctx.fillText(o.due < 0 ? `plazo KEV: vencido hace ${-o.due} d` : `plazo KEV: ${o.due} d`, xd, y - 17);
+        ctx.fillText(o.due < 0 ? tr("today.open.due.past", { d: String(-o.due) }) : tr("today.open.due", { d: String(o.due) }), xd, y - 17);
       }
       if (gp >= 1 && !still) {
         const p = (t * 0.9 + i * 0.17) % 1;
@@ -162,7 +165,7 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
     ctx.textAlign = "left";
     ctx.fillStyle = pal.muted;
     ctx.font = MONO;
-    ctx.fillText("●  publicada      ◆  sale el aviso con arreglo      ┄  sin arreglo      ━  arreglo disponible sin aplicar", 12, 18);
+    ctx.fillText(tr("today.open.legend"), 12, 18);
   };
   return (
     <div className="vs-stage" style={{ height }} data-testid="open-age">

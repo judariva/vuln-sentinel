@@ -8,7 +8,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { useApi } from "@/hooks/useApi";
 import { useVisible } from "@/hooks/useVisible";
 import { whenIdle } from "@/lib/capabilities";
-import { changeLabel } from "@/lib/format";
+import { changeLabel } from "@/lib/changeLabel";
 import type { ChartSpec } from "@/pages/MetricsCharts";
 import { Link } from "react-router";
 import { PATHS } from "@/routes";

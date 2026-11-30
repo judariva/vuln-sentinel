@@ -19,6 +19,9 @@ import {
   Vector3,
 } from "three";
 import { Simulated } from "@/components/Simulated";
+// `t` es un nodo de texto en este fichero: el texto traducido va con `tr`.
+import { fmtNum, t as tr } from "@/i18n";
+import "@/i18n/live";
 import type { FunnelK as FunnelData } from "@/lib/liveCharts";
 import { Stage3D, type Build } from "@/three/Stage3D";
 import type { StageColors } from "@/three/colors";
@@ -46,7 +49,7 @@ const RINGS = [
 const OUT: Record<Lv, number> = { A: -1.6, B: 0, C: 1.6 };
 const OY = -3.3;
 const N = 1600;
-const fmt = (n: number) => n.toLocaleString("es-ES");
+const fmt = (n: number) => fmtNum(n);
 
 /** Colores de la demo, sacados de los tokens (en claro salen sus equivalentes). */
 function derived(c: StageColors) {
@@ -263,7 +266,7 @@ function makeBuild(data: FunnelData): Build {
       // En móvil solo la cifra: el texto entero no cabe a la derecha de los anillos.
       const t = document.createElement("span");
       t.className = "hidden sm:inline";
-      t.textContent = ` ${s.label}${data.simulatedStages.includes(i) && data.via !== "simulated" ? " (simulado)" : ""}`;
+      t.textContent = ` ${s.label}${data.simulatedStages.includes(i) && data.via !== "simulated" ? ` ${tr("live.funnel.simulatedStage")}` : ""}`;
       el.append(b, t);
       // Anillo sin etapa propia (1.0.0): sin rótulo.
       el.hidden = !!s.hidden;
@@ -344,10 +347,10 @@ export function FunnelK({ data }: { data: FunnelData }) {
       testId="funnel-k"
     >
       {data.via === "simulated" || data.simulatedStages.length ? (
-        <Simulated example={data.via === "simulated"} missing="el recuento por etapa del día">{data.via === "simulated" ? "las cifras son las de la demo" : "las partículas son una muestra; las cifras, las del día"}</Simulated>
+        <Simulated example={data.via === "simulated"} missing={tr("live.funnel.missing")}>{data.via === "simulated" ? tr("live.funnel.demo") : tr("live.funnel.sample")}</Simulated>
       ) : (
         <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
-          las partículas son una muestra; las cifras, las del día
+          {tr("live.funnel.sample")}
         </span>
       )}
     </Stage3D>

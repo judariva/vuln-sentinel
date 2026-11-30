@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { STAGE_WIDE, YEAR_HEIGHT } from "@/charts/fx";
 import { exampleTrendRows, EXAMPLE_TREND_TO } from "@/fixtures/trendsExample";
 import { useApi } from "@/hooks/useApi";
-import { dayEs } from "@/lib/alertDo";
+import { fmtDay as dayEs } from "@/i18n";
 import { normVendor } from "@/lib/alertsList";
 import { bumpOf, radarOf, RADAR_AXES, waves30, wavesExample, yearExample, yearOf } from "@/lib/trendCharts";
 import { addDays, trendSummary } from "@/lib/trends";

@@ -17,15 +17,18 @@ import { normVendor } from "@/lib/alertsList";
 import { utc } from "@/lib/format";
 import { cveRecordUrl, osvRecordUrl } from "@/lib/refs";
 import { buildTimeline, describeEvents } from "@/lib/timeline";
-import { cveOf, PATHS, SCREEN_NAME } from "@/routes";
+import { labels, t } from "@/i18n";
+import "@/i18n/alerts";
+import { rt } from "@/i18n/rich";
+import { cveOf, paths, screenName } from "@/routes";
 import { levelClass, asLevel } from "@/theme/tokens";
 
 /** `impact_class` de la API → texto del glosario. Un valor sin traducción sale tal cual. */
-const IMPACT_LABEL: Record<string, string> = {
-  rce: "ejecución remota de código",
-  auth_bypass: "salto de autenticación",
-  arbitrary_rw: "lectura o escritura arbitraria",
-};
+const IMPACT_LABEL: Record<string, string> = labels({
+  rce: "alert.impact.rce",
+  auth_bypass: "alert.impact.auth_bypass",
+  arbitrary_rw: "alert.impact.arbitrary_rw",
+});
 
 /**
  * «Volver» a la página de origen (VS-FRONT-IA-1, cambio 8). Las tarjetas y En vivo pasan la ruta de
@@ -36,10 +39,10 @@ function useBack(): { to: string; label: string } {
   const { state } = useLocation();
   const from = typeof state === "object" && state !== null ? (state as { from?: unknown }).from : undefined;
   if (typeof from === "string" && from.startsWith("/") && !from.startsWith("//")) {
-    const name = SCREEN_NAME[from.split(/[?#]/)[0]];
-    if (name) return { to: from, label: `← Volver a ${name}` };
+    const name = screenName(from.split(/[?#]/)[0]);
+    if (name) return { to: from, label: t("alert.backTo", { name }) };
   }
-  return { to: PATHS.today, label: "← Hoy" };
+  return { to: paths().today, label: t("alert.back") };
 }
 
 export function AlertDetailPage() {
@@ -85,39 +88,37 @@ export function AlertNotFound({ id }: { id: string }) {
   const cve = cveOf(id);
   const cveUrl = cve ? cveRecordUrl(cve) : null;
   const osvUrl = cve ? osvRecordUrl(cve) : null;
+  const P = paths();
   return (
     <div className="space-y-4" data-testid="alert-not-found">
       <h1 id="detalle-titulo" className="font-mono text-2xl font-semibold break-all">
         {id}
       </h1>
-      <p className="max-w-[62ch]">
-        {cve ? `${cve} no tiene ficha en ${config.brandName}.` : "Esta dirección no corresponde a ninguna ficha."} Puede que no tenga alerta o
-        que el identificador esté mal.
-      </p>
+      <p className="max-w-[62ch]">{cve ? t("alert.notFound.cve", { cve, brand: config.brandName }) : t("alert.notFound.other")}</p>
       <ul className="grid gap-1.5 text-sm">
         <li>
-          <Link className="underline underline-offset-4" to={cve ? `${PATHS.alerts}?q=${encodeURIComponent(cve)}` : PATHS.alerts}>
-            {cve ? `Buscar ${cve} en Alertas` : "Buscar en Alertas"}
+          <Link className="underline underline-offset-4" to={cve ? `${P.alerts}?q=${encodeURIComponent(cve)}` : P.alerts}>
+            {cve ? t("alert.notFound.search", { cve }) : t("alert.notFound.searchAny")}
           </Link>
         </li>
         <li>
-          <Link className="underline underline-offset-4" to={PATHS.today}>
-            Ver las alertas de hoy
+          <Link className="underline underline-offset-4" to={P.today}>
+            {t("alert.notFound.today")}
           </Link>
         </li>
         <li>
-          <Link className="underline underline-offset-4" to={PATHS.home}>
-            Ir a Inicio
+          <Link className="underline underline-offset-4" to={P.home}>
+            {t("notFound.home")}
           </Link>
         </li>
-        {cveUrl ? (
+        {cve && cveUrl ? (
           <li>
-            <ExternalLink href={cveUrl}>{`${cve} en cve.org (registro oficial)`}</ExternalLink>
+            <ExternalLink href={cveUrl}>{t("notFound.cveOrg", { cve })}</ExternalLink>
           </li>
         ) : null}
-        {osvUrl ? (
+        {cve && osvUrl ? (
           <li>
-            <ExternalLink href={osvUrl}>{`${cve} en OSV.dev`}</ExternalLink>
+            <ExternalLink href={osvUrl}>{t("notFound.osv", { cve })}</ExternalLink>
           </li>
         ) : null}
       </ul>
@@ -133,6 +134,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
   const who = deviceAndVendor(record);
   const strip = levelStrip(record);
   const json = `${config.apiBaseUrl}/v1/vulns/${encodeURIComponent(record.id)}.json`;
+  const P = paths();
   return (
     <>
       <header className="space-y-2">
@@ -140,27 +142,27 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
           <h1 id="detalle-titulo" className="font-mono text-2xl font-semibold">
             {record.id}
           </h1>
-          <Link to={`${PATHS.howto}#niveles`} className="rounded-md">
+          <Link to={`${P.howto}#niveles`} className="rounded-md">
             <LevelBadge level={ext.level} className="text-sm" />
-            <span className="sr-only">: qué significa este nivel</span>
+            <span className="sr-only">{t("alert.level.meaning")}</span>
           </Link>
-          {record.withdrawn ? <Badge variant="destructive">Retirada</Badge> : null}
+          {record.withdrawn ? <Badge variant="destructive">{t("alert.withdrawn")}</Badge> : null}
         </div>
         <p className="text-sm" data-testid="alert-device">
-          Tipo de equipo:{" "}
+          {t("alert.device")}{" "}
           {who.type ? (
-            <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?tipo=${encodeURIComponent(who.type)}`}>
+            <Link className="font-medium underline underline-offset-4" to={`${P.alerts}?tipo=${encodeURIComponent(who.type)}`}>
               {who.device}
-              <span className="sr-only"> (Ver todas las alertas de este tipo de equipo)</span>
+              <span className="sr-only">{t("alert.device.link.type")}</span>
             </Link>
           ) : (
             <b className="font-medium">{who.device}</b>
           )}{" "}
-          · Fabricante:{" "}
+          {t("alert.vendor")}{" "}
           {who.vendorRaw ? (
-            <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?fabricante=${encodeURIComponent(normVendor(who.vendorRaw))}`}>
+            <Link className="font-medium underline underline-offset-4" to={`${P.alerts}?fabricante=${encodeURIComponent(normVendor(who.vendorRaw))}`}>
               {who.vendor}
-              <span className="sr-only"> (Ver todas las alertas de este fabricante)</span>
+              <span className="sr-only">{t("alert.device.link.vendor")}</span>
             </Link>
           ) : (
             <b className="font-medium">{who.vendor}</b>
@@ -168,11 +170,15 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
         </p>
         {record.summary ? <p>{record.summary}</p> : null}
         <p className="text-sm text-muted-foreground">
-          Alias: {(record.aliases ?? []).join(", ") || "—"} · Impacto: {IMPACT_LABEL[ext.impact_class] ?? ext.impact_class} · Publicada{" "}
-          {utc(record.published)} · Modificada {utc(record.modified)}
+          {t("alert.summary", {
+            aliases: (record.aliases ?? []).join(", ") || "—",
+            impact: IMPACT_LABEL[ext.impact_class] ?? ext.impact_class,
+            published: utc(record.published),
+            modified: utc(record.modified),
+          })}
         </p>
         {ext.level_reason.length > 0 && (
-          <div className="flex flex-wrap gap-1" aria-label="Por qué tiene este nivel">
+          <div className="flex flex-wrap gap-1" aria-label={t("alert.reasons.title")}>
             {ext.level_reason.map((r) => (
               <Badge key={r} variant="outline" className="font-mono">
                 {r}
@@ -185,7 +191,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
       <Card data-testid="alert-do">
         <CardHeader>
           <CardTitle>
-            <h2>Qué hacer</h2>
+            <h2>{t("alert.do.title")}</h2>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
@@ -193,60 +199,68 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
             {todo.text}
             {todo.action ? <b className="font-semibold"> {todo.action}.</b> : null}
           </p>
-          {todo.meanwhile ? <p className="text-sm">Mientras tanto: {todo.meanwhile}</p> : null}
+          {todo.meanwhile ? <p className="text-sm">{t("alert.do.meanwhile", { measure: todo.meanwhile })}</p> : null}
           {todo.kevDue ? <p className="text-sm">{todo.kevDue}</p> : null}
           <p className="text-sm">
             <a href="#historia" className="inline-flex flex-wrap items-center gap-1.5 underline underline-offset-4" data-testid="level-strip">
-              <span>Historia del nivel:</span>
+              <span>{t("alert.strip")}</span>
               {strip.map((s, i) => (
                 <Fragment key={`${s.level}-${i}`}>
                   {i ? <span aria-hidden="true">→</span> : null}
                   <span className={`inline-grid min-w-5 place-items-center rounded px-1 font-mono text-[11px] font-bold no-underline ${levelClass[asLevel(s.level)]}`}>
-                    {asLevel(s.level) === "none" ? "sin alerta" : asLevel(s.level)}
+                    {asLevel(s.level) === "none" ? t("alert.strip.none") : asLevel(s.level)}
                   </span>
                 </Fragment>
               ))}
-              <span className="sr-only">(ver la línea de tiempo)</span>
+              <span className="sr-only">{t("alert.strip.link")}</span>
             </a>
           </p>
           <p className="text-sm text-muted-foreground">
-            Registro firmado:{" "}
-            <a className="underline underline-offset-4" href={json}>
-              JSON
-            </a>{" "}
-            ·{" "}
-            <a className="underline underline-offset-4" href={`${json}.jws`}>
-              firma JWS
-            </a>{" "}
-            · <Link className="underline underline-offset-4" to={`${PATHS.howto}#firma`}>cómo comprobarla</Link>
+            {rt("alert.signed", {
+              json: (c) => (
+                <a className="underline underline-offset-4" href={json}>
+                  {c}
+                </a>
+              ),
+              jws: (c) => (
+                <a className="underline underline-offset-4" href={`${json}.jws`}>
+                  {c}
+                </a>
+              ),
+              how: (c) => (
+                <Link className="underline underline-offset-4" to={`${P.howto}#firma`}>
+                  {c}
+                </Link>
+              ),
+            })}
           </p>
-          {signature !== undefined ? <SignatureNote check={signature} what="esta ficha" /> : null}
+          {signature !== undefined ? <SignatureNote check={signature} what={t("alert.signature.what")} /> : null}
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Productos y rangos</h2>
+            <h2>{t("alert.products.title")}</h2>
           </CardTitle>
-          <CardDescription>Versiones afectadas según cada fuente. Corregida en: {sig.fix.versions.join(", ") || "sin versión corregida conocida"}.</CardDescription>
+          <CardDescription>{t("alert.products.desc", { versions: sig.fix.versions.join(", ") || t("alert.products.noFix") })}</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
-            <TableCaption className="sr-only">Productos afectados y rangos de versiones</TableCaption>
+            <TableCaption className="sr-only">{t("alert.products.caption")}</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Producto</TableHead>
-                <TableHead scope="col">Ecosistema / CPE</TableHead>
-                <TableHead scope="col">Versiones afectadas</TableHead>
-                <TableHead scope="col">Origen del rango</TableHead>
+                <TableHead scope="col">{t("alert.products.col.product")}</TableHead>
+                <TableHead scope="col">{t("alert.products.col.eco")}</TableHead>
+                <TableHead scope="col">{t("alert.products.col.ranges")}</TableHead>
+                <TableHead scope="col">{t("alert.products.col.origin")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(record.affected ?? []).length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="text-muted-foreground">
-                    Sin productos todavía.
+                    {t("alert.products.empty")}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -273,29 +287,33 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Evidencia</h2>
+            <h2>{t("alert.signals.title")}</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
             <dt className="text-muted-foreground">CISA KEV</dt>
-            <dd>{sig.kev.cisa ? `Sí, observado ${utc(sig.kev.observed_at)}` : "No"}</dd>
+            <dd>{sig.kev.cisa ? t("alert.signals.kev.yes", { at: utc(sig.kev.observed_at) }) : t("alert.signals.kev.no")}</dd>
             <dt className="text-muted-foreground">SSVC</dt>
             <dd>
               {sig.ssvc
-                ? `explotación ${sig.ssvc.exploitation ?? "?"} · automatizable ${sig.ssvc.automatable ?? "?"} · impacto ${sig.ssvc.technical_impact ?? "?"}`
+                ? t("alert.signals.ssvc", {
+                    exploitation: sig.ssvc.exploitation ?? "?",
+                    automatable: sig.ssvc.automatable ?? "?",
+                    impact: sig.ssvc.technical_impact ?? "?",
+                  })
                 : "—"}
             </dd>
             <dt className="text-muted-foreground">EPSS</dt>
             <dd>
               {sig.epss && sig.epss.score !== null
-                ? `${sig.epss.score} (percentil ${sig.epss.percentile ?? "?"}, ${sig.epss.date ?? "?"})`
+                ? t("alert.signals.epss", { score: String(sig.epss.score), percentile: sig.epss.percentile === null || sig.epss.percentile === undefined ? "?" : String(sig.epss.percentile), date: sig.epss.date ?? "?" })
                 : "—"}
             </dd>
-            <dt className="text-muted-foreground">Exploits</dt>
+            <dt className="text-muted-foreground">{t("alert.signals.exploits")}</dt>
             <dd>
               {sig.exploits.length === 0 ? (
-                "Ninguno conocido"
+                t("alert.signals.none")
               ) : (
                 <ul className="space-y-1">
                   {sig.exploits.map((x, i) => (
@@ -307,8 +325,8 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
                 </ul>
               )}
             </dd>
-            <dt className="text-muted-foreground">Versión corregida</dt>
-            <dd>{sig.fix.available ? sig.fix.versions.join(", ") : "No disponible"}</dd>
+            <dt className="text-muted-foreground">{t("alert.signals.fix")}</dt>
+            <dd>{sig.fix.available ? sig.fix.versions.join(", ") : t("alert.signals.fix.none")}</dd>
           </dl>
         </CardContent>
       </Card>
@@ -316,20 +334,18 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
       <Card id="historia" className="scroll-mt-6">
         <CardHeader>
           <CardTitle>
-            <h2>Línea de tiempo</h2>
+            <h2>{t("alert.timeline.title")}</h2>
           </CardTitle>
-          <CardDescription>
-            Dos marcas por hecho: cuándo lo publicó la fuente y cuándo lo vimos.
-          </CardDescription>
+          <CardDescription>{t("alert.timeline.caption")}</CardDescription>
         </CardHeader>
         <CardContent>
           <Table data-testid="timeline">
-            <TableCaption className="sr-only">Línea de tiempo de la alerta</TableCaption>
+            <TableCaption className="sr-only">{t("alert.timeline.table")}</TableCaption>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Hecho</TableHead>
-                <TableHead scope="col">Publicado en la fuente</TableHead>
-                <TableHead scope="col">{`Visto por ${config.brandName}`}</TableHead>
+                <TableHead scope="col">{t("alert.timeline.col.fact")}</TableHead>
+                <TableHead scope="col">{t("alert.timeline.col.published")}</TableHead>
+                <TableHead scope="col">{t("alert.timeline.col.observed", { brand: config.brandName })}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -362,7 +378,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Fuentes</h2>
+              <h2>{t("alert.sources.title")}</h2>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -385,14 +401,11 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Expediente de IA</h2>
+              <h2>{t("alert.ai.title")}</h2>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground">
-              {ext.ai.used
-                ? "El agente revisó esta alerta. Cada cita está comprobada y la IA nunca baja el nivel."
-                : "Sin expediente: el nivel es el de las reglas."}
+            <p className="text-muted-foreground">{ext.ai.used ? t("alert.ai.done") : t("alert.ai.none")}
             </p>
           </CardContent>
         </Card>

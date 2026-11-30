@@ -1,4 +1,7 @@
-/** Formato de fechas (siempre UTC, como el feed) y enlaces seguros. */
+/**
+ * Formato de fechas (siempre UTC, como el feed) y enlaces seguros. Los nombres de los tipos de
+ * cambio viven en `lib/changeLabel.ts`: solo los usan pantallas diferidas (VS-I18N-1).
+ */
 
 /** `2099-03-01T13:05:00Z` → `2099-03-01 13:05 UTC`. Sin dato → `—`. */
 export function utc(ts: string | null | undefined): string {
@@ -26,20 +29,4 @@ export function safeUrl(raw: string | null | undefined): string | null {
   } catch {
     return null;
   }
-}
-
-export const CHANGE_LABEL: Record<string, string> = {
-  new: "nueva",
-  level_up: "sube de nivel",
-  kev_added: "entra en KEV",
-  poc_added: "exploit publicado",
-  fix_released: "parche publicado",
-  epss_jump: "salto de EPSS",
-  range_completed: "rangos completos",
-  withdrawn: "retirada",
-  updated: "actualizada",
-};
-
-export function changeLabel(type: string): string {
-  return CHANGE_LABEL[type] ?? type;
 }

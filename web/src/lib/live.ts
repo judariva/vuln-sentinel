@@ -5,6 +5,9 @@
 import type { VulnRecord } from "@/api/types";
 import type { Model, Outcome } from "@/engine/adapter";
 import { phaseAt, type Plan } from "@/engine/sim";
+// `t` es el instante de la repetición en este fichero: el texto va con `tr`.
+import { t as tr } from "@/i18n";
+import "@/i18n/live";
 import type { TodaySummary } from "@/lib/today";
 import { ALERT_LEVELS, type Level } from "@/theme/tokens";
 
@@ -53,14 +56,14 @@ export type Tone = "signal" | "muted" | "active";
 
 /** Estado en la tubería en el instante `t` de la repetición; sin recorrido, lo que dice el feed. */
 export function liveText(model: Model, plan: Plan | undefined, t: number, item: TopItem): [string, Tone] {
-  if (!plan) return [`En el feed de alertas · último cambio ${hhmm(item.at)} UTC`, "active"];
+  if (!plan) return [tr("live.top.inFeed", { at: hhmm(item.at) }), "active"];
   const ph = phaseAt(plan, t);
-  if (ph === null) return ["Aún no ha entrado en esta ventana", "muted"];
-  if (ph === "in") return ["Entrando: reglas", "signal"];
-  if (ph === "queue") return ["En cola del agente", "signal"];
-  if (ph === "agent") return [`El agente investiga · ${plan.track.agent?.steps ?? "?"} pasos de ${plan.track.agent?.max_steps ?? 12} como tope`, "signal"];
-  if (ph === "post" || ph === "wait") return [plan.pub !== null ? `Decidida · se firma a las ${clockAt(model, plan.pub)}` : "Decidida · pendiente de firma", "muted"];
-  return [`Firmada ${clockAt(model, plan.pub ?? t)} · en el feed`, "active"];
+  if (ph === null) return [tr("live.top.notYet"), "muted"];
+  if (ph === "in") return [tr("live.top.rules"), "signal"];
+  if (ph === "queue") return [tr("live.top.queue"), "signal"];
+  if (ph === "agent") return [tr("live.top.agent", { steps: String(plan.track.agent?.steps ?? "?"), max: String(plan.track.agent?.max_steps ?? 12) }), "signal"];
+  if (ph === "post" || ph === "wait") return [plan.pub !== null ? tr("live.top.decided", { at: clockAt(model, plan.pub) }) : tr("live.top.decided.pending"), "muted"];
+  return [tr("live.top.signed", { at: clockAt(model, plan.pub ?? t) }), "active"];
 }
 
 export interface Solution {
@@ -87,12 +90,12 @@ export const INHERITED = "heredado";
 
 /** Por qué tiene ese nivel, en lenguaje llano, a partir de los códigos de motivo y del agente. */
 export function whyText(level: TopItem["level"], reason: string[], outcome: Outcome | null): string {
-  if (outcome === "sube") return "Las reglas la daban C (RCE sin autenticación). El agente verificó un exploit funcional en el código del PoC (E5): sube a B.";
-  if (outcome === "bloqueada") return `Las reglas la dan ${level}. El agente propuso bajarla; la IA no puede bajar un nivel: max(reglas, IA) = ${level}.`;
-  if (outcome === "humano") return "El agente llegó al tope de pasos: pasa a revisión humana y se queda con el nivel de las reglas.";
+  if (outcome === "sube") return tr("live.why.raised");
+  if (outcome === "bloqueada") return tr("live.why.blocked", { level });
+  if (outcome === "humano") return tr("live.why.human");
   const has = (p: string) => reason.some((x) => x.startsWith(p));
-  if (has(INHERITED)) return `Mantiene el nivel ${level} de una evaluación anterior: hoy ha llegado un dato nuevo, pero ninguna señal que cambie el nivel.`;
-  if (level === "A") return has("A.kev") ? "Explotación activa confirmada (CISA KEV). No necesita al agente." : "Explotación activa confirmada por una fuente oficial.";
-  if (level === "B") return "Exploit público funcional con impacto grave (RCE, bypass o lectura/escritura arbitraria) en un producto expuesto a Internet de uso masivo.";
-  return "RCE sin autenticación en un producto de uso masivo, todavía sin exploit público.";
+  if (has(INHERITED)) return tr("live.why.inherited", { level });
+  if (level === "A") return has("A.kev") ? tr("live.why.A.kev") : tr("live.why.A");
+  if (level === "B") return tr("live.why.B");
+  return tr("live.why.C");
 }

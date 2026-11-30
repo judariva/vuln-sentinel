@@ -2,6 +2,7 @@ import { AlertTriangle, RotateCw } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /**
  * Marca en sessionStorage con la hora de la última recarga automática por un bloque que no cargaba.
@@ -82,18 +83,14 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <Alert variant="destructive" role="alert">
         <AlertTriangle aria-hidden="true" />
-        <AlertTitle>{chunk ? "Hay una versión nueva del portal" : "Esta pantalla no se pudo mostrar"}</AlertTitle>
+        <AlertTitle>{chunk ? t("error.version.title") : t("error.render.title")}</AlertTitle>
         <AlertDescription>
-          <p title={error.message}>
-            {chunk
-              ? "Recarga la página para usar la nueva."
-              : "Recarga la página. Si se repite, vuelve más tarde."}
-          </p>
-          <p className="text-foreground">Mientras tanto, no sabemos si hay alertas: no significa que no las haya.</p>
+          <p title={error.message}>{chunk ? t("error.version.body") : t("error.render.body")}</p>
+          <p className="text-foreground">{t("state.unknownAlerts")}</p>
           <div className="mt-2">
             <Button size="sm" variant="outline" onClick={() => this.reload()}>
               <RotateCw aria-hidden="true" />
-              Recargar la página
+              {t("state.reload")}
             </Button>
           </div>
         </AlertDescription>

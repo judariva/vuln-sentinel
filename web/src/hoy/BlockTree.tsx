@@ -5,6 +5,9 @@ import { ease, withAlpha } from "@/charts/fx";
 import { levelFill } from "@/charts/palette";
 import { squarify, type Rect } from "@/lib/hoy";
 import type { FlowDeviceType } from "@/engine/contract";
+// `t` es el tiempo de la animación en este fichero: el texto va con `tr`.
+import { t as tr } from "@/i18n";
+import "@/i18n/today";
 import type { TreeType, TreeVendor } from "./data";
 
 /**
@@ -118,7 +121,7 @@ export function BlockTree({
       const titleW = ctx.measureText(title).width;
       ctx.fillText(title, tx, r.y + (big ? 12 : 6));
       ctx.font = MONO;
-      const count = `${T.tot.toLocaleString("es-ES")} avisos`;
+      const count = tr("today.blocks.count", { n: T.tot });
       if (tx + titleW + 12 + ctx.measureText(count).width <= r.x + r.w - 8) {
         ctx.fillStyle = pal.muted;
         ctx.textAlign = "right";
@@ -170,10 +173,10 @@ export function BlockTree({
         ctx.fillText((c.v.level ? `${c.v.level} · ` : "") + c.v.name, x + (big ? 12 : 7), y + (big ? 12 : 6));
         ctx.fillStyle = pal.muted;
         ctx.font = MONO;
-        ctx.fillText(big ? `${c.v.n} avisos · ${Math.round(c.pct * 100)} % del tipo` : String(c.v.n), x + (big ? 12 : 7), y + (big ? 34 : 22));
+        ctx.fillText(big ? tr("today.blocks.cell", { n: String(c.v.n), pct: Math.round(c.pct * 100) }) : String(c.v.n), x + (big ? 12 : 7), y + (big ? 34 : 22));
         if (big && c.v.alert && ch > 70) {
           ctx.fillStyle = tone;
-          ctx.fillText(`Alerta ${c.v.level}: ${c.v.alert}`, x + 12, y + 52);
+          ctx.fillText(tr("today.blocks.alert", { level: c.v.level ?? "", alert: c.v.alert }), x + 12, y + 52);
         }
       }
       ctx.globalAlpha = 1;
@@ -193,11 +196,11 @@ export function BlockTree({
             {c.type.label} · {c.v.name}
           </b>
           <br />
-          {c.v.n} avisos hoy · {Math.round(c.pct * 100)} % de {st.current.types[c.ti]?.tot ?? "?"} del tipo
+          {tr("today.blocks.tip", { n: String(c.v.n), pct: Math.round(c.pct * 100), of: String(st.current.types[c.ti]?.tot ?? "?") })}
           {c.v.alert ? (
             <>
               <br />
-              Alerta {c.v.level}: {c.v.alert}
+              {tr("today.blocks.alert", { level: c.v.level ?? "", alert: c.v.alert })}
             </>
           ) : null}
         </>
@@ -224,19 +227,19 @@ export function BlockTree({
         <LiveCanvas draw={draw} options={{ duration: 1.6 }} hover={hover} className="absolute inset-0 h-full" />
         {view !== null ? (
           <button type="button" className="vs-lback" onClick={(e) => (e.stopPropagation(), setView(null))}>
-            ← Todos los equipos
+            {tr("today.blocks.back")}
           </button>
         ) : null}
       </div>
       {/* El pie va fuera de la rejilla: dentro se montaba sobre los bloques pequeños (D-10). */}
       <p className="mt-2 font-mono text-[11.5px] text-muted-foreground" aria-hidden="true">
         {view !== null
-          ? `Vuelve con «← Todos los equipos».${onOpenAlert ? " Pulsa un bloque con alerta para abrir su ficha." : ""}`
+          ? `${tr("today.blocks.hint.back")}${onOpenAlert ? ` ${tr("blocks.hint.open")}` : ""}`
           : onSelect
-            ? "Pulsa un tipo de equipo para ver el detalle y filtrar las alertas."
-            : "Pulsa un tipo de equipo para ver el detalle."}
+            ? tr("blocks.hint.filter")
+            : tr("today.blocks.hint.zoom")}
       </p>
-      <div className="mt-1 flex flex-wrap gap-1.5" data-testid="block-map-list" aria-label="Ampliar un tipo de equipo" role="group">
+      <div className="mt-1 flex flex-wrap gap-1.5" data-testid="block-map-list" aria-label={tr("today.blocks.list")} role="group">
         {tree.map((t, i) => (
           <button key={t.type} type="button" className="vs-btn px-2 py-0.5 text-xs" aria-pressed={view === i} onClick={() => setView(view === i ? null : i)}>
             {t.label}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,9 +16,9 @@ import { cn } from "@/lib/utils";
 export function Simulated({ children, missing, className, example = false }: { children?: ReactNode; missing?: string; className?: string; example?: boolean }) {
   return (
     <span data-testid={example ? "example-demo-tag" : "simulated-tag"} className={cn("vs-lb", className)} style={className ? undefined : { left: 12, bottom: 10 }}>
-      {example ? "ejemplo" : "simulado"}
+      {example ? t("data.example.tag") : t("data.simulated.tag")}
       {children ? <> · {children}</> : null}
-      {missing ? <span className="sr-only"> (la API todavía no publica {missing})</span> : null}
+      {missing ? <span className="sr-only">{t("data.missing", { what: missing })}</span> : null}
     </span>
   );
 }

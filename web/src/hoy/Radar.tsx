@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { LiveCanvas } from "@/charts/LiveCanvas";
 import type { Frame } from "@/charts/useLiveCanvas";
 import { Simulated } from "@/components/Simulated";
+import { fmtNum, t } from "@/i18n";
+import "@/i18n/today";
 import { afterLoadIdle } from "@/lib/capabilities";
 import type { AlertLevel } from "@/lib/day";
 import { cn } from "@/lib/utils";
@@ -123,8 +125,8 @@ function Dots({ dots, cols, lit }: { dots: number; cols: number; lit: Map<number
   );
 }
 
-const fmt = (n: number) => n.toLocaleString("es-ES");
-const pct = (n: number, of: number) => `${((n / Math.max(1, of)) * 100).toFixed(1).replace(".", ",")} %`;
+const fmt = (n: number) => fmtNum(n);
+const pct = (n: number, of: number) => `${fmtNum((n / Math.max(1, of)) * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} %`;
 
 export function Radar({ total, alerted, levels, tabs, simulated }: { total: number; alerted: number; levels: AlertLevel[]; tabs: RadarTab[]; simulated: boolean }) {
   const k = total > MAX_DOTS ? Math.ceil(total / MAX_DOTS) : 1;
@@ -160,20 +162,20 @@ export function Radar({ total, alerted, levels, tabs, simulated }: { total: numb
     <div className="vs-stage vs-radar" data-testid="radar">
       <div className="vs-rpanel relative">
         <h2 className="text-sm font-medium" id="f-titulo">
-          Avisos que piden actuar hoy
+          {t("today.radar.title")}
         </h2>
         <div className="vs-ratio" data-testid="radar-ratio" data-n={alerted} data-m={total}>
           <b>{fmt(alerted)}</b>
-          <span>de {fmt(total)}</span>
+          <span>{t("today.radar.of", { total })}</span>
         </div>
         <p className="vs-sub">
-          Cada cuadro es {k > 1 ? `un grupo de ${fmt(k)} avisos revisados` : "un aviso revisado"} hoy. En color, {alerted === 1 ? "el que pide" : `los ${fmt(alerted)} que piden`} actuar.
+          {k > 1 ? t("today.radar.cellGroup", { k }) : t("today.radar.cellOne")} {alerted === 1 ? t("today.radar.litOne") : t("today.radar.litOther", { n: alerted })}
         </p>
         <Dots dots={dots} cols={cols} lit={lit} />
-        {simulated ? <Simulated missing="el documento del día">cifras de un día normal</Simulated> : null}
+        {simulated ? <Simulated missing={t("today.missing.flow")}>{t("today.radar.simulated")}</Simulated> : null}
       </div>
       <div className="vs-rpanel">
-        <div className="vs-tabs" role="tablist" aria-label="Detalle">
+        <div className="vs-tabs" role="tablist" aria-label={t("today.radar.tabs")}>
           {tabs.map((t, i) => (
             <button
               key={t.key}
@@ -199,7 +201,7 @@ export function Radar({ total, alerted, levels, tabs, simulated }: { total: numb
               <div key={b.label} className="vs-bar">
                 <span>{b.label}</span>
                 <b>
-                  {pct(b.n, cur.of)} <span className="sr-only">({fmt(b.n)} avisos)</span>
+                  {pct(b.n, cur.of)} <span className="sr-only">{t("today.radar.bar", { n: b.n })}</span>
                 </b>
                 <div className="vs-t" aria-hidden="true">
                   <span className={`vs-tone-${b.tone}`} style={{ width: grown ? `${Math.max(0.6, (b.n / Math.max(1, cur.of)) * 100)}%` : 0 }} />
@@ -209,8 +211,8 @@ export function Radar({ total, alerted, levels, tabs, simulated }: { total: numb
             {cur.note ? <p className="vs-sub">{cur.note}</p> : null}
             {cur.simulated ? (
               <p className="vs-sub" data-testid="radar-simulated">
-                <span className="rounded border border-dashed border-muted-foreground px-1.5 font-mono text-[11px]">simulado</span> falta en la API:{" "}
-                {cur.simulated}
+                <span className="rounded border border-dashed border-muted-foreground px-1.5 font-mono text-[11px]">{t("data.simulated.tag")}</span>{" "}
+                {t("today.radar.missing", { what: cur.simulated })}
               </p>
             ) : null}
           </div>

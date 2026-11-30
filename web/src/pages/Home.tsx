@@ -16,7 +16,7 @@ import { heroPlan } from "@/home/plan";
 import { simulatedDay } from "@/home/simulated";
 import { useScenes } from "@/home/useScenes";
 import { useApi } from "@/hooks/useApi";
-import { dayEs } from "@/lib/alertDo";
+import { fmtDay as dayEs } from "@/i18n";
 import { DEVICE_KIND_LABEL, alertName, dayFromFlow, funnelSteps, riverFates, type Day } from "@/lib/day";
 import { detailOf, loadFeedAlerts, withRecord, type FeedAlerts } from "@/lib/feedAlerts";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";

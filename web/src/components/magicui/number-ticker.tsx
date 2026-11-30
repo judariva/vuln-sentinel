@@ -7,6 +7,7 @@
  */
 import { useMotionValue, useReducedMotion, useSpring } from "motion/react";
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import { fmtNum } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
@@ -15,10 +16,9 @@ interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
   delay?: number;
 }
 
-const fmt = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
-
+/** Cifra entera con el formato del idioma activo (`1.234`/`12.345` en es; `1,234` en en). */
 export function formatCount(n: number): string {
-  return fmt.format(n);
+  return fmtNum(n, { maximumFractionDigits: 0 });
 }
 
 export function NumberTicker({ value, startValue = 0, delay = 0, className, ...props }: NumberTickerProps) {

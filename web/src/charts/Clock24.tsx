@@ -1,4 +1,7 @@
 import { useRef } from "react";
+// `t` puede ser tiempo en los lienzos: el texto va con `tr`.
+import { fmtNum, t as tr } from "@/i18n";
+import "@/i18n/live";
 import type { ClockData } from "@/lib/liveCharts";
 import { mono } from "./canvasFont";
 import { withAlpha } from "./cssVars";
@@ -97,7 +100,7 @@ export function Clock24({ data }: { data: ClockData }) {
     ctx.font = mono(11);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ["ahora", "hace 18 h", "hace 12 h", "hace 6 h"].forEach((txt, i) => {
+    [tr("live.clock.now"), tr("live.clock.ago", { h: "18" }), tr("live.clock.ago", { h: "12" }), tr("live.clock.ago", { h: "6" })].forEach((txt, i) => {
       const a = -Math.PI / 2 + (i * Math.PI) / 2;
       ctx.fillText(txt, cx + Math.cos(a) * R * 1.2, cy + Math.sin(a) * R * 1.2);
     });
@@ -151,9 +154,9 @@ export function Clock24({ data }: { data: ClockData }) {
       return {
         content: (
           <>
-            <b className={`vs-dot-${al.level.toLowerCase()}`}>Nivel {al.level}</b> · {al.id}
+            <b className={`vs-dot-${al.level.toLowerCase()}`}>{tr("live.clock.level", { level: al.level })}</b> · {al.id}
             <br />
-            entre las {hh(al.hour)} y las {hh((al.hour + 1) % 24)} UTC
+            {tr("live.clock.between", { from: hh(al.hour), to: hh((al.hour + 1) % 24) })}
           </>
         ),
       };
@@ -165,20 +168,20 @@ export function Clock24({ data }: { data: ClockData }) {
     return {
       content: (
         <>
-          <b>{hh(s.hour)} UTC</b> · {s.v === null ? "sin dato" : `${s.v} avisos`}
+          <b>{hh(s.hour)} UTC</b> · {s.v === null ? tr("live.noData") : tr("live.clock.n", { n: String(s.v) })}
         </>
       ),
     };
   };
 
-  const fmt = (n: number) => n.toLocaleString("es-ES");
+  const fmt = (n: number) => fmtNum(n);
   return (
     <div className="vs-stage aspect-[16/7] min-h-[320px] w-full">
       <LiveCanvas testId="pulse-24" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 12 }} />
       <div className="vs-ov" aria-hidden="true">
         <div className="vs-big" style={{ left: "50%", top: "50%" }}>
           <b>{fmt(data.total)}</b>
-          <span>avisos hoy (UTC)</span>
+          <span>{tr("live.clock.total")}</span>
           <span>
             <b className="vs-dot-a">{data.levels.A} A</b> · <b className="vs-dot-b">{data.levels.B} B</b> · <b className="vs-dot-c">{data.levels.C} C</b>
           </span>
