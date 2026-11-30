@@ -248,8 +248,12 @@ class RuleEvaluation(Base):
     exposed: Mapped[bool]
     impact_class: Mapped[str] = mapped_column(IMPACT_CLASS)
     exploit_rule: Mapped[str | None] = mapped_column(Text)  # E1..E5 o NULL
+    # Embudo (§9): el nivel de las reglas si la evaluación es elegible; `none` si no lo es.
     result_level: Mapped[str] = mapped_column(ALERT_LEVEL)
     rules_version: Mapped[str] = mapped_column(Text)
+    # Lo que dan las reglas con todo lo visto, sea o no elegible (VS-RULES-2). NULL en las filas
+    # anteriores a la migración 0004. Separa «no elegible, mantiene su A» de «las reglas dan none».
+    computed_level: Mapped[str | None] = mapped_column(ALERT_LEVEL)
 
 
 class Alert(Base):

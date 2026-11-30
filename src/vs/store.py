@@ -631,6 +631,56 @@ def alerting_ids(session: Session) -> set[str]:
     return set(session.scalars(select(FeedRecord.id).where(FeedRecord.level != "none")))
 
 
+@dataclass(frozen=True)
+class InheritedLevel:
+    """Una alerta cuya última evaluación de reglas tiene `result_level = none` (VS-RULES-2)."""
+
+    cve_id: str
+    level: str  # publicado (`alert.level`)
+    evaluated_at: datetime
+    eligible: bool
+    computed_level: str | None  # NULL en filas anteriores a la migración 0004
+
+    @property
+    def kind(self) -> str:
+        """`kept`: no elegible y las reglas siguen dando su nivel (coherente). `below`: las reglas
+        dan menos que lo publicado (el nivel no baja solo). `unknown`: fila sin `computed_level`."""
+        if self.computed_level is None:
+            return "unknown"
+        return "kept" if Level.parse(self.computed_level) >= Level.parse(self.level) else "below"
+
+
+def inherited_levels(session: Session, levels: Iterable[str] = ("A",)) -> list[InheritedLevel]:
+    """Alertas con nivel publicado en `levels` cuya **última** evaluación dio `none` en el embudo.
+
+    Solo lectura. Es el barrido de VS-RULES-2: separa las que solo son «no elegibles» (`kept`) de
+    las que de verdad tienen las reglas por debajo (`below`).
+    """
+    last = (
+        select(
+            RuleEvaluation.cve_id,
+            RuleEvaluation.evaluated_at,
+            RuleEvaluation.eligible,
+            RuleEvaluation.result_level,
+            RuleEvaluation.computed_level,
+        )
+        .distinct(RuleEvaluation.cve_id)
+        .order_by(
+            RuleEvaluation.cve_id, RuleEvaluation.evaluated_at.desc(), RuleEvaluation.id.desc()
+        )
+        .subquery()
+    )
+    rows = session.execute(
+        select(
+            Alert.cve_id, Alert.level, last.c.evaluated_at, last.c.eligible, last.c.computed_level
+        )
+        .join(last, last.c.cve_id == Alert.cve_id)
+        .where(Alert.level.in_(sorted(set(levels))), last.c.result_level == "none")
+        .order_by(Alert.cve_id)
+    )
+    return [InheritedLevel(*r) for r in rows]
+
+
 def load_feed_entries(session: Session, horizon: datetime) -> dict[str, list[ChangeEntry]]:
     out: dict[str, list[ChangeEntry]] = {"all": [], "alerts": []}
     rows = session.scalars(

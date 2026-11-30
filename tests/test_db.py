@@ -146,6 +146,64 @@ def test_donation_amount_must_be_positive(migrated):
         )
 
 
+def test_inherited_levels_sweep(migrated):
+    """VS-RULES-2: A con su última evaluación en `none`, separadas por `computed_level`."""
+    from sqlalchemy.orm import Session
+
+    from vs.store import inherited_levels
+
+    cases = [
+        # cve, nivel publicado, [(hora, elegible, result_level, computed_level)]
+        ("CVE-2099-0101", "A", [(8, True, "A", "A"), (9, False, "none", "A")]),  # kept
+        ("CVE-2099-0102", "A", [(8, True, "A", "A"), (9, False, "none", "C")]),  # below
+        ("CVE-2099-0103", "A", [(9, False, "none", None)]),  # anterior a 0004
+        ("CVE-2099-0104", "A", [(8, False, "none", "A"), (9, True, "A", "A")]),  # última en A
+        ("CVE-2099-0105", "B", [(9, False, "none", "B")]),  # no es A
+    ]
+    with migrated.begin() as conn:
+        _seed_source(conn)
+        for cve, level, evs in cases:
+            conn.execute(
+                text(
+                    "INSERT INTO vulnerability (cve_id, impact_class, source_published_at,"
+                    " observed_at, baseline, source, license_class)"
+                    " VALUES (:cve, 'rce', :at, :at, false, 'cvelist', 'open')"
+                ),
+                {"cve": cve, "at": _at(7)},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO alert (alert_id, cve_id, level, reason, status,"
+                    " first_published_at, modified_at)"
+                    " VALUES (:id, :cve, :level, '{test}', 'published', :at, :at)"
+                ),
+                {"id": f"VS-{cve}", "cve": cve, "level": level, "at": _at(8)},
+            )
+            for hour, eligible, result, computed in evs:
+                conn.execute(
+                    text(
+                        "INSERT INTO rule_evaluation (cve_id, evaluated_at, eligible, exposed,"
+                        " impact_class, result_level, rules_version, computed_level)"
+                        " VALUES (:cve, :at, :eligible, false, 'rce', :result, '2', :computed)"
+                    ),
+                    {
+                        "cve": cve,
+                        "at": _at(hour),
+                        "eligible": eligible,
+                        "result": result,
+                        "computed": computed,
+                    },
+                )
+    with Session(migrated) as session:
+        found = inherited_levels(session)
+        assert [(f.cve_id, f.kind) for f in found] == [
+            ("CVE-2099-0101", "kept"),
+            ("CVE-2099-0102", "below"),
+            ("CVE-2099-0103", "unknown"),
+        ]
+        assert [f.cve_id for f in inherited_levels(session, ["A", "B"])][-1] == "CVE-2099-0105"
+
+
 def _seed_metrics(conn) -> None:
     """Datos sintéticos (CVE ficticias) para el día DAY."""
     _seed_source(conn)

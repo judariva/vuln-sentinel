@@ -16,6 +16,10 @@ como «total control over the behavior of the software, or … total disclosure 
 CWE de ejecución, `total` sustituye al CVSS C:H/I:H (que puede faltar o venir rebajado del CNA).
 119 y 121 (memoria) entran en RCE_CWES para no perder RCE reales de dispositivos de borde que el CNA
 clasifica con ellos.
+
+494 (descarga de código sin comprobar su integridad) entra en RCE_CWES con la versión 2 de las
+reglas (VS-RULES-2, aprobado por Juan el 2026-11-30): quien controla lo descargado ejecuta su
+código. Sigue exigiendo C:H/I:H o `total`, como el resto.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
-RCE_CWES = frozenset({77, 78, 94, 95, 502, 787, 416, 190, 191, 119, 121, 122, 120, 917, 1336})
+RCE_CWES = frozenset({77, 78, 94, 95, 494, 502, 787, 416, 190, 191, 119, 121, 122, 120, 917, 1336})
 AUTH_BYPASS_CWES = frozenset({287, 288, 290, 294, 306, 862, 863, 639, 1390})
 ARBITRARY_RW_CWES = frozenset({22, 23, 36, 73, 434, 611, 918})
 # Solo documentan qué cae en `other`; no hace falta comprobarlos: lo que no es de las otras tres
