@@ -24,6 +24,7 @@ from vs.sources.http import Response, SourceError
 ROOT = Path(__file__).resolve().parents[1]
 HEAD = json.loads((ROOT / "tests" / "fixtures" / "watchdog" / "head.json").read_text("utf-8"))
 SCHEMA = json.loads((ROOT / "schema" / "feed-1.0.0.json").read_text(encoding="utf-8"))
+CHANGES_SCHEMA = json.loads((ROOT / "schema" / "changes-1.1.0.json").read_text(encoding="utf-8"))
 NOW = datetime(2099, 3, 1, 12, 0, tzinfo=UTC)
 BASE = "https://feed.example.invalid"
 
@@ -525,7 +526,8 @@ def test_publisher_head_carries_status_and_passes_watchdog(signer):
 
     pub.set_status(FeedStatus(NOW - timedelta(minutes=5), tuple(source_health(runs))))
     head = pub.changes_head("all", None, NOW)
-    v = Draft202012Validator({"$ref": "#/$defs/changes_page", "$defs": SCHEMA["$defs"]})
+    # VS-API-5: la cabeza es 1.1.0 (schema/changes-1.1.0.json). El vigilante no mira la versión.
+    v = Draft202012Validator(CHANGES_SCHEMA)
     assert not list(v.iter_errors(json.loads(head.body)))
     jws = pub.signature(head).body.decode()
     findings = watchdog.check_head(head.body, jws, json.loads(pub.keys().body), NOW)

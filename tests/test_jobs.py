@@ -527,6 +527,83 @@ def test_new_record_format_republishes_untouched_alerts_once(fresh_db_url, tmp_p
     assert scalar(fresh_db_url, changes, i=ident) == before + 1
 
 
+@pytest.mark.db
+def test_change_types_through_the_database(fresh_db_url, tmp_path, monkeypatch):
+    """VS-API-5B: `types[]` en `feed_change.types` (0005), de publish a la API, y las horas ya
+    selladas intactas.
+
+    Simula lo de producción: lo publicado antes de 0005 tiene `types` NULL. La hora anterior sigue
+    en 1.0.0 y la nueva lleva `types`. La API sirve los mismos bytes que firmó publish.
+    """
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0  # hora 09
+    execute(fresh_db_url, "UPDATE feed_change SET types = NULL")  # filas de antes de 0005
+    assert ingest.run(s, transport=transport(2), clock=lambda: T2) == 0
+    first_1_1 = T1 + timedelta(hours=2, minutes=5)  # hora 11
+    assert publish.run(s, clock=lambda: first_1_1) == 0
+    ident = f"VS-{NEW_KEV_KNOWN}"
+    stored = rows(
+        fresh_db_url,
+        "SELECT type, types FROM feed_change WHERE id = :i AND feed = 'all' ORDER BY modified",
+        i=ident,
+    )
+    assert stored[0][1] is None  # la de la hora 09, de antes de 0005
+    main_type, last = stored[-1][0], list(stored[-1][1])
+    # Entra en KEV y sube a A: `type` lleva un solo valor y `types`, todos.
+    assert main_type == "level_up" == last[0] and "kev_added" in last
+    singles = "SELECT count(*) FROM feed_change WHERE type LIKE '%,%'"
+    assert scalar(fresh_db_url, singles) == 0
+
+    sealer = T1 + timedelta(hours=4)  # 13:00: las horas 09 y 11 ya están cerradas
+    assert publish.run(s, clock=lambda: sealer) == 0
+    pages = tmp_path / "feed" / "v1/feed/all/changes"
+    old = json.loads((pages / "2026-11-26T09.json").read_bytes())
+    assert old["schema_version"] == "1.0.0"
+    assert all("types" not in e for e in old["entries"])
+    new = json.loads((pages / "2026-11-26T11.json").read_bytes())
+    assert new["schema_version"] == "1.1.0"
+    entry = next(e for e in new["entries"] if e["id"] == ident)
+    assert entry["types"] == last and entry["type"] == "level_up"
+
+    # `changes.by_type` cuenta cada entrada por su tipo principal (`type`).
+    assert daily.run(s, ["2026-11-26"]) == 0
+    by_type = dict(
+        rows(
+            fresh_db_url,
+            "SELECT dimension, value FROM metric_daily"
+            " WHERE day = '2026-11-26' AND metric = 'changes.by_type'",
+        )
+    )
+    assert by_type and all("," not in k for k in by_type)
+    assert by_type["level_up"] >= 1
+    kev_lead_n = "SELECT value FROM metric_daily WHERE day = '2026-11-26' AND metric = 'kev_lead.n'"
+    assert scalar(fresh_db_url, kev_lead_n) is not None
+
+    # La API, sin clave como en Azure: mismos bytes y firma de publish en las dos horas.
+    monkeypatch.setattr(
+        Settings,
+        "signer",
+        lambda self, feed, required=True: UnavailableSigner(feed.key_id),
+    )
+    from vs.api.serve import build_app
+
+    with TestClient(build_app(settings(tmp_path, fresh_db_url), clock=lambda: sealer)) as client:
+        keys = client.get("/.well-known/vuln-sentinel/keys.json").json()
+        for hour in ("2026-11-26T09", "2026-11-26T11"):
+            path = f"/v1/feed/all/changes/{hour}.json"
+            doc = client.get(path)
+            assert doc.status_code == 200, path
+            assert doc.content == (pages / f"{hour}.json").read_bytes(), path
+            jws = client.get(path + ".jws")
+            assert jws.status_code == 200, path
+            assert verify_detached(jws.text, doc.content, keys), path
+        head = client.get("/v1/feed/all/changes").json()
+        assert head["schema_version"] == "1.1.0"
+        by_id = [e for e in head["entries"] if e["id"] == ident]
+        assert "types" not in by_id[0] and by_id[-1]["types"] == last
+
+
 def test_jobs_fail_without_database(tmp_path, monkeypatch):
     """Sin VS_DATABASE_URL cada job sale con 2 (configuración), nunca con 0."""
     monkeypatch.delenv("VS_DATABASE_URL", raising=False)

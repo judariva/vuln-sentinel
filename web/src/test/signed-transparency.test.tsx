@@ -128,4 +128,26 @@ describe("Transparencia: cifras con su número de casos", () => {
     expect(screen.getByTestId("v10")).toHaveTextContent("Altas de KEV sin A nuestra: 0 de 0 casos.");
     expect(screen.getByTestId("v10")).toHaveTextContent("todavía ningún caso.");
   });
+
+  const renderV6 = (extra: MetricRow[]) => {
+    render(
+      <MemoryRouter>
+        <MetricsView doc={{ ...METRICS, rows: [...METRICS.rows, ...extra] }} />
+      </MemoryRouter>,
+    );
+    return screen.getByTestId("v6");
+  };
+
+  it("V6 con `kev_lead.n`: el número de casos del periodo, no los días", () => {
+    const v6 = renderV6([row("2099-02-28", "kev_lead.n", "", 3), row("2099-02-27", "kev_lead.n", "", 0)]);
+    expect(v6).toHaveTextContent("Casos en el periodo: 3.");
+    expect(v6).not.toHaveTextContent("Días con algún caso");
+    expect(v6).not.toHaveTextContent("sin el número de casos");
+  });
+
+  it("V6 con `kev_lead.n` solo en parte del periodo: los días de antes, aparte", () => {
+    // METRICS trae la mediana del 28 sin `n`; el 27 ya trae los dos.
+    const v6 = renderV6([row("2099-02-27", "kev_lead.p50_minutes", "", 120), row("2099-02-27", "kev_lead.n", "", 2)]);
+    expect(v6).toHaveTextContent("Casos en el periodo: 2. Más 1 día con algún caso sin el número de casos.");
+  });
 });

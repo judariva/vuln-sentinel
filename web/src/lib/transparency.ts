@@ -6,8 +6,9 @@ import type { MetricRow } from "@/api/types";
  * («todavía sin datos»); un 0 publicado es un dato y se enseña como 0.
  *
  * - V5 tiempo de detección: casos = alertas de ese nivel el mismo día (`funnel.alerted`).
- * - V6 ventaja sobre KEV: la API publica la mediana diaria (`kev_lead.p50_minutes`), sin el número de
- *   casos: se cuentan los días con caso y se dice que falta el resto.
+ * - V6 ventaja sobre KEV: la mediana diaria (`kev_lead.p50_minutes`) y, desde VS-API-5, el número de
+ *   casos de cada día (`kev_lead.n`, `kevLeadCases`). Sin `kev_lead.n`, se cuentan los días con caso
+ *   (`kevLeadDays`) y se dice que falta el resto.
  * - V7 explotadas sin alerta: `misses.count` por día.
  * - V8 coste: `cost.eur` por proveedor.
  * - V10 coherencia de A con KEV: `kev_coherence.*` (contrato `docs/feed/alerts-latest-1.x.md`).
@@ -27,6 +28,20 @@ export function detectionCases(rows: MetricRow[], day: string | null): Record<"A
 
 export function kevLeadDays(rows: MetricRow[]): number {
   return new Set(rows.filter((r) => r.metric === "kev_lead.p50_minutes").map((r) => r.day)).size;
+}
+
+/**
+ * V6: número de casos del periodo (`kev_lead.n`, VS-API-5), la suma de los de cada día. `null` si la
+ * API todavía no publica `kev_lead.n` en el periodo: entonces solo se sabe `kevLeadDays`.
+ * Si solo algunos días lo traen (despliegue a mitad de periodo), los días con mediana y sin `n`
+ * cuentan como desconocidos: `unknownDays`.
+ */
+export function kevLeadCases(rows: MetricRow[]): { cases: number; unknownDays: number } | null {
+  const n = rows.filter((r) => r.metric === "kev_lead.n");
+  if (!n.length) return null;
+  const withN = new Set(n.map((r) => r.day));
+  const unknownDays = new Set(rows.filter((r) => r.metric === "kev_lead.p50_minutes" && !withN.has(r.day)).map((r) => r.day)).size;
+  return { cases: sum(n), unknownDays };
 }
 
 export interface Misses {
