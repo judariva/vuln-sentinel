@@ -46,8 +46,10 @@ export function SourcesIndicator({ state, example }: { state: ReturnType<typeof 
       to={PATHS.sources}
       aria-label={label}
       data-testid="sources-indicator"
-      // Ancho fijo: el texto llega después de la página y no mueve la cabecera (CLS).
-      className={`ml-auto inline-flex min-w-[7.5rem] shrink-0 items-center justify-end gap-1.5 rounded-md px-2 py-1.5 text-sm whitespace-nowrap hover:text-foreground md:ml-0 ${tone}`}
+      // Sitio fijo (CLS). En móvil, su propia fila, la última: junto a la marca no cabe siempre, y que
+      // quepa o no dependía de la fuente, así que al llegar Geist la cabecera cambiaba de 2 a 3 filas
+      // y la página entera bajaba (CLS 0,38 en Lighthouse móvil). Desde `md`, entre el menú y el tema.
+      className={`order-last inline-flex min-w-[7.5rem] shrink-0 basis-full items-center justify-start gap-1.5 rounded-md py-1 text-sm whitespace-nowrap hover:text-foreground md:order-none md:basis-auto md:justify-end md:px-2 md:py-1.5 ${tone}`}
     >
       <span aria-hidden="true" className="font-mono">
         {mark}

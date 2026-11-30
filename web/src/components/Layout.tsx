@@ -106,8 +106,11 @@ export function Layout({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
+        {/* Tema: junto a la marca en móvil; al final de la fila desde `md`. */}
+        <div className="ml-auto md:order-last md:ml-0">
+          <ThemeToggle />
+        </div>
         <SourcesIndicator state={sources} example={example} />
-        <ThemeToggle />
       </header>
       <Separator />
       <SourcesBanner state={sources} />
