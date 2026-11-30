@@ -20,6 +20,13 @@ import { buildTimeline, describeEvents } from "@/lib/timeline";
 import { cveOf, PATHS, SCREEN_NAME } from "@/routes";
 import { levelClass, asLevel } from "@/theme/tokens";
 
+/** `impact_class` de la API → texto del glosario. Un valor sin traducción sale tal cual. */
+const IMPACT_LABEL: Record<string, string> = {
+  rce: "ejecución remota de código",
+  auth_bypass: "salto de autenticación",
+  arbitrary_rw: "lectura o escritura arbitraria",
+};
+
 /**
  * «Volver» a la página de origen (VS-FRONT-IA-1, cambio 8). Las tarjetas y En vivo pasan la ruta de
  * origen en el estado del enlace. Solo se acepta una ruta propia (`/…`, nunca `//host`); sin ella,
@@ -144,7 +151,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
           {who.type ? (
             <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?tipo=${encodeURIComponent(who.type)}`}>
               {who.device}
-              <span className="sr-only"> (ver todas las alertas de este tipo)</span>
+              <span className="sr-only"> (Ver todas las alertas de este tipo de equipo)</span>
             </Link>
           ) : (
             <b className="font-medium">{who.device}</b>
@@ -153,7 +160,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
           {who.vendorRaw ? (
             <Link className="font-medium underline underline-offset-4" to={`${PATHS.alerts}?fabricante=${encodeURIComponent(normVendor(who.vendorRaw))}`}>
               {who.vendor}
-              <span className="sr-only"> (ver todas las alertas de este fabricante)</span>
+              <span className="sr-only"> (Ver todas las alertas de este fabricante)</span>
             </Link>
           ) : (
             <b className="font-medium">{who.vendor}</b>
@@ -161,7 +168,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
         </p>
         {record.summary ? <p>{record.summary}</p> : null}
         <p className="text-sm text-muted-foreground">
-          Alias: {(record.aliases ?? []).join(", ") || "—"} · Impacto: {ext.impact_class} · Publicada{" "}
+          Alias: {(record.aliases ?? []).join(", ") || "—"} · Impacto: {IMPACT_LABEL[ext.impact_class] ?? ext.impact_class} · Publicada{" "}
           {utc(record.published)} · Modificada {utc(record.modified)}
         </p>
         {ext.level_reason.length > 0 && (
@@ -231,7 +238,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
               <TableRow>
                 <TableHead scope="col">Producto</TableHead>
                 <TableHead scope="col">Ecosistema / CPE</TableHead>
-                <TableHead scope="col">Rangos afectados</TableHead>
+                <TableHead scope="col">Versiones afectadas</TableHead>
                 <TableHead scope="col">Origen del rango</TableHead>
               </TableRow>
             </TableHeader>
@@ -266,7 +273,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Señales</h2>
+            <h2>Evidencia</h2>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -300,7 +307,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
                 </ul>
               )}
             </dd>
-            <dt className="text-muted-foreground">Parche</dt>
+            <dt className="text-muted-foreground">Versión corregida</dt>
             <dd>{sig.fix.available ? sig.fix.versions.join(", ") : "No disponible"}</dd>
           </dl>
         </CardContent>
@@ -312,7 +319,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
             <h2>Línea de tiempo</h2>
           </CardTitle>
           <CardDescription>
-            Dos marcas por hecho: cuándo lo publicó la fuente y cuándo lo observó el monitor.
+            Dos marcas por hecho: cuándo lo publicó la fuente y cuándo lo vimos.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -322,7 +329,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
               <TableRow>
                 <TableHead scope="col">Hecho</TableHead>
                 <TableHead scope="col">Publicado en la fuente</TableHead>
-                <TableHead scope="col">Observado</TableHead>
+                <TableHead scope="col">{`Visto por ${config.brandName}`}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -384,8 +391,8 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
           <CardContent>
             <p className="text-muted-foreground">
               {ext.ai.used
-                ? "El investigador revisó esta alerta. La IA nunca baja el nivel."
-                : "Sin expediente: el nivel es solo determinista."}
+                ? "El agente revisó esta alerta. Cada cita está comprobada y la IA nunca baja el nivel."
+                : "Sin expediente: el nivel es el de las reglas."}
             </p>
           </CardContent>
         </Card>

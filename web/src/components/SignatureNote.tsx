@@ -22,7 +22,7 @@ export function SignatureNote({ check, what }: { check: SignatureCheck | null | 
   if (check.ok) {
     return (
       <p className="text-xs text-muted-foreground" data-testid="signature-note" data-verdict="ok">
-        <span aria-hidden="true">✓ </span>Firma de {what} comprobada en tu navegador sobre los mismos datos que ves (clave <span className="font-mono">{check.kid}</span>). La
+        <span aria-hidden="true">✓ </span>Firma de {what} válida. Se ha comprobado en tu navegador con los datos que ves (clave <span className="font-mono">{check.kid}</span>). La
         clave sale de este mismo sitio: {how}.
       </p>
     );
@@ -30,13 +30,13 @@ export function SignatureNote({ check, what }: { check: SignatureCheck | null | 
   if (check.reason === "signature") {
     return (
       <p role="alert" className="text-sm font-semibold text-destructive" data-testid="signature-note" data-verdict="signature">
-        <span aria-hidden="true">! </span>La firma de {what} no cuadra con lo que ves: no te fíes de esta copia.
+        <span aria-hidden="true">! </span>La firma de {what} no es válida para los datos que ves. No te fíes de esta copia.
       </p>
     );
   }
   return (
     <p className="text-xs text-muted-foreground" data-testid="signature-note" data-verdict={check.reason}>
-      <span aria-hidden="true">· </span>Firma de {what} sin comprobar: no se pudo leer la firma o la clave ({how}).
+      <span aria-hidden="true">· </span>Firma de {what} sin comprobar. No sabemos si esta copia coincide con la publicada ({how}).
     </p>
   );
 }

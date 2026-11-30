@@ -9,10 +9,9 @@ export function AccessNotice() {
   return (
     <Alert data-testid="access-notice" className="border-restricted bg-restricted text-restricted-foreground">
       <LockKeyhole aria-hidden="true" />
-      <AlertTitle>Detrás de Access</AlertTitle>
+      <AlertTitle>Acceso restringido</AlertTitle>
       <AlertDescription className="text-restricted-foreground">
-        Pantalla restringida: en producción solo se abre con una identidad autorizada por Cloudflare
-        Access. Lo que ves son datos de ejemplo (fixture), no datos reales.
+        En producción solo se abre con una identidad autorizada. Lo que ves son datos de ejemplo.
       </AlertDescription>
     </Alert>
   );

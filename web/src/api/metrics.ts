@@ -32,7 +32,7 @@ export interface FunnelStep {
 
 export function funnel(rows: MetricRow[]): FunnelStep[] {
   return [
-    { step: "Ingeridas", value: sum(rows, METRIC.ingested) },
+    { step: "Revisadas", value: sum(rows, METRIC.ingested) },
     { step: "Elegibles", value: sum(rows, METRIC.eligible) },
     { step: "Candidatas", value: sum(rows, METRIC.candidate) },
     { step: "A, B o C", value: sum(rows, METRIC.alerted) },

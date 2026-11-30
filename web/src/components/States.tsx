@@ -22,12 +22,12 @@ const COPY: Record<ApiErrorKind, { title: string; body: string; reload?: boolean
   },
   session: {
     title: "Tu sesión ha caducado",
-    body: "La API respondió con una página de inicio de sesión en vez de datos. Recarga la página para volver a entrar.",
+    body: "Recarga la página para volver a entrar.",
     reload: true,
   },
   server: {
     title: "La API está fallando",
-    body: "La API respondió con un error interno. Suele resolverse solo: vuelve a intentarlo en unos minutos.",
+    body: "Error interno de la API. Suele resolverse solo: vuelve a intentarlo en unos minutos.",
   },
   notfound: {
     title: "No existe",
@@ -35,7 +35,7 @@ const COPY: Record<ApiErrorKind, { title: string; body: string; reload?: boolean
   },
   shape: {
     title: "La API devolvió datos que el portal no entiende",
-    body: "La respuesta no tiene la forma esperada, así que no se muestra a medias. Recarga la página: puede haber una versión nueva del portal.",
+    body: "No se muestran a medias. Recarga la página: puede haber una versión nueva del portal.",
     reload: true,
   },
   http: {
@@ -57,7 +57,7 @@ export function LoadError({ error, onRetry }: { error: Error; onRetry?: () => vo
       <AlertTitle>{copy.title}</AlertTitle>
       <AlertDescription>
         <p title={error.message}>{copy.body}</p>
-        <p className="text-foreground">Mientras tanto, el estado de las alertas es desconocido: no significa que no las haya.</p>
+        <p className="text-foreground">Mientras tanto, no sabemos si hay alertas: no significa que no las haya.</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {copy.reload ? (
             <Button size="sm" variant="outline" onClick={() => window.location.reload()}>

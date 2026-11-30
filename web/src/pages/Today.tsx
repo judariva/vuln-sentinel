@@ -128,7 +128,7 @@ function Header({ day, mode, why }: { day: Day | null; mode: Mode; why?: "absent
         {day ? `${longDay(day.generatedAt)} · ${utcTime(day.generatedAt)} UTC` : "Hoy"}
         {mode === "example" ? (
           <span data-testid="example-tag" className="ml-2 rounded border border-dashed border-muted-foreground px-1.5">
-            datos de ejemplo
+            Datos de ejemplo
           </span>
         ) : null}
       </p>
@@ -180,8 +180,8 @@ function TodayView({
     const listedNote = day.complete ? undefined : `De las ${day.listed.length.toLocaleString("es-ES")} CVE que lista el documento (va recortado).`;
     return [
       t?.motivo
-        ? { key: "motivo", label: "Por qué se descartan", bars: t.motivo, of: day.total, simulated: null }
-        : { key: "motivo", label: "Por qué se descartan", bars: SIMULATED_TABS.motivo, of: 1180, simulated: "discard_counts (flow 1.1.0)" },
+        ? { key: "motivo", label: "Por qué no alerta", bars: t.motivo, of: day.total, simulated: null }
+        : { key: "motivo", label: "Por qué no alerta", bars: SIMULATED_TABS.motivo, of: 1180, simulated: "discard_counts (flow 1.1.0)" },
       t?.fab
         ? { key: "fab", label: "Por fabricante", bars: t.fab.bars, of: t.fab.of, simulated: null, note: listedNote }
         : { key: "fab", label: "Por fabricante", bars: SIMULATED_TABS.fab.bars, of: SIMULATED_TABS.fab.of, simulated: "cves[].vendor (flow 1.1.0)" },
@@ -415,7 +415,7 @@ function TodayFilters({
           const on = (filters.nivel ?? null) === lv;
           return (
             <Link key={lv ?? "todos"} to={to("nivel", lv)} replace aria-current={on ? "true" : undefined} className={`${chip} ${on ? "bg-secondary font-semibold" : "text-muted-foreground"}`}>
-              {lv ? `${lv} · ${LEVEL_TEXT[lv]}` : "Todos"}
+              {lv ? LEVEL_TEXT[lv] : "Todos"}
             </Link>
           );
         })}
@@ -430,12 +430,12 @@ function TodayFilters({
       ) : null}
       {ignored.length ? (
         <p role="status" className="text-sm">
-          <span aria-hidden="true">! </span>No se ha entendido el filtro {ignored.join(" ni el filtro ")} de la dirección: no se aplica.
+          <span aria-hidden="true">! </span>No se entiende el filtro {ignored.join(" ni el filtro ")} de la dirección. No se aplica.
         </p>
       ) : null}
       {filters.nivel || filters.tipo ? (
         <p aria-live="polite" className="text-sm text-muted-foreground" data-testid="today-filter-count">
-          {`${shown.toLocaleString("es-ES")} de ${total.toLocaleString("es-ES")} alertas listadas con estos filtros.`}
+          {`Alertas listadas con estos filtros: ${shown.toLocaleString("es-ES")} de ${total.toLocaleString("es-ES")}.`}
           {filters.tipo ? " El tipo sale de cada alerta; si no se conoce, la alerta no entra en el filtro." : ""}
         </p>
       ) : null}

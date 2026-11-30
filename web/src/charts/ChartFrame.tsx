@@ -19,7 +19,7 @@ export type ChartStatus = "real" | "example" | "planned" | "simulated";
 interface Props {
   id: string;
   title: string;
-  /** Qué datos usa, en lenguaje llano. */
+  /** Qué datos usa, en lenguaje llano: una frase entera del catálogo de textos (pie del gráfico). */
   data: string;
   /** Ruta de la API (o del fichero de ejemplo) de la que salen las cifras. */
   source: string;
@@ -55,7 +55,7 @@ export function ChartFrame({ id, title, data, source, status = "real", missing, 
           {status === "planned" ? <Tag testId="planned-tag">previsto</Tag> : null}
           {status === "simulated" ? <Tag testId="simulated-frame-tag">simulado</Tag> : null}
         </div>
-        <p className="text-xs text-muted-foreground">Datos: {data}</p>
+        <p className="text-xs text-muted-foreground">{data}</p>
       </figcaption>
       <ChartBoundary>
         {status === "planned" ? (

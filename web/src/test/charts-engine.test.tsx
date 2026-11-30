@@ -147,7 +147,7 @@ describe("recuadro de gráfico", () => {
   it("dice qué datos usa y de qué vía salen", () => {
     render(<ChartFrame id="b" title="Pulso" data="avisos por hora" source="/v1/feed/all/changes" />);
     expect(screen.getByRole("figure", { name: "Pulso" })).toBeInTheDocument();
-    expect(screen.getByText("Datos: avisos por hora")).toBeInTheDocument();
+    expect(screen.getByText("avisos por hora")).toBeInTheDocument();
     expect(screen.getByText("/v1/feed/all/changes")).toBeInTheDocument();
   });
 

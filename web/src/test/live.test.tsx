@@ -82,7 +82,7 @@ describe("pantalla En vivo", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     renderAt("/en-vivo");
     expect(await screen.findByRole("heading", { level: 1, name: "Hoy en vivo" })).toBeInTheDocument();
-    expect(screen.getByText(/Las CVE del día cruzan la tubería/)).toBeInTheDocument();
+    expect(screen.getByText(/Las CVE pasan por las fuentes, las reglas y la firma/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Recorrido (4 pasos)" })).toBeInTheDocument();
     expect(screen.queryByTestId("flow-notice")).toBeNull();
   });
@@ -102,7 +102,7 @@ describe("pantalla En vivo", () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch({}, calls)));
     renderAt("/en-vivo?ejemplo");
-    expect(await screen.findByTestId("example-tag")).toHaveTextContent("datos de ejemplo");
+    expect(await screen.findByTestId("example-tag")).toHaveTextContent("Datos de ejemplo");
     expect(calls).toEqual([]);
   });
 });

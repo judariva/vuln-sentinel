@@ -16,7 +16,7 @@ import { loadSourcesPage, type SourceRow } from "@/lib/sourcesHealth";
 const REFRESH_MS = 5 * 60_000;
 
 const STATE: Record<string, { mark: string; label: string }> = {
-  ok: { mark: "●", label: "Con datos" },
+  ok: { mark: "●", label: "Responde" },
   partial: { mark: "◐", label: "Parcial" },
   unknown: { mark: "▲", label: "Sin datos" },
 };
@@ -31,7 +31,7 @@ export function SourcesPage() {
         <h1 id="fuentes-titulo" className="text-2xl font-semibold tracking-tight">
           Fuentes
         </h1>
-        <p className="max-w-[62ch] text-muted-foreground">Qué fuentes responden y desde cuándo falta alguna. Si una fuente no responde, se marca «Sin datos», nunca «sin novedades».</p>
+        <p className="max-w-[62ch] text-muted-foreground">Estado de cada fuente y hora de su última lectura. Si una fuente no responde, se marca «Sin datos».</p>
       </header>
       {state.status === "loading" ? <Loading label="Cargando el estado de las fuentes…" /> : null}
       {state.status === "error" ? <LoadError error={state.error} onRetry={state.retry} /> : null}
@@ -54,8 +54,10 @@ function SourcesView({ rows, withRuns, modified }: { rows: SourceRow[]; withRuns
       <p data-testid="sources-summary" className="text-sm">
         <span aria-hidden="true">{down.length ? "▲ " : "● "}</span>
         {down.length === 0
-          ? `Las ${rows.length} fuentes tienen datos.`
-          : `${down.length} de ${rows.length} ${down.length === 1 ? "fuente está" : "fuentes están"} sin datos: lo de hoy puede estar incompleto.`}
+          ? "Todas las fuentes tienen datos."
+          : down.some((r) => r.status !== "partial")
+            ? "Hay fuentes sin datos. Lo que depende de ellas no se puede confirmar."
+            : "Algunas fuentes tienen datos parciales."}
         {modified ? ` Última publicación del feed: ${utc(modified)}.` : ""}
       </p>
       <Card>
@@ -96,7 +98,7 @@ function SourcesView({ rows, withRuns, modified }: { rows: SourceRow[]; withRuns
                       {st.label}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
-                      {r.ok ? utc(r.since) : <span data-testid="failing-since">{`falla desde ${utc(r.since)}`}</span>}
+                      {r.ok ? utc(r.since) : <span data-testid="failing-since">{r.status === "partial" ? utc(r.since) : `Sin datos desde ${utc(r.since)}`}</span>}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {!withRuns ? <span className="font-sans text-muted-foreground">sin datos</span> : r.lastOk ? utc(r.lastOk) : <span className="font-sans">ninguna hoy</span>}

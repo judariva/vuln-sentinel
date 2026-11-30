@@ -22,7 +22,7 @@ export function useHeaderSources(example: boolean) {
 export function SourcesIndicator({ state, example }: { state: ReturnType<typeof useHeaderSources>; example?: boolean }) {
   let mark = "…";
   let text = "Fuentes";
-  let label = "Fuentes: cargando su estado. Ver su estado";
+  let label = "Fuentes: cargando su estado. Ver el estado de las fuentes";
   let tone = "text-muted-foreground";
   if (example) {
     mark = "–";
@@ -33,12 +33,13 @@ export function SourcesIndicator({ state, example }: { state: ReturnType<typeof 
     mark = ok === all ? "●" : "▲";
     text = `Fuentes ${ok}/${all}`;
     // El nombre accesible empieza por el texto visible (WCAG 2.5.3).
-    label = ok === all ? `${text}: las ${all} con datos. Ver su estado` : `${text}: ${all - ok} sin datos. Ver su estado`;
+    // header.sources · header.sources.label · header.sources.link (catálogo de pantallas).
+    label = `${text}: ${ok} de ${all} fuentes con datos. Ver el estado de las fuentes`;
     tone = ok === all ? "text-muted-foreground" : "text-foreground font-semibold";
   } else if (state.status !== "loading") {
     mark = "?";
     text = "Fuentes ?";
-    label = "Fuentes ?: estado desconocido. Ver su estado";
+    label = "Fuentes ?: estado desconocido. Ver el estado de las fuentes";
     tone = "text-foreground";
   }
   return (
@@ -67,17 +68,17 @@ export function SourcesBanner({ state }: { state: ReturnType<typeof useHeaderSou
     <div role="status" data-testid="sources-banner" className="mx-auto max-w-6xl px-4 pt-3 text-sm">
       <p>
         <span aria-hidden="true">▲ </span>
-        {down.length === 1 ? "Una fuente sin datos" : `${down.length} fuentes sin datos`}:{" "}
-        {down.map((s, i) => (
+        {/* sources.banner: una frase por fuente sin datos, y el resto una sola vez. */}
+        {down.map((s) => (
           <span key={s.name}>
-            {i ? ", " : ""}
-            <span className="font-mono">{s.name}</span> desde el {utc(s.since)}
+            <span className="font-mono">{s.name}</span> no da datos desde el {utc(s.since)}.{" "}
           </span>
         ))}
-        . Lo de hoy puede estar incompleto.{" "}
+        Los datos de hoy pueden estar incompletos.{" "}
         <Link className="underline underline-offset-4" to={PATHS.sources}>
           Ver el estado de las fuentes
         </Link>
+        .
       </p>
     </div>
   );

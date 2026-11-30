@@ -21,7 +21,7 @@ function FlowFrame({ status, source, children }: { status: ChartStatus; source: 
       id="flujo"
       className={BARE}
       title="Flujo de fuentes a niveles"
-      data="de dónde viene cada aviso de hoy, por qué se descarta y en qué nivel acaba"
+      data="Consulta la fuente de cada CVE de hoy, su nivel y por qué no alerta."
       source={source}
       status={status}
       missing={status === "simulated" ? "el documento del día (/v1/today/flow.json responde 404)" : undefined}
@@ -40,11 +40,11 @@ function FlowBody({ g, doc }: { g: FlowGraph; doc: TodayFlow | null }) {
       <p className="text-xs text-muted-foreground" data-testid="sankey-summary">
         {doc
           ? `${formatCount(total)} CVE del documento del ${doc.day}${doc.complete ? "" : " (recortado: es un mínimo)"}. ${
-              g.via === "flow11" ? "Motivo de descarte de cada una, del documento." : "Este documento no trae el motivo de cada descarte (1.0.0): solo si pasa la limpieza y su nivel."
+              g.via === "flow11" ? "Motivo de descarte de cada una, del documento del día." : "Este documento no trae el motivo de cada descarte: solo si pasa la limpieza y su nivel."
             }`
-          : "La API aún no publica el documento del día: el flujo es el de la demo."}
+          : "La API aún no publica el documento del día: el flujo es de ejemplo."}
       </p>
-      <DataTable caption="Avisos por camino" head={["Desde", "Hasta", "Avisos"]} rows={g.links.map((l) => [label.get(l.from) ?? l.from, label.get(l.to) ?? l.to, formatCount(l.value)])} />
+      <DataTable caption="CVE por camino" head={["Desde", "Hasta", "CVE"]} rows={g.links.map((l) => [label.get(l.from) ?? l.from, label.get(l.to) ?? l.to, formatCount(l.value)])} />
     </>
   );
 }

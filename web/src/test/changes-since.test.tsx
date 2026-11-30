@@ -65,7 +65,7 @@ describe("bloque en Hoy", () => {
     expect(within(fresh).getByRole("link", { name: /VS-CVE-2099-1001/ })).toHaveAttribute("href", "/alertas/VS-CVE-2099-1001");
     expect(screen.getByTestId("changes-up")).toHaveTextContent("Suben de nivel · 0 casos");
     expect(screen.getByTestId("changes-kev")).toHaveTextContent("Entran en KEV · 1 caso");
-    expect(screen.getByTestId("changes-kev")).toHaveTextContent("De 2 no se pudo leer la ficha");
+    expect(screen.getByTestId("changes-kev")).toHaveTextContent("No se pudieron leer 2 fichas: no sabemos si entraron en KEV.");
     expect(calls.some((u) => u.includes("/v1/feed/alerts/changes?since=2099-02-28T18%3A00%3A00.000Z%2CVS-CVE-0000-0000"))).toBe(true);
   });
 
@@ -73,7 +73,7 @@ describe("bloque en Hoy", () => {
     const empty: ChangesPage = { ...CHANGES, entries: [] };
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": empty })));
     renderBlock();
-    expect(await screen.findByTestId("changes-since-empty")).toHaveTextContent("Ninguna alerta nueva, ninguna sube de nivel y ninguna entra en KEV");
+    expect(await screen.findByTestId("changes-since-empty")).toHaveTextContent("Ningún cambio desde ayer.");
   });
 
   it("si el índice falla, «no sabemos», nunca «sin cambios»", async () => {

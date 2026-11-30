@@ -72,12 +72,12 @@ export function ChangesSinceBlock() {
       ) : (
         <>
           <p className="vs-lead">
-            Del {utc(state.data.since)} al {utc(state.data.until)}, en el feed de alertas.
+            Del {utc(state.data.since)} al {utc(state.data.until)}, según el feed de alertas.
             {state.data.complete ? "" : " La ventana tiene más cambios de los que se leen de una vez: las listas pueden ir cortas."}
           </p>
           {state.data.fresh.length + state.data.up.length + state.data.kev.length === 0 && state.data.kevUnknown === 0 ? (
             <p className="mt-4 text-sm" data-testid="changes-since-empty">
-              Ninguna alerta nueva, ninguna sube de nivel y ninguna entra en KEV en estas 24 horas.
+              Ningún cambio desde ayer.
             </p>
           ) : (
             <div className="mt-4 grid gap-6 sm:grid-cols-3">
@@ -87,7 +87,13 @@ export function ChangesSinceBlock() {
                 title="Entran en KEV"
                 items={state.data.kev}
                 testId="changes-kev"
-                note={state.data.kevUnknown ? `De ${state.data.kevUnknown} no se pudo leer la ficha: no sabemos si entraron en KEV.` : undefined}
+                note={
+                  !state.data.kevUnknown
+                    ? undefined
+                    : state.data.kevUnknown === 1
+                      ? "No se pudo leer 1 ficha: no sabemos si entró en KEV."
+                      : `No se pudieron leer ${state.data.kevUnknown.toLocaleString("es-ES")} fichas: no sabemos si entraron en KEV.`
+                }
               />
             </div>
           )}

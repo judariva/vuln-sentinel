@@ -44,7 +44,7 @@ describe("Hoy", () => {
   it("si la API falla lo dice y no muestra «sin novedades» (fail-closed)", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/hoy");
-    expect(await screen.findByRole("alert")).toHaveTextContent("el estado de las alertas es desconocido");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mientras tanto, no sabemos si hay alertas: no significa que no las haya.");
     expect(screen.queryByText("Ninguna hoy.")).not.toBeInTheDocument();
   });
 });
@@ -60,7 +60,7 @@ describe("Detalle de alerta", () => {
     expect(screen.getByText(">= 1.0.0, < 1.4.2 · >= 1.5.0, < 1.5.3")).toBeInTheDocument();
     const timeline = screen.getByTestId("timeline");
     expect(within(timeline).getByText("Publicado en la fuente")).toBeInTheDocument();
-    expect(within(timeline).getByText("Observado")).toBeInTheDocument();
+    expect(within(timeline).getByText(/^Visto por /)).toBeInTheDocument();
     // La fuente: publicada a las 12:05 y observada a las 13:05.
     const row = within(timeline).getByText("Fuente: cvelistv5").closest("tr")!;
     expect(row).toHaveTextContent("2099-03-01 12:05 UTC");
@@ -132,7 +132,7 @@ describe("Detalle de alerta", () => {
     expect(todo).toHaveTextContent("Fecha límite de KEV: 22-03-2099 (CISA, agencias federales civiles de EE. UU.).");
     // Tipo y fabricante enlazan a Alertas filtrada (VS-FRONT-IA-2): el texto para lectores de pantalla dice adónde.
     expect(screen.getByTestId("alert-device")).toHaveTextContent(
-      "Tipo de equipo: Cortafuegos y VPN (ver todas las alertas de este tipo) · Fabricante: Examplesoft (ver todas las alertas de este fabricante)",
+      "Tipo de equipo: Cortafuegos y VPN (Ver todas las alertas de este tipo de equipo) · Fabricante: Examplesoft (Ver todas las alertas de este fabricante)",
     );
     // «Qué hacer» va antes que los productos y rangos.
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
@@ -204,13 +204,13 @@ describe("Métricas", () => {
 
 describe("Pantallas restringidas", () => {
   // Fuentes es pública desde VS-FRONT-IA-2 (punto 10): sus tests están en sources.test.tsx.
-  it("/gestion se marca como «detrás de Access» y la pantalla no llama a la API", async () => {
+  it("/gestion se marca como «Acceso restringido» y la pantalla no llama a la API", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(fakeFetch({}, calls)));
     renderAt("/gestion");
     // La pantalla se carga aparte (lazy, T8b): se espera a que aparezca.
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Administración");
-    expect(screen.getByTestId("access-notice")).toHaveTextContent("Detrás de Access");
+    expect(screen.getByTestId("access-notice")).toHaveTextContent("Acceso restringido");
     expect(screen.getByTestId("access-notice")).toHaveTextContent("datos de ejemplo");
     // Solo la cabecera (indicador de fuentes), que `fakeFetch` no apunta.
     expect(calls).toEqual([]);

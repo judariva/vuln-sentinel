@@ -161,8 +161,8 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
         <Poly4 A={[[fx1, fy0, 0], [fx1, fy1, 0], [fx1, fy1, -t], [fx1, fy0, -t]]} fill={v("floor-side")} />
         <Poly4 A={[[fx0, fy0, 0], [fx1, fy0, 0], [fx1, fy1, 0], [fx0, fy1, 0]]} fill={v("floor")} stroke={v("border")} strokeWidth={1} />
         {grid}
-        {zone(UNTRUSTED, "Contenido no confiable · TB-003", [-11, 8.6, 0])}
-        {zone(SANDBOX, "Sandbox de solo lectura · TB-003", [14, 7.6, 0])}
+        {zone(UNTRUSTED, "Contenido externo, no confiable", [-11, 8.6, 0])}
+        {zone(SANDBOX, "Lectura sin ejecución", [14, 7.6, 0])}
         {SRC_Y.map((sy) => <Pipe key={sy} P={[[-12, sy], [-5, sy], [-5, 0]]} />)}
         <Pipe P={[[-5, 0], [0, 0], [7, 0], [14, 0], [21, 0], [28, 0], [37, 0]]} />
         <Pipe P={[[7, 0], [7, 6.5], [21, 6.5], [21, 0]]} />
@@ -180,7 +180,7 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
           <g key={`src${i}`}>
             <Box at={[-12.4, sy]} w={1.9} d={2.3} h={2.4 * H} leds={name === undefined ? v("state-planned") : bad ? stateColor("degraded") : v("state-active")} />
             <text x={q[0] - 8} y={q[1] + 2} fontSize={13} textAnchor="end" fontWeight={600} fill={bad ? stateColor("degraded") : v("foreground")}>
-              {name === undefined ? "—" : `${name}${bad ? ` · ${model.sources[i].status}` : ""}`}
+              {name === undefined ? "—" : `${name}${bad ? ` · ${model.sources[i].status.toLowerCase() === "partial" ? "Parcial" : "Sin datos"}` : ""}`}
             </text>
           </g>
         );
@@ -188,7 +188,7 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
       <g>
         <polygon points={`${rules[0]},${rules[1] - r} ${rules[0] + r * 1.6},${rules[1]} ${rules[0]},${rules[1] + r} ${rules[0] - r * 1.6},${rules[1]}`} fill={v("face-top")} stroke={v("edge")} strokeWidth={1.4} />
         <text x={rules[0] - 22} y={rules[1] + 4} fontSize={13} textAnchor="end" fontWeight={600} fill={v("foreground")}>Reglas A · B · C</text>
-        <text x={rules[0] - 22} y={rules[1] + 19} fontSize={11.5} textAnchor="end" fill={v("muted-foreground")}>deterministas, sin IA</text>
+        <text x={rules[0] - 22} y={rules[1] + 19} fontSize={11.5} textAnchor="end" fill={v("muted-foreground")}>sin IA</text>
       </g>
       <g>
         <Box at={FEED.at} w={FEED.w} d={FEED.d} h={FEED.h * H} />

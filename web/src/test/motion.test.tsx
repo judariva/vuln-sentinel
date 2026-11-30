@@ -141,11 +141,11 @@ describe("Hoy sin documento del día (VS-FRONT-5, tramo 3)", () => {
 });
 
 describe("haces de Fuentes", () => {
-  it("una fuente en UNKNOWN sale cortada, y el texto accesible lo dice", () => {
+  it("una fuente sin datos (UNKNOWN) sale cortada, y el texto accesible lo dice", () => {
     render(<SourceBeams sources={SOURCES} />);
     const beams = screen.getByTestId("source-beams");
-    expect(beams.getAttribute("aria-label")).toContain("1 en UNKNOWN");
-    expect(beams.getAttribute("aria-label")).toContain("exploits UNKNOWN");
+    expect(beams.getAttribute("aria-label")).toContain("1 sin datos");
+    expect(beams.getAttribute("aria-label")).toContain("exploits: Sin datos");
     expect(beams.querySelector('[data-status="unknown"]')).toHaveTextContent("exploits");
   });
 });
@@ -153,9 +153,9 @@ describe("haces de Fuentes", () => {
 describe("cambio de nivel", () => {
   it("la insignia sigue al nivel nuevo", () => {
     const { rerender } = render(<LevelBadge level="B" />);
-    expect(screen.getByLabelText(/Nivel B/)).toHaveAttribute("data-level", "B");
+    expect(screen.getByLabelText("B · Exploit público")).toHaveAttribute("data-level", "B");
     rerender(<LevelBadge level="A" />);
-    expect(screen.getByLabelText(/Nivel A/)).toHaveAttribute("data-level", "A");
+    expect(screen.getByLabelText("A · Explotada")).toHaveAttribute("data-level", "A");
   });
 });
 

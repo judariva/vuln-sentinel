@@ -64,7 +64,8 @@ describe("aviso de error", () => {
     render(<LoadError error={new ApiError(200, "Llegó HTML en vez de JSON en /v1/x", "session")} />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Tu sesión ha caducado");
-    expect(alert).toHaveTextContent("el estado de las alertas es desconocido");
+    expect(alert).toHaveTextContent("Recarga la página para volver a entrar.");
+    expect(alert).toHaveTextContent("Mientras tanto, no sabemos si hay alertas: no significa que no las haya.");
     expect(alert).not.toHaveTextContent("JSON");
     expect(within(alert).getByRole("button", { name: /Recargar la página/ })).toBeInTheDocument();
   });

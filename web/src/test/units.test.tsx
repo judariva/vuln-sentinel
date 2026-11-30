@@ -84,7 +84,7 @@ describe("tokens: un solo sistema visual", () => {
 
   it("la insignia usa el color del nivel", () => {
     render(<LevelBadge level="B" />);
-    const badge = screen.getByLabelText(/Nivel B/);
+    const badge = screen.getByLabelText("B · Exploit público");
     for (const cls of levelClass.B.split(" ")) expect(badge).toHaveClass(cls);
     expect(levelColor.B).toBe("var(--level-b)");
   });

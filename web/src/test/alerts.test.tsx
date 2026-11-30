@@ -160,7 +160,7 @@ describe("página /alertas", () => {
       "VS-CVE-2099-1001: abrir la ficha",
       "VS-CVE-2099-1013: abrir la ficha",
     ]);
-    expect(screen.getByTestId("alerts-count")).toHaveTextContent("2 de 3 alertas con estos filtros.");
+    expect(screen.getByTestId("alerts-count")).toHaveTextContent("Coincidencias con estos filtros: 2 de 3.");
     expect(screen.getByLabelText("Nivel")).toHaveValue("A");
   });
 
@@ -203,7 +203,7 @@ describe("página /alertas", () => {
     );
     renderAt("/alertas");
     await screen.findByRole("table");
-    expect(screen.getByText(/todavía no publica el tipo de equipo/)).toBeInTheDocument();
+    expect(screen.getByText("Este feed 1.0.0 no incluye todos los datos de esta tabla.")).toBeInTheDocument();
     expect(screen.getByLabelText("Tipo de equipo")).toBeDisabled();
   });
 });

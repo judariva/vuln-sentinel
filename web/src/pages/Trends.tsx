@@ -57,10 +57,10 @@ export function TrendsPage() {
           Tendencias
         </h1>
         <p className="max-w-3xl text-muted-foreground">
-          Cómo va el mes y el año: alertas por día y nivel, qué fabricantes y qué tipos de equipo concentran el riesgo, y de dónde salen las de hoy.
+          Cómo evolucionan las alertas: por día, por mes, por fabricante y por tipo de equipo.
           {example ? (
             <span data-testid="example-tag" className="ml-2 rounded-full border border-dashed border-muted-foreground px-2 text-xs">
-              datos de ejemplo
+              Datos de ejemplo
             </span>
           ) : (
             <>
@@ -154,10 +154,10 @@ function SummaryLine({ t, example }: { t: Trend; example: boolean }) {
 
 /** Título, frase de datos y métrica de cada serie: los mismos en el gráfico y en su espera. */
 const SERIES = {
-  ondas: { title: "Ondas de 30 días", data: "alertas de cada nivel por día; los días sin dato, marcados en la base", metric: "funnel.alerted" },
-  anio: { title: "Un año de alertas", data: "alertas por día de los últimos 12 meses y días con alguna de nivel A; hueco discontinuo = sin dato", metric: "funnel.alerted" },
-  ranking: { title: "Ranking de fabricantes", data: "alertas por fabricante y semana, las 8 últimas; puesto de cada uno", metric: "alerts.by_vendor" },
-  radar: { title: "Radar por tipo de equipo", data: "alertas por tipo de equipo, últimos 30 días frente a los 30 anteriores; avisos revisados por tipo, simulados", metric: "alerts.by_device_type" },
+  ondas: { title: "Alertas por día y nivel, últimos 30 días", data: "Alertas de cada nivel por día. Los días sin dato, marcados en la base.", metric: "funnel.alerted" },
+  anio: { title: "Un año de alertas", data: "Alertas por día de los últimos 12 meses, y días con alguna A. Discontinuo: sin dato.", metric: "funnel.alerted" },
+  ranking: { title: "Puesto de cada fabricante por semana", data: "Alertas por fabricante y semana, las 8 últimas.", metric: "alerts.by_vendor" },
+  radar: { title: "Alertas por tipo de equipo", data: "Últimos 30 días frente a los 30 anteriores. Los avisos revisados por tipo, simulados.", metric: "alerts.by_device_type" },
 } as const;
 type SeriesId = keyof typeof SERIES;
 const SERIES_IDS = Object.keys(SERIES) as SeriesId[];
@@ -179,7 +179,7 @@ function ChartWaiting({ year = false, label }: { year?: boolean; label?: string 
           </span>
         ) : null}
         <span className="vs-lb" style={{ left: 12, bottom: 10 }} aria-hidden="true">
-          cargando…
+          Cargando…
         </span>
       </div>
       <Skeleton className="h-4 w-2/3" />
@@ -229,7 +229,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         )}
         <p className="text-xs text-muted-foreground" data-testid="waves-summary">
           {e.simulated
-            ? "La API aún no tiene ningún día con alertas: la serie es la de la demo."
+            ? "La API aún no tiene ningún día con alertas: la serie es de ejemplo."
             : !e.days.length
               ? `Todavía no hay ningún día con alertas hasta el ${t.to}: la serie empezará con el primero.`
               : `Del ${e.days[0].day} al ${t.to}: A ${formatCount(sum("A"))} · B ${formatCount(sum("B"))} · C ${formatCount(sum("C"))}. Días con dato: ${eDays.length} de 30.${
@@ -246,7 +246,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         <YearN data={y} />
         <p className="text-xs text-muted-foreground" data-testid="year-summary">
           {y.simulated
-            ? "Aún no hay ningún día con dato: el año es el de la demo."
+            ? "Aún no hay ningún día con dato: el año es de ejemplo."
             : !yData.length
               ? "Todavía no hay ningún día con dato: cada cuadro sale como «sin dato»."
               : `${formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0))} alertas en ${yData.length} días con dato, desde el ${yData[0]?.day}; ${y.days.filter((d) => d.A).length} días con nivel A.`}
@@ -283,7 +283,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
             items={RADAR_AXES.filter((_, i) => p.counts!.last30[i] > 0).map((a) => ({ text: a.label, to: `${PATHS.alerts}?tipo=${a.type}` }))}
           />
         ) : null}
-        <p className="text-xs text-muted-foreground">Los avisos revisados por tipo de equipo van siempre simulados: la API no publica esa serie.</p>
+        <p className="text-xs text-muted-foreground">Los avisos revisados por tipo de equipo van simulados: la API no publica esa serie.</p>
         <DataTable
           caption="Alertas por tipo de equipo"
           head={["Tipo", "Últimos 30 días", "30 anteriores", "Avisos revisados"]}
@@ -302,8 +302,9 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
 /** Q y P sin su métrica: la API la añade en el PR #33 (VS-API-2); hasta entonces, «simulado». */
 function PendingNote({ metric }: { metric: string }) {
   return (
-    <p className="text-xs text-muted-foreground" data-testid="pending-metric">
-      Simulado hasta que la API publique <code className="font-mono">{metric}</code> (PR #33).
+    // La métrica que falta queda en `data-metric` (y en la fuente del recuadro), no en el texto.
+    <p className="text-xs text-muted-foreground" data-testid="pending-metric" data-metric={metric}>
+      Simulado hasta que la API publique esta serie.
     </p>
   );
 }
