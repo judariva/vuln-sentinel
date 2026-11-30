@@ -7,7 +7,7 @@
 | `VS_SIGNING_KEY_URI` | (vacío) | clave de Key Vault; en Azure, obligatoria para firmar |
 | `VS_CONFIG_DIR` | `config/` del repo | instancia, marca y listas |
 | `VS_INSTANCE` | `instance.public.yaml` | configuración de instancia (ADR-0022) |
-| `VS_BRAND` | `brand.example.yaml` | hosts y `kid` (ADR-0016) |
+| `VS_BRAND` | `brand.yaml` o `brand.example.yaml` | marca (ADR-0016); obligatoria en Azure |
 | `VS_SIGNING_KEY` | `.cache/signing/dev-es256.pem` | clave de `LocalDevSigner` (nunca en git) |
 | `VS_FEED_DIR` | `.cache/feed` | dónde escribe el job de publicación |
 | `VS_WEB_DIST` | (vacío) | build del portal que sirve la API en el mismo origen |
@@ -22,6 +22,12 @@
 En Azure (hay identidad gestionada, `IDENTITY_ENDPOINT`), la firma va con `KeyVaultSigner` y la
 clave de desarrollo nunca se usa: sin `VS_SIGNING_KEY_URI`, el job que firma para con error y la
 API sirve los documentos sin su `.jws` (503). La escritura del feed pasa a R2 en la F1b.
+
+Producción es Azure (`IDENTITY_ENDPOINT`, como para la firma). Ahí la marca no tiene vuelta
+silenciosa al ejemplo (VS-BRAND-1): la API y cada job paran al arrancar (código 2) si falta
+`VS_BRAND`, si apunta a `brand.example.yaml` o si su emisor está en un dominio de ejemplo
+(RFC 2606). El `kid` de la firma es la huella RFC 7638 de la clave; si la marca trae
+`feed.key_id`, tiene que coincidir con ella o el job que firma no arranca.
 """
 
 from __future__ import annotations
@@ -36,7 +42,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from vs.azure_identity import ManagedIdentityCredential, in_azure
-from vs.feed.config import FeedConfig, load_feed_config
+from vs.feed.config import FeedConfig, FeedConfigError, is_example_host, load_feed_config
 from vs.feed.devices import DeviceTypes, load_device_types
 from vs.feed.sign import KeyVaultSigner, LocalDevSigner, Signer, UnavailableSigner
 from vs.heartbeat.beat import MAX_VERSION_LEN, Heartbeat, emit, outcome_for
@@ -51,6 +57,15 @@ ROOT = Path(__file__).resolve().parents[3]
 # Conectores que no son de ingesta: `github_search` solo busca para los candidatos B/C que le pasa
 # el job de investigación.
 NOT_INGEST = frozenset({"github_search"})
+
+BRAND_FILE = "brand.yaml"  # la marca real, si la imagen la trae (no se versiona: ADR-0016)
+EXAMPLE_BRAND_FILE = "brand.example.yaml"  # ficticia: pruebas, fixtures y desarrollo
+
+
+def default_brand(config_dir: Path) -> Path:
+    """`brand.yaml` si existe en el directorio de configuración; si no, la de ejemplo."""
+    real = config_dir / BRAND_FILE
+    return real if real.is_file() else config_dir / EXAMPLE_BRAND_FILE
 
 
 class SettingsError(ValueError):
@@ -79,6 +94,8 @@ class Settings:
     signing_key_uri: str = ""
     azure: bool = False
     database_error: str = ""
+    # False si `VS_BRAND` no estaba definida y la marca es la de por defecto (`default_brand`).
+    brand_explicit: bool = True
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -99,7 +116,8 @@ class Settings:
             instance_path=_path(
                 env, "VS_INSTANCE", config_dir / "instance.public.yaml", config_dir
             ),
-            brand_path=_path(env, "VS_BRAND", config_dir / "brand.example.yaml", config_dir),
+            brand_path=_path(env, "VS_BRAND", default_brand(config_dir), config_dir),
+            brand_explicit=bool(env.get("VS_BRAND", "").strip()),
             signing_key=_path(env, "VS_SIGNING_KEY", ROOT / ".cache" / "signing" / "dev-es256.pem"),
             feed_dir=_path(env, "VS_FEED_DIR", ROOT / ".cache" / "feed"),
             web_dist=Path(dist) if dist else None,
@@ -128,20 +146,58 @@ class Settings:
         return load_device_types(self.config_dir / "device-types.yaml")
 
     def feed_config(self) -> FeedConfig:
-        return load_feed_config(self.brand_path)
+        """Configuración del feed desde la marca. En producción, nunca la de ejemplo."""
+        path = self.brand_path
+        if self.azure:
+            if not self.brand_explicit:
+                raise SettingsError(
+                    "producción sin VS_BRAND: la marca tiene que ser explícita "
+                    f"(no se usa {path.name} por defecto)"
+                )
+            if path.name == EXAMPLE_BRAND_FILE:
+                raise SettingsError(
+                    f"producción con la marca de ejemplo ({path.name}): VS_BRAND tiene que "
+                    "apuntar a la marca real"
+                )
+        try:
+            cfg = load_feed_config(path)
+        except FileNotFoundError:
+            raise SettingsError(f"no existe la marca {path} (VS_BRAND)") from None
+        except FeedConfigError as exc:
+            raise SettingsError(f"marca no válida ({path.name}): {exc}") from exc
+        if self.azure and is_example_host(cfg.host):
+            raise SettingsError(
+                f"producción con un emisor de ejemplo ({cfg.host}) en {path.name}: "
+                "la marca real no puede usar dominios reservados"
+            )
+        return cfg
+
+    def check_brand(self) -> None:
+        """Arranque de un job en producción: falla si la marca no es la real (VS-BRAND-1)."""
+        if self.azure:
+            self.feed_config()
 
     def signer(self, feed: FeedConfig, *, required: bool = True) -> Signer:
         """Firmante del feed.
 
-        - `VS_SIGNING_KEY_URI` → `KeyVaultSigner` con la identidad gestionada.
+        - `VS_SIGNING_KEY_URI` → `KeyVaultSigner` con la identidad gestionada. Su `kid` es la
+          huella RFC 7638 de la clave de Key Vault; si la marca trae `feed.key_id` y no coincide,
+          para con `SettingsError`.
         - En Azure sin esa variable: el que firma (`required`) para; la API (D-3: no firma) recibe
           un `UnavailableSigner` y sirve los documentos sin `.jws`.
-        - Fuera de Azure: `LocalDevSigner` con la clave de `VS_SIGNING_KEY`.
+        - Fuera de Azure: `LocalDevSigner` con la clave de `VS_SIGNING_KEY`; `feed.key_id`, si lo
+          hay, es su etiqueta (la de ejemplo en las pruebas); si no, la huella.
         """
         if self.signing_key_uri:
-            return KeyVaultSigner.from_uri(
-                self.signing_key_uri, feed.key_id, ManagedIdentityCredential.from_env()
+            signer = KeyVaultSigner.from_uri(
+                self.signing_key_uri, None, ManagedIdentityCredential.from_env()
             )
+            if feed.key_id is not None and signer.kid != feed.key_id:
+                raise SettingsError(
+                    f"feed.key_id de la marca ({feed.key_id}) no es la huella RFC 7638 de la "
+                    f"clave de firma ({signer.kid}): quítalo o corrígelo"
+                )
+            return signer
         if self.azure:
             if required:
                 raise SettingsError("en Azure la firma exige VS_SIGNING_KEY_URI (Key Vault)")
@@ -245,6 +301,7 @@ def run_main(
     settings: Settings | None = None
     try:
         settings = Settings.from_env(env)
+        settings.check_brand()
         code = int(fn(settings) or 0)
     except SettingsError as exc:
         log("config_error", error=str(exc))

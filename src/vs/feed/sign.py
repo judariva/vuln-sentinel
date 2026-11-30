@@ -12,6 +12,12 @@ La firma va detrás de la interfaz `Signer`:
   identidad gestionada del job (F1a). Sin SDK de Azure.
 - `UnavailableSigner`: para un proceso que no firma (la API en Azure, D-3).
 
+`kid` (VS-BRAND-1): sin `kid` explícito, el de un firmante con clave es la **huella RFC 7638** de
+su clave pública (`jwk_thumbprint`). Se calcula en tiempo de ejecución, así que no se mantiene a
+mano y cambia solo al rotar la clave. El `kid` explícito queda para las pruebas y el desarrollo.
+`KidAlias` publica la misma clave con un `kid` anterior, para que sigan verificando las firmas ya
+guardadas con él (las horas selladas conservan su `kid` y sus bytes).
+
 Cualquiera puede verificar con `openssl` o con una librería JOSE (`examples/verify/`).
 """
 
@@ -97,27 +103,36 @@ def _jwk(public: ec.EllipticCurvePublicKey, kid: str) -> dict[str, str]:
     }
 
 
+def key_thumbprint(public: ec.EllipticCurvePublicKey) -> str:
+    """Huella RFC 7638 de una clave pública P-256: el `kid` derivado de la clave."""
+    nums = public.public_numbers()
+    return jwk_thumbprint(
+        {"kty": "EC", "crv": "P-256", "x": _int_b64(nums.x), "y": _int_b64(nums.y)}
+    )
+
+
 class LocalDevSigner(Signer):
     """Firmante de desarrollo con la clave en memoria. Solo para tests y pruebas locales.
 
     `generate()` crea una clave efímera. `load_or_create()` la guarda en un fichero que tiene que
     estar fuera del repo o bajo `.cache/` (ignorado por git): una clave de firma nunca va a git.
+    Con `kid=None`, el `kid` es la huella RFC 7638 de la clave.
     """
 
-    def __init__(self, key: ec.EllipticCurvePrivateKey, kid: str) -> None:
+    def __init__(self, key: ec.EllipticCurvePrivateKey, kid: str | None = None) -> None:
         if not isinstance(key.curve, ec.SECP256R1):
             raise ValueError("ES256 exige una clave P-256")
-        if not kid:
+        if kid is not None and not kid:
             raise ValueError("kid vacío")
         self._key = key
-        self._kid = kid
+        self._kid = kid or key_thumbprint(key.public_key())
 
     @classmethod
-    def generate(cls, kid: str) -> LocalDevSigner:
+    def generate(cls, kid: str | None = None) -> LocalDevSigner:
         return cls(ec.generate_private_key(ec.SECP256R1()), kid)
 
     @classmethod
-    def load_or_create(cls, path: str | Path, kid: str) -> LocalDevSigner:
+    def load_or_create(cls, path: str | Path, kid: str | None = None) -> LocalDevSigner:
         path = Path(path).resolve()
         _check_key_path(path)
         if path.exists():
@@ -223,6 +238,9 @@ class KeyVaultSigner(Signer):
     token de la identidad gestionada del job. Sin versión en el URI, se fija la versión actual en la
     primera llamada y se usa la misma para firmar y para la clave pública durante todo el proceso.
     Cada firma se comprueba con la clave pública antes de devolverla.
+
+    Con `kid=None` (producción), el `kid` es la huella RFC 7638 de la clave de Key Vault: leerlo
+    carga la clave pública (una llamada `get`) y falla si Key Vault no responde.
     """
 
     def __init__(
@@ -230,15 +248,17 @@ class KeyVaultSigner(Signer):
         vault_url: str,
         key_name: str,
         key_version: str,
-        kid: str,
+        kid: str | None = None,
         tokens: TokenSource | None = None,
         transport: HttpTransport | None = None,
         timeout: float = 10.0,
     ) -> None:
         if not vault_url.startswith("https://"):
             raise ValueError("vault_url tiene que ser HTTPS")
-        if not key_name or not kid:
-            raise ValueError("key_name y kid son obligatorios")
+        if not key_name:
+            raise ValueError("key_name es obligatorio")
+        if kid is not None and not kid:
+            raise ValueError("kid vacío")
         self.vault_url = vault_url.rstrip("/")
         self.key_name = key_name
         self.key_version = key_version
@@ -249,7 +269,9 @@ class KeyVaultSigner(Signer):
         self._public: ec.EllipticCurvePublicKey | None = None
 
     @classmethod
-    def from_uri(cls, uri: str, kid: str, tokens: TokenSource, **kwargs: Any) -> KeyVaultSigner:
+    def from_uri(
+        cls, uri: str, kid: str | None, tokens: TokenSource, **kwargs: Any
+    ) -> KeyVaultSigner:
         """`https://<vault>.vault.azure.net/keys/<nombre>[/<versión>]`."""
         m = _KV_URI_RE.fullmatch(uri.strip())
         if not m:
@@ -258,6 +280,8 @@ class KeyVaultSigner(Signer):
 
     @property
     def kid(self) -> str:
+        if self._kid is None:
+            self._kid = key_thumbprint(self._load())
         return self._kid
 
     def _call(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict:
@@ -330,7 +354,7 @@ class KeyVaultSigner(Signer):
         return sig
 
     def public_jwk(self) -> dict[str, str]:
-        return _jwk(self._load(), self._kid)
+        return _jwk(self._load(), self.kid)
 
 
 class SigningUnavailable(RuntimeError):
@@ -338,15 +362,21 @@ class SigningUnavailable(RuntimeError):
 
 
 class UnavailableSigner(Signer):
-    """Firmante vacío: mantiene el `kid` para todo lo que no firma y falla en cuanto se firma."""
+    """Firmante vacío: mantiene el `kid` para todo lo que no firma y falla en cuanto se firma.
 
-    def __init__(self, kid: str) -> None:
-        if not kid:
+    Sin `kid` (producción: el `kid` sale de la clave y este proceso no la tiene), pedirlo también
+    lanza `SigningUnavailable`.
+    """
+
+    def __init__(self, kid: str | None = None) -> None:
+        if kid is not None and not kid:
             raise ValueError("kid vacío")
         self._kid = kid
 
     @property
     def kid(self) -> str:
+        if self._kid is None:
+            raise SigningUnavailable("este proceso no tiene la clave: no conoce su kid")
         return self._kid
 
     def sign_digest(self, digest: bytes) -> bytes:
@@ -354,6 +384,31 @@ class UnavailableSigner(Signer):
 
     def public_jwk(self) -> dict[str, str]:
         raise SigningUnavailable("este proceso no tiene clave de firma")
+
+
+class KidAlias(Signer):
+    """La misma clave pública con otro `kid`, solo para el JWKS. Nunca firma.
+
+    Sirve para el cambio de `kid` sin cambio de clave (VS-BRAND-1): lo ya firmado con el `kid`
+    anterior conserva sus bytes y su firma, y sigue verificando. La huella es la misma, así que un
+    consumidor que fija huellas no tiene que añadir nada.
+    """
+
+    def __init__(self, signer: Signer, kid: str) -> None:
+        if not kid:
+            raise ValueError("kid vacío")
+        self._signer = signer
+        self._kid = kid
+
+    @property
+    def kid(self) -> str:
+        return self._kid
+
+    def sign_digest(self, digest: bytes) -> bytes:
+        raise SigningUnavailable(f"el kid {self._kid!r} es un alias: ya no se firma con él")
+
+    def public_jwk(self) -> dict[str, str]:
+        return {**self._signer.public_jwk(), "kid": self._kid}
 
 
 # -- JWS detached --------------------------------------------------------------------------------

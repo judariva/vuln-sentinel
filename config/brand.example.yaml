@@ -1,5 +1,12 @@
 # Marca y hosts (ADR-0016). Valores FICTICIOS: los reales van en las variables del pipeline.
 # Nada del código debe escribir estos valores a mano; se leen de aquí o de las variables.
+#
+# Solo para pruebas, fixtures y desarrollo. En producción (Azure) la API y los jobs no arrancan con
+# esta marca (VS-BRAND-1): la real es `config/brand.yaml`, que genera el build de la imagen
+# (`python -m vs.feed.brand`) y no se versiona.
+#
+# `key_id` es aquí la etiqueta fija de las pruebas. En la marca real no va: el `kid` es la huella
+# RFC 7638 de la clave de firma (docs/feed/keys.md); si se pone, tiene que coincidir con ella.
 product_name: vuln-sentinel
 hosts:
   front: vuln.example.org
@@ -8,4 +15,4 @@ feed:
   issuer: https://api.vuln.example.org
   key_id: example-2026-01
 social:
-  alert_url_template: https://vuln.example.org/alerts/{alert_id}
+  alert_url_template: https://vuln.example.org/alertas/{alert_id}
