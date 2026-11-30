@@ -362,7 +362,8 @@ def check_v10(rows: Sequence[Mapping[str, Any]]) -> list[Check]:
     values = {
         r.get("metric"): r.get("value")
         for r in rows
-        if r.get("day") == last and r.get("metric") in KEV_COUNTS and r.get("dimension") is None
+        # La API publica la dimensión vacía como "" (`vs.metrics.store`); None se acepta igual.
+        if r.get("day") == last and r.get("metric") in KEV_COUNTS and not r.get("dimension")
     }
     missing = [m for m in KEV_COUNTS if not _number(values.get(m))]
     out = [_ok("V10: recuentos kev_coherence del último día", not missing,

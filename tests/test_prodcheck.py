@@ -76,10 +76,14 @@ V10 = {"a_total": 2, "a_in_kev": 1, "kev_total": 3, "kev_not_a": 1, "lead_days_n
 @pytest.fixture(scope="module")
 def client(tmp_path_factory) -> TestClient:
     end = FIXTURE_NOW.date() - timedelta(days=1)
-    # El fixture del portal no publica aún `ingested.by_device_type` (VS-API-3) ni V10 (VS-API-4):
-    # se añaden aquí.
-    rows = metric_rows() + [MetricRow(end, "ingested.by_device_type", "server", 3.0)]
-    rows += [MetricRow(end, f"kev_coherence.{k}", None, float(v)) for k, v in V10.items()]
+    # El fixture del portal no publica aún `ingested.by_device_type` (VS-API-3): se añade aquí.
+    # V10 sí lo publica desde #53; el del último día se sustituye por `V10` para fijar sus valores,
+    # con dimensión "" como en `vs.metrics.daily.kev_coherence`.
+    rows = [
+        r for r in metric_rows() if not (r.day == end and r.metric.startswith("kev_coherence."))
+    ]
+    rows += [MetricRow(end, "ingested.by_device_type", "server", 3.0)]
+    rows += [MetricRow(end, f"kev_coherence.{k}", "", float(v)) for k, v in V10.items()]
     cfg = ApiConfig(
         instance=INSTANCE,
         publisher=publisher(0, True),
@@ -245,7 +249,7 @@ def _metric_rows(day: str = "2099-02-28", **v10: float) -> list[dict]:
     ]
     values = {**V10, **v10}
     rows += [
-        {"day": day, "metric": f"kev_coherence.{k}", "dimension": None, "value": float(v)}
+        {"day": day, "metric": f"kev_coherence.{k}", "dimension": "", "value": float(v)}
         for k, v in values.items()
     ]
     return rows
