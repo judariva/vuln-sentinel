@@ -2,9 +2,11 @@ name: prodcheck
 
 # Comprobación de producción diaria en solo lectura (B3/B4): `python -m vs.prodcheck` contra el
 # origen público, por el borde. Documento del día (1.1.0, sumas, alerted ⇔ nivel, nivel nunca por
-# debajo de las reglas), firmas con la clave publicada y su caso negativo (un byte alterado tiene
-# que fallar), hora cerrada y métricas nuevas. Las cabezas sin firma (`signing_unavailable`) y el
-# nivel heredado (A2) se informan; el % de alertas con tipo `unknown` (A1) solo avisa.
+# debajo de las reglas, 8 fuentes), alerts/latest.json 1.1.0, firmas con la clave publicada y su
+# caso negativo (un byte alterado tiene que fallar), hora cerrada, métricas nuevas y V10, y la
+# página /alertas. Las cabezas sin firma (`signing_unavailable`) y el nivel heredado (A2) se
+# informan; las alertas con tipo `unknown` (A1), una fuente que no está en ok y `vendor_null` > 0
+# solo avisan.
 #
 # El sitio está detrás de Cloudflare Access: sin un service token el job no puede leerlo. Mientras
 # no esté configurado, el job sale «saltado», nunca en verde. Detalle en docs/ci/prodcheck.md.
@@ -17,7 +19,8 @@ name: prodcheck
 #   secrets.VS_FEED_BASE_URL       URL base del origen (https), la misma que usa el vigilante.
 #   secrets.VS_ACCESS_CLIENT_ID    service token de Cloudflare Access (solo lectura del sitio).
 #   secrets.VS_ACCESS_CLIENT_SECRET
-#   vars.VS_PRODCHECK_UNKNOWN_ALERTS  umbral de aviso de alertas con tipo unknown (0-1). Vacío: 0.20.
+#   vars.VS_PRODCHECK_MAX_UNKNOWN_ALERTS  aviso si más alertas tienen tipo unknown. Vacío: 10.
+#   vars.VS_PRODCHECK_VENDOR_NULL     `warn` o `fail`: qué hace una alerta sin fabricante. Vacío: warn.
 #   vars.VS_NTFY_SERVER, secrets.VS_NTFY_TOPIC, secrets.VS_NTFY_TOKEN  los mismos que watchdog.yml.
 
 on:
@@ -51,9 +54,13 @@ jobs:
           VS_FEED_BASE_URL: ${{ secrets.VS_FEED_BASE_URL }}
           VS_ACCESS_CLIENT_ID: ${{ secrets.VS_ACCESS_CLIENT_ID }}
           VS_ACCESS_CLIENT_SECRET: ${{ secrets.VS_ACCESS_CLIENT_SECRET }}
-          UNKNOWN_ALERTS: ${{ vars.VS_PRODCHECK_UNKNOWN_ALERTS }}
+          MAX_UNKNOWN_ALERTS: ${{ vars.VS_PRODCHECK_MAX_UNKNOWN_ALERTS }}
+          VENDOR_NULL: ${{ vars.VS_PRODCHECK_VENDOR_NULL }}
         # La herramienta nunca imprime la URL base ni las cabeceras de Access: solo rutas y códigos.
-        run: uv run --no-sync python -m vs.prodcheck --unknown-alerts "${UNKNOWN_ALERTS:-0.20}"
+        run: >-
+          uv run --no-sync python -m vs.prodcheck
+          --max-unknown-alerts "${MAX_UNKNOWN_ALERTS:-10}"
+          --vendor-null "${VENDOR_NULL:-warn}"
       - name: Aviso a ntfy
         if: failure()
         env:

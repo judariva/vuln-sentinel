@@ -6,19 +6,25 @@ origen y comprueba, solo con GET:
 - **Documento del día** (`/v1/today/flow.json`): esquema 1.1.0, día real (no de ejemplo), frescura,
   `discard_counts` y `device_type_counts` suman `counts.ingested`, los niveles de `counts` también,
   cada CVE trae los campos 1.1.0, `alerted` ⇔ nivel A/B/C, y el nivel publicado nunca está por
-  debajo del de las reglas («la IA nunca baja un nivel»).
+  debajo del de las reglas («la IA nunca baja un nivel»), y fuentes: que estén las esperadas (8 por
+  defecto) y en `ok` (si no, aviso).
+- **Alertas** (`alerts/latest.json`): contrato 1.1.0 (cabecera, los 13 campos y sus valores),
+  alertas con tipo `unknown` contadas contra un umbral (aviso) y `vendor_null`, las alertas sin
+  fabricante: aviso si pasa de 0, o fallo con `--vendor-null fail`.
 - **Firmas**: el documento del día, `alerts/latest.json`, una hora cerrada y una muestra de fichas
   se verifican con la clave publicada (`keys.json`). Además, cada documento verificado se vuelve a
   verificar con **un byte alterado**, que tiene que fallar: si no falla, el verificador no sirve.
 - **Hora cerrada** servida (`/v1/feed/all/changes/<hora>.json`).
-- **Métricas nuevas** presentes en `/v1/metrics/daily.json`.
+- **Métricas nuevas** presentes en `/v1/metrics/daily.json`, y V10: los recuentos de
+  `kev_coherence` en el último día, coherentes entre sí.
+- **Portal**: `/alertas` sirve el índice de la SPA.
 
-Correcciones de lo medido el 2026-11-29 (no son fallos):
+Correcciones de lo medido el 2026-11-29 y el 2026-11-30 (no son fallos):
 
 - las cabezas `/v1/feed/*/changes` no se firman en el origen de Azure (ADR-0026): un 503
   `signing_unavailable` se informa (`info`); si llevan firma, se verifica;
-- no toda alerta tiene tipo de equipo (A1): se mide el % de `unknown` entre las alertas y se avisa
-  (`warn`) por encima de un umbral (20 % por defecto);
+- no toda alerta tiene tipo de equipo (A1; 4 en `latest.json` el 30-11, por diseño): se cuentan y
+  se avisa (`warn`) por encima de un umbral (10 por defecto);
 - un `level_final` heredado de una evaluación anterior con `rules.level = none` se informa (A2).
 
 Cada comprobación sale como `ok`, `fail`, `warn` o `info`. Código de salida: 0 si no hay ningún
@@ -53,9 +59,27 @@ FLOW_PATH = "/v1/today/flow.json"
 LATEST_PATH = "/v1/feed/alerts/latest.json"
 METRICS_PATH = "/v1/metrics/daily.json"
 HEAD_PATHS = ("/v1/feed/all/changes", "/v1/feed/alerts/changes")
+PORTAL_PATHS = ("/alertas",)  # páginas de la SPA servidas por el mismo origen (VS-FRONT-IA-2)
+PORTAL_MARK = b'id="root"'  # el índice de la SPA; la página de login de Access no lo lleva
 SCHEMA = "1.1.0"
 CVE_FIELDS = ("discard_reason", "cvss_score", "epss", "vendor", "product", "device_type")
 NEW_METRICS = ("alerts.by_vendor", "alerts.by_device_type", "ingested.by_device_type")
+# V10 (docs/feed/alerts-latest-1.x.md): los recuentos salen siempre, también a 0.
+KEV_COUNTS = (
+    "kev_coherence.a_total",
+    "kev_coherence.a_in_kev",
+    "kev_coherence.kev_total",
+    "kev_coherence.kev_not_a",
+    "kev_coherence.lead_days_n",
+)
+# Contrato de alerts/latest.json 1.1.0 (schema/alerts-latest-1.1.0.json, `$defs.alert.required`).
+ALERT_FIELDS = (
+    "id", "modified", "level", "sha256", "vendor", "product", "device_type", "cvss_score",
+    "kev_due_date", "first_alerted_at", "level_changed_at", "withdrawn", "withdrawn_at",
+)  # fmt: skip
+DEVICE_TYPES = (
+    "firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown",
+)  # fmt: skip
 LEVELS = ("none", "C", "B", "A")  # de menos a más
 ALERT_LEVELS = ("A", "B", "C")
 EXAMPLE_YEAR = "2099"  # los datos de ejemplo y de los fixtures usan 2099
@@ -65,8 +89,13 @@ MAX_SKEW = timedelta(minutes=5)
 # El job publica la hora cerrada en punto (#32): en los primeros minutos de la hora, la anterior
 # puede no estar aún; entonces se mira la de antes.
 SEAL_GRACE = timedelta(minutes=10)
-UNKNOWN_ALERTS = 0.20
+# Alertas vigentes (latest.json) con tipo `unknown`: el 30-11 había 4, por diseño (el núcleo de
+# Linux, por ejemplo, no tiene un tipo de equipo). Por encima de 10, algo ha cambiado: avisa.
+MAX_UNKNOWN_ALERTS = 10
 UNKNOWN_INGESTED = 0.60
+# Fuentes en el documento del día con lectura propia (medido el 30-11: 8 de 8 en ok).
+SOURCES_EXPECTED = 8
+WARN_MODE, FAIL_MODE = "warn", "fail"  # qué hace `vendor_null` > 0
 VULNS_SAMPLE = 15
 TIMEOUT_S = 20.0
 MAX_BYTES = 16 * 1024 * 1024
@@ -92,8 +121,10 @@ class Check:
 @dataclass(frozen=True)
 class Options:
     max_age: timedelta = MAX_AGE
-    unknown_alerts: float = UNKNOWN_ALERTS
+    max_unknown_alerts: int = MAX_UNKNOWN_ALERTS
     unknown_ingested: float = UNKNOWN_INGESTED
+    sources_expected: int = SOURCES_EXPECTED
+    vendor_null: str = WARN_MODE  # `fail` para que una alerta sin fabricante sea un fallo
     allow_example_day: bool = False
     check_freshness: bool = True
     vulns_sample: int = VULNS_SAMPLE
@@ -188,7 +219,29 @@ def check_flow(doc: Any, now: datetime, opts: Options = Options()) -> list[Check
                        isinstance(unknown, int) and unknown / ingested <= opts.unknown_ingested,
                        {"pct": _pct(unknown, ingested)}, otherwise=WARN))  # fmt: skip
 
+    out += check_sources(doc.get("sources"), opts)
     out += check_cves(doc.get("cves"), ingested, opts)
+    return out
+
+
+def check_sources(sources: Any, opts: Options = Options()) -> list[Check]:  # noqa: B008
+    """Fuentes del documento del día. Que falte una es un fallo; que no esté en `ok`, un aviso.
+
+    Una fuente caída sale como `unknown` (fail-closed) y el latido ya la lleva a Sentinel: aquí se
+    avisa. Que desaparezca del documento no lo ve nadie más: eso falla.
+    """
+    if not isinstance(sources, list) or not all(isinstance(s, Mapping) for s in sources):
+        return [Check("fuentes en el documento del día", FAIL, "sources no es una lista")]
+    names = [s.get("name") for s in sources]
+    not_ok = [[s.get("name"), s.get("status")] for s in sources if s.get("status") != "ok"]
+    ok_n = len(sources) - len(not_ok)
+    out = [
+        _ok(f"fuentes en el documento del día ≥ {opts.sources_expected}",
+            len(sources) >= opts.sources_expected,
+            {"fuentes": len(sources), "esperadas": opts.sources_expected, "nombres": names}),
+        _ok("fuentes en ok", not not_ok,
+            {"ok": f"{ok_n}/{len(sources)}", "no_ok": not_ok}, otherwise=WARN),
+    ]  # fmt: skip
     return out
 
 
@@ -232,25 +285,108 @@ def check_cves(cves: Any, ingested: int | None, opts: Options = Options()) -> li
     if inherited:
         out.append(Check("level_final heredado con rules.level = none (A2)", INFO,
                          {"n": len(inherited), "ids": inherited[:10]}))  # fmt: skip
-
-    # A1: no toda alerta tiene tipo. Se mide y se avisa por encima del umbral.
-    alerts = [c for c in cves if level(c) in ALERT_LEVELS]
-    unknown = [c.get("id") for c in alerts if c.get("device_type") == "unknown"]
-    pct = _pct(len(unknown), len(alerts))
-    out.append(_ok(f"alertas con tipo unknown ≤ {opts.unknown_alerts:.0%}",
-                   not alerts or len(unknown) / len(alerts) <= opts.unknown_alerts,
-                   {"alertas": len(alerts), "unknown": len(unknown), "pct": pct,
-                    "ids": unknown[:10]}, otherwise=WARN))  # fmt: skip
+    # A1 (alertas con tipo unknown) se mide sobre alerts/latest.json: check_latest.
     return out
+
+
+# -- alerts/latest.json 1.1.0 ---------------------------------------------------------------------
+
+
+def check_latest(doc: Any, opts: Options = Options()) -> list[Check]:  # noqa: B008
+    """Contrato 1.1.0 de alerts/latest.json, alertas con tipo unknown (A1) y `vendor_null`."""
+    if not isinstance(doc, Mapping) or not isinstance(doc.get("alerts"), list):
+        return [Check("alerts/latest.json es 1.1.0", FAIL, "sin lista alerts")]
+    alerts = [a for a in doc["alerts"] if isinstance(a, Mapping)]
+    out: list[Check] = []
+    head = {k: doc.get(k) for k in ("schema_version", "kind", "feed")}
+    out.append(_ok("alerts/latest.json es 1.1.0",
+                   head == {"schema_version": SCHEMA, "kind": "alerts_latest", "feed": "alerts"}
+                   and len(alerts) == len(doc["alerts"]), head))  # fmt: skip
+
+    missing = [a.get("id") for a in alerts if any(k not in a for k in ALERT_FIELDS)]
+    out.append(
+        _ok("cada alerta trae los 13 campos 1.1.0", not missing, {"faltan_en": missing[:10]})
+    )
+
+    def bad_values(a: Mapping[str, Any]) -> bool:
+        withdrawn = a.get("withdrawn")
+        return (
+            a.get("level") not in ALERT_LEVELS
+            or a.get("device_type") not in (*DEVICE_TYPES, None)
+            or not isinstance(withdrawn, bool)
+            or (a.get("withdrawn_at") is None) == withdrawn  # null si y solo si no está retirada
+            or a.get("cvss_score") == 0  # nunca 0 por defecto
+        )
+
+    bad = [a.get("id") for a in alerts if a.get("id") not in missing and bad_values(a)]
+    out.append(_ok("valores de cada alerta según el contrato 1.1.0", not bad, {"ids": bad[:10]}))
+
+    # A1: no toda alerta tiene tipo (el núcleo de Linux, por diseño). Se cuenta y se avisa.
+    unknown = [a.get("id") for a in alerts if a.get("device_type") == "unknown"]
+    out.append(_ok(f"alertas con tipo unknown ≤ {opts.max_unknown_alerts}",
+                   len(unknown) <= opts.max_unknown_alerts,
+                   {"alertas": len(alerts), "unknown": len(unknown), "ids": unknown[:10]},
+                   otherwise=WARN))  # fmt: skip
+
+    # vendor_null: tras el relleno de VS-RULES-2 tiene que ser 0. Aviso o fallo, configurable.
+    vendor_null = [a.get("id") for a in alerts if a.get("vendor") is None]
+    out.append(_ok("vendor_null = 0", not vendor_null,
+                   {"vendor_null": len(vendor_null), "ids": vendor_null[:10]},
+                   otherwise=FAIL if opts.vendor_null == FAIL_MODE else WARN))  # fmt: skip
+    return out
+
+
+# -- métricas y portal ----------------------------------------------------------------------------
+
+
+def _number(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def check_metrics(doc: Any) -> list[Check]:
     rows = doc.get("rows") if isinstance(doc, Mapping) else None
     if not isinstance(rows, list):
         return [Check("métricas nuevas publicadas", FAIL, "sin rows")]
-    names = {r.get("metric") or r.get("name") for r in rows if isinstance(r, Mapping)}
+    rows = [r for r in rows if isinstance(r, Mapping)]
+    names = {r.get("metric") or r.get("name") for r in rows}
     missing = [n for n in NEW_METRICS if n not in names]
-    return [_ok("métricas nuevas publicadas", not missing, {"faltan": missing})]
+    return [_ok("métricas nuevas publicadas", not missing, {"faltan": missing}), *check_v10(rows)]
+
+
+def check_v10(rows: Sequence[Mapping[str, Any]]) -> list[Check]:
+    """V10: los cinco recuentos de `kev_coherence` en el último día con métricas, y coherentes."""
+    days = [r["day"] for r in rows if isinstance(r.get("day"), str)]
+    if not days:
+        return [Check("V10: recuentos kev_coherence del último día", FAIL, "sin días")]
+    last = max(days)
+    values = {
+        r.get("metric"): r.get("value")
+        for r in rows
+        if r.get("day") == last and r.get("metric") in KEV_COUNTS and r.get("dimension") is None
+    }
+    missing = [m for m in KEV_COUNTS if not _number(values.get(m))]
+    out = [_ok("V10: recuentos kev_coherence del último día", not missing,
+               {"dia": last, "faltan": missing})]  # fmt: skip
+    if not missing:
+
+        def v(name: str) -> float:
+            return values[f"kev_coherence.{name}"]
+
+        coherent = v("a_in_kev") <= v("a_total") and v("kev_not_a") <= v("kev_total")
+        detail = {"dia": last, **{k.split(".", 1)[1]: values[k] for k in KEV_COUNTS}}
+        out.append(_ok("V10: a_in_kev ≤ a_total y kev_not_a ≤ kev_total", coherent, detail))
+    return out
+
+
+def check_portal(fetch: Fetcher, paths: Sequence[str] = PORTAL_PATHS) -> list[Check]:
+    """Las páginas de la SPA responden con el índice del portal (no con la página de login)."""
+    out: list[Check] = []
+    for path in paths:
+        status, body = fetch.get(path)
+        detail = _status_detail(status) if status != 200 else "sin el índice del portal"
+        out.append(_ok(f"página {path}", status == 200 and PORTAL_MARK in body,
+                       None if status == 200 and PORTAL_MARK in body else detail))  # fmt: skip
+    return out
 
 
 # -- firmas ---------------------------------------------------------------------------------------
@@ -409,6 +545,8 @@ def run(
     if latest is None:
         out.append(Check("alerts/latest.json responde", FAIL, _status_detail(status)))
         latest = {}
+    else:
+        out += check_latest(latest, opts)
     alerts = latest.get("alerts") if isinstance(latest, Mapping) else None
     ids = [
         a.get("id") for a in alerts or [] if isinstance(a, Mapping) and isinstance(a.get("id"), str)
@@ -427,6 +565,8 @@ def run(
             paths.append(sealed)
         paths += [f"/v1/vulns/{i}.json" for i in ids[: opts.vulns_sample]]
         out += check_signatures(fetch, jwks, paths, HEAD_PATHS)
+
+    out += check_portal(fetch)
     return out
 
 
@@ -451,9 +591,13 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--base-url", help=f"URL base del origen (si no, {ENV_BASE_URL})")
     p.add_argument("--flow", type=Path, help="comprobar solo un flow.json local, sin red")
     p.add_argument("--max-age-min", type=float, default=MAX_AGE.total_seconds() / 60)
-    p.add_argument("--unknown-alerts", type=float, default=UNKNOWN_ALERTS,
-                   help="umbral de aviso del %% de alertas con tipo unknown (0-1)")  # fmt: skip
+    p.add_argument("--max-unknown-alerts", type=int, default=MAX_UNKNOWN_ALERTS,
+                   help="aviso si más alertas de latest.json tienen tipo unknown")  # fmt: skip
     p.add_argument("--unknown-ingested", type=float, default=UNKNOWN_INGESTED)
+    p.add_argument("--sources-expected", type=int, default=SOURCES_EXPECTED,
+                   help="fuentes mínimas en el documento del día (0: no se comprueba)")  # fmt: skip
+    p.add_argument("--vendor-null", choices=(WARN_MODE, FAIL_MODE), default=WARN_MODE,
+                   help="qué hace una alerta de latest.json sin fabricante")  # fmt: skip
     p.add_argument("--allow-example-day", action="store_true",
                    help="acepta un día 2099 (solo para el fixture local)")  # fmt: skip
     p.add_argument("--json", action="store_true", help="salida en JSON")
@@ -493,16 +637,19 @@ def main(
     except SystemExit as exc:
         return 2 if exc.code else 0
     now = (clock or (lambda: datetime.now(UTC)))()
-    for name in ("unknown_alerts", "unknown_ingested"):
-        if not 0 <= getattr(args, name) <= 1:
-            print(
-                f"configuración no válida: --{name.replace('_', '-')} va de 0 a 1", file=sys.stderr
-            )
+    if not 0 <= args.unknown_ingested <= 1:
+        print("configuración no válida: --unknown-ingested va de 0 a 1", file=sys.stderr)
+        return 2
+    for name in ("max_unknown_alerts", "sources_expected"):
+        if getattr(args, name) < 0:
+            print(f"configuración no válida: --{name.replace('_', '-')} < 0", file=sys.stderr)
             return 2
     opts = Options(
         max_age=timedelta(minutes=args.max_age_min),
-        unknown_alerts=args.unknown_alerts,
+        max_unknown_alerts=args.max_unknown_alerts,
         unknown_ingested=args.unknown_ingested,
+        sources_expected=args.sources_expected,
+        vendor_null=args.vendor_null,
         allow_example_day=args.allow_example_day,
         check_freshness=args.flow is None,
     )
