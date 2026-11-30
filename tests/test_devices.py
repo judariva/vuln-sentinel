@@ -26,9 +26,12 @@ from vs.feed.devices import (
     normalize_name,
     parse_device_types,
 )
-from vs.feed.osv import alert_id
+from vs.feed.osv import alert_id, product_names
 from vs.feed.today import CveOfDay, DayInputs, build_today_flow
-from vs.rules.lists import ProductRef, load_lists, producto_expuesto
+from vs.model.schema import AffectedProduct, Vulnerability
+from vs.rules.lists import EMPTY_LISTS, ProductRef, load_lists, producto_expuesto
+from vs.sources.base import Entity, LicenseClass, Record
+from vs.store import _day_product
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE_PATH = ROOT / "config" / "device-types.yaml"
@@ -180,7 +183,7 @@ def test_regression_real_pairs(case):
 
 def test_regression_sample_is_small_covers_every_type_and_explains_doubts():
     cases = REGRESSION["cases"]
-    assert len(cases) <= 60
+    assert len(cases) <= 70  # 60 + las alertas reales de VS-DATA-1
     assert len({c["cve"] for c in cases}) == len(cases)
     assert {c["want"] for c in cases} == set(DEVICE_TYPES)
     assert all(c.get("why") for c in cases if c["want"] == "unknown")
@@ -294,3 +297,50 @@ def test_portal_fixture_records_carry_device_type():
     pub = publisher()
     rec = pub.record(alert_id(CVE_EXPOSED))
     assert rec["database_specific"]["vuln_sentinel"]["device_type"] == "server"
+
+
+# -- VS-DATA-1: respaldo de KEV para fabricante y producto ---------------------------------------
+
+
+def _kev_record(cve: str, vendor: str, product: str) -> Record:
+    return Record(
+        source="cisa_kev",
+        cve_id=cve,
+        kind="kev_cisa",
+        license_class=LicenseClass.OPEN,
+        entity=Entity.SIGNAL,
+        value={"date_added": "2018-10-24", "vendor_project": vendor, "product": product},
+    )
+
+
+def _cve_record(cve: str, vendor: str = "n/a", product: str = "n/a") -> Record:
+    return Record(
+        source="cvelistv5",
+        cve_id=cve,
+        kind="vulnerability",
+        license_class=LicenseClass.OPEN,
+        entity=Entity.VULNERABILITY,
+        value={"vendor": vendor, "product": product},
+    )
+
+
+def test_osv_record_names_fall_back_to_kev():
+    cve = "CVE-2018-19320"
+    kev = _kev_record(cve, "GIGABYTE", "Multiple Products")
+    vendors, products, _ = product_names([_cve_record(cve), kev])
+    assert DEVICES.classify(None, vendors, products) == "endpoint"
+    # Con nombre en la CVE, KEV no entra.
+    vendors, products, _ = product_names([_cve_record(cve, "OpenBSD", "OpenSSH"), kev])
+    assert vendors == ["OpenBSD"] and products == ["OpenSSH"]
+
+
+def test_day_product_falls_back_to_kev_and_skips_placeholders():
+    v = Vulnerability(cve_id="CVE-2016-5195", vendor="n/a", product="n/a")
+    assert _day_product(v, [], EMPTY_LISTS)[:2] == (None, None)
+    vendor, product, _cat, _cpes = _day_product(v, [], EMPTY_LISTS, ("Linux", "Kernel"))
+    assert (vendor, product) == ("Linux", "Kernel")
+    # Linux genérico se queda en `unknown` a propósito (A1).
+    assert DEVICES.classify(None, [vendor], [product]) == "unknown"
+    # El `affected_product` con nombre va antes que KEV; el marcador `n/a` de la CVE, nunca.
+    p = AffectedProduct(cve_id="CVE-2016-5195", vendor="OpenBSD", product="OpenSSH")
+    assert _day_product(v, [p], EMPTY_LISTS, ("Linux", "Kernel"))[:2] == ("OpenBSD", "OpenSSH")

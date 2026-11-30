@@ -26,6 +26,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from vs.feed.config import OSV_SCHEMA_VERSION
+from vs.feed.devices import normalize_name
 from vs.rules.engine import LevelChange
 from vs.rules.exploit import EXPLOIT_KIND, exploit_rules, poc_status
 from vs.rules.levels import Level
@@ -573,11 +574,21 @@ def build_record(
 
 
 def product_names(records: Iterable[Record]) -> tuple[list[Any], list[Any], list[str]]:
-    """(fabricantes, productos, CPE) de los registros de CVE y de producto, en su orden."""
+    """(fabricantes, productos, CPE) de los registros de CVE y de producto, en su orden.
+
+    Si ninguno trae un nombre (las CVE antiguas en A llegan con `affected` en `n/a`), el
+    respaldo es KEV: `vendorProject` y `product` de su señal (VS-DATA-1, como
+    `vs.store._day_product`).
+    """
     vendors: list[Any] = []
     products: list[Any] = []
     cpes: list[str] = []
+    kev_vendors: list[Any] = []
+    kev_products: list[Any] = []
     for r in records:
+        if r.kind == "kev_cisa" and isinstance(r.value, Mapping):
+            kev_vendors.append(r.value.get("vendor_project"))
+            kev_products.append(r.value.get("product"))
         if r.entity not in (Entity.VULNERABILITY, Entity.AFFECTED_PRODUCT):
             continue
         vendors.append(r.value.get("vendor"))
@@ -586,4 +597,8 @@ def product_names(records: Iterable[Record]) -> tuple[list[Any], list[Any], list
         for c in cpe if isinstance(cpe, list | tuple) else [cpe]:
             if isinstance(c, str):
                 cpes.append(c)
+    if not any(normalize_name(v) for v in vendors):
+        vendors += kev_vendors
+    if not any(normalize_name(p) for p in products):
+        products += kev_products
     return vendors, products, cpes
