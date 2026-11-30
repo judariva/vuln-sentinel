@@ -10,6 +10,8 @@ import { useVisible } from "@/hooks/useVisible";
 import { whenIdle } from "@/lib/capabilities";
 import { changeLabel } from "@/lib/format";
 import type { ChartSpec } from "@/pages/MetricsCharts";
+import { Link } from "react-router";
+import { PATHS } from "@/routes";
 
 // Recharts va en su propio bloque (T8b): los textos y las tablas con las cifras se pintan antes.
 const MetricsChart = lazy(() => import("@/pages/MetricsCharts"));
@@ -70,19 +72,16 @@ function ChartCard({ title, description, children }: { title: string; descriptio
   );
 }
 
-export function MetricsView({ doc }: { doc: MetricsDaily }) {
+/**
+ * «Embudo del periodo» y «Tipos de cambio»: series del periodo, no de confianza. Desde VS-FRONT-IA-2
+ * (punto 11) viven en Tendencias.
+ */
+export function PeriodCards({ doc }: { doc: MetricsDaily }) {
   const steps = funnel(doc.rows);
-  const perDay = alertsPerDay(doc.rows);
-  const det = detection(doc.rows);
-  const lead = kevLead(doc.rows);
   const types = changesByType(doc.rows).map((t) => ({ ...t, label: changeLabel(t.type) }));
   return (
-    <>
-      <p className="text-muted-foreground">
-        Del {doc.from} al {doc.to} (UTC), precalculadas cada día en la base de datos del producto.
-      </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Embudo" description="Ingeridas → elegibles → candidatas → A, B o C, en todo el periodo.">
+    <div className="grid gap-4 lg:grid-cols-2" data-testid="period-cards">
+        <ChartCard title="Embudo del periodo" description={`Ingeridas → elegibles → candidatas → A, B o C, del ${doc.from} al ${doc.to}.`}>
           <LazyChart spec={{ kind: "funnel", data: steps }} label="Gráfica del embudo" />
           <Table className="mt-4">
             <TableCaption className="sr-only">Embudo en cifras</TableCaption>
@@ -107,6 +106,44 @@ export function MetricsView({ doc }: { doc: MetricsDaily }) {
           </Table>
         </ChartCard>
 
+        <ChartCard title="Tipos de cambio" description="Cambios publicados en el feed completo, por tipo, en el periodo.">
+          <LazyChart spec={{ kind: "types", data: types }} label="Cambios por tipo" />
+          <Table className="mt-4">
+            <TableCaption className="sr-only">Cambios por tipo en cifras</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Tipo</TableHead>
+                <TableHead scope="col">Cambios</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {types.map((t) => (
+                <TableRow key={t.type}>
+                  <TableCell>{t.label}</TableCell>
+                  <TableCell className="font-mono">{t.value.toLocaleString("es-ES")}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </ChartCard>
+    </div>
+  );
+}
+
+export function MetricsView({ doc }: { doc: MetricsDaily }) {
+  const perDay = alertsPerDay(doc.rows);
+  const det = detection(doc.rows);
+  const lead = kevLead(doc.rows);
+  return (
+    <>
+      <p className="text-muted-foreground">
+        Del {doc.from} al {doc.to} (UTC), precalculadas cada día en la base de datos del producto. El embudo y los tipos de cambio están en{" "}
+        <Link className="underline underline-offset-4" to={PATHS.trends}>
+          Tendencias
+        </Link>
+        .
+      </p>
+      <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Alertas por día y nivel" description="Lo que despierta a alguien: A, B y C de cada día.">
           <LazyChart spec={{ kind: "perDay", data: perDay }} label="Alertas por día y nivel" />
         </ChartCard>
@@ -146,10 +183,6 @@ export function MetricsView({ doc }: { doc: MetricsDaily }) {
           ) : (
             <LazyChart spec={{ kind: "kevLead", data: lead }} label="Ventaja sobre KEV en horas" />
           )}
-        </ChartCard>
-
-        <ChartCard title="Tipos de cambio" description="Cambios publicados en el feed completo, por tipo.">
-          <LazyChart spec={{ kind: "types", data: types }} label="Cambios por tipo" />
         </ChartCard>
       </div>
     </>

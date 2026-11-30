@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { AlertDetailView } from "@/pages/AlertDetail";
-import { MetricsView } from "@/pages/Metrics";
+import { MetricsView, PeriodCards } from "@/pages/Metrics";
 import { CHANGES, LATEST, METRICS, RECORD, fakeFetch } from "./data";
 
 function renderAt(path: string) {
@@ -174,13 +174,25 @@ describe("Detalle de alerta", () => {
 });
 
 describe("Métricas", () => {
-  it("pinta embudo, detección, ventaja sobre KEV y tipos", () => {
-    render(<MetricsView doc={METRICS} />);
-    for (const t of ["Embudo", "Tiempo de detección", "Ventaja sobre KEV", "Tipos de cambio"]) {
+  it("embudo y tipos de cambio, en Tendencias (PeriodCards, VS-FRONT-IA-2, 11)", () => {
+    render(<PeriodCards doc={METRICS} />);
+    for (const t of ["Embudo del periodo", "Tipos de cambio"]) {
       expect(screen.getByRole("heading", { name: t })).toBeInTheDocument();
     }
     // Embudo: 1100 ingeridas (es-ES no agrupa los números de 4 cifras) y 3 alertas.
     expect(screen.getByText("1100")).toBeInTheDocument();
+  });
+
+  it("Transparencia: detección y ventaja sobre KEV; sin embudo ni tipos", () => {
+    render(
+      <MemoryRouter>
+        <MetricsView doc={METRICS} />
+      </MemoryRouter>,
+    );
+    for (const t of ["Tiempo de detección", "Ventaja sobre KEV"]) {
+      expect(screen.getByRole("heading", { name: t })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("heading", { name: /Embudo|Tipos de cambio/ })).not.toBeInTheDocument();
     // Detección del último día con datos (35, no 99).
     expect(screen.getByText("35")).toBeInTheDocument();
     expect(screen.queryByText("99")).not.toBeInTheDocument();

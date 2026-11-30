@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { Link, useLocation } from "react-router";
 import { getAlertsLatest, getAllChanges, getChangesHead, getTodayFlow, getVuln } from "@/api/client";
 import type { ChangeEntry, VulnRecord } from "@/api/types";
+import { FlowSection } from "@/charts/FlowSection";
 import { GLYPH, IsoScene, stateColor, type IsoSceneHandle } from "@/components/live/IsoScene";
 import { LoadError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
@@ -318,6 +319,8 @@ function LiveCharts({ data }: { data: LiveData }) {
           </p>
         )}
       </ChartFrame>
+      {/* O, el flujo del día (antes en Tendencias, VS-FRONT-IA-2, punto 11): el mismo documento. */}
+      <FlowSection flow={data.flow} example={example} />
     </div>
   );
 }

@@ -27,7 +27,7 @@ const SCREENS = [
     ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible(),
   },
   { name: "Tendencias", path: "/tendencias", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
-  { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("sankey")).toBeVisible() },
+  { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Transparencia", path: "/transparencia", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
   { name: "Cómo funciona", path: "/como-funciona", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
   {
@@ -541,9 +541,20 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   const has = (m: string) => (recent.rows as { metric: string }[]).some((r) => r.metric === m);
   await expect(page.locator('[data-chart="ranking"]')).toHaveAttribute("data-status", has("alerts.by_vendor") ? "real" : "simulated");
   await expect(page.locator('[data-chart="radar"]')).toHaveAttribute("data-status", has("alerts.by_device_type") ? "real" : "simulated");
-  // Sin documento del día en el fixture: el flujo sale como en la demo, «simulado» (nunca vacío).
+  // El flujo O pasó a En vivo (VS-FRONT-IA-2, 11); aquí, frase de resumen, embudo y tipos de cambio.
+  await expect(page.locator('[data-chart="flujo"]')).toHaveCount(0);
+  await expect(page.getByTestId("trends-summary")).toContainText(`A ${sum("A")} · B ${sum("B")} · C ${sum("C")}`);
+  await expect(page.getByTestId("period-cards")).toBeVisible();
+  // Q y P reales: sus fabricantes y tipos enlazan a Alertas filtrada.
+  if (has("alerts.by_vendor")) await expect(page.getByTestId("ranking-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?fabricante=/);
+  if (has("alerts.by_device_type")) await expect(page.getByTestId("radar-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?tipo=/);
+  for (const id of ["waves", "year-grid", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
+  // En En vivo, el flujo sin documento del día sale como en la demo, «simulado» (nunca vacío).
+  await page.goto("/en-vivo");
   await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "simulated");
-  for (const id of ["waves", "year-grid", "ranking-q", "radar-p", "sankey"]) await expect(page.getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId("sankey")).toBeVisible();
+  await page.goto("/tendencias");
+  await expect(page.getByTestId("waves")).toBeVisible();
   await page.mouse.wheel(0, 2000);
   await page.waitForTimeout(1200);
   await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
