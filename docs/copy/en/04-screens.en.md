@@ -23,6 +23,9 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `level.A.name` | A · Exploited |
 | `level.B.name` | B · Public exploit |
 | `level.C.name` | C · Takeover, no known exploit |
+| `level.A.chart` | A · Exploited |
+| `level.B.chart` | B · Public exploit |
+| `level.C.chart` | C · Takeover |
 | `level.none.name` | No alert |
 | `level.A.action` | Act today |
 | `level.B.action` | Act this week |
@@ -113,6 +116,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `today.funnel.caption` | Every CVE reviewed today enters the funnel. Alerts appear on a card; the rest show why they did not alert. |
 | `today.byDevice.title` | Alerts by device type |
 | `today.byDevice.caption` | Today's alerts by device type. Click for vendors. |
+| `today.blocks.title` | Advisories by device type |
 | `today.age.title` | How long they've been open |
 | `today.age.caption` | Per alert: when it was published, when it entered CISA KEV and whether there's a fixed version. |
 | `today.age.col.published` | Published |
@@ -137,7 +141,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.scene.untrusted` | External, untrusted content |
 | `live.scene.sandbox` | Read, never executed |
 | `live.hint` | Select a CVE to see what to do. Select a control to see its status and test. |
-| `live.tour` | Tour (4 steps) |
+| `live.tour` | Tour (5 steps) |
 | `live.tour.1` | CVEs come from public sources. If one doesn't respond, it shows "no data" and is never read as a quiet day. |
 | `live.tour.2` | Fixed, public rules decide the level. No AI. |
 | `live.tour.3` | The agent investigates B and C candidates. It reads code without running it. A verifier checks each citation. |
@@ -324,10 +328,10 @@ Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for
 | `today.changes.sinceYesterday.count.one` | {n} case |
 | `today.changes.sinceYesterday.count.other` | {n} cases |
 | `today.changes.sinceYesterday.empty` | No changes since yesterday. |
-| `today.changes.sinceYesterday.error` | Could not compare yesterday's and today's alerts feeds. |
+| `today.changes.sinceYesterday.error` | Could not read the changes from the last 24 hours. That does not mean there are none. |
 | `today.changes.sinceYesterday.kevUnknown.one` | Could not read {n} alert page: we do not know whether it was added to KEV. |
 | `today.changes.sinceYesterday.kevUnknown.other` | Could not read {n} alert pages: we do not know whether they were added to KEV. |
-| `today.changes.sinceYesterday.source` | Source: alerts feeds for both days. |
+| `today.changes.sinceYesterday.source` | Source: /v1/feed/alerts/changes?since= and, for KEV, each CVE's signed alert page. |
 
 ### Sources
 

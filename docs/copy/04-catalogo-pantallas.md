@@ -46,6 +46,9 @@ Reglas:
 | `level.A.name` | Insignia y títulos | A · Explotada | 20 | — |
 | `level.B.name` | Insignia y títulos | B · Exploit público | 22 | — |
 | `level.C.name` | Insignia y títulos | C · Toma de control sin exploit | 34 | — |
+| `level.A.chart` | Rótulo en gráficos | A · Explotada | 20 | — |
+| `level.B.chart` | Rótulo en gráficos | B · Exploit público | 22 | — |
+| `level.C.chart` | Rótulo en gráficos | C · Toma de control | 22 | — |
 | `level.none.name` | Insignia | Sin alerta | 14 | Sin nivel |
 | `level.A.action` | Tarjeta, línea 1 | Actúa hoy | 20 | — |
 | `level.B.action` | Tarjeta, línea 1 | Actúa esta semana | 26 | — |
@@ -162,6 +165,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `today.funnel.caption` | Pie | Cada CVE revisada hoy entra en el embudo. Las alertas aparecen en una tarjeta; el resto muestra por qué no alerta. | 130 | Cada CVE con cambios hoy en el feed completo entra en el embudo; las que acaban en A, B o C caen sobre su tarjeta. |
 | `today.byDevice.title` | Gráfico | Alertas por tipo de equipo | 30 | = |
 | `today.byDevice.caption` | Pie | Alertas del día por tipo de equipo. Al pulsar, por fabricante. | 80 | alertas del día por tipo de equipo y, al pulsar, por fabricante |
+| `today.blocks.title` | Antetítulo del bloque L (bloques por tipo de equipo y fabricante) | Avisos por tipo de equipo | 30 | Dónde cae el trabajo |
 | `today.age.title` | Gráfico | Cuánto llevan abiertas | 30 | = |
 | `today.age.caption` | Pie | Por alerta: cuándo se publicó, cuándo entró en CISA KEV y si hay versión corregida. | 100 | fecha de publicación, entrada en CISA KEV y si hay versión que lo arregla, de cada alerta del día |
 | `today.age.col.published` | Columna | Publicada hace | 18 | = |
@@ -188,7 +192,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.scene.untrusted` | Rótulo de zona | Contenido externo, no confiable | 34 | Contenido no confiable · TB-003 |
 | `live.scene.sandbox` | Rótulo de zona | Lectura sin ejecución | 34 | Sandbox de solo lectura · TB-003 |
 | `live.hint` | Ayuda | Pulsa una CVE para ver qué hacer. Pulsa un control para ver su estado y su prueba. | 110 | Pulsa una CVE para ver su camino y qué hacer, o una estación para ver qué control es y su prueba. |
-| `live.tour` | Botón | Recorrido (4 pasos) | 24 | = |
+| `live.tour` | Botón | Recorrido (5 pasos) | 24 | Recorrido (4 pasos) |
 | `live.tour.1` | Paso 1 | Las CVE llegan de fuentes públicas. Si una no responde, sale «sin datos» y nunca se toma por un día tranquilo. | 130 | … sale UNKNOWN y nunca … |
 | `live.tour.2` | Paso 2 | Reglas fijas y públicas deciden el nivel. Sin IA. | 130 | — |
 | `live.tour.3` | Paso 3 | El agente investiga candidatas a B y C. Lee el código sin ejecutarlo. Un verificador comprueba cada cita. | 130 | Solo investiga candidatas B y C. Lee, no ejecuta. Cada cita se verifica y la IA nunca baja el nivel de las reglas. |
@@ -396,10 +400,10 @@ Esta lista compara dos lecturas del feed de alertas. No reutiliza la antigua tab
 | `today.changes.sinceYesterday.count.one` | Recuento de grupo | {n} caso | 30 | N casos |
 | `today.changes.sinceYesterday.count.other` | Recuento de grupo | {n} casos | 30 | N casos |
 | `today.changes.sinceYesterday.empty` | Comparación leída, sin cambios | Ningún cambio desde ayer. | 50 | Vacío sin transcripción literal. |
-| `today.changes.sinceYesterday.error` | Una lectura falla | No se pudieron comparar los feeds de ayer y hoy. | 90 | Error sin transcripción literal. |
+| `today.changes.sinceYesterday.error` | Falla la consulta de cambios | No se pudieron leer los cambios de las últimas 24 horas. Eso no significa que no los haya. | 90 | No se pudieron comparar los feeds de ayer y hoy. |
 | `today.changes.sinceYesterday.kevUnknown.one` | Ficha ilegible | No se pudo leer {n} ficha: no sabemos si entró en KEV. | 110 | De N no se pudo leer la ficha: no sabemos si entraron en KEV. |
 | `today.changes.sinceYesterday.kevUnknown.other` | Fichas ilegibles | No se pudieron leer {n} fichas: no sabemos si entraron en KEV. | 110 | De N no se pudo leer la ficha: no sabemos si entraron en KEV. |
-| `today.changes.sinceYesterday.source` | Pie | Fuente: feed de alertas de ambos días. | 90 | Pie sin transcripción literal. |
+| `today.changes.sinceYesterday.source` | Pie | Fuente: /v1/feed/alerts/changes?since= y, para KEV, la ficha firmada de cada CVE. | 90 | Fuente: feed de alertas de ambos días. |
 
 ### Fuentes
 

@@ -17,6 +17,7 @@ import { OpenLines } from "@/hoy/OpenLines";
 import { Radar, type RadarTab } from "@/hoy/Radar";
 import { simulatedDay } from "@/home/simulated";
 import { useApi } from "@/hooks/useApi";
+import { LEVEL_ACTION } from "@/lib/alertDo";
 import { parseFilters, withFilter, type AlertFilters } from "@/lib/alertsList";
 import { DEVICE_KIND_LABEL, LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
 import { detailOf, loadFeedAlerts, withRecord } from "@/lib/feedAlerts";
@@ -259,7 +260,7 @@ function TodayView({
               <div key={lv} data-testid={`level-${lv}`} aria-labelledby={`hoy-nivel-${lv}`} role="region">
                 <h3 id={`hoy-nivel-${lv}`} className="vs-lvhead">
                   <span className={`vs-lv-${lv.toLowerCase()} grid size-6 place-items-center rounded-[5px] font-mono text-xs font-semibold`}>{lv}</span>
-                  {LEVEL_TEXT[lv]} · {items.length} {items.length === 1 ? "alerta" : "alertas"}
+                  {LEVEL_ACTION[lv]} · {items.length} {items.length === 1 ? "alerta" : "alertas"}
                 </h3>
                 {items.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{filtered ? "Ninguna con estos filtros." : "Ninguna hoy."}</p>
@@ -314,9 +315,9 @@ function TodayView({
         <OpenTable rows={open.rows} />
       </section>
 
-      {/* L · Dónde cae el trabajo */}
+      {/* L · Avisos por tipo de equipo (`today.blocks.title`) */}
       <section aria-labelledby="hoy-bloques" className="vs-section">
-        <p className="vs-eyebrow">Dónde cae el trabajo</p>
+        <p className="vs-eyebrow">Avisos por tipo de equipo</p>
         <h2 id="hoy-bloques" className="vs-h2">
           Los avisos de hoy por tipo de equipo y fabricante
         </h2>

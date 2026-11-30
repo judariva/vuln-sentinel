@@ -46,6 +46,13 @@ export const LEVEL_TEXT: Record<AlertLevel, string> = {
   C: "C · Toma de control sin exploit",
 };
 
+/** Nombre corto del nivel (`level.X.chart`): solo rótulos de gráficos, donde el largo se corta. */
+export const LEVEL_CHART_TEXT: Record<AlertLevel, string> = {
+  A: "A · Explotada",
+  B: "B · Exploit público",
+  C: "C · Toma de control",
+};
+
 export interface DayAlert {
   id: string;
   level: AlertLevel;

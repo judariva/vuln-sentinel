@@ -619,9 +619,10 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   if (has("alerts.by_vendor")) await expect(page.getByTestId("ranking-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?fabricante=/);
   if (has("alerts.by_device_type")) await expect(page.getByTestId("radar-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?tipo=/);
   for (const id of ["waves", "year-grid", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
-  // En En vivo, el flujo sin documento del día sale como en la demo, «simulado» (nunca vacío).
+  // En En vivo, el flujo sin documento del día sale como en la demo, «ejemplo» (nunca vacío).
   await page.goto("/en-vivo");
-  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "simulated");
+  await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "example");
+  await expect(page.locator('[data-chart="flujo"]').getByTestId("example-demo-tag")).toContainText("ejemplo · el flujo de la demo");
   await expect(page.getByTestId("sankey")).toBeVisible();
   await page.goto("/tendencias");
   await expect(page.getByTestId("waves")).toBeVisible();

@@ -130,7 +130,7 @@ function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void 
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={onTour}>
-          Recorrido (4 pasos)
+          Recorrido (5 pasos)
         </Button>
         {example ? null : (
           <Button variant="outline" size="sm" asChild>
@@ -166,7 +166,9 @@ const FRAME_BARE = "border-0 bg-transparent p-0";
 function FunnelSection({ data }: { data: LiveData }) {
   const k = funnelOf(data);
   const example = !!data.example;
-  const status = example ? "example" : k.via === "simulated" || k.simulatedStages.length ? "simulated" : "real";
+  // Sin ninguna vía, las cifras son las de la demo: «ejemplo» (glosario). «Simulado» queda para las
+  // etapas que la vía del feed no da.
+  const status = example || k.via === "simulated" ? "example" : k.simulatedStages.length ? "simulated" : "real";
   const ready = useAfterLoad();
   const [scene] = useState(() => scenesAllowed());
   const waiting = (
@@ -222,8 +224,8 @@ function FunnelSection({ data }: { data: LiveData }) {
         caption="Recuento por etapa del embudo del día"
         head={["Etapa", "Avisos", "Dato"]}
         rows={[
-          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), k.simulatedStages.includes(i) ? "simulado" : "real"]])),
-          ...(["A", "B", "C"] as const).map((l) => [`Nivel ${l}`, formatCount(k.out[l]), k.via === "simulated" ? "simulado" : "real"]),
+          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), k.via === "simulated" ? "ejemplo" : k.simulatedStages.includes(i) ? "simulado" : "real"]])),
+          ...(["A", "B", "C"] as const).map((l) => [`Nivel ${l}`, formatCount(k.out[l]), k.via === "simulated" ? "ejemplo" : "real"]),
         ]}
       />
     </ChartFrame>
@@ -530,7 +532,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
             onPick={(id) => { setFollow((f) => (f === id ? null : id)); setSelected(null); setTour(-1); }} />
           <div className="grid gap-2 border-t pt-2.5 text-[13px]" aria-live="polite" data-testid="detail">
             {tour >= 0 ? (
-              <Tour step={tour} onNext={() => (tour >= 3 ? endTour() : setTour(tour + 1))} onSkip={endTour} />
+              <Tour step={tour} onNext={() => (tour >= TOUR.length - 1 ? endTour() : setTour(tour + 1))} onSkip={endTour} />
             ) : selected ? (
               <StationPanel k={selected} model={model} t={t} onClose={() => setSelected(null)} />
             ) : follow ? (
@@ -581,6 +583,7 @@ function Legend() {
         </span>
       ))}
       <span>· sin dato no hay «activo»</span>
+      <span>Lo previsto sale en gris discontinuo.</span>
     </div>
   );
 }
@@ -715,6 +718,7 @@ function StationPanel({ k, model, t, onClose }: { k: StationKey; model: Model; t
 
 const TOUR: [string, string][] = [
   ["Entrada", "Las CVE llegan de fuentes públicas. Si una no responde, sale «sin datos» y nunca se toma por un día tranquilo."],
+  ["Reglas", "Reglas fijas y públicas deciden el nivel. Sin IA."],
   ["Agente acotado", "El agente investiga candidatas a B y C. Lee el código sin ejecutarlo. Un verificador comprueba cada cita."],
   ["Firma", "Todo lo publicado va firmado con una clave que la API no tiene. Cualquiera puede comprobarlo."],
   ["Lo previsto se ve como previsto", "Lo previsto sale en gris discontinuo."],
@@ -762,7 +766,7 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
         <small className="ml-1 text-sm font-normal text-muted-foreground">CVE hoy</small>
       </div>
       {model.sources.length ? (
-        <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_34px] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
+        <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_minmax(34px,max-content)] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
           {model.sources.map((s, i) => {
             const down = !isSourceOk(s.status);
             return (
@@ -771,7 +775,7 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
                 <span className="h-1.5 overflow-hidden rounded bg-surface-2">
                   {per ? <i className="block h-full rounded" style={{ width: `${((per[i] / mx) * 100).toFixed(0)}%`, background: down ? stateColor("degraded") : "var(--signal)" }} /> : null}
                 </span>
-                <span className="text-right tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? (s.status.toLowerCase() === "partial" ? "PAR" : "SIN DATOS") : per ? per[i] : "OK"}</span>
+                <span className="text-right whitespace-nowrap tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? (s.status.toLowerCase() === "partial" ? "PAR" : "SIN DATOS") : per ? per[i] : "OK"}</span>
               </span>
             );
           })}

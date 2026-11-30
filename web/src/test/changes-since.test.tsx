@@ -79,7 +79,7 @@ describe("bloque en Hoy", () => {
   it("si el índice falla, «no sabemos», nunca «sin cambios»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderBlock();
-    await waitFor(() => expect(screen.getByTestId("changes-since-error")).toHaveTextContent("no sabemos qué ha cambiado"));
+    await waitFor(() => expect(screen.getByTestId("changes-since-error")).toHaveTextContent("No se pudieron leer los cambios de las últimas 24 horas. Eso no significa que no los haya."));
     expect(screen.queryByTestId("changes-since-empty")).not.toBeInTheDocument();
   });
 });

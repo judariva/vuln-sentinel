@@ -35,6 +35,13 @@ describe("Hoy", () => {
     expect(within(screen.getByTestId("level-B")).getByText("Ninguna hoy.")).toBeInTheDocument();
     const c = screen.getByTestId("level-C");
     expect(within(c).getByRole("link", { name: /ficha de VS-CVE-2099-1004/ })).toBeInTheDocument();
+    // Cabecera de grupo: la letra en su insignia y el plazo, sin repetir el nombre del nivel.
+    expect(document.getElementById("hoy-nivel-A")).toHaveTextContent(/^AActúa hoy · 1 alerta$/);
+    expect(document.getElementById("hoy-nivel-B")).toHaveTextContent(/^BActúa esta semana · 0 alertas$/);
+    expect(document.getElementById("hoy-nivel-C")).toHaveTextContent(/^CPlanifica la actualización · 1 alerta$/);
+    // Bloque L: antetítulo `today.blocks.title`, de avisos.
+    expect(screen.getByText("Avisos por tipo de equipo")).toHaveClass("vs-eyebrow");
+    expect(screen.queryByText("Dónde cae el trabajo")).not.toBeInTheDocument();
     // La alerta de ayer no sale en Hoy.
     expect(screen.queryByText("VS-CVE-2099-0001")).not.toBeInTheDocument();
     // Solo GET a rutas públicas de la API.

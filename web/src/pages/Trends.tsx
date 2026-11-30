@@ -217,7 +217,8 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
   return (
     <>
       <SummaryLine t={t} example={example} />
-      <ChartFrame {...frame("ondas", source)} status={st(e.simulated, example)} missing={e.simulated ? "funnel.alerted" : undefined}>
+      {/* Sin ningún día, la serie es la de la demo: datos inventados, «ejemplo» (glosario). */}
+      <ChartFrame {...frame("ondas", source)} status={e.simulated || example ? "example" : "real"}>
         {e.days.length ? (
           <WavesE data={e} />
         ) : (
@@ -242,7 +243,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
           rows={e.days.map((d) => [d.day, ...(d.v ? [d.v.A, d.v.B, d.v.C].map(String) : ["sin dato", "", ""])])}
         />
       </ChartFrame>
-      <ChartFrame {...frame("anio", source)} status={st(y.simulated, example)} missing={y.simulated ? "funnel.alerted" : undefined}>
+      <ChartFrame {...frame("anio", source)} status={y.simulated || example ? "example" : "real"}>
         <YearN data={y} />
         <p className="text-xs text-muted-foreground" data-testid="year-summary">
           {y.simulated

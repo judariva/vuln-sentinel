@@ -67,7 +67,8 @@ export function FlowSection({ flow, example }: { flow: FlowInput; example: boole
     );
   }
   return (
-    <FlowFrame status="simulated" source="/v1/today/flow.json (sin documento)">
+    // Sin documento, el flujo es el de la demo: datos inventados, «ejemplo» (glosario).
+    <FlowFrame status="example" source="/v1/today/flow.json (sin documento)">
       <FlowBody g={flowSimulated()} doc={null} />
     </FlowFrame>
   );

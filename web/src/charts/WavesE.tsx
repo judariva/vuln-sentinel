@@ -179,7 +179,7 @@ export function WavesE({ data }: { data: Waves30 }) {
       </div>
       {data.simulated ? (
         <span className="absolute top-2 left-3">
-          <Simulated className="relative" missing="alertas por día">la serie de la demo</Simulated>
+          <Simulated example className="relative" missing="alertas por día">la serie de la demo</Simulated>
         </span>
       ) : null}
     </div>

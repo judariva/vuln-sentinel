@@ -64,7 +64,7 @@ export function ChangesSinceBlock() {
         </p>
       ) : state.status === "error" ? (
         <p role="status" className="text-sm" data-testid="changes-since-error">
-          <span aria-hidden="true">! </span>No se pudieron leer los cambios desde ayer: no sabemos qué ha cambiado. No significa que no haya cambios.{" "}
+          <span aria-hidden="true">! </span>No se pudieron leer los cambios de las últimas 24 horas. Eso no significa que no los haya.{" "}
           <button type="button" className="underline underline-offset-4" onClick={state.retry}>
             Reintentar
           </button>
@@ -98,8 +98,7 @@ export function ChangesSinceBlock() {
             </div>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Fuente: /v1/feed/alerts/changes?since= y la ficha firmada de cada CVE (fecha en que se observó en KEV). Una alerta nueva que además sube cuenta como
-            nueva.
+            Fuente: /v1/feed/alerts/changes?since= y, para KEV, la ficha firmada de cada CVE. Una alerta nueva que además sube cuenta como nueva.
           </p>
         </>
       )}

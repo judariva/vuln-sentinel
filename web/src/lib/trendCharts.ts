@@ -1,6 +1,7 @@
 import type { MetricRow } from "@/api/types";
 import type { TodayFlow } from "@/engine/contract";
 import { seeded } from "@/charts/fx";
+import { LEVEL_CHART_TEXT } from "./day";
 import { discardOf, type DeviceType } from "./flow11";
 import { addDays, dailyAlerts, series } from "./trends";
 
@@ -226,7 +227,8 @@ const RULES: Record<string, string> = {
   no_exploit_evidence: "Sin exploit",
   other: "Otro",
 };
-const LEVEL_LABEL: Record<Lv, string> = { A: "A · Explotada", B: "B · Exploit público", C: "C · Toma de control sin exploit" };
+// Rótulo de gráfico: el nombre corto (`level.X.chart`); el largo no cabe a 390 px.
+const LEVEL_LABEL: Record<Lv, string> = LEVEL_CHART_TEXT;
 
 /** Del documento del día, CVE a CVE: fuente → limpieza → reglas y nivel. */
 export function flowGraph(doc: TodayFlow): FlowGraph {
