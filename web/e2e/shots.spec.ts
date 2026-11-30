@@ -16,16 +16,24 @@ const SCREENS = [
   { slug: "portada", path: "/", ready: "plan-summary" },
   { slug: "portada-ejemplo", path: "/?ejemplo", ready: "river" },
   { slug: "hoy", path: "/hoy", ready: "level-A" },
+  { slug: "alertas", path: "/alertas", ready: "alerts-table" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001", ready: "timeline" },
   { slug: "tendencias", path: "/tendencias", ready: "year-summary" },
-  { slug: "tendencias-ejemplo", path: "/tendencias?ejemplo", ready: "sankey" },
+  // El flujo O se fue a En vivo (VS-FRONT-IA-2): Tendencias de ejemplo se da por lista con su año.
+  { slug: "tendencias-ejemplo", path: "/tendencias?ejemplo", ready: "year-summary" },
   { slug: "transparencia", path: "/transparencia", ready: null },
   { slug: "como-funciona", path: "/como-funciona", ready: "howto" },
-  { slug: "fuentes", path: "/fuentes", ready: "access-notice" },
+  // Fuentes es pública (VS-FRONT-IA-2, punto 10): ya no lleva el aviso de acceso restringido.
+  { slug: "fuentes", path: "/fuentes", ready: "sources-table" },
   { slug: "administracion", path: "/gestion", ready: "access-notice" },
   // «En vivo» (ADR-0028): con los datos reales del fixture de la API y con el documento de ejemplo.
   { slug: "en-vivo", path: "/en-vivo", ready: "live-scene" },
   { slug: "en-vivo-ejemplo", path: "/en-vivo?ejemplo", ready: "live-scene" },
+  // Inglés (VS-I18N-1).
+  { slug: "en-portada", path: "/en", ready: "plan-summary" },
+  { slug: "en-hoy", path: "/en/today", ready: "level-A" },
+  { slug: "en-alertas", path: "/en/alerts", ready: "alerts-table" },
+  { slug: "en-en-vivo-ejemplo", path: "/en/live?ejemplo", ready: "live-scene" },
 ].filter((s) => ONLY.test(s.slug));
 
 const VIEWPORTS = [
@@ -42,15 +50,10 @@ for (const theme of ["dark", "light"] as const) {
           await page.setViewportSize({ width: vp.width, height: vp.height });
           await page.emulateMedia({ reducedMotion: motion === "reducido" ? "reduce" : "no-preference" });
           await page.addInitScript((t) => window.localStorage.setItem("vs-theme", t), theme);
-          // Sin GPU, Hoy se queda en SVG (T8d): para capturar la escena, se fuerza (parámetro de prueba).
-          await page.goto(s.slug === "hoy" && motion === "movimiento" ? `${s.path}?escena=forzar` : s.path);
+          // Hoy ya no tiene escena 3D (el embudo R3F salió en VS-FRONT-5, tramo 3): sin `?escena=forzar`.
+          await page.goto(s.path);
           if (s.ready) await expect(page.getByTestId(s.ready).first()).toBeVisible();
           else await expect(page.locator(".recharts-surface").first()).toBeVisible();
-          if (s.slug === "hoy" && motion === "movimiento") {
-            // La escena 3D llega sola (T8c). Captura a mitad de animación.
-            await expect(page.getByTestId("funnel-3d")).toBeVisible({ timeout: 15_000 });
-            await page.waitForTimeout(Number(process.env.VS_SHOTS_SCENE_MS ?? 5000));
-          }
           // Desplazarse poco a poco monta las gráficas (Métricas) y deja que cada gráfico vivo se
           // anime mientras está en pantalla (fuera de ella se para con su último fotograma).
           for (let i = 0; i < 10; i++) {

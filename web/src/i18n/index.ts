@@ -77,15 +77,21 @@ async function loadEn(): Promise<void> {
   });
 }
 
-/** Espera a que el idioma activo tenga cargados todos los espacios registrados. */
-export function ready(): Promise<void> {
-  if (lang === "es") return Promise.resolve();
-  if ([...loaders.keys()].every((ns) => loadedEn.has(ns))) return Promise.resolve();
-  inflight ??= loadEn().finally(() => {
-    inflight = null;
-    emit();
-  });
-  return inflight;
+const pending = () => lang === "en" && [...loaders.keys()].some((ns) => !loadedEn.has(ns));
+
+/**
+ * Espera a que el idioma activo tenga cargados todos los espacios registrados. Repite mientras
+ * quede alguno: un bloque de JS registra varios espacios seguidos, y la carga que arrancó el
+ * primero no incluye los que se registran mientras está en curso (en el build salía en español).
+ */
+export async function ready(): Promise<void> {
+  while (pending()) {
+    inflight ??= loadEn().finally(() => {
+      inflight = null;
+      emit();
+    });
+    await inflight;
+  }
 }
 
 function emit() {

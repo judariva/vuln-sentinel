@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import { fmtDay, fmtNum, getLang, langOf, setLang, t, tp } from "@/i18n";
+import { fmtDay, fmtNum, getLang, langOf, ready, register, setLang, t, tk, tp } from "@/i18n";
 import "@/i18n/alerts";
 import { rich } from "@/i18n/rich";
 import { altPath, collidesWithApi, PATHS, PATHS_EN, pathsFor, titleFor } from "@/routes";
@@ -115,6 +115,14 @@ describe("formatos y plurales por idioma", () => {
     expect(tp("alerts.count", 1)).toBe("1 active alert.");
     expect(tp("alerts.count", 1234)).toBe("1,234 active alerts.");
     expect(t("nav.today")).toBe("Today");
+  });
+
+  it("dos espacios registrados seguidos en inglés: ready() espera a los dos (el segundo no se queda en español)", async () => {
+    await setLang("en");
+    register("zz1", { "zz1.k": "uno" }, async () => ({ default: { "zz1.k": "one" } }));
+    register("zz2", { "zz2.k": "dos" }, async () => ({ default: { "zz2.k": "two" } }));
+    await ready();
+    expect([tk("zz1.k"), tk("zz2.k")]).toEqual(["one", "two"]);
   });
 
   it("las marcas se separan antes de rellenar: un dato con <b> sale como texto", () => {
