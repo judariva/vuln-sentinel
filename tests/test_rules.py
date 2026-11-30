@@ -505,9 +505,10 @@ def test_withdrawn_cve_keeps_its_level_until_the_policy_is_decided():
     """VS-REV-1, confirmado: una CVE en A que pasa a REJECTED sigue en A.
 
     `assess` no mira `withdrawn_at` y ningún camino automático baja un nivel (solo
-    `manual_set_level`). El registro del feed lleva `withdrawn`, pero la alerta sigue en
-    `alerts/latest.json`. La política de retirada la decide Juan (informe VS-DATA-1): cuando se
-    decida, este test cambia con ella.
+    `manual_set_level`). Es la opción (b) de VS-DATA-1 (decisión 2), que aplica VS-API-4: el nivel
+    no se toca y la entrada de `alerts/latest.json` 1.1.0 lleva `withdrawn: true` y
+    `withdrawn_at` (`tests/test_alerts_latest.py`). La bajada sigue siendo un acto humano
+    registrado. Si Juan elige otra opción, este test cambia con ella.
     """
     e = engine()
     cve = "CVE-2099-3014"

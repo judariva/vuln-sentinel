@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vuln-sentinel:schema:alerts-latest:1.1.0",
+  "title": "vuln-sentinel alerts/latest.json 1.1.0",
+  "description": "Estado actual de las alertas (A, B y C): /v1/feed/alerts/latest.json, con su .jws. 1.1.0 (VS-API-4) solo añade campos a cada entrada de 1.0.0 (schema/feed-1.0.0.json, $defs/alerts_latest): nada se quita ni se renombra. En 1.1.0 los campos nuevos son obligatorios; null es «no hay dato». Todo sale del registro firmado de la CVE (/v1/vulns/{id}.json). Contrato: docs/feed/alerts-latest-1.x.md.",
+  "type": "object",
+  "required": ["schema_version", "kind", "feed", "generated_at", "alerts"],
+  "properties": {
+    "schema_version": { "const": "1.1.0" },
+    "kind": { "const": "alerts_latest" },
+    "feed": { "const": "alerts" },
+    "generated_at": { "$ref": "#/$defs/timestamp" },
+    "alerts": { "type": "array", "items": { "$ref": "#/$defs/alert" } }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "nullable_timestamp": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+    "alert_id": { "type": "string", "pattern": "^VS-CVE-[0-9]{4}-[0-9]{4,}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "product_name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$" },
+    "alert": {
+      "type": "object",
+      "required": [
+        "id",
+        "modified",
+        "level",
+        "sha256",
+        "vendor",
+        "product",
+        "device_type",
+        "cvss_score",
+        "kev_due_date",
+        "first_alerted_at",
+        "level_changed_at",
+        "withdrawn",
+        "withdrawn_at"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/alert_id" },
+        "modified": { "$ref": "#/$defs/timestamp" },
+        "level": { "enum": ["A", "B", "C"] },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "vendor": {
+          "description": "1.1.0. database_specific.vuln_sentinel.vendor del registro: fabricante normalizado de la CVE, del primer producto o, como respaldo, de KEV. null si no hay.",
+          "anyOf": [{ "$ref": "#/$defs/product_name" }, { "type": "null" }]
+        },
+        "product": {
+          "description": "1.1.0. database_specific.vuln_sentinel.product del registro, con la misma regla. null si no hay.",
+          "anyOf": [{ "$ref": "#/$defs/product_name" }, { "type": "null" }]
+        },
+        "device_type": {
+          "description": "1.1.0. database_specific.vuln_sentinel.device_type del registro (config/device-types.yaml). null si el registro no lo lleva.",
+          "anyOf": [
+            { "enum": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"] },
+            { "type": "null" }
+          ]
+        },
+        "cvss_score": {
+          "description": "1.1.0. Puntuación base del vector de severity[0] del registro (vs.feed.cvss). null si no hay vector o no se puede leer; nunca 0 por defecto. Solo se expone: el nivel no sale de aquí.",
+          "anyOf": [{ "type": "number", "minimum": 0, "maximum": 10 }, { "type": "null" }]
+        },
+        "kev_due_date": {
+          "description": "1.1.0. signals.kev.due_date del registro (dueDate de CISA KEV). null si no está en KEV o el catálogo no da plazo.",
+          "anyOf": [{ "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }, { "type": "null" }]
+        },
+        "first_alerted_at": {
+          "description": "1.1.0. Primera vez que la CVE tuvo nivel A, B o C (level_history del registro). null si el historial no lo tiene.",
+          "$ref": "#/$defs/nullable_timestamp"
+        },
+        "level_changed_at": {
+          "description": "1.1.0. Último cambio de nivel al nivel actual (level_history del registro). null si el historial no lo tiene.",
+          "$ref": "#/$defs/nullable_timestamp"
+        },
+        "withdrawn": {
+          "description": "1.1.0. true si la CVE está retirada (REJECTED): el registro lleva withdrawn. El nivel no se toca: la bajada es un acto humano registrado (VS-DATA-1, decisión 2, opción b).",
+          "type": "boolean"
+        },
+        "withdrawn_at": {
+          "description": "1.1.0. withdrawn del registro. null si no está retirada.",
+          "$ref": "#/$defs/nullable_timestamp"
+        }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "withdrawn": { "const": true } } },
+      "then": { "properties": { "withdrawn_at": { "$ref": "#/$defs/timestamp" } } },
+      "else": { "properties": { "withdrawn_at": { "type": "null" } } }
+    }
+  }
+}

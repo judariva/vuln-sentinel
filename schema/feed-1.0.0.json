@@ -264,6 +264,16 @@
         "device_type": {
           "description": "Opcional (VS-API-2): tipo de equipo, de config/device-types.yaml. Solo se expone: no entra en el nivel.",
           "enum": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"]
+        },
+        "vendor": {
+          "description": "Opcional (VS-API-4): fabricante normalizado (vs.feed.devices.normalize_name) de la CVE, del primer producto que lo tenga o, como respaldo, de KEV. Ausente si no hay. Solo se expone: no entra en el nivel.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$"
+        },
+        "product": {
+          "description": "Opcional (VS-API-4): producto normalizado, con la misma regla que vendor.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$"
         }
       },
       "additionalProperties": false,
@@ -387,6 +397,7 @@
       "else": { "required": ["generated_at", "next", "has_more"], "not": { "required": ["hour"] } }
     },
     "alerts_latest": {
+      "description": "alerts/latest.json 1.0.0, tal cual se publicó. Desde VS-API-4 el servidor publica 1.1.0 (schema/alerts-latest-1.1.0.json), que solo añade campos: un lector de 1.0.0 que acepte 1.x e ignore lo que no conoce sigue validando.",
       "type": "object",
       "required": ["schema_version", "kind", "feed", "generated_at", "alerts"],
       "properties": {
