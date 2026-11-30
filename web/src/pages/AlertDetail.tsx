@@ -1,6 +1,8 @@
 import { Fragment } from "react";
 import { Link, useLocation, useParams } from "react-router";
-import { ApiError, getVuln } from "@/api/client";
+import { ApiError } from "@/api/client";
+import { SignatureNote } from "@/components/SignatureNote";
+import { getVulnSigned, type SignatureCheck } from "@/lib/signed";
 import type { VulnRecord } from "@/api/types";
 import { ExternalLink } from "@/components/ExternalLink";
 import { LevelBadge } from "@/components/LevelBadge";
@@ -35,7 +37,8 @@ function useBack(): { to: string; label: string } {
 
 export function AlertDetailPage() {
   const { id = "" } = useParams();
-  const state = useApi(`vuln:${id}`, (signal) => getVuln(id, signal));
+  // El registro y su firma, comprobada sobre los mismos bytes que se pintan (V9).
+  const state = useApi(`vuln:${id}`, (signal) => getVulnSigned(id, signal));
   const back = useBack();
   const notFound = state.status === "error" && state.error instanceof ApiError && state.error.kind === "notfound";
   return (
@@ -62,7 +65,7 @@ export function AlertDetailPage() {
           <LoadError error={state.error} onRetry={state.retry} />
         </>
       )}
-      {state.status === "ok" && <AlertDetailView record={state.data} />}
+      {state.status === "ok" && <AlertDetailView record={state.data.doc} signature={state.data.signature} />}
     </section>
   );
 }
@@ -115,7 +118,7 @@ export function AlertNotFound({ id }: { id: string }) {
   );
 }
 
-export function AlertDetailView({ record }: { record: VulnRecord }) {
+export function AlertDetailView({ record, signature }: { record: VulnRecord; signature?: SignatureCheck }) {
   const ext = record.database_specific.vuln_sentinel;
   const sig = ext.signals;
   const timeline = buildTimeline(record);
@@ -210,6 +213,7 @@ export function AlertDetailView({ record }: { record: VulnRecord }) {
             </a>{" "}
             · <Link className="underline underline-offset-4" to={`${PATHS.howto}#firma`}>cómo comprobarla</Link>
           </p>
+          {signature !== undefined ? <SignatureNote check={signature} what="esta ficha" /> : null}
         </CardContent>
       </Card>
 

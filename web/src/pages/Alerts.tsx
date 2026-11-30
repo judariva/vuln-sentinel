@@ -1,9 +1,10 @@
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { getAlertsLatest } from "@/api/client";
 import type { LatestAlert } from "@/api/types";
 import { useFrom } from "@/components/AlertCard";
 import { LevelBadge } from "@/components/LevelBadge";
+import { SignatureNote } from "@/components/SignatureNote";
+import { getAlertsLatestSigned } from "@/lib/signed";
 import { LoadError, Loading } from "@/components/States";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { config } from "@/config";
@@ -31,7 +32,8 @@ function when(ts: string | null | undefined): string {
 }
 
 export function AlertsPage() {
-  const state = useApi("alerts-latest", getAlertsLatest, REFRESH_MS);
+  // Con su firma comprobada sobre los mismos bytes (V9).
+  const state = useApi("alerts-latest", getAlertsLatestSigned, REFRESH_MS);
   return (
     <section aria-labelledby="alertas-titulo" className="space-y-6">
       <header className="space-y-2">
@@ -42,7 +44,8 @@ export function AlertsPage() {
       </header>
       {state.status === "loading" ? <Loading label="Cargando las alertas…" /> : null}
       {state.status === "error" ? <LoadError error={state.error} onRetry={state.retry} /> : null}
-      {state.status === "ok" ? <AlertsView alerts={state.data.alerts} generatedAt={state.data.generated_at} /> : null}
+      {state.status === "ok" ? <AlertsView alerts={state.data.doc.alerts} generatedAt={state.data.doc.generated_at} /> : null}
+      {state.status === "ok" ? <SignatureNote check={state.data.signature} what="la lista de alertas" /> : null}
     </section>
   );
 }

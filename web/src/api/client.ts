@@ -37,13 +37,13 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-const isAlertsLatest: Guard<AlertsLatest> = (d): d is AlertsLatest =>
+export const isAlertsLatest: Guard<AlertsLatest> = (d): d is AlertsLatest =>
   isObject(d) && Array.isArray(d.alerts) && d.alerts.every((a) => isObject(a) && typeof a.id === "string");
 
 const isChangesPage: Guard<ChangesPage> = (d): d is ChangesPage =>
   isObject(d) && Array.isArray(d.entries) && d.entries.every((e) => isObject(e) && typeof e.id === "string");
 
-const isVulnRecord: Guard<VulnRecord> = (d): d is VulnRecord => {
+export const isVulnRecord: Guard<VulnRecord> = (d): d is VulnRecord => {
   if (!isObject(d) || typeof d.id !== "string" || !isObject(d.database_specific)) return false;
   const vs = d.database_specific.vuln_sentinel;
   return (
@@ -75,6 +75,20 @@ export async function getJson<T>(
   base = config.apiBaseUrl,
   guard?: Guard<T>,
 ): Promise<T> {
+  return (await getJsonBytes(path, signal, base, guard)).doc;
+}
+
+/**
+ * Como `getJson`, pero devuelve también los bytes exactos que llegaron. La firma se comprueba sobre
+ * ESOS bytes y lo que se pinta sale de ellos (VS-FRONT-IA-2, hallazgo de VS-REV-1: antes la portada
+ * comprobaba otra copia del documento).
+ */
+export async function getJsonBytes<T>(
+  path: string,
+  signal?: AbortSignal,
+  base = config.apiBaseUrl,
+  guard?: Guard<T>,
+): Promise<{ doc: T; bytes: ArrayBuffer }> {
   let resp: Response;
   try {
     resp = await fetch(`${base}${path}`, {
@@ -99,8 +113,10 @@ export async function getJson<T>(
     throw new ApiError(resp.status, `Llegó HTML en vez de JSON en ${path}`, "session");
   }
   let doc: unknown;
+  let bytes: ArrayBuffer;
   try {
-    doc = await resp.json();
+    bytes = await resp.arrayBuffer();
+    doc = JSON.parse(new TextDecoder().decode(bytes));
   } catch (err) {
     if (signal?.aborted) throw err;
     throw new ApiError(resp.status, `Respuesta que no es JSON en ${path}`, "shape");
@@ -108,7 +124,7 @@ export async function getJson<T>(
   if (guard && !guard(doc)) {
     throw new ApiError(resp.status, `Documento con una forma inesperada en ${path}`, "shape");
   }
-  return doc as T;
+  return { doc: doc as T, bytes };
 }
 
 export function getAlertsLatest(signal?: AbortSignal) {
@@ -199,8 +215,8 @@ export async function getChangesHead(signal?: AbortSignal) {
  */
 export async function getTodayFlow(signal?: AbortSignal): Promise<FlowInput> {
   try {
-    const doc = await getJson("/v1/today/flow.json", signal, undefined, isTodayFlow);
-    return { status: "ok", doc, example: false };
+    const { doc, bytes } = await getJsonBytes("/v1/today/flow.json", signal, undefined, isTodayFlow);
+    return { status: "ok", doc, example: false, bytes };
   } catch (err) {
     if (signal?.aborted) throw err;
     if (err instanceof ApiError && err.status === 404) return { status: "absent" };

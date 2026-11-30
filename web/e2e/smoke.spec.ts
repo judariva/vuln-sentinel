@@ -415,6 +415,22 @@ test("indicador de fuentes: con todas, «● Fuentes N/N»; con una caída, «�
   expect(await graveViolations(page)).toEqual([]);
 });
 
+test("V9: Alertas, la ficha y Transparencia comprueban la firma en el navegador; un byte cambiado no cuadra (VS-FRONT-IA-2, 14)", async ({ page }) => {
+  for (const path of ["/alertas", "/alertas/VS-CVE-2099-1001", "/transparencia"]) {
+    await page.goto(path);
+    await expect(page.getByTestId("signature-note").first()).toHaveAttribute("data-verdict", "ok", { timeout: 10_000 });
+  }
+  // La misma lista con un byte cambiado por el camino: la firma no cuadra y se dice alto.
+  await page.route("**/v1/feed/alerts/latest.json", async (route) => {
+    const resp = await route.fetch();
+    const body = (await resp.text()).replace('"level":"A"', '"level":"B"');
+    await route.fulfill({ response: resp, body });
+  });
+  await page.goto("/alertas");
+  await expect(page.getByTestId("signature-note")).toHaveAttribute("data-verdict", "signature");
+  await expect(page.getByRole("alert")).toContainText("no cuadra");
+});
+
 test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
   await page.goto("/metricas");
   await expect(page).toHaveURL(/\/transparencia$/);

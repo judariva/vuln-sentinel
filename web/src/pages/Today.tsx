@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { SignatureNote } from "@/components/SignatureNote";
+import { checkSignature } from "@/lib/signed";
 import { Link, useLocation, useNavigate } from "react-router";
 import { getTodayFlow } from "@/api/client";
 import type { VulnRecord } from "@/api/types";
@@ -63,7 +65,7 @@ function TodayExample() {
 function TodayReal() {
   const flow = useApi<FlowInput>("today-flow", getTodayFlow, REFRESH_MS);
   if (flow.status === "loading") return <Header day={null} mode="real" />;
-  if (flow.status === "ok" && flow.data.status === "ok") return <TodayFromFlow doc={flow.data.doc} />;
+  if (flow.status === "ok" && flow.data.status === "ok") return <TodayFromFlow doc={flow.data.doc} bytes={flow.data.bytes} />;
   return <TodayFromFeed why={flow.status === "ok" && flow.data.status === "absent" ? "absent" : "error"} />;
 }
 
@@ -72,11 +74,14 @@ function useRecords(alerts: DayAlert[]) {
   return useApi(`today-records:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve(new Map<string, VulnRecord | "error">())), REFRESH_MS);
 }
 
-function TodayFromFlow({ doc }: { doc: Parameters<typeof dayFromFlow>[0] }) {
+function TodayFromFlow({ doc, bytes }: { doc: Parameters<typeof dayFromFlow>[0]; bytes?: ArrayBuffer }) {
   // Memorizado: el `day` es la base de todos los cálculos de la vista (VS-PERF-HOY).
   const day = useMemo(() => dayFromFlow(doc), [doc]);
   const recs = useRecords(day.alerts);
-  return <TodayView day={day} mode="real" recs={recs.status === "ok" ? recs.data : null} recsError={recs.status === "error" ? recs.retry : undefined} />;
+  // V9: la firma del documento del día, sobre los mismos bytes que se pintan.
+  const sig = useApi(bytes ? `today-sig:${doc.generated_at}` : "today-sig:none", (signal) => (bytes ? checkSignature("/v1/today/flow.json", bytes, signal) : Promise.resolve(null)));
+  const note = bytes ? <SignatureNote check={sig.status === "ok" ? sig.data : null} what="el documento del día" /> : null;
+  return <TodayView day={day} mode="real" recs={recs.status === "ok" ? recs.data : null} recsError={recs.status === "error" ? recs.retry : undefined} note={note} />;
 }
 
 function TodayFromFeed({ why }: { why: "absent" | "error" }) {
@@ -148,6 +153,7 @@ function TodayView({
   details,
   why,
   recsError,
+  note,
 }: {
   day: Day;
   mode: Mode;
@@ -155,6 +161,8 @@ function TodayView({
   details?: Map<string, AlertDetailFields>;
   why?: "absent" | "error";
   recsError?: () => void;
+  /** Lo que dice la firma del documento del día (V9), bajo la cabecera. */
+  note?: ReactNode;
 }) {
   const fromDoc = mode !== "feed";
   const { search } = useLocation();
@@ -201,6 +209,7 @@ function TodayView({
   return (
     <>
       <Header day={day} mode={mode} why={why} />
+      {note}
 
       {/* F · «N de M» */}
       <div data-chart="radar" data-status={fromDoc ? (mode === "example" ? "example" : "real") : "simulated"}>

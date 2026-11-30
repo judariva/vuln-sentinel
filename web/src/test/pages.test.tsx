@@ -87,7 +87,10 @@ describe("Detalle de alerta", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch(ROUTES, calls)));
     renderAt("/alertas/VS-CVE-2099-1001");
     expect(await screen.findByText("Productos y rangos")).toBeInTheDocument();
-    expect(calls).toEqual(["/v1/vulns/VS-CVE-2099-1001.json"]);
+    // El registro, y su firma y la clave para comprobarla sobre los mismos bytes (V9, VS-FRONT-IA-2).
+    expect(calls.sort()).toEqual(["/.well-known/vuln-sentinel/keys.json", "/v1/vulns/VS-CVE-2099-1001.json", "/v1/vulns/VS-CVE-2099-1001.json.jws"]);
+    // Sin firma servida (el fetch falso da 404): «sin comprobar», nunca «comprobada».
+    expect(await screen.findByTestId("signature-note")).toHaveAttribute("data-verdict", "unavailable");
   });
 
   it("un id mal formado no llega a la API, y sale la ficha inexistente sin enlaces fuera", async () => {
