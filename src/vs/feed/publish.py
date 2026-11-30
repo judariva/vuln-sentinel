@@ -53,7 +53,7 @@ from vs.feed.osv import (
     sha256_hex,
     ts,
 )
-from vs.feed.sign import Signer, jwks, sign_detached
+from vs.feed.sign import KidAlias, Signer, jwks, sign_detached
 from vs.rules.engine import AudienceLike, LevelChange, RuleEngine, assess
 from vs.rules.levels import Level
 from vs.rules.lists import EMPTY_LISTS, RuleLists
@@ -254,7 +254,8 @@ class FeedPublisher:
         epss_jump: float | None = None,
         devices: DeviceTypes | None = None,
     ) -> None:
-        if signer.kid != config.key_id:
+        # Sin `key_id` en la marca, el `kid` es el del firmante (huella de su clave, VS-BRAND-1).
+        if config.key_id is not None and signer.kid != config.key_id:
             raise ValueError(f"el kid del firmante ({signer.kid}) no es el de la configuración")
         self.audience = audience
         self.config = config
@@ -576,8 +577,13 @@ class FeedPublisher:
         return self._json(path, exc.body(), status=410)
 
     def keys(self, previous: Iterable[Signer] = ()) -> Document:
-        """JWKS público con la clave activa y las anteriores aún válidas (rotación por `kid`)."""
-        return self._json(KEYS_PATH, jwks([self.signer, *previous]), HEAD)
+        """JWKS público con la clave activa y las anteriores aún válidas (rotación por `kid`).
+
+        La activa va la primera. Detrás, la misma clave con cada `kid` anterior de la marca
+        (`legacy_key_ids`, VS-BRAND-1): lo firmado con ellos conserva sus bytes y sigue verificando.
+        """
+        aliases = [KidAlias(self.signer, k) for k in self.config.legacy_key_ids]
+        return self._json(KEYS_PATH, jwks([self.signer, *aliases, *previous]), HEAD)
 
 
 __all__ = [

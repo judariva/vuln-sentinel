@@ -73,6 +73,11 @@ locals {
     VS_DATABASE_NAME = azurerm_postgresql_flexible_server_database.this.name
     VS_DATABASE_AUTH = "entra"
   }
+  # Marca explícita en la API y en todos los jobs (VS-BRAND-1): en producción, sin VS_BRAND o con
+  # la de ejemplo, el código para al arrancar.
+  brand_env = {
+    VS_BRAND = var.brand_file
+  }
   # Latido: los tres valores de la plataforma, sin valores por defecto (el cliente exige los tres).
   heartbeat_env = var.heartbeat == null ? {} : {
     VS_HEARTBEAT_ENDPOINT = var.heartbeat.ingestion_endpoint

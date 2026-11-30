@@ -5,14 +5,15 @@
 # `uv export --locked` (desde uv.lock) antes del build, y pip lo instala con --require-hashes.
 # El fichero no se versiona: sale siempre del lock.
 #
-# Base fijada por digest (índice multiarquitectura de la etiqueta, leído del registro de Docker Hub
-# con una petición anónima el 2026-11-26). La etiqueta queda para leerla; manda el digest.
+# Base fijada por digest (índice multiarquitectura de la etiqueta). Node 26 y Python 3.15 desde el
+# 2026-11-30, con los digest que propuso Dependabot (#17 y #18). La etiqueta queda para leerla;
+# manda el digest.
 # Dependabot (`.github/dependabot.yml`) propone cada semana el digest nuevo en un PR.
 
 # Portal (web/): se construye aquí y la API lo sirve en el mismo origen (VS_WEB_DIST). Mismo digest
 # de Node que infra/compose/Dockerfile. npm ci instala exacto desde package-lock.json (con integridad).
 # Sin VITE_API_BASE_URL: el portal llama a la API en su mismo origen. La marca, por build-arg.
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS web
 ARG VITE_BRAND_NAME=vuln-sentinel
 ENV VITE_BRAND_NAME=${VITE_BRAND_NAME}
 WORKDIR /web
@@ -21,7 +22,7 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
+FROM python:3.15-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

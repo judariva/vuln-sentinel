@@ -28,7 +28,12 @@ Para calcularlas desde un JWKS: `python3 examples/verify/verify.py --list-thumbp
 
 | `kid` | Huella RFC 7638 | Válida desde | Retirada | Estado |
 |---|---|---|---|---|
-| — | — | — | — | Aún no hay clave de producción: se añade aquí, por PR, al crearla en Key Vault |
+| `0uhk8W3A5X3lIqBYKbN7ZnCk112KeW5J8bDysUtwTRY` | `0uhk8W3A5X3lIqBYKbN7ZnCk112KeW5J8bDysUtwTRY` | antes del 30-11-2026 | — | Vigente. `kid` con el que firma desde VS-BRAND-1 |
+| `example-2026-01` (alias) | `0uhk8W3A5X3lIqBYKbN7ZnCk112KeW5J8bDysUtwTRY` | antes del 30-11-2026 | — | Vigente. Misma clave: `kid` de lo firmado antes de VS-BRAND-1 |
+
+Las dos filas son **la misma clave** de Key Vault: tienen la misma huella. Quien fija huellas no
+tiene que cambiar nada. La fecha exacta en que empezó a firmar no se ha podido comprobar desde el
+repositorio; se sabe que firmaba el 30-11-2026.
 
 Reglas:
 
@@ -36,6 +41,39 @@ Reglas:
   consumidores la añadan a sus huellas fijadas durante la rotación.
 - Una clave retirada se queda en la tabla con su fecha de retirada. Su fila no se borra.
 - Las notas de cada release llevan la tabla vigente.
+
+## `kid` = huella (VS-BRAND-1)
+
+Desde VS-BRAND-1, el `kid` de la firma es la **huella RFC 7638 de la clave**, calculada por el
+servicio en tiempo de ejecución a partir de la clave pública de Key Vault. No se configura a mano:
+si la clave rota, el `kid` cambia con ella. Si la configuración de la marca trae un `kid`
+(`feed.key_id`), tiene que ser esa huella o el job que firma no arranca.
+
+### Hecho operativo: el cambio de `kid` de la clave de producción
+
+Hasta VS-BRAND-1, producción firmaba con la clave de la tabla pero con el `kid` de la marca de
+ejemplo, `example-2026-01`. **La clave no cambió**; cambió solo su `kid`.
+
+| | Antes | Después |
+|---|---|---|
+| `kid` de las firmas nuevas | `example-2026-01` | `0uhk8W3A5X3lIqBYKbN7ZnCk112KeW5J8bDysUtwTRY` |
+| Clave y huella | `0uhk8W3A…` | la misma |
+| Lo ya firmado (horas selladas, registros, resúmenes) | — | conserva sus bytes, su `.jws` y su `kid` |
+| `keys.json` | una entrada, `example-2026-01` | la clave activa primero y la misma clave con `kid` `example-2026-01` |
+
+Qué tiene que hacer el consumidor:
+
+- Si fija **huellas** (lo recomendado): nada. Las dos entradas del JWKS tienen la misma huella.
+- Si fija un **JWKS** entero o busca la clave por `kid` en una copia guardada: añadir la entrada
+  nueva o volver a descargar `keys.json`. Con una copia antigua, las firmas nuevas fallan con
+  «kid no está en el JWKS».
+- Si guarda el `kid` del último documento: verá el cambio en la primera hora firmada después del
+  despliegue. No indica una clave nueva.
+
+El alias `example-2026-01` se mantiene mientras quede algo servido con ese `kid`. Las horas selladas
+caducan con la retención (30 días), pero un registro no se vuelve a firmar si sus bytes no cambian,
+así que el alias no se retira hasta que ninguna firma guardada lo use. Retirarlo es una decisión que
+entra en esta tabla.
 
 ## Clave de ejemplo
 

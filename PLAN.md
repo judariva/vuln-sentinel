@@ -79,7 +79,7 @@ tenant) está en `local/ACCESS.md`.
 | ADR-004 | Origen **sin IP pública**: `cloudflared` como app interna | Ni el WAF ni Access se pueden saltar |
 | ADR-005 | Front **React (SPA estática con Vite)** en ~~Workers static assets~~ (P-12). **Sustituido en parte por ADR-027** en dónde se sirve | Es un consumidor de la API (D10) |
 | ADR-027 | El front lo sirve **la propia imagen**, en el mismo origen que la API (P-17, 2026-11-28) | Ya es así desde v0.1.4; sin token de Cloudflare en el pipeline (P-18); un digest para API y portal |
-| ADR-006 | **Python 3.13** | Rangos de versión (`univers`, purl), OSV y CSAF |
+| ADR-006 | **Python 3.15** (3.13 hasta el 2026-11-30; enmienda en el ADR) | Rangos de versión (`univers`, purl), OSV y CSAF |
 | ADR-007 | Feed **OSV 1.9.x extendido** | Cruce directo por purl ([spec 1.9.2](https://ossf.github.io/osv-schema/)). CSAF VEX como exportación posterior (CSAF 2.1 aún es CS01) |
 | ADR-008 | Firma **ES256 (JWS detached)** con clave no exportable en Key Vault | La clave no sale de KV. Ed25519 en KV Standard: **SIN VERIFICAR** |
 | ADR-009 | IA: **Claude en Foundry con identidad gestionada** si G-6 funciona (P-1) | Preferencia D5, sin secretos. Si no: API de Anthropic con clave en KV, a través de un AI Gateway **nuevo y con autenticación** |

@@ -150,7 +150,7 @@ def _day_runs(state: dict, today: date) -> list[tuple[datetime, int]]:
         try:
             at = datetime.fromisoformat(str(item[0]).replace("Z", "+00:00"))
             n = int(item[1])
-        except (TypeError, ValueError, IndexError):
+        except TypeError, ValueError, IndexError:
             continue
         if at.tzinfo is not None and at.date().isoformat() in keep:
             out.append((at, n))
@@ -266,7 +266,7 @@ def signable_documents(
     for day in closed_days(now, retention):
         try:
             digest = build_digest(pub.logs["all"], day, now)
-        except (Gone, DayNotClosedError):
+        except Gone, DayNotClosedError:
             continue
         doc = pub.json_document(f"/v1/digest/{day.isoformat()}.json", digest, IMMUTABLE)
         day_end = datetime.combine(day, time(0), tzinfo=UTC) + timedelta(days=1)

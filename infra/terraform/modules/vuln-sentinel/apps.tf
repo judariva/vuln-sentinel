@@ -74,7 +74,7 @@ resource "azurerm_container_app" "api" {
         value = local.identity["api"].name
       }
       dynamic "env" {
-        for_each = merge(local.db_env, local.traces_env)
+        for_each = merge(local.db_env, local.brand_env, local.traces_env)
         content {
           name  = env.key
           value = env.value

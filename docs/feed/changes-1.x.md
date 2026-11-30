@@ -20,6 +20,7 @@ Esquemas: [`schema/changes-1.1.0.json`](../../schema/changes-1.1.0.json) y, para
 | Del registro firmado | `types` son los `changes[]` del registro con ese `modified`. | `test_types_match_the_record_changes` |
 | Horas ya selladas, intactas | Una hora cerrada solo con entradas anteriores a 1.1.0 sigue en `1.0.0`, sin `types` y con los mismos bytes y firma. | `test_sealed_hours_before_1_1_keep_their_bytes`, `test_change_types_through_the_database` |
 | Firma igual | `job-publish` firma los bytes exactos de cada hora sellada (JWS detached, ADR-0008); la API los sirve tal cual. | `test_sealed_page_with_types_is_signed_over_its_exact_bytes` |
+| `kid` = huella (hecho operativo, VS-BRAND-1) | Las horas nuevas se firman con `kid` = huella RFC 7638 de la clave. Las ya selladas conservan su `kid` anterior (`example-2026-01`), sus bytes y su firma; el JWKS publica la misma clave con los dos `kid`. Misma clave, misma huella: ver [`keys.md`](keys.md). | `test_sealed_hours_keep_their_kid_and_bytes` |
 
 ## Versión
 

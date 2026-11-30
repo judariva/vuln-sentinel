@@ -51,6 +51,22 @@ jobs:
       - name: Dependencias exactas y con hash desde uv.lock
         run: uv export --locked --no-dev --no-emit-project --format requirements-txt -o requirements.lock.txt
 
+      # VS-BRAND-1: la marca real (config/brand.yaml) entra en la imagen sin pasar por git
+      # (ADR-0016, regla 8). Sale del mismo origen que usan el vigilante y prod-check; el portal y la
+      # API van en él. `example-2026-01` es el kid anterior de la clave de producción: el JWKS lo
+      # sigue publicando como alias para lo ya firmado (docs/feed/keys.md). Sin el origen, para:
+      # una imagen sin marca real no arranca en producción.
+      - name: Marca real
+        env:
+          VS_FEED_BASE_URL: ${{ secrets.VS_FEED_BASE_URL || vars.VS_FEED_BASE_URL }}
+        run: |
+          if [[ -z "$VS_FEED_BASE_URL" ]]; then
+            echo "::error::Falta VS_FEED_BASE_URL (secreto o variable): no hay marca real"
+            exit 1
+          fi
+          python3 -I src/vs/feed/brand.py --origin "$VS_FEED_BASE_URL" \
+            --legacy-kid example-2026-01 --out config/brand.yaml
+
       - name: Nombre de la imagen
         id: name
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
@@ -76,6 +92,10 @@ jobs:
         run: |
           docker run --rm --network none --entrypoint python "${IMAGE}:${GITHUB_SHA}" \
             -c "import os, vs.api.app, vs.model.migrate; assert os.getuid() != 0"
+          # La marca real carga como en producción (VS-BRAND-1). Sin imprimir el host.
+          docker run --rm --network none -e IDENTITY_ENDPOINT=http://127.0.0.1 -e VS_BRAND=brand.yaml \
+            --entrypoint python "${IMAGE}:${GITHUB_SHA}" \
+            -c "from vs.jobs.settings import Settings; Settings.from_env().feed_config()"
 
       - name: Publicar en GHCR con el SBOM de BuildKit
         id: push

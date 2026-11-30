@@ -17,6 +17,8 @@ __pycache__/
 .claude/settings.local.json
 # material local de la plataforma (postura, accesos): nunca al repo público (regla 8)
 local/
+# marca real: la genera el build de la imagen desde el pipeline (VS-BRAND-1, ADR-0016)
+config/brand.yaml
 # descargas de datos públicos (fuentes, fixtures en bruto); nunca en src/ ni tests/
 .cache/
 # herramientas

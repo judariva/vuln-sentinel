@@ -38,11 +38,18 @@ class FeedConfig:
     """Lo que el feed necesita saber de la instancia.
 
     `api_base` es la URL pública de la API (`feed.issuer` en la configuración de marca); de ella
-    salen los enlaces absolutos, como el del snapshot en un `410`. `key_id` es el `kid` de la firma.
+    salen los enlaces absolutos, como el del snapshot en un `410`.
+
+    `key_id` (VS-BRAND-1) es opcional. Sin él, el `kid` de la firma es la huella RFC 7638 de la
+    clave, calculada en tiempo de ejecución. Con él, en producción tiene que coincidir con esa
+    huella o el arranque falla (`Settings.signer`); fuera de producción es la etiqueta fija de las
+    pruebas y del desarrollo. `legacy_key_ids` son `kid` anteriores **de la misma clave**: el JWKS
+    los publica como alias para que lo ya firmado con ellos siga verificando.
     """
 
     api_base: str
-    key_id: str
+    key_id: str | None
+    legacy_key_ids: tuple[str, ...] = ()
     retention_days: int = DEFAULT_RETENTION_DAYS
     page_limit: int = DEFAULT_PAGE_LIMIT
     max_page_limit: int = MAX_PAGE_LIMIT
@@ -55,8 +62,14 @@ class FeedConfig:
         if parts.scheme != "https" or not parts.netloc or parts.query or parts.fragment:
             raise FeedConfigError(f"api_base debe ser una URL https sin query: {self.api_base!r}")
         object.__setattr__(self, "api_base", self.api_base.rstrip("/"))
-        if not self.key_id or not self.key_id.strip():
+        if self.key_id is not None and not self.key_id.strip():
             raise FeedConfigError("key_id vacío")
+        legacy = tuple(self.legacy_key_ids)
+        if any(not isinstance(k, str) or not k.strip() for k in legacy):
+            raise FeedConfigError("legacy_key_ids con un kid vacío")
+        if len(set(legacy)) != len(legacy) or (self.key_id is not None and self.key_id in legacy):
+            raise FeedConfigError("legacy_key_ids repetidos o iguales a key_id")
+        object.__setattr__(self, "legacy_key_ids", legacy)
         if self.retention_days < 1:
             raise FeedConfigError("retention_days debe ser positivo")
         if not 1 <= self.page_limit <= self.max_page_limit:
@@ -67,15 +80,40 @@ class FeedConfig:
             raise ValueError(f"ruta relativa: {path!r}")
         return self.api_base + path
 
+    @property
+    def host(self) -> str:
+        return (urlsplit(self.api_base).hostname or "").lower()
+
+
+# Nombres reservados para ejemplos y pruebas (RFC 2606 y RFC 6761), por etiquetas y no como hosts:
+# `example` bajo estos TLD, y estos TLD enteros. Una marca con el emisor en uno de ellos es de
+# ejemplo: en producción no arranca (VS-BRAND-1).
+EXAMPLE_LABEL = "example"
+EXAMPLE_LABEL_TLDS = ("org", "com", "net")
+EXAMPLE_TLDS = ("example", "test", "invalid", "localhost")
+
+
+def is_example_host(host: str) -> bool:
+    labels = host.lower().rstrip(".").split(".")
+    if labels[-1] in EXAMPLE_TLDS:
+        return True
+    return len(labels) >= 2 and labels[-2] == EXAMPLE_LABEL and labels[-1] in EXAMPLE_LABEL_TLDS
+
 
 def parse_feed_config(brand: Mapping[str, Any], **overrides: Any) -> FeedConfig:
     try:
         feed = brand["feed"]
-        return FeedConfig(api_base=feed["issuer"], key_id=feed["key_id"], **overrides)
-    except (KeyError, TypeError) as exc:
-        raise FeedConfigError(
-            f"configuración de marca sin 'feed.issuer' o 'feed.key_id': {exc}"
-        ) from exc
+        key_id = feed.get("key_id")
+        legacy = feed.get("legacy_key_ids") or ()
+        if key_id is not None and not isinstance(key_id, str):
+            raise FeedConfigError("feed.key_id no es una cadena")
+        if isinstance(legacy, str) or not isinstance(legacy, list | tuple):
+            raise FeedConfigError("feed.legacy_key_ids tiene que ser una lista")
+        return FeedConfig(
+            api_base=feed["issuer"], key_id=key_id, legacy_key_ids=tuple(legacy), **overrides
+        )
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise FeedConfigError(f"configuración de marca sin 'feed.issuer': {exc}") from exc
 
 
 def load_feed_config(path: str | Path, **overrides: Any) -> FeedConfig:
