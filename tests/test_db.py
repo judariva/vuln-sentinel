@@ -9,6 +9,7 @@ En local:
     docker stop vs-pg-test
 """
 
+import json
 import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -360,6 +361,83 @@ def test_flow_and_funnel_differ_by_baseline_and_yesterday_level(migrated):
     assert flow["counts"]["A"] + flow["counts"]["B"] + flow["counts"]["C"] == 2
 
 
+def _seed_kev_coherence(conn) -> None:
+    """V10: cuatro CVE con alta en KEV el día DAY y una con KEV de carga inicial."""
+    _seed_source(conn)
+    before = DAY - timedelta(days=3)
+    for cve, kev_baseline, kev_at, date_added, a_at in [
+        ("CVE-2099-0301", False, _at(12), "2026-11-18", _at(9, day=before)),  # A 3 días antes
+        ("CVE-2099-0302", False, _at(12), "2026-11-17", _at(13)),  # KEV con fecha de ayer
+        ("CVE-2099-0303", False, _at(12), "2026-11-18", None),  # no sale A
+        ("CVE-2099-0304", False, _at(12), "2026-11-18", _at(9, day=DAY + timedelta(days=1))),
+        ("CVE-2099-0305", True, _at(12), "2026-11-18", _at(13)),  # carga inicial: fuera
+    ]:
+        conn.execute(
+            text(
+                "INSERT INTO vulnerability (cve_id, impact_class, source_published_at,"
+                " observed_at, baseline, source, license_class)"
+                " VALUES (:cve, 'rce', :at, :at, false, 'cvelist', 'open')"
+            ),
+            {"cve": cve, "at": _at(1, day=before)},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO signal (cve_id, kind, value, source, source_published_at,"
+                " observed_at, baseline, license_class)"
+                " VALUES (:cve, 'kev_cisa', CAST(:value AS jsonb), 'kev', NULL, :at, :baseline,"
+                " 'open')"
+            ),
+            {
+                "cve": cve,
+                "value": json.dumps({"date_added": date_added}),
+                "at": kev_at,
+                "baseline": kev_baseline,
+            },
+        )
+        if a_at is None:
+            continue
+        conn.execute(
+            text(
+                "INSERT INTO alert (alert_id, cve_id, level, reason, status, first_published_at,"
+                " modified_at) VALUES (:id, :cve, 'A', '{test}', 'published', :at, :at)"
+            ),
+            {"id": f"VS-{cve}", "cve": cve, "at": a_at},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO alert_level_history (alert_id, level_from, level_to, reason,"
+                " decided_by, at) VALUES (:id, 'none', 'A', '{test}', 'rules', :at)"
+            ),
+            {"id": f"VS-{cve}", "at": a_at},
+        )
+
+
+def test_kev_coherence_queries_and_lead(migrated):
+    """V10 contra PostgreSQL: altas de KEV del día, su primera A y la ventaja en días."""
+    from vs.metrics.daily import KEV_LEAD_DAYS, KEV_LEAD_P50, KEV_NOT_A_CVE, kev_coherence
+
+    q = queries()
+    with migrated.connect() as conn:
+        _seed_kev_coherence(conn)
+        kev = [
+            (r["cve_id"], r["date_added"], r["first_a_at"])
+            for r in conn.execute(text(q["kev_coherence_kev"]), {"day": DAY}).mappings()
+        ]
+        conn.rollback()
+
+    assert [c for c, _d, _a in kev] == [
+        "CVE-2099-0301",
+        "CVE-2099-0302",
+        "CVE-2099-0303",
+        "CVE-2099-0304",  # su A es de mañana: hoy todavía no salió A
+    ]
+    rows = {(r.metric, r.dimension): r.value for r in kev_coherence(DAY, 0, 0, kev)}
+    assert rows[(KEV_LEAD_DAYS, "CVE-2099-0301")] == 3.0
+    assert rows[(KEV_LEAD_DAYS, "CVE-2099-0302")] == -1.0
+    assert {d for (m, d) in rows if m == KEV_NOT_A_CVE} == {"CVE-2099-0303", "CVE-2099-0304"}
+    assert rows[(KEV_LEAD_P50, "")] == 1.0
+
+
 def test_metric_queries_run_against_migrated_schema(migrated):
     """Las consultas de docs/metrics/queries.sql se ejecutan y dan lo esperado (R5)."""
     with migrated.connect() as conn:
@@ -395,6 +473,12 @@ def test_metric_queries_run_against_migrated_schema(migrated):
     assert float(lead[0]["lead_hours"]) == 3.0  # KEV 12:00, primera B/C 09:00
 
     assert [r["cve_id"] for r in results["misses"]] == ["CVE-2099-0004"]
+
+    # V10: la única A del día (0004) está en KEV. Las dos altas de KEV del día no tienen A en el
+    # historial (0001 llegó a B) y sus señales no traen `date_added`.
+    assert dict(results["kev_coherence_a"][0]) == {"a_total": 1, "a_in_kev": 1}
+    kev = [(r["cve_id"], r["date_added"], r["first_a_at"]) for r in results["kev_coherence_kev"]]
+    assert kev == [("CVE-2099-0001", None, None), ("CVE-2099-0004", None, None)]
 
     cost = results["cost_vs_donations_monthly"]
     assert len(cost) == 1

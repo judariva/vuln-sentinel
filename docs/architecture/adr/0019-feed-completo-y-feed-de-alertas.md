@@ -76,3 +76,50 @@ Un registro OSV ocupa entre 2,6 y 61,6 KB; la mediana estimada es de ~5 KB (~1,6
 
 Medidas del 2026-11-25 citadas arriba. Tamaño máximo de objeto en la caché de Cloudflare: SIN
 VERIFICAR (con páginas de ~150 KB no debería importar).
+
+## Enmienda: `alerts/latest.json` 1.1.0, CVE retiradas y V10 (2026-11-30, VS-API-4)
+
+**Contexto.** La página Alertas del portal (decisión 3 del mapa de páginas) filtra por tipo de
+equipo y fabricante, y la ficha enseña el plazo de KEV y la historia del nivel. `latest.json`
+1.0.0 solo da `id`, `modified`, `level` y `sha256`: el portal tendría que pedir cada registro.
+Además, una CVE en A que pasa a REJECTED seguía en `latest.json` sin ninguna marca (VS-REV-1), y
+Transparencia pide la coherencia de A con KEV (V10).
+
+**Decisión.**
+
+1. `latest.json` pasa a `schema_version` `1.1.0`, esquema nuevo `schema/alerts-latest-1.1.0.json`;
+   el `1.0.0` de `schema/feed-1.0.0.json` queda como estaba. Cada entrada **añade** `vendor`,
+   `product`, `device_type`, `cvss_score`, `kev_due_date`, `first_alerted_at`, `level_changed_at`,
+   `withdrawn` y `withdrawn_at`, obligatorios en 1.1.0 y con `null` si no hay dato. Nada se quita
+   ni se renombra. La cabecera `X-VS-Schema` sigue siendo la del feed (`1.0.0`).
+2. Cada campo nuevo sale **solo del registro firmado** de la CVE. Así la entrada es la misma
+   cuando el registro se acaba de publicar y cuando el job lo carga de la base de datos. Por eso
+   el registro gana `database_specific.vuln_sentinel.vendor` y `product`, opcionales: el respaldo
+   de KEV (VS-DATA-1) no queda en ningún otro campo del registro.
+3. **CVE retirada:** opción (b) de VS-DATA-1. El nivel no se toca; la entrada lleva
+   `withdrawn: true` y `withdrawn_at`. La bajada sigue siendo un acto humano registrado
+   (`manual_set_level`). Pendiente de confirmación de Juan antes de fusionar.
+4. **V10** en `metric_daily`, con nombres `kev_coherence.*` (contrato en
+   `docs/feed/alerts-latest-1.x.md`): A del día en KEV, altas de KEV del día que no salieron A
+   (con la lista) y la ventaja en días de nuestra primera A sobre la fecha de alta en KEV, con su
+   mediana y el número de casos.
+
+**Alternativas descartadas.**
+
+- *Versión 2.0.0:* rompe a los clientes 1.0.0 sin necesidad; solo se añade.
+- *Calcular `vendor` en `latest.json` desde `affected[]`:* las CVE antiguas en A llegan con
+  `affected` en `n/a` y saldrían sin fabricante justo las que más importan.
+- *Guardar los campos aparte del registro:* dos fuentes de verdad; tras `restore` podrían no
+  cuadrar con el registro que firma la misma ejecución.
+- *Bajar la CVE retirada a `none` de forma automática (opción a) o sacarla de `latest.json`
+  (opción c):* la primera rompe que solo una persona baja un nivel; la segunda esconde el cambio al
+  cliente.
+
+**Consecuencias.**
+
+- La primera vez que se vuelve a publicar una CVE con fabricante o producto, su registro cambia
+  (entra `vendor`/`product`) y sale como `updated` en `all`. Las no tocadas siguen sin esos campos
+  hasta su siguiente cambio; su entrada de `latest.json` lleva `null` mientras tanto.
+- Los clientes deben aceptar `1.x` e ignorar campos desconocidos. El esquema 1.0.0 estricto
+  (versión fija, objetos cerrados) no valida un 1.1.0; un lector tolerante sí
+  (`tests/test_alerts_latest.py`).

@@ -22,6 +22,8 @@ EXPECTED_QUERIES = {
     "detection_time_by_level",
     "lead_over_kev",
     "misses",
+    "kev_coherence_a",
+    "kev_coherence_kev",
     "ai_blocked_downgrades",
     "cost_vs_donations_monthly",
 }

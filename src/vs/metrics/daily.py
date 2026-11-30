@@ -18,6 +18,11 @@ es idempotente.
 | `alerts.by_vendor` | `<nivel>:<fabricante>` | `alerted_cves` + fabricante normalizado |
 | `alerts.by_device_type` | `<nivel>:<tipo>` | `alerted_cves` + `vs.feed.devices` |
 | `ingested.by_device_type` | tipo | `vs.store.load_day` + `vs.feed.today.device_type_counts` |
+| `kev_coherence.a_total`, `kev_coherence.a_in_kev` | — | `kev_coherence_a` |
+| `kev_coherence.kev_total`, `kev_coherence.kev_not_a` | — | `kev_coherence_kev` |
+| `kev_coherence.kev_not_a_cve` | CVE (valor 1) | `kev_coherence_kev` |
+| `kev_coherence.lead_days` | CVE (valor en días) | `kev_coherence_kev` |
+| `kev_coherence.lead_days_p50`, `kev_coherence.lead_days_n` | — | mediana y casos de `lead_days` |
 
 Las donaciones solo salen por la API con `donations.enabled`.
 
@@ -31,6 +36,21 @@ de abajo del radar P. Sale de lo mismo que `flow.counts.ingested` del documento 
 (`vs.store.load_day` y `vs.feed.today.device_type_counts`), así que su suma es ese número, no
 `funnel.ingested` (la diferencia está en `docs/feed/today-flow-1.x.md`, «Los números del día»).
 Como los otros desgloses, solo lleva las dimensiones con algún aviso.
+
+`kev_coherence.*` (V10, VS-API-4) es la coherencia de A con CISA KEV para Transparencia
+(`docs/feed/alerts-latest-1.x.md`, «Métrica V10»):
+
+- `a_in_kev` de `a_total`: de las A del día (las de `funnel.alerted:A`), cuántas están en KEV.
+- `kev_not_a` de `kev_total`: de las altas de KEV del día, cuántas no han llegado a A al final del
+  día; cada una sale en `kev_not_a_cve` con su CVE como dimensión.
+- `lead_days`: por cada alta de KEV del día que tiene A, días entre nuestra primera A y la fecha de
+  alta en KEV (`dateAdded`). Positivo = la A llegó antes. `lead_days_p50` es su mediana y
+  `lead_days_n`, el número de casos. La mediana de un periodo largo se calcula con las filas
+  `lead_days` de todos sus días, no con las medianas diarias.
+
+Los recuentos salen siempre, también a 0: el número de casos se ve siempre. `lead_days_p50` solo
+sale si hay algún caso. Sin fecha de alta legible, la CVE cuenta en `kev_total` pero no en
+`lead_days`: no se inventa una fecha.
 """
 
 from __future__ import annotations
@@ -39,7 +59,7 @@ import re
 import statistics
 from collections import Counter
 from collections.abc import Iterable
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sqlalchemy import delete, insert, text
@@ -58,6 +78,63 @@ ALERTS_BY_VENDOR = "alerts.by_vendor"
 ALERTS_BY_DEVICE_TYPE = "alerts.by_device_type"
 INGESTED_BY_DEVICE_TYPE = "ingested.by_device_type"
 UNKNOWN_VENDOR = "unknown"
+KEV_A_TOTAL = "kev_coherence.a_total"
+KEV_A_IN_KEV = "kev_coherence.a_in_kev"
+KEV_TOTAL = "kev_coherence.kev_total"
+KEV_NOT_A = "kev_coherence.kev_not_a"
+KEV_NOT_A_CVE = "kev_coherence.kev_not_a_cve"
+KEV_LEAD_DAYS = "kev_coherence.lead_days"
+KEV_LEAD_P50 = "kev_coherence.lead_days_p50"
+KEV_LEAD_N = "kev_coherence.lead_days_n"
+KEV_COHERENCE = (
+    KEV_A_TOTAL,
+    KEV_A_IN_KEV,
+    KEV_TOTAL,
+    KEV_NOT_A,
+    KEV_NOT_A_CVE,
+    KEV_LEAD_DAYS,
+    KEV_LEAD_P50,
+    KEV_LEAD_N,
+)
+
+
+def _calendar_date(value: object) -> date | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value[:10]) if len(value) >= 10 else None
+    except ValueError:
+        return None
+
+
+def kev_coherence(
+    day: date,
+    a_total: int,
+    a_in_kev: int,
+    kev_rows: Iterable[tuple[str, object, datetime | None]],
+) -> list[MetricRow]:
+    """Filas de V10: recuentos de `kev_coherence_a` y `(cve, date_added, primera A)` de
+    `kev_coherence_kev`."""
+    rows = [
+        MetricRow(day, KEV_A_TOTAL, "", float(a_total)),
+        MetricRow(day, KEV_A_IN_KEV, "", float(a_in_kev)),
+    ]
+    kev = sorted(set(kev_rows), key=lambda r: r[0])
+    not_a = [cve for cve, _added, first_a in kev if first_a is None]
+    leads: list[tuple[str, int]] = []
+    for cve, added, first_a in kev:
+        when = _calendar_date(added)
+        if first_a is not None and when is not None:
+            leads.append((cve, (when - first_a.astimezone(UTC).date()).days))
+    rows.append(MetricRow(day, KEV_TOTAL, "", float(len(kev))))
+    rows.append(MetricRow(day, KEV_NOT_A, "", float(len(not_a))))
+    rows += [MetricRow(day, KEV_NOT_A_CVE, cve, 1.0) for cve in not_a]
+    rows += [MetricRow(day, KEV_LEAD_DAYS, cve, float(d)) for cve, d in leads]
+    rows.append(MetricRow(day, KEV_LEAD_N, "", float(len(leads))))
+    if leads:
+        p50 = statistics.median(d for _c, d in leads)
+        rows.append(MetricRow(day, KEV_LEAD_P50, "", float(p50)))
+    return rows
 
 
 def ingested_breakdown(
@@ -149,6 +226,12 @@ def compute_day(
         add("kev_lead.p50_minutes", statistics.median(leads) * 60)
 
     add("misses.count", len(session.execute(text(q["misses"]), p).all()))
+    a = session.execute(text(q["kev_coherence_a"]), p).mappings().one()
+    kev_rows = [
+        (r["cve_id"], r["date_added"], r["first_a_at"])
+        for r in session.execute(text(q["kev_coherence_kev"]), p).mappings()
+    ]
+    rows += kev_coherence(day, a["a_total"], a["a_in_kev"], kev_rows)
     add("ai.blocked_downgrades", session.execute(text(q["ai_blocked_downgrades"]), p).scalar_one())
 
     for kind, n in session.execute(_CHANGES, p):

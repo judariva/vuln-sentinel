@@ -20,14 +20,42 @@ export interface ChangesPage {
   has_more: boolean;
 }
 
+/** Tipo de equipo (`config/device-types.yaml`), taxonomía cerrada. */
+export type DeviceType = "firewall_vpn" | "router" | "server" | "database" | "endpoint" | "mobile" | "cloud" | "unknown";
+
+/**
+ * Entrada de `latest.json`. Los campos marcados 1.1.0 (VS-API-4, `docs/feed/alerts-latest-1.x.md`)
+ * son opcionales aquí para seguir leyendo un 1.0.0; en un documento 1.1.0 vienen siempre, con
+ * `null` cuando no hay dato.
+ */
 export interface LatestAlert {
   id: string;
   modified: string;
   level: LevelLabel;
   sha256: string;
+  /** 1.1.0. Fabricante normalizado (minúsculas, sin acentos). */
+  vendor?: string | null;
+  /** 1.1.0. Producto normalizado. */
+  product?: string | null;
+  /** 1.1.0. */
+  device_type?: DeviceType | null;
+  /** 1.1.0. Puntuación base CVSS (0–10, un decimal). Solo se expone: no decide el nivel. */
+  cvss_score?: number | null;
+  /** 1.1.0. Plazo de CISA KEV, `AAAA-MM-DD`. */
+  kev_due_date?: string | null;
+  /** 1.1.0. Primera vez en A, B o C. */
+  first_alerted_at?: string | null;
+  /** 1.1.0. Último cambio al nivel actual. */
+  level_changed_at?: string | null;
+  /** 1.1.0. CVE retirada (REJECTED): conserva el nivel hasta que una persona lo baje. */
+  withdrawn?: boolean;
+  /** 1.1.0. Cuándo se retiró; `null` si no lo está. */
+  withdrawn_at?: string | null;
 }
 
 export interface AlertsLatest {
+  /** `1.0.0` o `1.1.0`; el portal acepta cualquier `1.x`. */
+  schema_version?: string;
   generated_at: string;
   alerts: LatestAlert[];
 }

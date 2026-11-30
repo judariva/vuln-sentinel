@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from vs.feed import cvss
 from vs.feed.changes import (
     ChangeEntry,
     ChangeLog,
@@ -35,8 +36,13 @@ from vs.feed.changes import (
     Gone,
     hour_of,
 )
-from vs.feed.config import FEED_SCHEMA_VERSION, HEAD_TTL_SECONDS, FeedConfig
-from vs.feed.devices import DeviceTypes
+from vs.feed.config import (
+    ALERTS_LATEST_SCHEMA_VERSION,
+    FEED_SCHEMA_VERSION,
+    HEAD_TTL_SECONDS,
+    FeedConfig,
+)
+from vs.feed.devices import DeviceTypes, first_name
 from vs.feed.osv import (
     CHANGE_TYPES,
     alert_id,
@@ -149,6 +155,43 @@ def _content(record: Mapping[str, Any]) -> bytes:
 
 def _ranges(record: Mapping[str, Any]) -> bool:
     return any(a.get("ranges") or a.get("versions") for a in record.get("affected") or [])
+
+
+def _parse(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def latest_entry(
+    ident: str, record: Mapping[str, Any], level: Level, sha256: str
+) -> dict[str, Any]:
+    """Entrada de `alerts/latest.json` 1.1.0 (`docs/feed/alerts-latest-1.x.md`).
+
+    Todo sale del registro publicado; nada se calcula aparte ni se inventa. `null` es «no hay
+    dato». El nivel es el publicado: una CVE retirada lo conserva (`withdrawn: true`) hasta que
+    una persona lo baje (decisión 2 de VS-DATA-1, opción b).
+    """
+    ext = record["database_specific"]["vuln_sentinel"]
+    history = ext.get("level_history") or []
+    alerted = [_parse(h["at"]) for h in history if h.get("level") in ("A", "B", "C")]
+    to_current = [h["at"] for h in history if h.get("level") == level.label]
+    severity = record.get("severity") or []
+    score = cvss.base_score(severity[0].get("score"))[1] if severity else None
+    withdrawn = record.get("withdrawn")
+    return {
+        "id": ident,
+        "modified": record["modified"],
+        "level": level.label,
+        "sha256": sha256,
+        "vendor": ext.get("vendor"),
+        "product": ext.get("product"),
+        "device_type": ext.get("device_type"),
+        "cvss_score": score,
+        "kev_due_date": ext["signals"]["kev"].get("due_date"),
+        "first_alerted_at": ts(min(alerted)) if alerted else None,
+        "level_changed_at": to_current[-1] if to_current else None,
+        "withdrawn": withdrawn is not None,
+        "withdrawn_at": withdrawn,
+    }
 
 
 def classify(
@@ -267,9 +310,9 @@ class FeedPublisher:
         published = (
             datetime.fromisoformat(prev.record["published"].replace("Z", "+00:00")) if prev else now
         )
+        vendors, products, cpes = product_names(allowed)
         device_type = None
         if self.devices is not None:
-            vendors, products, cpes = product_names(allowed)
             device_type = self.devices.classify(assessment.category, vendors, products, cpes)
 
         def build(modified: datetime, changes: list[dict[str, Any]]) -> dict[str, Any]:
@@ -285,6 +328,8 @@ class FeedPublisher:
                 modified=modified,
                 lists=self.lists,
                 device_type=device_type,
+                vendor=first_name(*vendors),
+                product=first_name(*products),
             )
 
         old_changes = prev.record["database_specific"]["vuln_sentinel"]["changes"] if prev else []
@@ -494,20 +539,19 @@ class FeedPublisher:
         return hour_of(now)
 
     def alerts_latest(self, now: datetime) -> Document:
-        """`/v1/feed/alerts/latest.json`: estado actual de las alertas (A, B y C)."""
+        """`/v1/feed/alerts/latest.json` 1.1.0: estado actual de las alertas (A, B y C).
+
+        Cada entrada sale solo del registro firmado (`latest_entry`), así que es la misma tanto si
+        el registro se acaba de publicar como si se ha cargado de la base de datos (`restore`).
+        """
         alerts = [
-            {
-                "id": ident,
-                "modified": pub.record["modified"],
-                "level": pub.level.label,
-                "sha256": pub.sha256,
-            }
+            latest_entry(ident, pub.record, pub.level, pub.sha256)
             for ident, pub in self._records.items()
             if pub.level is not Level.NONE
         ]
         alerts.sort(key=lambda a: (-Level.parse(a["level"]), a["id"]))
         doc = {
-            "schema_version": FEED_SCHEMA_VERSION,
+            "schema_version": ALERTS_LATEST_SCHEMA_VERSION,
             "kind": "alerts_latest",
             "feed": "alerts",
             "generated_at": ts(now),
@@ -532,4 +576,5 @@ __all__ = [
     "PublishStats",
     "StoredSignature",
     "classify",
+    "latest_entry",
 ]

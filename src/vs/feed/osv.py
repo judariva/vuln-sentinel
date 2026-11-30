@@ -499,11 +499,15 @@ def build_record(
     modified: datetime,
     lists: RuleLists = EMPTY_LISTS,
     device_type: str | None = None,
+    vendor: str | None = None,
+    product: str | None = None,
 ) -> dict[str, Any]:
     """Registro OSV de una CVE con su extensión. No filtra por derechos: lo hace quien llama.
 
     `device_type` (VS-API-2, `vs.feed.devices`) solo se expone: no entra en el nivel. Sin él, el
-    registro es el de antes.
+    registro es el de antes. `vendor` y `product` (VS-API-4), igual: solo se exponen y, si no se
+    pueden normalizar, no aparecen. Quien publica pasa el primer nombre de `product_names` (el de
+    la CVE, el del primer producto o, como respaldo, el de KEV: como `vs.store._day_product`).
     """
     records = list(records)
     other = {r.cve_id for r in records} - {cve_id}
@@ -568,8 +572,12 @@ def build_record(
             "ai": {"used": False},
         }
     }
+    ext = doc["database_specific"]["vuln_sentinel"]
     if device_type is not None:
-        doc["database_specific"]["vuln_sentinel"]["device_type"] = device_type
+        ext["device_type"] = device_type
+    for key, name in (("vendor", vendor), ("product", product)):
+        if normalize_name(name) is not None:
+            ext[key] = normalize_name(name)
     return doc
 
 
