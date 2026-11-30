@@ -1,7 +1,8 @@
 """Índice de cambios del feed con cursor, páginas selladas por hora y retención (ADR-0019).
 
-- Cada entrada lleva solo `id`, `modified`, `level`, `type` y `sha256`; el registro completo se
-  sirve aparte (`/v1/vulns/{id}.json`, ETag = hash).
+- Cada entrada lleva solo `id`, `modified`, `level`, `type`, `sha256` y, desde 1.1.0, `types`; el
+  registro completo se sirve aparte (`/v1/vulns/{id}.json`, ETag = hash). Contrato:
+  `docs/feed/changes-1.x.md`.
 - Orden estable por `(modified, id)`. El cursor es opaco para el cliente: `<modified>,<id>` de la
   última entrada recibida. Se devuelven las entradas estrictamente posteriores.
 - 1.000 entradas por página por defecto; como mucho 5.000.
@@ -60,17 +61,33 @@ class Gone(Exception):  # noqa: N818 - nombre del código HTTP
 
 @dataclass(frozen=True)
 class ChangeEntry:
+    """Una entrada del índice.
+
+    `type` es el tipo de más prioridad (1.0.0). `types` (1.1.0, VS-API-5) son todos los tipos del
+    cambio en orden de prioridad, con `type` el primero. Es None en las entradas publicadas antes
+    de 1.1.0: no se sabe qué otros tipos tuvieron y no se inventan.
+    """
+
     id: str
     modified: datetime
     level: Level
     type: str
     sha256: str
+    types: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if not ID_RE.fullmatch(self.id):
             raise ValueError(f"id no válido: {self.id!r}")
         if self.type not in CHANGE_TYPES:
             raise ValueError(f"tipo de cambio no válido: {self.type!r}")
+        if self.types is not None:
+            object.__setattr__(self, "types", tuple(self.types))
+            if not self.types or any(t not in CHANGE_TYPES for t in self.types):
+                raise ValueError(f"tipos de cambio no válidos: {self.types!r}")
+            if list(self.types) != sorted(set(self.types), key=CHANGE_TYPES.index):
+                raise ValueError(f"tipos repetidos o fuera de orden: {self.types!r}")
+            if self.types[0] != self.type:
+                raise ValueError(f"type ({self.type}) no es el primero de types {self.types!r}")
         if self.modified.tzinfo is None:
             raise ValueError("modified sin zona horaria")
         if not re.fullmatch(r"[0-9a-f]{64}", self.sha256):
@@ -85,13 +102,16 @@ class ChangeEntry:
         return encode_cursor(self.modified, self.id)
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "id": self.id,
             "modified": ts(self.modified),
             "level": self.level.label,
             "type": self.type,
             "sha256": self.sha256,
         }
+        if self.types is not None:
+            out["types"] = list(self.types)
+        return out
 
 
 def encode_cursor(modified: datetime, ident: str) -> str:

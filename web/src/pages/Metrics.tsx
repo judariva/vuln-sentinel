@@ -14,7 +14,7 @@ import { Link } from "react-router";
 import { PATHS } from "@/routes";
 import { SignatureNote } from "@/components/SignatureNote";
 import { getAlertsLatestSigned } from "@/lib/signed";
-import { casos, cost, detectionCases, kevCoherence, kevLeadDays, misses } from "@/lib/transparency";
+import { casos, cost, detectionCases, kevCoherence, kevLeadCases, kevLeadDays, misses } from "@/lib/transparency";
 
 // Recharts va en su propio bloque (T8b): los textos y las tablas con las cifras se pintan antes.
 const MetricsChart = lazy(() => import("@/pages/MetricsCharts"));
@@ -147,6 +147,7 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
   const lead = kevLead(doc.rows);
   const detCases = detectionCases(doc.rows, det.day);
   const leadDays = kevLeadDays(doc.rows);
+  const leadCases = kevLeadCases(doc.rows); // null si la API no publica `kev_lead.n`
   const miss = misses(doc.rows);
   const coh = kevCoherence(doc.rows);
   const eur = cost(doc.rows);
@@ -259,7 +260,17 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
             <>
               <LazyChart spec={{ kind: "kevLead", data: lead }} label="Ventaja sobre KEV en horas" />
               <p className="mt-2 text-sm" data-testid="v6">
-                Días con algún caso: {leadDays.toLocaleString("es-ES")}. La API publica la mediana de cada día, todavía sin el número de casos de ese día.
+                {leadCases === null ? (
+                  `Días con algún caso: ${leadDays.toLocaleString("es-ES")}. La API publica la mediana de cada día, todavía sin el número de casos de ese día.`
+                ) : (
+                  <>
+                    Casos en el periodo: <b className="font-mono">{leadCases.cases.toLocaleString("es-ES")}</b>.
+                    {/* Días de antes de `kev_lead.n` (VS-API-5): se sabe que hubo caso, no cuántos. */}
+                    {leadCases.unknownDays > 0
+                      ? ` Más ${leadCases.unknownDays.toLocaleString("es-ES")} ${leadCases.unknownDays === 1 ? "día" : "días"} con algún caso sin el número de casos.`
+                      : null}
+                  </>
+                )}
               </p>
             </>
           )}

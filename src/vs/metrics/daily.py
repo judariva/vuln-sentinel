@@ -10,6 +10,7 @@ es idempotente.
 | `funnel.alerted` | nivel | `funnel_daily` |
 | `detection.p50_minutes`, `detection.p95_minutes` | nivel | `detection_time_by_level` |
 | `kev_lead.p50_minutes` | — | mediana de `lead_over_kev` (solo si hay casos) |
+| `kev_lead.n` | — | casos de `lead_over_kev` (siempre, también 0; VS-API-5) |
 | `misses.count` | — | `misses` |
 | `ai.blocked_downgrades` | — | `ai_blocked_downgrades` |
 | `changes.by_type` | tipo de cambio | `feed_change` del feed `all` |
@@ -78,6 +79,8 @@ ALERTS_BY_VENDOR = "alerts.by_vendor"
 ALERTS_BY_DEVICE_TYPE = "alerts.by_device_type"
 INGESTED_BY_DEVICE_TYPE = "ingested.by_device_type"
 UNKNOWN_VENDOR = "unknown"
+KEV_LEAD_P50_MINUTES = "kev_lead.p50_minutes"
+KEV_LEAD_CASES = "kev_lead.n"  # VS-API-5: casos de V6, como kev_coherence.lead_days_n
 KEV_A_TOTAL = "kev_coherence.a_total"
 KEV_A_IN_KEV = "kev_coherence.a_in_kev"
 KEV_TOTAL = "kev_coherence.kev_total"
@@ -105,6 +108,16 @@ def _calendar_date(value: object) -> date | None:
         return date.fromisoformat(value[:10]) if len(value) >= 10 else None
     except ValueError:
         return None
+
+
+def kev_lead(day: date, lead_hours: Iterable[float]) -> list[MetricRow]:
+    """Filas de V6 (ventaja sobre KEV) de las horas de `lead_over_kev`: el número de casos siempre,
+    también a 0, y la mediana en minutos solo si hay algún caso (VS-API-5)."""
+    leads = list(lead_hours)
+    rows = [MetricRow(day, KEV_LEAD_CASES, "", float(len(leads)))]
+    if leads:
+        rows.append(MetricRow(day, KEV_LEAD_P50_MINUTES, "", statistics.median(leads) * 60))
+    return rows
 
 
 def kev_coherence(
@@ -222,8 +235,7 @@ def compute_day(
     leads = [
         float(r["lead_hours"]) for r in session.execute(text(q["lead_over_kev"]), p).mappings()
     ]
-    if leads:
-        add("kev_lead.p50_minutes", statistics.median(leads) * 60)
+    rows += kev_lead(day, leads)
 
     add("misses.count", len(session.execute(text(q["misses"]), p).all()))
     a = session.execute(text(q["kev_coherence_a"]), p).mappings().one()

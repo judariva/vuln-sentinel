@@ -113,6 +113,7 @@ Reglas:
 - Sin `dateAdded` legible, la CVE cuenta en `kev_total` pero no en `lead_days`.
 - KEV solo da la fecha (sin hora): la precisión de `lead_days` es de un día.
 - Diferencia con `kev_lead.p50_minutes`: esa mide la primera B o C frente a la hora en que vimos
-  la señal de KEV; V10 mide la primera **A** frente a la fecha de alta del catálogo.
+  la señal de KEV; V10 mide la primera **A** frente a la fecha de alta del catálogo. Sus casos
+  salen en `kev_lead.n` ([`changes-1.x.md`](changes-1.x.md#métrica-v6-número-de-casos)).
 
 Ejemplo: `/v1/metrics/daily.json?metric=kev_coherence.a_in_kev&metric=kev_coherence.a_total&from=…&to=…`.

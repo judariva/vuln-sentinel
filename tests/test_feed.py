@@ -48,13 +48,21 @@ CVE_OTHER = "CVE-2099-1002"  # paquete npm fuera de las listas: siempre `none`
 CVE_RESTRICTED = "CVE-2099-1003"  # su único A sale de una fuente `restricted`
 
 
+CHANGES_1_1 = json.loads((ROOT / "schema" / "changes-1.1.0.json").read_text(encoding="utf-8"))
+
+
 def validator(name: str | None = None) -> Draft202012Validator:
     schema = SCHEMA if name is None else {"$ref": f"#/$defs/{name}", "$defs": SCHEMA["$defs"]}
     return Draft202012Validator(schema, format_checker=FormatChecker())
 
 
 def assert_valid(doc, name: str | None = None) -> None:
-    errors = sorted(validator(name).iter_errors(doc), key=lambda e: list(e.path))
+    """Valida con el esquema de la versión que declara el documento (VS-API-5: las páginas del
+    índice son 1.1.0, salvo una hora sellada solo con entradas anteriores, que sigue en 1.0.0)."""
+    v = validator(name)
+    if name == "changes_page" and doc.get("schema_version") == "1.1.0":
+        v = Draft202012Validator(CHANGES_1_1, format_checker=FormatChecker())
+    errors = sorted(v.iter_errors(doc), key=lambda e: list(e.path))
     assert not errors, "\n".join(f"{list(e.path)}: {e.message}" for e in errors)
 
 
