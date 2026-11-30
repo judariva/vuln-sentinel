@@ -27,15 +27,17 @@ const LAYERS = [
 
 const dateEs = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
+/** Necesita al menos un día: sin ninguno, quien lo usa pinta su estado vacío. */
 export function WavesE({ data }: { data: Waves30 }) {
   const vals = data.days.map((d) => d.v ?? { A: 0, B: 0, C: 0 });
   const n = vals.length;
   const max = Math.max(2, ...vals.map((d) => d.A + d.B + d.C)) * 1.15;
   const gridStep = max > 40 ? 10 : max > 16 ? 5 : 2;
 
+  // Con un solo día (la serie real acaba de empezar), su punto va a la derecha, donde va «hoy».
   const geom = (w: number, h: number) => {
-    const step = (w - PL - PR) / (n - 1);
-    return { step, X: (i: number) => PL + i * step, Y: (v: number) => h - PB - (v / max) * (h - PB - PT) };
+    const step = n > 1 ? (w - PL - PR) / (n - 1) : 0;
+    return { step, X: (i: number) => (n > 1 ? PL + i * step : w - PR), Y: (v: number) => h - PB - (v / max) * (h - PB - PT) };
   };
 
   const draw = ({ ctx, w, h, t, still, pal }: Frame) => {
@@ -144,8 +146,8 @@ export function WavesE({ data }: { data: Waves30 }) {
   };
 
   const hover = (x: number, _y: number, w: number): Hover | null => {
-    const step = (w - PL - PR) / (n - 1);
-    const i = Math.round((x - PL) / step);
+    const step = (w - PL - PR) / Math.max(1, n - 1);
+    const i = n > 1 ? Math.round((x - PL) / step) : 0;
     if (i < 0 || i >= n) return null;
     const d = data.days[i];
     const name = i === n - 1 ? "Último día" : dateEs(d.day);
@@ -169,7 +171,7 @@ export function WavesE({ data }: { data: Waves30 }) {
       <LiveCanvas testId="waves" className="absolute inset-0" draw={draw} hover={hover} options={{ duration: 1.8 }} />
       <div className="vs-ov" aria-hidden="true">
         <span className="vs-lb" style={{ left: 52, bottom: 10 }}>
-          hace 30 días
+          {n >= 30 ? "hace 30 días" : `desde el ${dateEs(data.days[0].day)}`}
         </span>
         <span className="vs-lb" style={{ right: 24, bottom: 10 }}>
           {data.simulated ? "hoy" : "último día con métricas"}

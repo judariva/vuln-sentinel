@@ -142,6 +142,10 @@ export function TypeBars({ day }: { day: Day }) {
 
 export type DayState = "ok" | "partial" | "unknown";
 
+/**
+ * Una marca por día y fuente, con el ancho de columna de 30 días aunque haya menos: sin dato de días
+ * anteriores (decisión 5 de VS-FRONT-IA-1), sale solo hoy, sin rellenar. El último día es hoy.
+ */
 export function SourcesMonth({ rows, days }: { rows: { name: string; states: DayState[] }[]; days: string[] }) {
   const { ref, shown } = useReveal<HTMLDivElement>();
   const W = 1100;
@@ -149,24 +153,26 @@ export function SourcesMonth({ rows, days }: { rows: { name: string; states: Day
   const H = rows.length * rh;
   const lx = 250;
   const cw = (W - lx - 60) / 30;
+  const last = days.length - 1;
   const label = (st: DayState) => (st === "unknown" ? "no respondió" : st === "partial" ? "respuesta parcial" : "correcta");
   const dayLbl = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" });
   return (
     // Se desplaza a lo ancho en móvil: con el teclado también (foco visible).
     <div ref={ref} className={cn("overflow-x-auto", shown && "vs-in")} data-testid="sources-month" tabIndex={0} role="region" aria-label="Estado de las fuentes, 30 días (se desplaza a lo ancho)">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Estado diario de las fuentes en 30 días" style={{ minWidth: 640 }}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={days.length > 1 ? `Estado diario de las fuentes en ${days.length} días` : "Estado de las fuentes hoy"} style={{ minWidth: 640 }}>
         {rows.map((r, i) => {
           const y = i * rh + 6;
           const unk = r.states.filter((s) => s === "unknown").length;
           const part = r.states.filter((s) => s === "partial").length;
-          const pct = (((30 - unk - part * 0.5) / 30) * 100).toFixed(1).replace(".", ",");
+          const nd = Math.max(1, r.states.length);
+          const pct = (((nd - unk - part * 0.5) / nd) * 100).toFixed(1).replace(".", ",");
           return (
             <g key={r.name}>
               <text className="vs-svgtext" x={0} y={y + 15} style={{ fill: "var(--fg)" }}>
                 {r.name}
               </text>
               {r.states.map((st, d) => {
-                const cls = cn("vs-cell", d === 29 && "vs-today");
+                const cls = cn("vs-cell", d === last && "vs-today");
                 const common = { className: cls, x: lx + d * cw + 1.5, y, width: cw - 3, height: 20, rx: 2 };
                 const title = <title>{`${r.name} · ${dayLbl(days[d])}: ${label(st)}`}</title>;
                 return st === "unknown" ? (

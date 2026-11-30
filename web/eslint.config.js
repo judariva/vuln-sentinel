@@ -26,6 +26,12 @@ export default tseslint.config(
     },
   },
   {
+    // Única excepción: las referencias públicas de terceros (cve.org y OSV). Un test comprueba que
+    // en ese fichero no entra ningún otro host.
+    files: ["src/lib/refs.ts"],
+    rules: { "no-restricted-syntax": "off" },
+  },
+  {
     // Los tests usan URL ficticias (`.invalid`) para comprobar los enlaces.
     files: ["src/**/*.test.{ts,tsx}", "src/test/**", "e2e/**"],
     rules: { "no-restricted-syntax": "off" },

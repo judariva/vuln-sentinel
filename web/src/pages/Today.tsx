@@ -1,12 +1,11 @@
 import { useMemo } from "react";
 import { Link, useLocation } from "react-router";
-import { getAlertsLatest, getAllChanges, getTodayFlow } from "@/api/client";
+import { getTodayFlow } from "@/api/client";
 import type { VulnRecord } from "@/api/types";
 import { AlertCard, type AlertDetailFields } from "@/components/AlertCard";
 import { LoadError, Loading } from "@/components/States";
 import { Simulated } from "@/components/Simulated";
 import { config } from "@/config";
-import { FLOW_DEVICE_TYPES, type FlowDeviceType } from "@/engine/contract";
 import type { FlowInput } from "@/engine/adapter";
 import { exampleFlow11 } from "@/fixtures/todayFlow11";
 import { BlockTree } from "@/hoy/BlockTree";
@@ -16,9 +15,9 @@ import { Radar, type RadarTab } from "@/hoy/Radar";
 import { simulatedDay } from "@/home/simulated";
 import { useApi } from "@/hooks/useApi";
 import { LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
+import { detailOf, loadFeedAlerts, withRecord } from "@/lib/feedAlerts";
 import { utcTime } from "@/lib/format";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
-import { summarizeToday } from "@/lib/today";
 import { PATHS } from "@/routes";
 
 /**
@@ -41,32 +40,6 @@ const LEVELS: AlertLevel[] = ["A", "B", "C"];
 const SIMULATED_LEVELS: AlertLevel[] = ["A", "A", "B", "B", "C", "C"];
 
 type Mode = "real" | "example" | "feed";
-
-/** Sin documento del día: las alertas del feed, como `DayAlert` (sin tipo ni nota: los da el registro). */
-async function loadFeedAlerts(signal: AbortSignal): Promise<{ day: string; generatedAt: string; alerts: DayAlert[] }> {
-  const [changes, latest] = await Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)]);
-  const s = summarizeToday(changes.generatedAt || latest.generated_at, changes.entries, latest.alerts);
-  const alerts = LEVELS.flatMap((lv) =>
-    s.byLevel[lv].map((a) => ({ id: a.id, level: lv, source: "feed", observedAt: a.lastChange, publishedAt: null, vendor: null, product: null, device: null, cvss: null, epss: null })),
-  );
-  return { day: s.day, generatedAt: s.generatedAt, alerts };
-}
-
-/** Completa una alerta del feed con su registro: fabricante, producto y tipo (si el registro lo trae). */
-function withRecord(a: DayAlert, rec: VulnRecord | "error" | undefined): DayAlert {
-  if (!rec || rec === "error") return a;
-  const named = rec.affected?.find((x) => x.database_specific?.vendor || x.database_specific?.product)?.database_specific;
-  const dt = rec.database_specific.vuln_sentinel.device_type;
-  const device = (FLOW_DEVICE_TYPES as readonly string[]).includes(dt ?? "") ? (dt as FlowDeviceType) : a.device;
-  return { ...a, vendor: a.vendor ?? named?.vendor ?? null, product: a.product ?? named?.product ?? null, device, publishedAt: a.publishedAt ?? rec.published };
-}
-
-function detailOf(rec: VulnRecord | "error" | undefined): AlertDetailFields | "unknown" {
-  if (!rec || rec === "error") return "unknown";
-  const s = rec.database_specific.vuln_sentinel.signals;
-  const summary = rec.summary ? (rec.summary.length > 180 ? `${rec.summary.slice(0, 179)}…` : rec.summary) : null;
-  return { fix: s.fix.available && s.fix.versions.length ? s.fix.versions.join(", ") : null, meanwhile: s.mitigation?.[0]?.text ?? null, summary };
-}
 
 export function TodayPage() {
   const { search } = useLocation();
@@ -366,7 +339,7 @@ function TodayView({
 
       <p className="text-sm">
         <Link className="underline underline-offset-4" to={PATHS.home}>
-          ← Portada
+          ← Inicio
         </Link>
       </p>
     </>

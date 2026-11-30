@@ -7,14 +7,19 @@ consumidor más de la API pública (D10): solo `GET`, sin credenciales.
 
 | Ruta | Pantalla | Datos |
 |---|---|---|
-| `/` | Portada (ADR-0030) | alertas del día (`/v1/feed/alerts/changes`, `latest.json`) y su registro `/v1/vulns/{id}.json`; `/v1/today/flow.json` (o, sin él, `/v1/feed/all/changes`). `?ejemplo`: datos de ejemplo rotulados |
-| `/hoy` | Hoy | `/v1/feed/alerts/changes`, `/v1/feed/alerts/latest.json` y, para el embudo, `/v1/feed/all/changes` |
+| `/` | Inicio (ADR-0030) | `/v1/today/flow.json`; sin él, las alertas del feed (`/v1/feed/alerts/changes`, `latest.json`) y su registro `/v1/vulns/{id}.json`. Series de 30 días: `/v1/metrics/daily.json`, solo días con dato. `?ejemplo`: datos de ejemplo rotulados |
+| `/hoy` | Hoy | `/v1/today/flow.json`; sin él, `/v1/feed/alerts/changes` y `/v1/feed/alerts/latest.json` |
 | `/en-vivo` | En vivo (ADR-0028) | `/v1/today/flow.json`, la cabeza de `/v1/feed/all/changes` y las alertas del día. `?ejemplo` |
-| `/alertas/:id` | Detalle de alerta | `/v1/vulns/{id}.json` |
+| `/alertas/:id` | Ficha de alerta | `/v1/vulns/{id}.json` (y su `.jws`) |
 | `/tendencias` | Tendencias (ADR-0030) | `/v1/metrics/daily.json` (30 días y el año que acaba el mismo día) y `/v1/today/flow.json`. `?ejemplo` |
-| `/metricas` | Métricas | `/v1/metrics/daily.json` (nombres en `src/api/metrics.ts`) |
-| `/fuentes` | Fuentes (detrás de Access) | datos de ejemplo (`src/fixtures/restricted.ts`) |
-| `/gestion` | Administración (detrás de Access) | datos de ejemplo |
+| `/transparencia` | Transparencia (antes Métricas; `/metricas` redirige) | `/v1/metrics/daily.json` (nombres en `src/api/metrics.ts`) |
+| `/como-funciona` | Cómo funciona | solo texto |
+| `/fuentes` | Fuentes (detrás de Access; en el pie) | datos de ejemplo (`src/fixtures/restricted.ts`) |
+| `/gestion` | Administración (detrás de Access; solo por URL) | datos de ejemplo |
+
+Menú: Hoy · Tendencias · En vivo, y la marca lleva a Inicio. Pie: Cómo funciona · Transparencia ·
+Fuentes · Feed y API · Claves de firma · Código (este, solo con `VITE_REPO_URL`). Cada ruta tiene su
+título (`titleFor` en `src/routes.ts`).
 
 Gráficos vivos (ADR-0030): motor común en `src/charts/` (canvas 2D, solo anima en pantalla, quieto con
 `prefers-reduced-motion`, un fallo no tumba los demás) y objetos de trazo por tipo de equipo en

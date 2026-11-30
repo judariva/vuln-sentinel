@@ -1,7 +1,8 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { getJson, getTodayFlow } from "@/api/client";
-import type { VulnRecord } from "@/api/types";
+import { getJson, getMetricsDaily, getTodayFlow } from "@/api/client";
+import { METRIC } from "@/api/metrics";
+import type { MetricRow, VulnRecord } from "@/api/types";
 import { GravityCloud, simulatedCloud, type GravityAlert, type GravityPoint } from "@/charts/GravityCloud";
 import { LOOP, RiverFlow, type RiverInput } from "@/charts/RiverFlow";
 import { seeded } from "@/charts/fx";
@@ -15,22 +16,28 @@ import { heroPlan } from "@/home/plan";
 import { simulatedDay } from "@/home/simulated";
 import { useScenes } from "@/home/useScenes";
 import { useApi } from "@/hooks/useApi";
+import { dayEs } from "@/lib/alertDo";
 import { DEVICE_KIND_LABEL, alertName, dayFromFlow, funnelSteps, riverFates, type Day } from "@/lib/day";
-import { loadRecords } from "@/lib/records";
+import { detailOf, loadFeedAlerts, withRecord, type FeedAlerts } from "@/lib/feedAlerts";
+import { loadRecords, MAX_RECORDS } from "@/lib/records";
 import { utcTime } from "@/lib/format";
+import { addDays, dailyAlerts } from "@/lib/trends";
 import { verifyDetached, type Jwk, type Verdict } from "@/lib/verify";
 import { PATHS } from "@/routes";
 import type { DayCol, PipeStep } from "@/home/Scenes3D";
 
 /**
- * Portada (VS-FRONT-5, tramo 2): la de la demo aprobada, sección por sección y en el orden de D-2:
+ * Inicio (VS-FRONT-5, tramo 2): la de la demo aprobada, sección por sección y en el orden de D-2:
  * hero (plano de equipos) → el problema (embudo) → cómo funciona (tubería) → A Río → globo
  * (concepto) → hoy en cifras → I gravedad frente a uso → lo que importa hoy → firma.
  *
  * Un solo número del día (D-6): TODAS las cifras salen de `/v1/today/flow.json` (`lib/day.ts`).
  * Lo que la API aún no da sale con el comportamiento y la densidad de la demo, rotulado «simulado»
- * en su pieza; si falta el documento entero, la portada entera es simulada y lo dice arriba.
- * Con `?ejemplo`, el documento de ejemplo 1.1.0, rotulado «ejemplo».
+ * en su pieza. Con `?ejemplo`, el documento de ejemplo 1.1.0, rotulado «ejemplo».
+ *
+ * Sin documento del día (VS-FRONT-IA-1, cambio 2), las alertas salen del feed de alertas firmado,
+ * igual que en Hoy: nunca alertas simuladas. Solo el recuento del día (embudo, río, cifras) sale
+ * simulado y rotulado. Las series de 30 días pintan solo días reales (decisión 5).
  *
  * Las escenas three llegan aparte (`home/Scenes3D.tsx`, `lazy`) y solo con GPU (o `?escena=forzar`).
  */
@@ -43,25 +50,15 @@ const Days3D = lazy(() => import("@/home/Scenes3D").then((m) => ({ default: m.Da
 const REFRESH_MS = 5 * 60_000;
 const CARDS = 6;
 
-type Mode = "real" | "example" | "simulated";
+/** `feed`: sin documento del día; alertas reales del feed, recuento del día simulado. */
+type Mode = "real" | "example" | "feed";
+type Recs = Map<string, VulnRecord | "error">;
 
 const isJwks = (d: unknown): d is { keys: Jwk[] } =>
   typeof d === "object" && d !== null && Array.isArray((d as { keys?: unknown }).keys) && (d as { keys: unknown[] }).keys.every((k) => typeof k === "object" && k !== null);
 
 function loadKeys(signal: AbortSignal) {
   return getJson("/.well-known/vuln-sentinel/keys.json", signal, undefined, isJwks);
-}
-
-/** Lo que dicen las tarjetas de su registro firmado: arreglo, mientras tanto y resumen. */
-function detailOf(rec: VulnRecord | "error" | undefined): AlertDetailFields | "unknown" {
-  if (!rec || rec === "error") return "unknown";
-  const s = rec.database_specific.vuln_sentinel.signals;
-  const summary = rec.summary ? (rec.summary.length > 180 ? `${rec.summary.slice(0, 179)}…` : rec.summary) : null;
-  return {
-    fix: s.fix.available && s.fix.versions.length ? s.fix.versions.join(", ") : null,
-    meanwhile: s.mitigation?.[0]?.text ?? null,
-    summary,
-  };
 }
 
 export function HomePage() {
@@ -75,7 +72,51 @@ function HomeReal() {
   if (flow.status === "loading") return <HomeView day={null} mode="real" flow={null} />;
   if (flow.status === "ok" && flow.data.status === "ok") return <HomeView day={dayFromFlow(flow.data.doc)} mode="real" flow={flow.data} />;
   const why = flow.status === "error" || (flow.status === "ok" && flow.data.status === "error") ? "error" : "absent";
-  return <HomeView day={simulatedDay()} mode="simulated" flow={null} why={why} />;
+  return <HomeFromFeed why={why} />;
+}
+
+/**
+ * Día sin documento: el recuento del día de la demo (simulado y rotulado) con las alertas REALES del
+ * feed. Las cifras de alertas (`alerted`, A, B y C) son las del feed, y el desglose se ajusta para
+ * que siga sumando el total: así ninguna cifra contradice a las tarjetas (D-6).
+ */
+export function feedDay(data: FeedAlerts, recs: Recs | null): Day {
+  const base = simulatedDay(new Date(data.generatedAt));
+  const alerts = data.alerts.map((a) => withRecord(a, recs?.get(a.id)));
+  const byLevel = { A: 0, B: 0, C: 0 };
+  for (const a of alerts) byLevel[a.level]++;
+  const n = alerts.length;
+  const d = base.discards!;
+  const others = base.total - d.alerted - d.no_exploit_evidence;
+  const room = base.total - others;
+  const total = n <= room ? base.total : others + n;
+  return {
+    ...base,
+    day: data.day,
+    generatedAt: data.generatedAt,
+    total,
+    alerted: n,
+    byLevel,
+    discards: { ...d, alerted: n, no_exploit_evidence: Math.max(0, room - n) },
+    devices: base.devices ? { ...base.devices, server: base.devices.server + (total - base.total) } : null,
+    alerts,
+  };
+}
+
+function HomeFromFeed({ why }: { why: "absent" | "error" }) {
+  const feed = useApi("home-feed", loadFeedAlerts, REFRESH_MS);
+  const ids = feed.status === "ok" ? feed.data.alerts.slice(0, MAX_RECORDS).map((a) => a.id) : [];
+  const recs = useApi(`home-feed-recs:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve<Recs>(new Map())), REFRESH_MS);
+  const data = feed.status === "ok" ? feed.data : null;
+  const recMap = recs.status === "ok" ? recs.data : null;
+  const day = useMemo(() => (data ? feedDay(data, recMap) : null), [data, recMap]);
+  if (feed.status === "loading") return <HomeView day={null} mode="feed" flow={null} why={why} />;
+  if (feed.status === "error") {
+    // Sin feed no se sabe qué pide actuar: ni tarjetas ni «ninguna alerta» (fail-closed).
+    const now = new Date().toISOString();
+    return <HomeView day={feedDay({ day: now.slice(0, 10), generatedAt: now, alerts: [] }, null)} mode="feed" flow={null} why={why} feedError />;
+  }
+  return <HomeView day={day} mode="feed" flow={null} why={why} recs={recMap} recsError={recs.status === "error"} />;
 }
 
 function HomeExample() {
@@ -91,9 +132,26 @@ const longDay = (iso: string) =>
     .replace(",", "")
     .replace(/^./, (c) => c.toUpperCase());
 
-function HomeView({ day, mode, flow, why }: { day: Day | null; mode: Mode; flow: Extract<FlowInput, { status: "ok" }> | null; why?: "absent" | "error" }) {
+function HomeView({
+  day,
+  mode,
+  flow,
+  why,
+  recs,
+  recsError,
+  feedError,
+}: {
+  day: Day | null;
+  mode: Mode;
+  flow: Extract<FlowInput, { status: "ok" }> | null;
+  why?: "absent" | "error";
+  recs?: Recs | null;
+  recsError?: boolean;
+  feedError?: boolean;
+}) {
   const scenes = useScenes();
-  const sim = mode === "simulated";
+  // Sin documento del día, el recuento del día es simulado (las alertas, no).
+  const sim = mode === "feed";
   return (
     <article aria-labelledby="h-hero" className="pb-8" data-mode={mode}>
       {/* 1 · Portada: mapa de lo afectado */}
@@ -107,7 +165,7 @@ function HomeView({ day, mode, flow, why }: { day: Day | null; mode: Mode; flow:
           ) : null}
           {sim ? (
             <span data-testid="simulated-page-tag" className="ml-2 rounded border border-dashed border-muted-foreground px-1.5">
-              simulado
+              recuento simulado
             </span>
           ) : null}
         </p>
@@ -121,9 +179,10 @@ function HomeView({ day, mode, flow, why }: { day: Day | null; mode: Mode; flow:
         {sim ? (
           <p role="status" data-testid="flow-missing" className="mt-4 max-w-[62ch] text-sm text-muted-foreground">
             {why === "error"
-              ? "El documento del día no se pudo leer: su estado es desconocido."
-              : "La API aún no publica el documento del día (/v1/today/flow.json)."}{" "}
-            Lo que ves debajo es simulado, con la densidad de un día normal, y cada pieza lo rotula.
+              ? "No se pudo leer el documento del día: su estado es desconocido."
+              : "La API todavía no ha publicado el documento del día."}{" "}
+            Las alertas salen del feed de alertas firmado. El recuento del día es simulado, con la densidad de un día normal, y cada pieza
+            lo rotula.
           </p>
         ) : null}
         <div className="mt-[22px] flex flex-wrap gap-2.5">
@@ -258,16 +317,23 @@ function HomeView({ day, mode, flow, why }: { day: Day | null; mode: Mode; flow:
       <section id="hoy" className="vs-section" aria-labelledby="h-hoy">
         <p className="vs-eyebrow">Lo que importa hoy</p>
         <h2 id="h-hoy" className="vs-h2">
-          {day ? cardsTitle(day) : "Lo que pide actuar hoy"}
+          {day && !feedError ? cardsTitle(day) : "Lo que pide actuar hoy"}
         </h2>
         <p className="vs-lead">
           {sim
-            ? "Simulado: tipos de producto genéricos, sin fabricante ni referencia."
+            ? "Del feed de alertas (sin documento del día). Las más urgentes primero. El arreglo y qué hacer mientras tanto salen de la ficha firmada de cada alerta."
             : mode === "example"
               ? "Fabricantes y productos ficticios del documento de ejemplo."
               : "Las más urgentes primero. El arreglo y qué hacer mientras tanto salen de la ficha firmada de cada alerta."}
         </p>
-        {day ? <Cards day={day} mode={mode} /> : null}
+        {feedError ? (
+          <p role="status" className="mt-5 text-sm" data-testid="feed-error">
+            <span aria-hidden="true">! </span>No se pudo leer el feed de alertas: no sabemos qué pide actuar hoy. No significa que no haya
+            alertas.
+          </p>
+        ) : day ? (
+          <Cards day={day} mode={mode} recs={recs} recsError={recsError} />
+        ) : null}
       </section>
 
       {/* 7 · Firma */}
@@ -286,7 +352,7 @@ function cardsTitle(d: Day): string {
 
 /** Vía de los datos, en el pie de cada pieza: real, ejemplo o simulado. */
 function Via({ mode, what }: { mode: Mode; what: string }) {
-  if (mode === "simulated") return <>Simulado: la API aún no publica el documento del día.</>;
+  if (mode === "feed") return <>Simulado: la API todavía no ha publicado el documento del día.</>;
   if (mode === "example") return <>Datos de ejemplo · {what} de fixtures/todayFlow11.ts</>;
   return (
     <>
@@ -338,10 +404,12 @@ function DataTable({ caption, head, rows }: { caption: string; head: string[]; r
 // -- 1 · Hero ------------------------------------------------------------------------------------------
 
 function Hero({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean }) {
-  // Sin tipo de equipo en ninguna alerta (documento 1.0.0) el plano sale simulado.
+  // Con documento 1.0.0 (sin tipo de equipo en ninguna alerta) el plano sale simulado y rotulado.
+  // Sin documento, las alertas son las del feed: el plano pinta las que traen tipo en su registro y
+  // cuenta las demás; nunca alertas simuladas (VS-FRONT-IA-1, cambio 2).
   const real = heroPlan(day);
-  const simulated = mode === "simulated" || (day.alerts.length > 0 && real.typed === 0);
-  const plan = simulated && mode !== "simulated" ? heroPlan(simulatedDay()) : real;
+  const simulated = mode === "real" && day.alerts.length > 0 && real.typed === 0;
+  const plan = simulated ? heroPlan(simulatedDay()) : real;
   const shown = plan.cells.filter((c) => c.alert);
   return (
     <div data-chart="plano" data-status={simulated ? "simulated" : mode === "example" ? "example" : "real"}>
@@ -358,13 +426,15 @@ function Hero({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean }) 
       <p className="mt-2 text-xs text-muted-foreground" data-testid="plan-summary">
         {shown.length
           ? `${shown.length} ${shown.length === 1 ? "equipo afectado" : "equipos afectados"} hoy en el plano`
-          : "Ningún equipo afectado hoy"}
+          : !simulated && plan.hidden
+            ? "Ninguna alerta de hoy trae su tipo de equipo"
+            : "Ningún equipo afectado hoy"}
         {!simulated && plan.hidden ? ` · ${plan.hidden} alertas más en la tabla (tipo desconocido o casilla ocupada)` : ""}.
       </p>
       <DataTable
         caption="Equipos afectados hoy por tipo y fabricante"
         head={["Tipo de equipo", "Fabricante", "Alerta"]}
-        rows={(simulated && mode !== "simulated" ? simulatedDay().alerts : day.alerts).map((a) => [
+        rows={(simulated ? simulatedDay().alerts : day.alerts).map((a) => [
           a.device ? DEVICE_KIND_LABEL[a.device] : "desconocido",
           a.vendor ?? "desconocido",
           `${a.level} · ${alertName(a, 60)}`,
@@ -464,7 +534,7 @@ function River({ day, flow, mode }: { day: Day; flow: Extract<FlowInput, { statu
     // `fates` es un objeto nuevo en cada pintado: se compara por sus cifras.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day.sources, fates.d1, fates.d2, fates.A, fates.B, fates.C]);
-  const sim = mode === "simulated";
+  const sim = mode === "feed";
   return (
     <div data-chart="rio" data-status={sim ? "simulated" : mode === "example" ? "example" : "real"}>
       <RiverFlow data={data} simulated={sim} />
@@ -479,62 +549,104 @@ function River({ day, flow, mode }: { day: Day; flow: Extract<FlowInput, { statu
 
 // -- 5 · Hoy en cifras --------------------------------------------------------------------------------
 
-/** 29 días anteriores simulados (la API no da la serie en el documento del día) y hoy, real. */
-function monthSeries(day: Day): DayCol[] {
+/** Serie de ejemplo (solo con `?ejemplo`): 29 días por semilla y hoy, el del documento de ejemplo. */
+function exampleSeries(day: Day): { cols: DayCol[]; ingested: number[] } {
   const rnd = seeded(42);
   const end = Date.parse(`${day.day}T12:00:00Z`);
-  return Array.from({ length: 30 }, (_, i) => {
+  const cols = Array.from({ length: 30 }, (_, i) => {
     const d = new Date(end - (29 - i) * 86_400_000).toISOString().slice(0, 10);
     if (i === 29) return { day: d, ...day.byLevel };
     return { day: d, A: rnd() < 0.35 ? 1 + (rnd() < 0.3 ? 1 : 0) : 0, B: Math.floor(rnd() * 4), C: 1 + Math.floor(rnd() * 5) };
   });
+  const r2 = seeded(9);
+  const ingested = cols.map((_, i) => (i === 29 ? day.total : Math.round(day.total * (0.83 + r2() * 0.27))));
+  return { cols, ingested };
+}
+
+/**
+ * Serie REAL de 30 días (decisión 5): los días anteriores con fila en `/v1/metrics/daily.json`
+ * (alertas por nivel y avisos revisados) y hoy, del documento del día o del feed. Los días sin dato
+ * no se pintan ni se rellenan: la serie empieza en el primer día que hay.
+ */
+export function realSeries(rows: MetricRow[], day: Day): { cols: DayCol[]; ingested: (number | null)[] } {
+  const from = addDays(day.day, -29);
+  const alerted = new Map(dailyAlerts(rows).map((d) => [d.day, d]));
+  const ingested = new Map<string, number>();
+  for (const r of rows) if (r.metric === METRIC.ingested) ingested.set(r.day, (ingested.get(r.day) ?? 0) + r.value);
+  const days = [...new Set([...alerted.keys(), ...ingested.keys()])].filter((d) => d >= from && d < day.day).sort();
+  const cols: DayCol[] = days.map((d) => {
+    const a = alerted.get(d);
+    return { day: d, A: a?.A ?? 0, B: a?.B ?? 0, C: a?.C ?? 0 };
+  });
+  cols.push({ day: day.day, ...day.byLevel });
+  return { cols, ingested: [...days.map((d) => ingested.get(d) ?? null), day.total] };
 }
 
 function Figures({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean }) {
-  const days = useMemo(() => monthSeries(day), [day]);
+  const example = mode === "example";
+  const sim = mode === "feed";
+  const metrics = useApi(example ? "home-metrics:none" : "home-metrics", (signal) => (example ? Promise.resolve(null) : getMetricsDaily(signal)), REFRESH_MS);
+  const series = useMemo(() => {
+    if (example) return exampleSeries(day);
+    return realSeries(metrics.status === "ok" && metrics.data ? metrics.data.rows : [], day);
+  }, [example, day, metrics]);
+  const days = series.cols;
+  const n = days.length;
   const sum = (k: "A" | "B" | "C") => days.reduce((s, d) => s + d[k], 0);
-  const rnd = seeded(9);
-  const sIn = Array.from({ length: 30 }, (_, i) => (i === 29 ? day.total : Math.round(day.total * (0.83 + rnd() * 0.27))));
+  // Avisos revisados y descartados: en el modo sin documento, los de hoy son simulados y no entran en
+  // la línea real (sin días anteriores, la línea es solo el punto de hoy).
+  const upto = sim ? n - 1 : n;
+  const inSeries = series.ingested.slice(0, upto).filter((v): v is number => v !== null);
+  const discSeries = series.ingested.slice(0, upto).flatMap((v, i) => (v === null ? [] : [v - days[i].A - days[i].B - days[i].C]));
+  const sIn = inSeries.length ? inSeries : [day.total];
   const ok = day.sources.filter((s) => s.ok).length;
+  const inDays = example ? "en 30 días" : `en ${n} ${n === 1 ? "día" : "días"}`;
   const kpis: Kpi[] = [
     { label: "Avisos revisados hoy", value: day.total, note: `a las ${utcTime(day.generatedAt)} UTC`, series: sIn, color: "--line-strong" },
     {
       label: "Descartados con motivo",
       value: day.total - day.alerted,
       note: `${(((day.total - day.alerted) / Math.max(1, day.total)) * 100).toLocaleString("es-ES", { maximumFractionDigits: 1 })} % del total`,
-      series: sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)),
+      series: example ? sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)) : discSeries.length ? discSeries : [day.total - day.alerted],
       color: "--muted-foreground",
     },
-    { label: "Nivel A hoy", value: day.byLevel.A, level: "A", note: `${sum("A")} en 30 días`, series: days.map((d) => d.A), color: "--lvl-a" },
-    { label: "Nivel B hoy", value: day.byLevel.B, level: "B", note: `${sum("B")} en 30 días`, series: days.map((d) => d.B), color: "--lvl-b" },
-    { label: "Nivel C hoy", value: day.byLevel.C, level: "C", note: `${sum("C")} en 30 días`, series: days.map((d) => d.C), color: "--lvl-c" },
+    { label: "Nivel A hoy", value: day.byLevel.A, level: "A", note: `${sum("A")} ${inDays}`, series: days.map((d) => d.A), color: "--lvl-a" },
+    { label: "Nivel B hoy", value: day.byLevel.B, level: "B", note: `${sum("B")} ${inDays}`, series: days.map((d) => d.B), color: "--lvl-b" },
+    { label: "Nivel C hoy", value: day.byLevel.C, level: "C", note: `${sum("C")} ${inDays}`, series: days.map((d) => d.C), color: "--lvl-c" },
     {
       label: "Fuentes respondiendo",
       value: `${ok} de ${day.sources.length}`,
       note: ok === day.sources.length ? "todas con estado OK" : `${day.sources.length - ok} con estado desconocido`,
-      series: Array.from({ length: 30 }, (_, i) => (i === 29 ? ok : i === 17 ? day.sources.length - 1 : day.sources.length)),
+      // La API no publica el estado diario de cada fuente: solo hoy (en el ejemplo, la serie de la demo).
+      series: example ? Array.from({ length: 30 }, (_, i) => (i === 29 ? ok : i === 17 ? day.sources.length - 1 : day.sources.length)) : [ok],
       color: "--ok",
     },
   ];
+  const today = (s: { ok: boolean; status: string }): DayState => (s.ok ? "ok" : s.status.toLowerCase() === "partial" ? "partial" : "unknown");
   const states = (i: number, s: { ok: boolean; status: string }): DayState[] =>
-    Array.from({ length: 30 }, (_, d) => {
-      if (d === 29) return s.ok ? "ok" : s.status.toLowerCase() === "partial" ? "partial" : "unknown";
-      return i === 1 && d === 17 ? "unknown" : i === 2 && (d === 9 || d === 22) ? "partial" : "ok";
-    });
+    example
+      ? Array.from({ length: 30 }, (_, d) => (d === 29 ? today(s) : i === 1 && d === 17 ? "unknown" : i === 2 && (d === 9 || d === 22) ? "partial" : "ok"))
+      : [today(s)];
   const typed = day.alerts.some((a) => a.device);
-  const typeDay = mode === "simulated" || typed || !day.alerts.length ? day : simulatedDay();
-  const avg = days.reduce((s, d) => s + d.A + d.B + d.C, 0) / days.length;
-  const hist = <Simulated missing="la serie de 30 días en el documento del día; hoy sí es real">solo hoy es real</Simulated>;
+  const typeDay = mode !== "real" || typed || !day.alerts.length ? day : simulatedDay();
+  const avg = days.reduce((s, d) => s + d.A + d.B + d.C, 0) / Math.max(1, n);
+  const starts = example ? null : `La serie empieza el ${dayEs(days[0].day)}.`;
   return (
     <section id="cifras" className="vs-section" aria-labelledby="h-kpi">
-      <p className="vs-eyebrow">Hoy en cifras · {mode === "simulated" ? "simulado" : mode === "example" ? "datos de ejemplo" : "las líneas de 30 días son simuladas"}</p>
+      <p className="vs-eyebrow">Hoy en cifras{sim ? " · recuento del día simulado" : example ? " · datos de ejemplo" : ""}</p>
       <h2 id="h-kpi" className="vs-h2">
         Lo revisado hoy, y cómo va el mes
       </h2>
       <Kpis items={kpis} />
+      {starts ? (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="series-start">
+          {starts} Las líneas solo pintan días con dato de <code className="font-mono">/v1/metrics/daily.json</code>
+          {metrics.status === "error" ? "; no se pudo leer, así que solo sale hoy" : ""}.
+        </p>
+      ) : null}
       <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card title="Alertas por día, últimos 30 días" sub="Cada columna es un día, apilada por nivel. Pasa el ratón por encima para ver el detalle.">
-          <div className="relative min-w-0" data-chart="dias" data-status="simulated">
+          <div className="relative min-w-0" data-chart="dias" data-status={example ? "example" : "real"} data-days={n}>
             {scenes ? (
               <Suspense fallback={<div className="vs-days-stage" />}>
                 <Days3D days={days} />
@@ -542,11 +654,10 @@ function Figures({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean 
             ) : (
               <div className="vs-stage vs-days-stage" aria-hidden="true" />
             )}
-            {hist}
           </div>
           <p className="sr-only">
-            Últimos 30 días: media de {avg.toFixed(1).replace(".", ",")} alertas al día (simulada). Hoy, {day.alerted}: {day.byLevel.A} A,{" "}
-            {day.byLevel.B} B y {day.byLevel.C} C.
+            {example ? "Últimos 30 días" : `${n} ${n === 1 ? "día" : "días"} con dato`}: media de {avg.toFixed(1).replace(".", ",")} alertas al día. Hoy,{" "}
+            {day.alerted}: {day.byLevel.A} A, {day.byLevel.B} B y {day.byLevel.C} C.
           </p>
         </Card>
         <Card
@@ -558,11 +669,15 @@ function Figures({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean 
         </Card>
         <Card
           className="md:col-span-2"
-          title="Estado de las fuentes, últimos 30 días"
-          sub="Cada marca es un día. En magenta, días con respuesta parcial. Las discontinuas son días en los que la fuente no respondió y lo que dependía de ella quedó como desconocido."
-          tag={<Simulated className="static" missing="el estado diario de cada fuente en 30 días">hoy es real</Simulated>}
+          title={example ? "Estado de las fuentes, últimos 30 días" : "Estado de las fuentes hoy"}
+          sub={
+            example
+              ? "Cada marca es un día. En magenta, días con respuesta parcial. Las discontinuas son días en los que la fuente no respondió y lo que dependía de ella quedó como desconocido."
+              : "La API todavía no publica el estado diario de cada fuente: solo sale hoy. En magenta, respuesta parcial. Discontinua, la fuente no respondió y lo que dependía de ella quedó como desconocido."
+          }
+          tag={sim ? <Simulated className="static" missing="el estado de las fuentes (va en el documento del día)" /> : null}
         >
-          <SourcesMonth rows={day.sources.map((s, i) => ({ name: s.name, states: states(i, s) }))} days={days.map((d) => d.day)} />
+          <SourcesMonth rows={day.sources.map((s, i) => ({ name: s.name, states: states(i, s) }))} days={example ? days.map((d) => d.day) : [day.day]} />
         </Card>
       </div>
     </section>
@@ -583,7 +698,9 @@ function Gravity({ day, mode }: { day: Day; mode: Mode }) {
     const al: GravityAlert[] = day.alerts
       .filter((a) => a.cvss !== null && a.epss !== null)
       .map((a) => ({ cvss: a.cvss!, epss: a.epss!, level: a.level, name: alertName(a, 22) }));
-    const noAlerts = !al.length && (mode === "simulated" || day.alerts.length > 0);
+    // Sin documento, las alertas son las del feed y no traen nota ni EPSS: no se pintan, y nunca se
+    // ponen simuladas en su lugar (VS-FRONT-IA-1, cambio 2).
+    const noAlerts = mode === "real" && !al.length && day.alerts.length > 0;
     const simAl = noAlerts
       ? simulatedDay().alerts.map((a) => ({ cvss: a.cvss!, epss: a.epss!, level: a.level, name: alertName(a, 22) }))
       : al;
@@ -604,7 +721,11 @@ function Gravity({ day, mode }: { day: Day; mode: Mode }) {
         {simulatedPts
           ? "La nube es la de un día normal (simulada)."
           : `${cloud.length.toLocaleString("es-ES")} avisos sin alerta con nota y EPSS${day.complete ? "" : `, de ${day.total.toLocaleString("es-ES")} del día (el documento va recortado)`}.`}{" "}
-        {simulatedAlerts ? "Las alertas también son simuladas." : `${alerts.length} de ${day.alerted} alertas con nota y EPSS.`}
+        {simulatedAlerts
+          ? "Las alertas también son simuladas."
+          : mode === "feed"
+            ? "Las alertas del feed no traen nota ni EPSS: no salen en la nube."
+            : `${alerts.length} de ${day.alerted} alertas con nota y EPSS.`}
       </p>
       <DataTable
         caption="CVSS y EPSS de cada alerta"
@@ -617,25 +738,32 @@ function Gravity({ day, mode }: { day: Day; mode: Mode }) {
 
 // -- 6 · Tarjetas ---------------------------------------------------------------------------------------
 
-function Cards({ day, mode }: { day: Day; mode: Mode }) {
+function Cards({ day, mode, recs: given, recsError }: { day: Day; mode: Mode; recs?: Recs | null; recsError?: boolean }) {
   const top = day.alerts.slice(0, CARDS);
+  // Sin documento, los registros ya los leyó quien construyó el día (`HomeFromFeed`).
   const ids = mode === "real" ? top.map((a) => a.id) : [];
-  const recs = useApi(`home-recs:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve(new Map())), REFRESH_MS);
-  if (!top.length) return <p className="mt-5 text-sm text-muted-foreground">Ninguna alerta hoy: nada que actuar.</p>;
+  const recs = useApi(`home-recs:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve<Recs>(new Map())), REFRESH_MS);
+  if (!top.length) {
+    return (
+      <p className="mt-5 text-sm text-muted-foreground">
+        {mode === "feed" ? "El feed de alertas no tiene ninguna alerta hoy: nada que actuar." : "Ninguna alerta hoy: nada que actuar."}
+      </p>
+    );
+  }
   const detail = (id: string): AlertDetailFields | "unknown" | null => {
-    if (mode === "simulated") return null;
     if (mode === "example") {
       const s = exampleFlow11().solutions[id];
       return s ? { fix: s.fix, meanwhile: s.mitigation, summary: null } : "unknown";
     }
+    if (mode === "feed") return recsError ? "unknown" : given ? detailOf(given.get(id)) : null;
     if (recs.status !== "ok") return null;
     return detailOf(recs.data.get(id));
   };
   return (
     <>
-      <div className="mt-[22px] grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="alert-cards">
+      <div className="mt-[22px] grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="alert-cards" data-source={mode === "feed" ? "feed" : mode}>
         {top.map((a) => (
-          <AlertCard key={a.id} alert={a} detail={detail(a.id)} simulated={mode === "simulated"} />
+          <AlertCard key={a.id} alert={a} detail={detail(a.id)} />
         ))}
       </div>
       {day.alerted > top.length ? (

@@ -22,26 +22,35 @@ function files(dir: string): string[] {
 }
 
 describe("configuración (ADR-0016)", () => {
-  it("la URL base y la marca salen de VITE_*", () => {
-    const cfg = readConfig({ VITE_API_BASE_URL: "https://api.example.invalid/", VITE_BRAND_NAME: "Marca" });
-    expect(cfg).toEqual({ apiBaseUrl: "https://api.example.invalid", brandName: "Marca" });
+  it("la URL base, la marca y el repositorio salen de VITE_*", () => {
+    const cfg = readConfig({ VITE_API_BASE_URL: "https://api.example.invalid/", VITE_BRAND_NAME: "Marca", VITE_REPO_URL: "https://code.example.invalid/repo" });
+    expect(cfg).toEqual({ apiBaseUrl: "https://api.example.invalid", brandName: "Marca", repoUrl: "https://code.example.invalid/repo" });
   });
 
-  it("sin variables: mismo origen y rótulo genérico", () => {
-    expect(readConfig({})).toEqual({ apiBaseUrl: "", brandName: "Monitor de vulnerabilidades" });
+  it("sin variables: mismo origen, rótulo genérico y sin enlace al código", () => {
+    expect(readConfig({})).toEqual({ apiBaseUrl: "", brandName: "Monitor de vulnerabilidades", repoUrl: "" });
   });
 
   it("rechaza http fuera de local y URL rotas", () => {
     expect(() => readConfig({ VITE_API_BASE_URL: "http://api.example.invalid" })).toThrow(ConfigError);
     expect(() => readConfig({ VITE_API_BASE_URL: "no es url" })).toThrow(ConfigError);
+    expect(() => readConfig({ VITE_REPO_URL: "http://code.example.invalid" })).toThrow(ConfigError);
     expect(readConfig({ VITE_API_BASE_URL: "http://127.0.0.1:8787" }).apiBaseUrl).toBe("http://127.0.0.1:8787");
   });
 
   it("ningún fichero del portal escribe un host: solo URL ficticias en los tests", () => {
     const offenders = files(SRC)
       .filter((f) => /\.(ts|tsx|css)$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes(`${path.sep}test${path.sep}`))
+      .filter((f) => !f.endsWith(path.join("lib", "refs.ts")))
       .filter((f) => /https?:\/\/(?!127\.0\.0\.1|localhost)[a-z0-9.-]+\.[a-z]{2,}/i.test(readFileSync(f, "utf8")));
     expect(offenders).toEqual([]);
+  });
+
+  it("la excepción de referencias públicas solo lleva cve.org y OSV", () => {
+    const src = readFileSync(path.join(SRC, "lib", "refs.ts"), "utf8");
+    const hosts = [...src.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
+    expect(hosts.length).toBeGreaterThan(0);
+    expect(new Set(hosts)).toEqual(new Set(["www.cve.org", "osv.dev"]));
   });
 });
 

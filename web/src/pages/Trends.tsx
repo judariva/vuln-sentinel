@@ -17,7 +17,8 @@ import type { TodayFlow } from "@/engine/contract";
 import { exampleTrendRows, EXAMPLE_TREND_TO } from "@/fixtures/trendsExample";
 import { exampleFlow } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
-import { bumpOf, flowGraph, flowSimulated, radarOf, RADAR_AXES, waves30, yearOf, type FlowGraph } from "@/lib/trendCharts";
+import { dayEs } from "@/lib/alertDo";
+import { bumpOf, flowGraph, flowSimulated, radarOf, RADAR_AXES, waves30, wavesExample, yearExample, yearOf, type FlowGraph } from "@/lib/trendCharts";
 import { addDays } from "@/lib/trends";
 import { PATHS } from "@/routes";
 
@@ -171,21 +172,36 @@ function SeriesWaiting({ source }: { source: string }) {
 const st = (simulated: boolean, example: boolean): ChartStatus => (simulated ? "simulated" : example ? "example" : "real");
 
 function Series({ t, source, example }: { t: Trend; source: string; example: boolean }) {
-  const e = waves30(t.rows, t.to);
-  const y = yearOf(t.rows, t.to);
+  // Decisión 5 (VS-FRONT-IA-1): con datos reales, solo los días que hay, sin relleno de demo. La
+  // demo queda para `?ejemplo`.
+  const e = example ? wavesExample(t.rows, t.to) : waves30(t.rows, t.to);
+  const y = example ? yearExample(t.rows, t.to) : yearOf(t.rows, t.to);
   const q = bumpOf(t.rows, t.to);
   const p = radarOf(t.rows, t.to);
   const eDays = e.days.filter((d) => d.v);
   const sum = (lv: "A" | "B" | "C") => eDays.reduce((n, d) => n + d.v![lv], 0);
   const yData = y.days.filter((d) => d.v !== null);
+  const window0 = addDays(t.to, -29);
   return (
     <>
       <ChartFrame {...frame("ondas", source)} status={st(e.simulated, example)} missing={e.simulated ? "funnel.alerted" : undefined}>
-        <WavesE data={e} />
+        {e.days.length ? (
+          <WavesE data={e} />
+        ) : (
+          <div className={STAGE_WIDE} data-testid="waves-empty">
+            <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
+              sin días con dato
+            </span>
+          </div>
+        )}
         <p className="text-xs text-muted-foreground" data-testid="waves-summary">
           {e.simulated
             ? "La API aún no tiene ningún día con alertas: la serie es la de la demo."
-            : `Del ${e.days[0].day} al ${t.to}: A ${formatCount(sum("A"))} · B ${formatCount(sum("B"))} · C ${formatCount(sum("C"))}. Días con dato: ${eDays.length} de 30.`}
+            : !e.days.length
+              ? `Todavía no hay ningún día con alertas hasta el ${t.to}: la serie empezará con el primero.`
+              : `Del ${e.days[0].day} al ${t.to}: A ${formatCount(sum("A"))} · B ${formatCount(sum("B"))} · C ${formatCount(sum("C"))}. Días con dato: ${eDays.length} de 30.${
+                  e.days[0].day > window0 ? ` La serie empieza el ${dayEs(e.days[0].day)}.` : ""
+                }`}
         </p>
         <DataTable
           caption="Alertas por día y nivel, últimos 30 días"
@@ -198,7 +214,9 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         <p className="text-xs text-muted-foreground" data-testid="year-summary">
           {y.simulated
             ? "Aún no hay ningún día con dato: el año es el de la demo."
-            : `${formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0))} alertas en ${yData.length} días con dato, desde el ${yData[0]?.day}; ${y.days.filter((d) => d.A).length} días con nivel A.`}
+            : !yData.length
+              ? "Todavía no hay ningún día con dato: cada cuadro sale como «sin dato»."
+              : `${formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0))} alertas en ${yData.length} días con dato, desde el ${yData[0]?.day}; ${y.days.filter((d) => d.A).length} días con nivel A.`}
         </p>
         <DataTable
           caption="Alertas por mes"
