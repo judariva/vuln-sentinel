@@ -2,6 +2,9 @@ import { Cpu } from "lucide-react";
 import { createRef, useMemo, useRef, type RefObject } from "react";
 import { AnimatedBeam } from "@/components/magicui/animated-beam";
 import type { RunStatus, SourceHealth } from "@/fixtures/restricted";
+import { labels, t } from "@/i18n";
+import "@/i18n/shared";
+import "@/i18n/sources";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,22 +13,26 @@ import { cn } from "@/lib/utils";
  * color de error (fail-closed también en el dibujo).
  */
 
-const BEAM: Record<RunStatus, { animated: boolean; dashed: boolean; color: string; label: string }> = {
-  ok: { animated: true, dashed: false, color: "var(--muted-foreground)", label: "Responde" },
+const BEAM: Record<RunStatus, { animated: boolean; dashed: boolean; color: string }> = {
+  ok: { animated: true, dashed: false, color: "var(--muted-foreground)" },
   // Parcial y sin datos son estados, no niveles: color de degradado (nunca el de B ni el rojo de A),
   // y se distinguen además por el trazo (continuo o discontinuo) y por el rótulo.
-  partial: { animated: true, dashed: false, color: "var(--state-degraded)", label: "Parcial" },
-  unknown: { animated: false, dashed: true, color: "var(--state-degraded)", label: "Sin datos" },
+  partial: { animated: true, dashed: false, color: "var(--state-degraded)" },
+  unknown: { animated: false, dashed: true, color: "var(--state-degraded)" },
 };
+/** Rótulo de cada estado, en el idioma activo (`source.*`). */
+const BEAM_LABEL: Record<RunStatus, string> = labels({ ok: "source.ok", partial: "source.partial", unknown: "source.unknown" });
 
 export function SourceBeams({ sources }: { sources: Pick<SourceHealth, "name" | "status">[] }) {
   const container = useRef<HTMLDivElement>(null);
   const core = useRef<HTMLDivElement>(null);
   const refs = useMemo<RefObject<HTMLDivElement | null>[]>(() => sources.map(() => createRef<HTMLDivElement>()), [sources]);
   const unknown = sources.filter((s) => s.status === "unknown").length;
-  const summary = `${sources.length} fuentes hacia el núcleo; ${unknown} sin datos: ${sources
-    .map((s) => `${s.name}: ${BEAM[s.status].label}`)
-    .join(", ")}.`;
+  const summary = t("sources.beams.summary", {
+    n: String(sources.length),
+    unknown: String(unknown),
+    list: sources.map((s) => `${s.name}: ${BEAM_LABEL[s.status]}`).join(", "),
+  });
 
   return (
     <div
@@ -65,7 +72,7 @@ export function SourceBeams({ sources }: { sources: Pick<SourceHealth, "name" | 
         className="z-10 flex flex-col items-center gap-1 rounded-xl border bg-card px-4 py-3 text-sm font-semibold shadow"
       >
         <Cpu aria-hidden="true" className="size-6 text-muted-foreground" />
-        Núcleo
+        {t("sources.beams.core")}
       </div>
       {sources.map((s, i) => (
         <AnimatedBeam

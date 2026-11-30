@@ -15,6 +15,11 @@ export default {
   "discard.no_exploit_evidence": "Sin exploit",
   "discard.other": "Otro",
 
+  // -- estado de las fuentes ------------------------------------------------------------------------
+  "source.ok": "Responde",
+  "source.partial": "Parcial",
+  "source.unknown": "Sin datos",
+
   // -- flujo de fuentes a niveles (lib/trendCharts) -------------------------------------------------
   "flow.pass": "Pasan la limpieza",
   "flow.clean": "Descartadas en la limpieza",

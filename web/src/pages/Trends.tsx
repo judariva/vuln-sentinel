@@ -13,18 +13,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { STAGE_WIDE, YEAR_HEIGHT } from "@/charts/fx";
 import { exampleTrendRows, EXAMPLE_TREND_TO } from "@/fixtures/trendsExample";
 import { useApi } from "@/hooks/useApi";
-import { fmtDay as dayEs } from "@/i18n";
+import { fmtDay, t as tr, tp } from "@/i18n";
+import "@/i18n/trends";
+import { rt } from "@/i18n/rich";
 import { normVendor } from "@/lib/alertsList";
 import { bumpOf, radarOf, RADAR_AXES, waves30, wavesExample, yearExample, yearOf } from "@/lib/trendCharts";
 import { addDays, trendSummary } from "@/lib/trends";
 import { PeriodCards } from "@/pages/Metrics";
-import { PATHS } from "@/routes";
+import { paths } from "@/routes";
 
 /**
  * Tendencias (VS-FRONT-5b, tramo 5): E ondas de 30 días, N un año, Q ranking de fabricantes, P radar
  * por tipo de equipo y O flujo de fuentes a niveles, portados de la demo aprobada (ADR-0037).
  * E, N, Q y P salen de `/v1/metrics/daily.json` (D-6: el embudo de métricas es para las series);
  * O, del documento del día. Lo que la API aún no da sale como en la demo, rotulado «simulado».
+ *
+ * Textos: `t` es la serie del año en este fichero; el texto va con `tr` (VS-I18N-1).
  */
 
 interface Trend {
@@ -54,19 +58,19 @@ export function TrendsPage() {
     <section aria-labelledby="tendencias-titulo" className="space-y-6">
       <div className="space-y-2">
         <h1 id="tendencias-titulo" className="text-2xl font-semibold tracking-tight">
-          Tendencias
+          {tr("trends.title")}
         </h1>
         <p className="max-w-3xl text-muted-foreground">
-          Cómo evolucionan las alertas: por día, por mes, por fabricante y por tipo de equipo.
+          {tr("trends.lead")}
           {example ? (
             <span data-testid="example-tag" className="ml-2 rounded-full border border-dashed border-muted-foreground px-2 text-xs">
-              Datos de ejemplo
+              {tr("data.example.badge")}
             </span>
           ) : (
             <>
               {" "}
-              <Link className="underline underline-offset-4" to={`${PATHS.trends}?ejemplo`}>
-                Ver con datos de ejemplo
+              <Link className="underline underline-offset-4" to={`${paths().trends}?ejemplo`}>
+                {tr("data.example.on")}
               </Link>
             </>
           )}
@@ -105,7 +109,7 @@ function Period({ doc }: { doc: MetricsDaily }) {
   return (
     <section aria-labelledby="tendencias-periodo" className="space-y-3">
       <h2 id="tendencias-periodo" className="text-lg font-semibold">
-        El periodo en cifras
+        {tr("trends.period.title")}
       </h2>
       <PeriodCards doc={doc} />
     </section>
@@ -116,11 +120,13 @@ function Period({ doc }: { doc: MetricsDaily }) {
 function FlowMoved({ example = false }: { example?: boolean }) {
   return (
     <p className="text-sm text-muted-foreground">
-      El flujo de fuentes a niveles de hoy está en{" "}
-      <Link className="underline underline-offset-4" to={`${PATHS.live}${example ? "?ejemplo" : ""}#flujo`}>
-        En vivo
-      </Link>
-      .
+      {rt("trends.flowMoved", {
+        link: (c) => (
+          <Link className="underline underline-offset-4" to={`${paths().live}${example ? "?ejemplo" : ""}#flujo`}>
+            {c}
+          </Link>
+        ),
+      })}
     </p>
   );
 }
@@ -134,7 +140,7 @@ function SummaryLine({ t, example }: { t: Trend; example: boolean }) {
   if (!s.start) {
     return (
       <p className="max-w-3xl text-base" data-testid="trends-summary">
-        Todavía no hay ningún día con alertas hasta el {dayEs(t.to)}: la serie empezará con el primero.
+        {tr("trends.summary.empty", { date: fmtDay(t.to) })}
       </p>
     );
   }
@@ -142,28 +148,39 @@ function SummaryLine({ t, example }: { t: Trend; example: boolean }) {
   const diff = s.last.total - s.prev.total;
   return (
     <p className="max-w-3xl text-base" data-testid="trends-summary">
-      {example ? "Ejemplo: " : ""}
-      {`Últimos 30 días, hasta el ${dayEs(t.to)}: ${formatCount(s.last.total)} ${s.last.total === 1 ? "alerta" : "alertas"} (A ${formatCount(s.last.A)} · B ${formatCount(s.last.B)} · C ${formatCount(s.last.C)}), en ${s.last.days} ${s.last.days === 1 ? "día" : "días"} con dato.`}{" "}
+      {example ? tr("trends.summary.example") : ""}
+      {tr("trends.summary.last", {
+        date: fmtDay(t.to),
+        alerts: tp("trends.alerts", s.last.total),
+        a: formatCount(s.last.A),
+        b: formatCount(s.last.B),
+        c: formatCount(s.last.C),
+        days: tp("trends.days", s.last.days),
+      })}{" "}
       {s.prev.days === 0
-        ? "De los 30 anteriores no hay dato para comparar."
-        : `Los 30 anteriores: ${formatCount(s.prev.total)}, en ${s.prev.days} ${s.prev.days === 1 ? "día" : "días"} con dato (${diff === 0 ? "igual" : diff > 0 ? `${formatCount(diff)} más ahora` : `${formatCount(-diff)} menos ahora`}).`}
-      {short ? ` La serie empieza el ${dayEs(s.start)}.` : ""}
+        ? tr("trends.summary.prev.none")
+        : tr("trends.summary.prev", {
+            total: formatCount(s.prev.total),
+            days: tp("trends.days", s.prev.days),
+            diff: diff === 0 ? tr("trends.summary.same") : diff > 0 ? tr("trends.summary.more", { n: formatCount(diff) }) : tr("trends.summary.less", { n: formatCount(-diff) }),
+          })}
+      {short ? ` ${tr("trends.seriesStarts", { date: fmtDay(s.start) })}` : ""}
     </p>
   );
 }
 
 /** Título, frase de datos y métrica de cada serie: los mismos en el gráfico y en su espera. */
 const SERIES = {
-  ondas: { title: "Alertas por día y nivel, últimos 30 días", data: "Alertas de cada nivel por día. Los días sin dato, marcados en la base.", metric: "funnel.alerted" },
-  anio: { title: "Un año de alertas", data: "Alertas por día de los últimos 12 meses, y días con alguna A. Discontinuo: sin dato.", metric: "funnel.alerted" },
-  ranking: { title: "Puesto de cada fabricante por semana", data: "Alertas por fabricante y semana, las 8 últimas.", metric: "alerts.by_vendor" },
-  radar: { title: "Alertas por tipo de equipo", data: "Últimos 30 días frente a los 30 anteriores. Los avisos revisados por tipo, simulados.", metric: "alerts.by_device_type" },
+  ondas: { title: "trends.days.title", data: "trends.days.caption", metric: "funnel.alerted" },
+  anio: { title: "trends.year.title", data: "trends.year.caption", metric: "funnel.alerted" },
+  ranking: { title: "trends.vendors.title", data: "trends.vendors.caption", metric: "alerts.by_vendor" },
+  radar: { title: "trends.devices.title", data: "trends.devices.caption", metric: "alerts.by_device_type" },
 } as const;
 type SeriesId = keyof typeof SERIES;
 const SERIES_IDS = Object.keys(SERIES) as SeriesId[];
 
 /** Props comunes del recuadro de una serie. */
-const frame = (id: SeriesId, source: string) => ({ id, className: BARE, title: SERIES[id].title, data: SERIES[id].data, source: `${source} (${SERIES[id].metric})` });
+const frame = (id: SeriesId, source: string) => ({ id, className: BARE, title: tr(SERIES[id].title), data: tr(SERIES[id].data), source: `${source} (${SERIES[id].metric})` });
 
 /**
  * Espera de un gráfico con su tamaño definitivo (VS-FRONT-6, CLS): el recuadro, la línea del resumen
@@ -179,7 +196,7 @@ function ChartWaiting({ year = false, label }: { year?: boolean; label?: string 
           </span>
         ) : null}
         <span className="vs-lb" style={{ left: 12, bottom: 10 }} aria-hidden="true">
-          Cargando…
+          {tr("state.loading")}
         </span>
       </div>
       <Skeleton className="h-4 w-2/3" />
@@ -193,7 +210,7 @@ function SeriesWaiting({ source }: { source: string }) {
     <>
       {SERIES_IDS.map((id, i) => (
         <ChartFrame key={id} {...frame(id, source)} busy>
-          <ChartWaiting year={id === "anio"} label={i === 0 ? "Cargando las series del año…" : undefined} />
+          <ChartWaiting year={id === "anio"} label={i === 0 ? tr("trends.loading") : undefined} />
         </ChartFrame>
       ))}
     </>
@@ -214,6 +231,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
   const sum = (lv: "A" | "B" | "C") => eDays.reduce((n, d) => n + d.v![lv], 0);
   const yData = y.days.filter((d) => d.v !== null);
   const window0 = addDays(t.to, -29);
+  const P = paths();
   return (
     <>
       <SummaryLine t={t} example={example} />
@@ -224,37 +242,42 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         ) : (
           <div className={STAGE_WIDE} data-testid="waves-empty">
             <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
-              sin días con dato
+              {tr("trends.days.none")}
             </span>
           </div>
         )}
         <p className="text-xs text-muted-foreground" data-testid="waves-summary">
           {e.simulated
-            ? "La API aún no tiene ningún día con alertas: la serie es de ejemplo."
+            ? tr("trends.days.demo")
             : !e.days.length
-              ? `Todavía no hay ningún día con alertas hasta el ${t.to}: la serie empezará con el primero.`
-              : `Del ${e.days[0].day} al ${t.to}: A ${formatCount(sum("A"))} · B ${formatCount(sum("B"))} · C ${formatCount(sum("C"))}. Días con dato: ${eDays.length} de 30.${
-                  e.days[0].day > window0 ? ` La serie empieza el ${dayEs(e.days[0].day)}.` : ""
+              ? tr("trends.summary.empty", { date: t.to })
+              : `${tr("trends.days.summary", { from: e.days[0].day, to: t.to, a: formatCount(sum("A")), b: formatCount(sum("B")), c: formatCount(sum("C")), n: String(eDays.length) })}${
+                  e.days[0].day > window0 ? ` ${tr("trends.seriesStarts", { date: fmtDay(e.days[0].day) })}` : ""
                 }`}
         </p>
         <DataTable
-          caption="Alertas por día y nivel, últimos 30 días"
-          head={["Día", "A", "B", "C"]}
-          rows={e.days.map((d) => [d.day, ...(d.v ? [d.v.A, d.v.B, d.v.C].map(String) : ["sin dato", "", ""])])}
+          caption={tr("trends.days.title")}
+          head={[tr("trends.col.day"), "A", "B", "C"]}
+          rows={e.days.map((d) => [d.day, ...(d.v ? [d.v.A, d.v.B, d.v.C].map(String) : [tr("trends.noData"), "", ""])])}
         />
       </ChartFrame>
       <ChartFrame {...frame("anio", source)} status={y.simulated || example ? "example" : "real"}>
         <YearN data={y} />
         <p className="text-xs text-muted-foreground" data-testid="year-summary">
           {y.simulated
-            ? "Aún no hay ningún día con dato: el año es de ejemplo."
+            ? tr("trends.year.demo")
             : !yData.length
-              ? "Todavía no hay ningún día con dato: cada cuadro sale como «sin dato»."
-              : `${formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0))} alertas en ${yData.length} días con dato, desde el ${yData[0]?.day}; ${y.days.filter((d) => d.A).length} días con nivel A.`}
+              ? tr("trends.year.none")
+              : tr("trends.year.summary", {
+                  n: formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0)),
+                  days: String(yData.length),
+                  from: yData[0]?.day ?? "",
+                  a: String(y.days.filter((d) => d.A).length),
+                })}
         </p>
         <DataTable
-          caption="Alertas por mes"
-          head={["Mes", "Alertas", "Días con A", "Días sin dato"]}
+          caption={tr("trends.months.caption")}
+          head={[tr("trends.months.col.month"), tr("trends.months.col.alerts"), tr("trends.year.withA"), tr("trends.year.noData")]}
           rows={months(y.days)}
         />
       </ChartFrame>
@@ -263,15 +286,15 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         {q.simulated ? <PendingNote metric="alerts.by_vendor" /> : null}
         {!q.simulated && !example ? (
           <ToAlerts
-            label="Ver sus alertas en Alertas"
+            label={tr("trends.links.vendor")}
             testId="ranking-links"
-            items={q.vendors.filter((v) => v && v !== "Otros").map((v) => ({ text: v, to: `${PATHS.alerts}?fabricante=${encodeURIComponent(normVendor(v))}` }))}
+            items={q.vendors.filter((v) => v && v !== "Otros").map((v) => ({ text: v, to: `${P.alerts}?fabricante=${encodeURIComponent(normVendor(v))}` }))}
           />
         ) : null}
         <DataTable
-          caption="Puesto de cada fabricante por semana"
-          head={["Fabricante", ...Array.from({ length: 8 }, (_, i) => (i === 7 ? "esta semana" : `sem −${7 - i}`))]}
-          rows={q.vendors.map((v, vi) => [v, ...q.rank.map((r, wk) => `${r[vi] + 1}.º (${Math.round(q.score[vi][wk])})`)])}
+          caption={tr("trends.vendors.title")}
+          head={[tr("trends.col.vendor"), ...Array.from({ length: 8 }, (_, i) => (i === 7 ? tr("trends.bump.this") : tr("trends.bump.wk", { n: String(7 - i) })))]}
+          rows={q.vendors.map((v, vi) => [v, ...q.rank.map((r, wk) => tr("trends.rank.cell", { rank: tr("trends.bump.rank", { n: String(r[vi] + 1) }), score: String(Math.round(q.score[vi][wk])) }))])}
         />
       </ChartFrame>
       <ChartFrame {...frame("radar", source)} status={st(p.simulatedAlerts, example)}>
@@ -279,20 +302,20 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         {p.simulatedAlerts ? <PendingNote metric="alerts.by_device_type" /> : null}
         {!p.simulatedAlerts && !example && p.counts ? (
           <ToAlerts
-            label="Ver las alertas de un tipo en Alertas"
+            label={tr("trends.links.type")}
             testId="radar-links"
-            items={RADAR_AXES.filter((_, i) => p.counts!.last30[i] > 0).map((a) => ({ text: a.label, to: `${PATHS.alerts}?tipo=${a.type}` }))}
+            items={RADAR_AXES.filter((_, i) => p.counts!.last30[i] > 0).map((a) => ({ text: a.label, to: `${P.alerts}?tipo=${a.type}` }))}
           />
         ) : null}
-        <p className="text-xs text-muted-foreground">Los avisos revisados por tipo de equipo van simulados: la API no publica esa serie.</p>
+        <p className="text-xs text-muted-foreground">{tr("trends.devices.simNote")}</p>
         <DataTable
-          caption="Alertas por tipo de equipo"
-          head={["Tipo", "Últimos 30 días", "30 anteriores", "Avisos revisados"]}
+          caption={tr("trends.devices.title")}
+          head={[tr("trends.col.type"), tr("trends.devices.last30"), tr("trends.devices.prev30"), tr("trends.devices.reviewed")]}
           rows={RADAR_AXES.map((a, i) => [
             a.label,
-            p.counts ? String(p.counts.last30[i]) : "simulado",
-            p.counts ? String(p.counts.prev30[i]) : "simulado",
-            "simulado",
+            p.counts ? String(p.counts.last30[i]) : tr("data.simulated.tag"),
+            p.counts ? String(p.counts.prev30[i]) : tr("data.simulated.tag"),
+            tr("data.simulated.tag"),
           ])}
         />
       </ChartFrame>
@@ -305,7 +328,7 @@ function PendingNote({ metric }: { metric: string }) {
   return (
     // La métrica que falta queda en `data-metric` (y en la fuente del recuadro), no en el texto.
     <p className="text-xs text-muted-foreground" data-testid="pending-metric" data-metric={metric}>
-      Simulado hasta que la API publique esta serie.
+      {tr("data.simulated.until")}
     </p>
   );
 }

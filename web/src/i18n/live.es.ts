@@ -13,8 +13,6 @@ export default {
   "error.feedAll": "No se pudo leer el feed completo: no sabemos cómo va el día.",
   "error.feedAlerts": "No se pudo leer el feed de alertas: no sabemos qué pide actuar hoy.",
   "error.levels": "No se pudieron leer los niveles del día.",
-  "source.partial": "Parcial",
-  "source.unknown": "Sin datos",
   "source.unknown.short": "SIN DATOS",
   "source.late": "(con retraso: la fuente estuvo sin datos)",
   "data.planned": "Lo previsto sale en gris discontinuo.",

@@ -1,4 +1,6 @@
 import type { MetricRow } from "@/api/types";
+import { tp } from "@/i18n";
+import "@/i18n/transparency";
 
 /**
  * Cifras de confianza de Transparencia (VS-FRONT-IA-2, puntos 14 y 16), de `/v1/metrics/daily.json`.
@@ -104,4 +106,4 @@ export function kevCoherence(rows: MetricRow[]): KevCoherence | null {
   };
 }
 
-export const casos = (n: number) => `${n.toLocaleString("es-ES")} ${n === 1 ? "caso" : "casos"}`;
+export const casos = (n: number) => tp("transparency.cases", n);

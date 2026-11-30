@@ -15,6 +15,8 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { t } from "@/i18n";
+import "@/i18n/transparency";
 import { chartColor, levelColor } from "@/theme/tokens";
 
 const levelsConfig = {
@@ -29,8 +31,23 @@ const detectionConfig = {
   p50: { label: "p50 (min)", color: chartColor[1] },
   p95: { label: "p95 (min)", color: chartColor[3] },
 } satisfies ChartConfig;
-const kevConfig = { hours: { label: "Horas antes de KEV", color: chartColor[2] } } satisfies ChartConfig;
-const typesConfig = { value: { label: "Cambios", color: chartColor[2] } } satisfies ChartConfig;
+// Rótulos con texto: se leen en el idioma activo al pintar (getter).
+const kevConfig = {
+  hours: {
+    get label() {
+      return t("transparency.chart.kevHours");
+    },
+    color: chartColor[2],
+  },
+} satisfies ChartConfig;
+const typesConfig = {
+  value: {
+    get label() {
+      return t("transparency.types.col.n");
+    },
+    color: chartColor[2],
+  },
+} satisfies ChartConfig;
 
 export type ChartSpec =
   | { kind: "funnel"; data: { step: string; value: number }[] }

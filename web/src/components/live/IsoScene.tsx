@@ -12,6 +12,7 @@ import { packetAt, type Plan } from "@/engine/sim";
 // `t` es el tiempo de la escena en este fichero: el texto va con `tr`.
 import { t as tr } from "@/i18n";
 import "@/i18n/live";
+import "@/i18n/shared";
 
 /**
  * render/ (ADR-0028): proyección isométrica de `engine/scene.ts`. La capa estática es SVG de React

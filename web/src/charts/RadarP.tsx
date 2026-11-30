@@ -1,4 +1,7 @@
 import { Simulated } from "@/components/Simulated";
+// `t` es el tiempo del lienzo: el texto va con `tr`.
+import { t as tr } from "@/i18n";
+import "@/i18n/trends";
 import { RADAR_AXES, type Radar } from "@/lib/trendCharts";
 import { sans } from "./canvasFont";
 import { withAlpha } from "./cssVars";
@@ -113,11 +116,11 @@ export function RadarP({ data }: { data: Radar }) {
       <LiveCanvas testId="radar-p" className="absolute inset-0" draw={draw} options={{ duration: 1.6 }} />
       <div className="vs-ov" aria-hidden="true">
         <span className="vs-lb whitespace-normal" style={{ left: 12, top: 10, right: 12 }}>
-          <b className="text-[var(--line-strong)]">▬</b> avisos revisados (simulado) · <b className="text-[var(--signal)]">▬</b> alertas, últimos 30 días ·{" "}
-          <b className="text-muted-foreground">┄</b> alertas, 30 días anteriores
+          <b className="text-[var(--line-strong)]">▬</b> {tr("trends.radar.reviewed")} · <b className="text-[var(--signal)]">▬</b> {tr("trends.radar.last30")} ·{" "}
+          <b className="text-muted-foreground">┄</b> {tr("trends.radar.prev30")}
         </span>
       </div>
-      {data.simulatedAlerts ? <Simulated missing="alertas por tipo de equipo (alerts.by_device_type)">los tres polígonos son de la demo</Simulated> : null}
+      {data.simulatedAlerts ? <Simulated missing={tr("trends.radar.missing")}>{tr("trends.radar.demo")}</Simulated> : null}
     </div>
   );
 }

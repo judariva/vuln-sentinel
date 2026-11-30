@@ -15,8 +15,6 @@ export default {
   "error.feedAll": "Couldn't read the full feed: we don't know how the day is going.",
   "error.feedAlerts": "Couldn't read the alerts feed: we don't know what needs action today.",
   "error.levels": "Couldn't read today's levels.",
-  "source.partial": "Partial",
-  "source.unknown": "No data",
   "source.unknown.short": "NO DATA",
   "source.late": "(delayed: the source had no data)",
   "data.planned": "Planned items appear in dashed gray.",

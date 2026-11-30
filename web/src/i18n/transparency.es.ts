@@ -1,3 +1,75 @@
-/** Textos de «transparency», en español (referencia). Van en el bloque de JS de la pantalla. */
+/** Textos de Transparencia (y de las tarjetas del periodo de Tendencias), en español (referencia). */
 export default {
+  "transparency.title": "Transparencia",
+  "transparency.signature.what": "la lista de alertas",
+  "transparency.signature.what.path": "la lista de alertas (/v1/feed/alerts/latest.json)",
+  "transparency.lead": "Del {from} al {to} (UTC), precalculadas cada día en la base de datos del producto. El embudo y los tipos de cambio están en <link>Tendencias</link>.",
+  "transparency.cases.one": "{n} caso",
+  "transparency.cases.other": "{n} casos",
+  "transparency.noData": "sin dato",
+  "transparency.noCase": "ningún caso",
+
+  // -- periodo (en Tendencias) -------------------------------------------------------------------------
+  "transparency.funnel.title": "Embudo del periodo",
+  "metrics.funnel.caption": "CVE revisadas, candidatas y alertas A, B o C en todo el periodo.",
+  "transparency.funnel.chart": "Gráfica del embudo",
+  "transparency.funnel.table": "Embudo en cifras",
+  "transparency.step.reviewed": "Revisadas",
+  "transparency.step.eligible": "Elegibles",
+  "transparency.step.candidates": "Candidatas",
+  "transparency.step.alerted": "A, B o C",
+  "transparency.types.title": "Tipos de cambio",
+  "transparency.types.desc": "Cambios publicados en el feed completo, por tipo, en el periodo.",
+  "transparency.types.chart": "Cambios por tipo",
+  "transparency.types.table": "Cambios por tipo en cifras",
+  "transparency.types.col.type": "Tipo",
+  "transparency.types.col.n": "Cambios",
+
+  // -- V7 · explotadas sin alerta --------------------------------------------------------------------------
+  "transparency.kevMissed.title": "Explotadas sin alerta",
+  "transparency.kevMissed.desc": "Altas en CISA KEV de productos expuestos sin una alerta A o B previa.",
+  "transparency.kevMissed.none": "Todavía sin datos: la API no publica esta cifra en el periodo.",
+  "transparency.kevMissed.zero.one": "Todavía ningún caso en {n} día con dato.",
+  "transparency.kevMissed.zero.other": "Todavía ningún caso en {n} días con dato.",
+  "transparency.kevMissed.days.one": "en {n} día con dato.",
+  "transparency.kevMissed.days.other": "en {n} días con dato.",
+
+  // -- V10 · coherencia de A con KEV ------------------------------------------------------------------------
+  "transparency.kevConsistency.title": "Coherencia de A con KEV",
+  "transparency.kevConsistency.desc": "Si nuestras A están en el catálogo de CISA, y si lo que entra en KEV tuvo antes una A nuestra.",
+  "transparency.pending": "Todavía sin datos: la métrica sale con el cálculo diario de las 05:00 UTC.",
+  "transparency.kevConsistency.aInKev": "A que están en KEV: <b>{n}</b> de {cases}.",
+  "transparency.kevConsistency.kevNotA": "Altas de KEV sin A nuestra: <b>{n}</b> de {cases}",
+  "transparency.kevConsistency.lead": "Ventaja de la A sobre el alta en KEV:",
+  "transparency.kevConsistency.lead.none": "todavía ningún caso.",
+  "transparency.kevConsistency.lead.median": "mediana <b>{n}</b> días ({cases}; positivo = antes). Precisión de un día.",
+  "transparency.daysWithData.one": "{n} día con dato.",
+  "transparency.daysWithData.other": "{n} días con dato.",
+
+  // -- alertas por día, detección y ventaja sobre KEV ----------------------------------------------------------
+  "transparency.perDay.title": "Alertas por día y nivel",
+  "metrics.perDay.caption": "A, B y C de cada día.",
+  "transparency.detection.title": "Tiempo de detección",
+  "metrics.detection.caption": "Desde que la fuente publica el hecho hasta la alerta. Mediana y p95, en minutos, del {day}.",
+  "transparency.detection.chart": "Tiempo de detección por nivel",
+  "transparency.detection.table": "Tiempo de detección en cifras",
+  "transparency.detection.col.level": "Nivel",
+  "transparency.detection.col.cases": "Casos",
+  "transparency.kevLead.title": "Ventaja sobre KEV",
+  "metrics.kevLead.caption": "Horas entre la primera alerta B o C y la entrada en CISA KEV (positivo = antes). Precisión ±15 min.",
+  "metrics.kevLead.empty": "Todavía ningún caso: ninguna B o C ha entrado después en KEV en el periodo.",
+  "transparency.kevLead.chart": "Ventaja sobre KEV en horas",
+  "transparency.daysWithCases": "Días con algún caso: {n}. La API publica la mediana de cada día, todavía sin el número de casos de ese día.",
+  "transparency.kevLead.cases": "Casos en el periodo: <b>{n}</b>.",
+  "transparency.kevLead.unknownDays.one": "Más {n} día con algún caso sin el número de casos.",
+  "transparency.kevLead.unknownDays.other": "Más {n} días con algún caso sin el número de casos.",
+  "transparency.chart.kevHours": "Horas antes de KEV",
+
+  // -- coste y firma ----------------------------------------------------------------------------------------
+  "transparency.cost.title": "Coste",
+  "transparency.cost.desc": "Lo que cuesta tener el monitor en marcha, en euros, por proveedor, en el periodo.",
+  "transparency.cost.none": "Todavía sin datos de coste en el periodo.",
+  "transparency.signature.title": "Firma",
+  "transparency.signature.desc": "Cada documento del feed va firmado. El portal comprueba la firma en tu navegador.",
+  "transparency.signature.none": "Sin documento firmado que comprobar.",
 } as const;
