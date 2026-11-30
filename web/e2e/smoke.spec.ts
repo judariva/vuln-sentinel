@@ -290,6 +290,9 @@ test("la tarjeta entera lleva a la ficha, y la ficha vuelve a su origen (cambios
   // Con el teclado (Tab desde el enlace del nivel): el enlace de la tarjeta tiene foco visible, y
   // el contorno rodea la tarjeta entera (lo pinta su `::after`).
   await page.getByTestId("level-A").getByRole("link", { name: /qué significa el nivel A/ }).first().focus();
+  // Nivel → tipo de equipo (filtra Hoy, VS-FRONT-IA-2) → título de la tarjeta.
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("level-A").getByRole("link", { name: /ver las alertas de hoy de este tipo/ }).first()).toBeFocused();
   await page.keyboard.press("Tab");
   const link = page.getByTestId("level-A").getByRole("link", { name: /ficha de VS-CVE-2099-1001/ });
   await expect(link).toBeFocused();
@@ -358,6 +361,17 @@ test("Alertas: un clic en cualquier punto de la fila abre la ficha; con Tab, foc
   expect(await link.evaluate((el) => getComputedStyle(el, "::after").outlineStyle)).not.toBe("none");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/alertas\/VS-CVE-2099-1001$/);
+});
+
+test("Hoy con ?nivel=A&tipo=: solo esas tarjetas; la etiqueta de tipo filtra (VS-FRONT-IA-2, 9)", async ({ page }) => {
+  await page.goto("/hoy?nivel=A");
+  await expect(page.getByTestId("level-A").locator("article").first()).toBeVisible();
+  await expect(page.getByTestId("level-B")).toHaveCount(0);
+  await expect(page.getByTestId("level-C")).toHaveCount(0);
+  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /ver las alertas de hoy de este tipo/ });
+  await typeLink.click();
+  await expect(page).toHaveURL(/\/hoy\?tipo=[a-z_]+$/);
+  await expect(page.getByTestId("today-filters")).toContainText("Tipo de equipo:");
 });
 
 test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
