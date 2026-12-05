@@ -13,8 +13,9 @@ playwright-report/
 # python
 __pycache__/
 .venv/
-# claude
+# claude (instrucciones locales de Juan: herramientas de desarrollo, regla 7)
 .claude/settings.local.json
+CLAUDE.local.md
 # material local de la plataforma (postura, accesos): nunca al repo público (regla 8)
 local/
 # marca real: la genera el build de la imagen desde el pipeline (VS-BRAND-1, ADR-0016)
