@@ -35,6 +35,14 @@ git status --short          # lo que todavía no tiene commit, aparte
 Usa Bash **solo** para `git` en lectura (`fetch`, `diff`, `log`, `show`, `status`, `ls-files`) y
 para `grep`. Nada que escriba, instale o llame a la red, salvo `git fetch`.
 
+**No abras `local/` ni `CLAUDE.local.md`**, ni cites nada de ellos. Tu informe puede acabar en un
+PR público y ahí está la postura de la plataforma. Si el diff toca `local/`, el hallazgo es que lo
+toque (BLOQUEA): no describas su contenido.
+
+Si `git status` muestra sin seguimiento `.bashrc`, `.gitconfig`, `.mcp.json`, `.idea`, `.vscode`
+o similares, son huellas del sandbox de Claude Code mientras corres. Menciónalo en una línea y no
+lo cuentes como duda.
+
 ## Lista de comprobación (cada punto, con lo que buscas)
 
 1. **Datos que no pueden ser públicos** (reglas 1, 2 y 8): GUID con forma de tenant o

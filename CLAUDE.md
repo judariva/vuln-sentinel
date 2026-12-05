@@ -19,7 +19,8 @@ versiona); el resumen público de las decisiones está en `docs/journey/00-orige
    puede leer en solo lectura para validar. La documentación de otros programas y el contenido de
    otras cargas de trabajo no se leen ni se citan.
 3. **Cuentas de Juan, ninguna corporativa.** Repo en su GitHub personal. Despliegue en su
-   plataforma (Azure y Cloudflare). Nada de cuentas, suscripciones ni credenciales corporativas.
+   plataforma (Azure y Cloudflare). En el repo, la nube y el despliegue, nada de cuentas,
+   suscripciones ni credenciales corporativas. Las herramientas de desarrollo van por la regla 7.
 4. **Los secretos no se guardan en git.** En producción viven en Key Vault o en los secrets de
    GitHub. En local, en ficheros ignorados por git.
 5. **El monitor no sabe quién lo consume.** Publica un feed firmado y las herramientas de cliente
