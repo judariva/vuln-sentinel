@@ -182,16 +182,20 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
 
     # 1. Carga inicial: nada alerta.
     assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
-    assert scalar(db_url, "SELECT count(*) FROM vulnerability") == 2
+    # Las dos CVE del KEV sin registro CVE entran con la fila mínima de KEV (ADR-0038, Q-2).
+    assert scalar(db_url, "SELECT count(*) FROM vulnerability") == 4
+    assert scalar(db_url, "SELECT count(*) FROM vulnerability WHERE source = 'cisa_kev'") == 2
     assert scalar(db_url, "SELECT count(*) FROM alert") == 0
     assert scalar(db_url, "SELECT count(*) FROM source WHERE baseline_completed_at IS NULL") == 0
-    # Las dos CVE del KEV que aún no conocemos quedan anotadas, sin guardar.
-    assert scalar(db_url, "SELECT count(*) FROM fact_seen WHERE NOT stored") == 2
-    assert scalar(db_url, "SELECT count(*) FROM signal WHERE kind = 'kev_cisa'") == 1
+    assert scalar(db_url, "SELECT count(*) FROM fact_seen WHERE NOT stored") == 0
+    assert scalar(db_url, "SELECT count(*) FROM signal WHERE kind = 'kev_cisa'") == 3
 
     assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0
-    assert scalar(db_url, "SELECT count(*) FROM feed_record") == 2
-    assert scalar(db_url, "SELECT count(*) FROM feed_record WHERE level <> 'none'") == 0
+    assert scalar(db_url, "SELECT count(*) FROM feed_record") == 4
+    # El feed `all` publica el nivel calculado (Q-1); `alerts` sigue vacío.
+    assert scalar(db_url, "SELECT count(*) FROM feed_record WHERE level <> 'none'") == 3
+    latest = json.loads((tmp_path / "feed" / "v1/feed/alerts/latest.json").read_bytes())
+    assert latest["alerts"] == []
 
     # 2. Idempotente: la misma ingesta no guarda nada nuevo.
     counts = scalar(
@@ -217,9 +221,13 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         )
         == 1
     )
-    # La señal KEV de la carga inicial se guarda al llegar su CVE, sin perder su marca.
+    # La señal KEV de la carga inicial conserva su marca, y su registro CVE sustituye a la fila
+    # mínima sin alertar (ya estaba en la lista de arriba: no hay alerta de LATE_KEV).
     late = rows(db_url, "SELECT kind, baseline FROM signal WHERE cve_id = :cve", cve=LATE_KEV)
     assert ("kev_cisa", True) in [tuple(r) for r in late]
+    assert rows(db_url, "SELECT source FROM vulnerability WHERE cve_id = :cve", cve=LATE_KEV) == [
+        ("cvelistv5",)
+    ]
 
     assert publish.run(s, clock=lambda: T3) == 0
     feed = tmp_path / "feed"
@@ -461,7 +469,8 @@ def test_failed_static_write_is_retried_by_the_next_publish(fresh_db_url, tmp_pa
     assert scalar(fresh_db_url, "SELECT count(*) FROM feed_signature") == 0
     # La siguiente ejecución lo escribe todo.
     assert publish.run(s, clock=lambda: T1 + timedelta(minutes=2)) == 0
-    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_record") == 2
+    # Las dos de cvelistV5 y las dos que solo trae KEV (ADR-0038, Q-2).
+    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_record") == 4
     feed = tmp_path / "feed"
     for cve in ("CVE-2026-131916", KNOWN_IN_KEV):
         assert (feed / f"v1/vulns/VS-{cve}.json").is_file()

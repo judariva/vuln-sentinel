@@ -191,6 +191,7 @@ class Vulnerability(Licensed, Base):
     impact_class: Mapped[str] = mapped_column(IMPACT_CLASS, server_default=text("'other'"))
     vendor: Mapped[str | None] = mapped_column(Text)
     product: Mapped[str | None] = mapped_column(Text)
+    disputed: Mapped[bool] = mapped_column(server_default=text("false"))
     source_published_at: Mapped[datetime] = mapped_column(TZ)
     observed_at: Mapped[datetime] = mapped_column(TZ)
     withdrawn_at: Mapped[datetime | None] = mapped_column(TZ)

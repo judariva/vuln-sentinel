@@ -653,7 +653,12 @@ function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan
   }
   return (
     <>
-      <h3 className="text-xs font-semibold text-muted-foreground">{item.id}</h3>
+      <h3 className="text-xs font-semibold text-muted-foreground">
+        {item.id}
+        {record && record !== "error" && record.database_specific.vuln_sentinel.disputed
+          ? <span className="ml-2 rounded border px-1 text-xs" data-testid="live-disputed">{tr("live.cve.disputed")}</span>
+          : null}
+      </h3>
       <p><b>{tr("live.cve.what")}</b> <SolutionLine sol={sol} /></p>
       <p><b>{tr("live.cve.why", { level: item.level })}</b> {whyText(item.level, item.reason.includes(INHERITED) ? item.reason : plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
       {steps.length ? (
