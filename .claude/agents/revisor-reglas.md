@@ -10,6 +10,8 @@ model: sonnet
 maxTurns: 25
 # Sin CLAUDE.md precargado: así no le llegan las instrucciones globales ni CLAUDE.local.md, que
 # podrían acabar citadas en un informe público. Las reglas las lee él mismo de CLAUDE.md.
+# Solo actúa cuando corre como SUBAGENTE. Con `claude --agent revisor-reglas` la sesión carga todo
+# (comprobado el 05-12). Sin interfaz: claude -p "Usa revisor-reglas para revisar la rama" --allowedTools Agent
 omitClaudeMd: true
 color: orange
 ---
