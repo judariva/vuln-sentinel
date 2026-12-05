@@ -3,6 +3,7 @@ import type es from "./live.es";
 
 export default {
   "live.title": "Today, live",
+  "live.cve.disputed": "Disputed by CNA",
   "live.lead": "CVEs pass through sources, rules and signing. Check each control’s status and the alerts needing attention.",
   "live.tour": "Tour (5 steps)",
   "live.real": "real",

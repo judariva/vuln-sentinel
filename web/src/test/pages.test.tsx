@@ -57,6 +57,13 @@ describe("Hoy", () => {
 });
 
 describe("Detalle de alerta", () => {
+  it("marca una CVE disputada y conserva su nivel", () => {
+    const record = structuredClone(RECORD);
+    record.database_specific.vuln_sentinel.disputed = true;
+    const { container } = render(<MemoryRouter><AlertDetailView record={record} /></MemoryRouter>);
+    expect(screen.getByTestId("disputed")).toHaveTextContent("Disputada por el CNA");
+    expect(container.querySelector('[data-level="A"]')).toBeInTheDocument();
+  });
   it("muestra productos y rangos, señales, fuentes y la línea de tiempo con las dos marcas", () => {
     render(
       <MemoryRouter>

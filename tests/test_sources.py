@@ -74,6 +74,16 @@ def run(conn: Connector, *, now: datetime = NOW, **kwargs) -> SourceRunResult:
 
 # -- montaje de cada conector con sus fixtures ---------------------------------------------------
 
+
+def test_etiqueta_disputed_del_cna_se_normaliza_sin_cambiar_las_reglas():
+    raw = json.loads((ROOT / "tests/fixtures/cvelistv5/CVE-2026-103406.json").read_text())
+    raw["containers"]["cna"]["tags"] = ["disputed"]
+    vuln = next(
+        r for r in cvelistv5.CveListV5Connector().normalize(raw) if r.entity is Entity.VULNERABILITY
+    )
+    assert vuln.value["disputed"] is True
+
+
 CVE_BASE = cvelistv5.DEFAULT_RECORD_BASE_URL
 CVE_131916 = CVE_BASE + "2026/131xxx/CVE-2026-131916.json"
 CVE_103406 = CVE_BASE + "2026/103xxx/CVE-2026-103406.json"

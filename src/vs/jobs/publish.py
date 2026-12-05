@@ -362,6 +362,7 @@ def run(
             ),
             load_feed_entries(session, horizon),
             last_feed_modified(session),
+            alerting,
         )
         before = {feed: len(log_) for feed, log_ in pub.logs.items()}
         records = load_records(session, touched)
@@ -369,7 +370,14 @@ def run(
         history = load_history(session, touched, audience.name)
         changed: set[str] = set()
         for cve in sorted(touched):
-            entry = pub.publish(cve, records[cve], levels.get(cve, Level.NONE), history[cve], now)
+            entry = pub.publish(
+                cve,
+                records[cve],
+                levels.get(cve, Level.NONE),
+                history[cve],
+                now,
+                alerting=alert_id(cve) in alerting,
+            )
             if entry is not None:
                 changed.add(entry.id)
         new_entries = {feed: pub.logs[feed].entries()[before[feed] :] for feed in pub.logs}

@@ -69,6 +69,7 @@ ENTITY_COLUMNS: dict[Entity, frozenset[str]] = {
             "cwe",
             "vendor",
             "product",
+            "disputed",
             "source_published_at",
             "observed_at",
             "withdrawn_at",

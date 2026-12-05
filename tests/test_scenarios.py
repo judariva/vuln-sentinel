@@ -181,7 +181,7 @@ def test_check_catches_a_wrong_expectation():
     wrong = {
         "engine": {"computed_level": "B", "alerts": 0},
         "feed": {"alerts": False, "level": "none"},
-        "front": {"today": {"listed": False}, "live": {"listed": True}},
+        "front": {"today": {"listed": False}, "live": {"listed": False}},
         "sources": {"cisa_kev": "unknown"},
     }
     failures = check(outcome, wrong)
