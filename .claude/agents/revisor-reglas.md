@@ -8,6 +8,9 @@ tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit, Agent
 model: sonnet
 maxTurns: 25
+# Sin CLAUDE.md precargado: así no le llegan las instrucciones globales ni CLAUDE.local.md, que
+# podrían acabar citadas en un informe público. Las reglas las lee él mismo de CLAUDE.md.
+omitClaudeMd: true
 color: orange
 ---
 
