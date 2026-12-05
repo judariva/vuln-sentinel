@@ -1,6 +1,7 @@
 /** Textos de En vivo (escena, motor y gráficos), en español (referencia). */
 export default {
   "live.title": "Hoy en vivo",
+  "live.cve.disputed": "Disputada por el CNA",
   "live.lead": "Las CVE pasan por las fuentes, las reglas y la firma. Puedes ver el estado de cada control y las alertas que requieren atención.",
   "live.tour": "Recorrido (5 pasos)",
   "live.real": "real",

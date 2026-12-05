@@ -145,9 +145,19 @@ def _cve_of_day(view: FeedView, cve: str) -> CveOfDay | None:
         if r.entity is Entity.VULNERABILITY and r.license_class is LicenseClass.OPEN
     ]
     ev = day_evaluation(evals)
-    if ev is None or not vulns:
+    if ev is None:
         return None
-    vuln = vulns[-1]
+    kev = next(
+        (
+            r
+            for r in reversed(view.engine.records(cve))
+            if r.kind == "kev_cisa" and r.license_class is LicenseClass.OPEN
+        ),
+        None,
+    )
+    if not vulns and kev is None:
+        return None
+    vuln = vulns[-1] if vulns else kev
     history = [c for c in view.engine.history if c.cve_id == cve]
     rules_reason = next((c.reason for c in reversed(history) if c.decided_by == "rules"), ())
     result = ev.result_level.label
@@ -164,8 +174,13 @@ def _cve_of_day(view: FeedView, cve: str) -> CveOfDay | None:
         rules_reason=rules_reason if result != "none" else (),
         rules_version=ev.rules_version,
         evaluated_at=ev.evaluated_at,
-        level_final=view.engine.level(cve).label,
+        level_final=view.publisher.record(alert_id(cve))["database_specific"]["vuln_sentinel"][
+            "level"
+        ],
         decided_by=history[-1].decided_by if history else "rules",
+        baseline=bool(vuln.baseline),
+        vendor=(kev.value.get("vendor_project") if kev else None),
+        product=(kev.value.get("product") if kev else None),
     )
 
 
@@ -239,7 +254,11 @@ def _check_engine(out: list[str], view: FeedView, cve: str, lists: RuleLists, e:
         "exploit_rule": a.exploit_rule.value if a.exploit_rule else None,
         "eligible": any(x.eligible for x in evals),
         "result_level": last.result_level.label if last else "none",
-        "published_level": view.engine.level(cve).label,
+        "published_level": (
+            view.publisher.record(alert_id(cve))["database_specific"]["vuln_sentinel"]["level"]
+            if in_log(view.publisher, "all", alert_id(cve))
+            else "none"
+        ),
         "alerts": len(ups),
         "alert_levels": [c.level_to.label for c in ups],
         "dropped_by_rights": view.dropped_by_rights,
@@ -262,6 +281,7 @@ def _check_feed(out: list[str], view: FeedView, cve: str, f: Mapping) -> None:
         "all": in_all,
         "alerts": in_alerts,
         "level": vs.get("level"),
+        "disputed": bool(vs.get("disputed")),
         "impact_class": vs.get("impact_class"),
         "level_reason": vs.get("level_reason"),
         "kev": (sig.get("kev") or {}).get("cisa"),
@@ -315,6 +335,8 @@ def _check_front(out: list[str], outcome: Outcome, cve: str, fr: Mapping) -> Non
             vs = view.publisher.record(ident)["database_specific"]["vuln_sentinel"]
             if "level" in want:
                 _diff(out, "front.detail.level", vs["level"], want["level"])
+            if "disputed" in want:
+                _diff(out, "front.detail.disputed", bool(vs.get("disputed")), want["disputed"])
             if "timeline" in want:
                 _diff(
                     out,

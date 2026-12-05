@@ -284,5 +284,5 @@ def test_new_document_is_signed_over_its_exact_bytes(devices):
     assert tampered != doc.body
     with pytest.raises(SignatureError):
         verify_detached(jws.body.decode(), tampered, keys)
-    assert doc.headers["X-VS-Schema"] == "1.0.0"  # la cabecera es la del feed, no cambia
+    assert doc.headers["X-VS-Schema"] == "1.1.0"  # la cabecera es la del feed, no cambia
     assert CVE_EXPOSED in doc.body.decode()
