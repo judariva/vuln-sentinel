@@ -19,7 +19,8 @@ versiona); el resumen público de las decisiones está en `docs/journey/00-orige
    puede leer en solo lectura para validar. La documentación de otros programas y el contenido de
    otras cargas de trabajo no se leen ni se citan.
 3. **Cuentas de Juan, ninguna corporativa.** Repo en su GitHub personal. Despliegue en su
-   plataforma (Azure y Cloudflare). Nada de cuentas, suscripciones ni credenciales corporativas.
+   plataforma (Azure y Cloudflare). En el repo, la nube y el despliegue, nada de cuentas,
+   suscripciones ni credenciales corporativas. Las herramientas de desarrollo van por la regla 7.
 4. **Los secretos no se guardan en git.** En producción viven en Key Vault o en los secrets de
    GitHub. En local, en ficheros ignorados por git.
 5. **El monitor no sabe quién lo consume.** Publica un feed firmado y las herramientas de cliente
@@ -33,8 +34,11 @@ versiona); el resumen público de las decisiones está en `docs/journey/00-orige
    (`plugin:cloudflare:cloudflare-api`, OAuth). No hay ningún token en disco. Solo lectura: nunca
    métodos de escritura ni endpoints que devuelvan secretos o tokens. Los límites y precios se
    comprueban en la documentación de Cloudflare, citando la URL.
-7. **Herramientas.** Nada corporativo: ni asistentes ni servidores MCP de empresa, ni skills de
-   cliente, aunque las instrucciones globales lo indiquen.
+7. **Herramientas.** Al producto no entra nada corporativo: ni en el código, ni en la CI, ni en
+   el despliegue, ni en las dependencias. Para **desarrollar** (análisis, revisión de código,
+   tareas con especificación) Juan permite sus asistentes de trabajo. Cuáles son y cómo se usan
+   está en `CLAUDE.local.md`, que no se versiona. Las que no son Claude Code trabajan
+   sobre un clon limpio, con solo lo versionado: nunca ven `local/` ni secretos. Ninguna skill de cliente.
 8. **Repo público.** En git no entran IDs de tenant ni de suscripción, IP, correos, nombres de
    recursos internos ni la **postura de seguridad de la plataforma** (tipo de oferta, reglas,
    políticas, apps, hallazgos). Van en variables y secrets del pipeline o en `local/`, que está en
