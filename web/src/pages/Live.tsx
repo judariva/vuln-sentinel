@@ -64,6 +64,18 @@ interface LiveData {
   example: Record<string, ExampleSolution> | null;
   /** B · pulso de 24 h: del feed completo (la misma petición que `dayLevels`) o, en el ejemplo, del documento. */
   pulse: Pulse | null;
+  /**
+   * Qué feed faltó para el pulso. Sin el de alertas no se pinta (fail-closed): unas horas sin alertas
+   * se leerían como «ninguna alerta», y no lo sabemos.
+   */
+  pulseMissing: "all" | "alerts" | null;
+  /** Si el feed de alertas se leyó entero. Si no, el chip de «Decisiones» es un mínimo. */
+  alertsComplete: boolean;
+}
+
+/** Alertas del día del feed de alertas (sin documento del día): las que cuenta «Decisiones». */
+function alertsOfDay(summary: TodaySummary): number {
+  return summary.byLevel.A.length + summary.byLevel.B.length + summary.byLevel.C.length;
 }
 
 function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean): LiveData["dayLevels"] {
@@ -87,7 +99,7 @@ async function loadReal(signal: AbortSignal): Promise<LiveData> {
       .catch(() => null),
   ]);
   if (signal.aborted) throw new DOMException("abortado", "AbortError");
-  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts?.summary ?? null, dayLevels: all?.levels ?? null, example: null, pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries) : null };
+  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts?.summary ?? null, dayLevels: all?.levels ?? null, example: null, pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries) : null, pulseMissing: !all ? "all" : !alerts ? "alerts" : null, alertsComplete: alerts?.complete ?? false };
 }
 
 function loadExample(): Promise<LiveData> {
@@ -101,6 +113,8 @@ function loadExample(): Promise<LiveData> {
     dayLevels: null,
     example: solutions,
     pulse: pulseFromFlow(doc),
+    pulseMissing: null,
+    alertsComplete: true,
   });
 }
 
@@ -283,7 +297,7 @@ function LiveCharts({ data }: { data: LiveData }) {
         className={FRAME_BARE}
         title={tr("live.pulse.title")}
         data={data.pulse?.via === "flow" ? tr("live.pulse.caption") : tr("live.pulse.caption.feed")}
-        source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? "/v1/feed/all/changes")}
+        source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? (data.pulseMissing === "alerts" ? "/v1/feed/alerts/changes" : "/v1/feed/all/changes"))}
         status={example ? "example" : "real"}
       >
         {clock ? (
@@ -306,7 +320,7 @@ function LiveCharts({ data }: { data: LiveData }) {
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
             <span aria-hidden="true">! </span>
-            {tr("error.feedAll")}
+            {tr(data.pulseMissing === "alerts" ? "error.feedAlerts" : "error.feedAll")}
           </p>
         )}
       </ChartFrame>
@@ -792,8 +806,13 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
 
 function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
   const lv = model.counts ?? data.dayLevels?.counts ?? null;
+  // Con documento, sus A, B y C son alertas (nivel final guardado). Sin él, los niveles salen de
+  // `all`, que no son alertas (ADR-0038): el chip cuenta las del feed de alertas, o no sale. Si ese
+  // feed no se leyó entero, la cifra es un mínimo y lo dice.
+  const alerts = model.counts ? model.counts.A + model.counts.B + model.counts.C : data.summary ? alertsOfDay(data.summary) : null;
+  const minimum = !model.counts && !data.alertsComplete;
   return (
-    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={lv ? tr("live.bay.dec.chip", { n: String(lv.A + lv.B + lv.C) }) : undefined}>
+    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={alerts === null ? undefined : tr(minimum ? "live.bay.dec.chip.min" : "live.bay.dec.chip", { n: String(alerts) })}>
       {lv ? (
         <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels">
           {(["A", "B", "C", "none"] as const).map((l) => (
@@ -807,7 +826,7 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
       ) : (
         <p className="text-xs text-muted-foreground">{tr("error.levels")}</p>
       )}
-      <p className="text-xs text-muted-foreground">{tr("live.funnel.note")}</p>
+      <p className="text-xs text-muted-foreground" data-testid="bay-dec-note">{tr(model.counts ? "live.funnel.note" : "live.funnel.note.feed")}</p>
     </Bay>
   );
 }

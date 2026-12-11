@@ -54,6 +54,32 @@ describe("B · pulso de 24 h", () => {
     expect(p.hours.reduce((n, h) => n + h.alerts.length, 0)).toBe(doc.cves.filter((c) => c.level_final !== "none").length);
   });
 
+  it("caso 4: del documento, total = CVE del documento y niveles = sus counts", () => {
+    const { doc } = exampleFlow();
+    const p = pulseFromFlow(doc);
+    expect(p.total).toBe(doc.cves.length);
+    expect(p.levels).toEqual({ A: doc.counts.A, B: doc.counts.B, C: doc.counts.C });
+  });
+
+  it("caso 7: una CVE con dos cambios del día y niveles distintos cuenta con el último", () => {
+    const p = pulseFromFeed("2099-03-01T14:00:00Z", [
+      e("x", "2099-03-01T12:00:00Z", "A"), // el último, aunque llegue primero en la lista
+      e("x", "2099-03-01T09:00:00Z", "C"),
+    ], true, []);
+    expect(p.levels).toEqual({ A: 1, B: 0, C: 0 });
+    expect(p.total).toBe(1);
+  });
+
+  it("alertas del feed de alertas: una por CVE y hora, sin nivel no cuenta; source nombra las dos vías", () => {
+    const p = pulseFromFeed("2099-03-01T14:00:00Z", [e("x", "2099-03-01T09:10:00Z", "B")], true, [
+      e("x", "2099-03-01T09:10:00Z", "B"),
+      e("x", "2099-03-01T09:40:00Z", "B"), // misma CVE, misma hora: una sola alerta
+      e("y", "2099-03-01T09:20:00Z", "none"), // sin nivel: no es alerta
+    ]);
+    expect(p.hours[9].alerts).toEqual([{ id: "x", level: "B" }]);
+    expect(p.source).toBe("/v1/feed/all/changes + /v1/feed/alerts/changes");
+  });
+
   it("un día ya cerrado no tiene horas futuras", () => {
     expect(pulseFromFeed("2099-03-02T00:10:00Z", [], true, []).nowHour).toBe(0);
     expect(pulseFromFlow({ ...exampleFlow().doc, generated_at: "2099-03-02T00:10:00Z" }).nowHour).toBe(24);
