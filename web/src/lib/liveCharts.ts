@@ -224,8 +224,6 @@ export interface ClockData {
 
 export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
   const alerts = pulse.hours.flatMap((h, i) => h.alerts.map((a, k) => ({ ...a, h: i + (k + 0.5) / h.alerts.length })));
-  const fromHours = { A: 0, B: 0, C: 0 };
-  for (const a of alerts) fromHours[a.level]++;
   // Hora en curso: la del documento; si el día ya acabó, la última del día.
   const cur = Math.min(23, pulse.nowHour);
   const slots = Array.from({ length: 24 }, (_, i) => {
@@ -243,8 +241,8 @@ export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
     slots,
     windowAlerts,
     nowHour: pulse.nowHour,
-    total: doc ? doc.counts.ingested : pulse.hours.reduce((n, h) => n + h.n, 0),
-    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : fromHours,
+    total: doc ? doc.counts.ingested : pulse.total,
+    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : pulse.levels,
     complete: doc ? doc.complete : pulse.complete,
   };
 }

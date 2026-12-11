@@ -56,6 +56,35 @@ describe("lo que importa hoy", () => {
 });
 
 describe("pantalla En vivo", () => {
+  it.each([
+    ["/en-vivo", "Disputada por el CNA"],
+    ["/en/live", "Disputed by CNA"],
+  ])("muestra la marca disputada en %s", async (path, label) => {
+    const record = structuredClone(RECORD);
+    record.database_specific.vuln_sentinel.disputed = true;
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": CHANGES, "/v1/feed/all/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST, "/v1/vulns/VS-CVE-2099-1001.json": record })));
+    renderAt(path);
+    const top = await screen.findByTestId("top-list");
+    within(top).getByRole("button", { name: /VS-CVE-2099-1001/ }).click();
+    expect(await screen.findByTestId("live-disputed")).toHaveTextContent(label);
+  });
+
+  it("el pulso muestra la CVE inicial con nivel como aviso, sin llamarla alerta", async () => {
+    const all = { ...CHANGES, feed: "all", entries: [
+      { id: "VS-CVE-2099-1901", modified: "2099-03-01T09:00:00Z", level: "A", type: "new", sha256: "a".repeat(64) },
+      { id: "VS-CVE-2099-1902", modified: "2099-03-01T09:10:00Z", level: "A", type: "new", sha256: "b".repeat(64) },
+    ] };
+    const alerts = { ...CHANGES, entries: [all.entries[1]] };
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": all, "/v1/feed/alerts/changes": alerts, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } })));
+    renderAt("/en-vivo");
+    const pulse = await screen.findByTestId("pulse-summary");
+    expect(pulse).toHaveTextContent("2 avisos y 2 con nivel");
+    const table = screen.getByRole("table", { name: /Avisos y alertas por hora/ });
+    (table.closest("details")!.querySelector("summary") as HTMLElement).click();
+    expect(await within(table).findByText("A VS-CVE-2099-1902")).toBeInTheDocument();
+    expect(table).not.toHaveTextContent("VS-CVE-2099-1901");
+  });
+
   it("sin documento del día lo dice, y agente, firma y vigilante salen «previsto»", async () => {
     const calls: string[] = [];
     vi.stubGlobal(

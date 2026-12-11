@@ -69,7 +69,7 @@ export default {
   // -- B · 24-hour pulse --------------------------------------------------------------------------------------
   "live.pulse.title": "24-hour pulse",
   "live.pulse.caption": "CVEs reviewed each hour (UTC) and those that ended as alerts.",
-  "live.pulse.caption.feed": "CVEs with changes each hour (UTC) in the full feed, and those with a level.",
+  "live.pulse.caption.feed": "CVEs with changes each hour (UTC) in the full feed and alerts from the alerts feed.",
   "live.pulse.summary": "{n} advisories and {a} with level A, B or C on {day} (UTC). The clock shows the last 24 h, with “now” at the top; hours with no data (before 00:00 UTC) are dashed.",
   "live.pulse.partial": "The source wasn't read in full: figures are a minimum.",
   "live.pulse.table": "Advisories and alerts per hour, last 24 hours",

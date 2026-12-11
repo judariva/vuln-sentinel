@@ -21,7 +21,7 @@ from vs.feed.osv import alert_id, convert_ranges
 from vs.feed.publish import FeedPublisher, classify
 from vs.feed.rights import PUBLIC, Audience, engine_for_feed
 from vs.feed.sign import LocalDevSigner, verify_detached
-from vs.rules.engine import RulesConfig
+from vs.rules.engine import LevelChange, RulesConfig
 from vs.rules.levels import Level
 from vs.rules.lists import load_lists
 from vs.sources.base import Entity, LicenseClass, Record
@@ -251,6 +251,29 @@ def test_carga_inicial_publica_nivel_calculado_sin_alertas():
     assert [entry.id for entry in pub.logs["all"].entries()] == [ident]
     assert pub.logs["alerts"].entries() == ()
     assert json.loads(pub.alerts_latest(T0).body)["alerts"] == []
+
+
+def test_revision_humana_conserva_nivel_frente_al_calculado():
+    cve = "CVE-2099-1903"
+    _, pub = make()
+    history = [
+        LevelChange(cve, PUBLIC.name, Level.NONE, Level.B, ("revision_humana",), "analista", T1)
+    ]
+    pub.publish(cve, [vuln(cve), kev(cve, T1)], Level.B, history, T1)
+    assert pub.record(alert_id(cve))["database_specific"]["vuln_sentinel"]["level"] == "B"
+
+
+def test_digest_cuenta_nivel_calculado_de_carga_inicial_sin_alerta():
+    from vs.api.digest import build_digest
+
+    cve = "CVE-2099-1904"
+    engine, pub = make()
+    engine.ingest([replace(kev(cve, T0), baseline=True)], T0)
+    pub.publish_from_engine(engine, T0)
+    doc = build_digest(pub.logs["all"], T0.date(), T0 + timedelta(days=1))
+    assert doc["counts"]["A"] == 1
+    assert doc["entries"][0]["id"] == alert_id(cve)
+    assert pub.logs["alerts"].entries() == ()
 
 
 def test_marca_disputada_es_aditiva_y_no_cambia_nivel():

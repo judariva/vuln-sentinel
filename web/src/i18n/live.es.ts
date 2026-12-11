@@ -67,7 +67,7 @@ export default {
   // -- B · pulso de 24 h ------------------------------------------------------------------------------
   "live.pulse.title": "Pulso de las 24 horas",
   "live.pulse.caption": "CVE revisadas en cada hora del día (UTC) y las que acabaron en alerta.",
-  "live.pulse.caption.feed": "CVE con cambios en cada hora del día (UTC) en el feed completo, y las que tenían nivel.",
+  "live.pulse.caption.feed": "CVE con cambios en cada hora del día (UTC) en el feed completo y alertas del feed de alertas.",
   "live.pulse.summary": "{n} avisos y {a} con nivel A, B o C el {day} (UTC). El reloj enseña las últimas 24 h, con «ahora» arriba; las horas sin dato (antes de las 00:00 UTC), en discontinuo.",
   "live.pulse.partial": "La vía no se leyó entera: las cifras son un mínimo.",
   "live.pulse.table": "Avisos y alertas por hora, últimas 24 horas",

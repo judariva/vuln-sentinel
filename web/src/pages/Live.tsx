@@ -80,14 +80,14 @@ async function loadReal(signal: AbortSignal): Promise<LiveData> {
     getTodayFlow(signal),
     getChangesHead(signal).then((h): HeadInput => ({ status: "ok", ...h })).catch((): HeadInput => ({ status: "error" })),
     Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)])
-      .then(([c, l]) => summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts))
+      .then(([c, l]) => ({ summary: summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts), entries: c.entries, complete: c.complete }))
       .catch(() => null),
     getAllChanges("all", signal)
-      .then((r) => ({ levels: dayLevels(r.generatedAt, r.entries, r.complete), pulse: pulseFromFeed(r.generatedAt, r.entries, r.complete) }))
+      .then((r) => ({ levels: dayLevels(r.generatedAt, r.entries, r.complete), generatedAt: r.generatedAt, entries: r.entries, complete: r.complete }))
       .catch(() => null),
   ]);
   if (signal.aborted) throw new DOMException("abortado", "AbortError");
-  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts, dayLevels: all?.levels ?? null, example: null, pulse: all?.pulse ?? null };
+  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts?.summary ?? null, dayLevels: all?.levels ?? null, example: null, pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries) : null };
 }
 
 function loadExample(): Promise<LiveData> {

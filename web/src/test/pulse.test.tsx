@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEntry } from "@/api/types";
 import { exampleFlow } from "@/fixtures/todayFlow";
+import { clockFrom } from "@/lib/liveCharts";
 import { heartbeatFromFlow, heartbeatFromHead, pulseFromFeed, pulseFromFlow } from "@/lib/pulse";
 
 const e = (id: string, modified: string, level: ChangeEntry["level"] = "none"): ChangeEntry => ({ id, modified, level, type: "new", sha256: "x" });
@@ -17,12 +18,32 @@ describe("B · pulso de 24 h", () => {
         e("d", "2099-02-28T09:00:00Z", "A"), // ayer
       ],
       true,
+      [e("b", "2099-03-01T09:10:00Z", "A"), e("c", "2099-03-01T13:00:00Z", "C")],
     );
-    expect(p).toMatchObject({ via: "feed", source: "/v1/feed/all/changes", day: "2099-03-01", nowHour: 14 });
+    expect(p).toMatchObject({ via: "feed", day: "2099-03-01", nowHour: 14 });
     expect(p.hours[9].n).toBe(2);
     expect(p.hours[9].alerts).toEqual([{ id: "b", level: "A" }]);
     expect(p.hours[13].alerts).toEqual([{ id: "c", level: "C" }]);
     expect(p.hours.reduce((n, h) => n + h.n, 0)).toBe(3);
+  });
+
+  it("el nivel inicial de all no es alerta; la alerta viene de alerts", () => {
+    const all = [e("sin-alerta", "2099-03-01T09:00:00Z", "A"), e("alertada", "2099-03-01T09:10:00Z", "A")];
+    const alerts = [e("alertada", "2099-03-01T09:10:00Z", "A")];
+    const p = pulseFromFeed("2099-03-01T14:00:00Z", all, true, alerts);
+    expect(p.hours[9].n).toBe(2);
+    expect(p.hours[9].alerts).toEqual([{ id: "alertada", level: "A" }]);
+  });
+
+  it("el resumen del día cuenta cada CVE una vez aunque cambie en varias horas", () => {
+    const p = pulseFromFeed("2099-03-01T14:00:00Z", [
+      e("repetida", "2099-03-01T09:00:00Z"),
+      e("repetida", "2099-03-01T10:00:00Z"),
+      e("otra", "2099-03-01T11:00:00Z"),
+    ], true, []);
+    expect(p.hours[9].n + p.hours[10].n + p.hours[11].n).toBe(3);
+    expect(p.total).toBe(2);
+    expect(clockFrom(p, null).total).toBe(2);
   });
 
   it("del documento del día: dice su vía y cuenta lo que trae el documento", () => {
@@ -34,7 +55,7 @@ describe("B · pulso de 24 h", () => {
   });
 
   it("un día ya cerrado no tiene horas futuras", () => {
-    expect(pulseFromFeed("2099-03-02T00:10:00Z", [], true).nowHour).toBe(0);
+    expect(pulseFromFeed("2099-03-02T00:10:00Z", [], true, []).nowHour).toBe(0);
     expect(pulseFromFlow({ ...exampleFlow().doc, generated_at: "2099-03-02T00:10:00Z" }).nowHour).toBe(24);
   });
 });
