@@ -99,6 +99,35 @@ def fact_key(record: Record) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def kev_vulnerability(record: Record) -> Record:
+    """Registro mínimo de catálogo para una CVE aún ausente de cvelistV5.
+
+    Permite persistir la señal KEV y publicar la CVE. El registro de cvelistV5 lo sustituye
+    cuando llega; la fecha publicada aquí es la de entrada en KEV, no la de la CVE.
+    """
+    from vs.sources.http import parse_ts
+
+    return Record(
+        source=record.source,
+        cve_id=record.cve_id,
+        kind="vulnerability",
+        entity=Entity.VULNERABILITY,
+        license_class=record.license_class,
+        value={
+            "cna": None,
+            "cvss_vector": None,
+            "cvss_source": None,
+            "cwe": list(record.value.get("cwes") or []),
+            "vendor": record.value.get("vendor_project"),
+            "product": record.value.get("product"),
+        },
+        source_published_at=parse_ts(record.value.get("date_added"), "KEV dateAdded"),
+        observed_at=record.observed_at,
+        baseline=record.baseline,
+        url=record.url,
+    )
+
+
 def _jsonable(value: Any) -> Any:
     """Lo que va a JSONB: fechas como texto RFC 3339 y nada que JSON no admita."""
     return json.loads(json.dumps(value, default=_default))
@@ -112,7 +141,16 @@ def _default(value: Any) -> Any:
 
 # -- filas → registros ---------------------------------------------------------------------------
 
-VULN_COLUMNS = ("cna", "cvss_vector", "cvss_source", "cwe", "vendor", "product", "withdrawn_at")
+VULN_COLUMNS = (
+    "cna",
+    "cvss_vector",
+    "cvss_source",
+    "cwe",
+    "vendor",
+    "product",
+    "disputed",
+    "withdrawn_at",
+)
 PRODUCT_COLUMNS = ("vendor", "product", "cpe", "purl", "ecosystem", "ranges", "range_source")
 CVE_ORG = "https://www.cve.org/CVERecord?id="
 
@@ -496,6 +534,10 @@ class Ingestor:
                 if any(x.entity is Entity.VULNERABILITY for x in extra):
                     fetched.extend(extra)
                     known.add(r.cve_id)
+                elif r.kind == "kev_cisa" and r.license_class == LicenseClass.OPEN:
+                    # KEV trae una CVE pública aunque el registro CVE tarde en llegar.
+                    to_store.append(kev_vulnerability(r))
+                    known.add(r.cve_id)
                 else:
                     if s is None and r.source not in ENRICHMENT_ONLY:
                         self._mark(marks, result.source, key, r, run_id, stored=False)
@@ -627,8 +669,8 @@ def load_feed_records(
 
 
 def alerting_ids(session: Session) -> set[str]:
-    """Registros publicados con nivel A, B o C."""
-    return set(session.scalars(select(FeedRecord.id).where(FeedRecord.level != "none")))
+    """CVE con una alerta efectiva; el nivel calculado del feed `all` no basta."""
+    return set(session.scalars(select(Alert.alert_id).where(Alert.level != "none")))
 
 
 @dataclass(frozen=True)
@@ -1069,6 +1111,8 @@ def load_day(
             if v is None:  # sin registro `open` de la CVE: no sale
                 continue
             modified, sha = records.get(cve, (None, None))
+            # Nivel de la alerta, no el calculado: en «Hoy» level_final ≠ none significa «alertó»
+            # (contrato today-flow 1.1.0 y front). El calculado va al feed `all` (ADR-0038).
             level = levels.get(cve, "none")
             score, score_date = epss.get(cve, (None, None))
             prods = products.get(cve, [])

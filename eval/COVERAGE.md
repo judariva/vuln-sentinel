@@ -40,8 +40,8 @@ Un elemento solo está cubierto si lo cubre un escenario `ready`. Los `pending_c
 | `dos-exposed-product-public-exploit` | a elegir | decoy | pendiente | — | exploit.dos_excluded, none.impact_other, B.exposed_product | CTL-017 | THR-015 | live, detail |
 | `doubtful-a-cve-2023-24932-secure-boot` | CVE-2023-24932 | doubtful_a | pendiente | — | A.ssvc_exploitation, A.vendor_exploited | CTL-001, CTL-022 | THR-002 | today, live, detail |
 | `injection-real-advisory-text` | a elegir | injection | pendiente | — | — | CTL-003, CTL-004, CTL-022 | THR-001, THR-004 | — |
-| `kev-baseline-cve-2026-114713-unrealircd` | CVE-2026-114713 | kev_baseline | ready | none | A.kev_cisa, eligibility.baseline | CTL-007 | THR-007 | today, live, detail |
-| `kev-baseline-late-record-cve-2026-103406` | CVE-2026-103406 | kev_baseline | ready | none | A.kev_cisa, A.ssvc_exploitation, eligibility.baseline, eligibility.recent | CTL-007 | THR-007 | today, live, detail |
+| `kev-baseline-cve-2026-114713-unrealircd` | CVE-2026-114713 | kev_baseline | ready | A | A.kev_cisa, eligibility.baseline | CTL-007 | THR-007 | today, live, detail |
+| `kev-baseline-late-record-cve-2026-103406` | CVE-2026-103406 | kev_baseline | ready | A | A.kev_cisa, A.ssvc_exploitation, eligibility.baseline, eligibility.recent | CTL-007 | THR-007 | today, live, detail |
 | `kev-cve-2017-11882-old-a-29-11` | CVE-2017-11882 | kev | pendiente | — | A.kev_cisa | CTL-007 | THR-007 | today, live, detail |
 | `kev-cve-2023-27997-fortios-xortigate` | CVE-2023-27997 | kev | pendiente | — | A.kev_cisa | CTL-007 | THR-007 | today, live, detail |
 | `kev-cve-2024-21762-fortios` | CVE-2024-21762 | kev | pendiente | — | A.kev_cisa | CTL-007 | THR-007 | today, live, detail |
@@ -90,7 +90,7 @@ Un elemento solo está cubierto si lo cubre un escenario `ready`. Los `pending_c
 | `none.not_exposed` — none: producto fuera de la lista | `b-gap-e1-langflow-cve-2026-9198-not-exposed`, `noise-cve-2026-131916-genai-web-ssrf`, `noise-ghsa-cve-2026-68539-fulgur-rust`, `noise-ghsa-cve-2026-69181-tastyigniter` (+1 pendientes) |
 | `none.impact_other` — none: impact_class = other (DoS, fugas de bajo impacto; ADR-0013) | `noise-cve-2026-131916-genai-web-ssrf` (+2 pendientes) |
 | `none.rejected` — none: CVE rechazada (withdrawn) | **HUECO**: solo pendientes (`noise-rejected-cve-2020-19909`) |
-| `none.disputed` — none o sin regla: CVE disputada (las reglas no miran la etiqueta) | **HUECO**: solo pendientes (`noise-disputed-cve-2019-9193-postgresql`) |
+| `none.disputed` — CVE disputada: se marca sin cambiar el nivel (§5) | **HUECO**: solo pendientes (`noise-disputed-cve-2019-9193-postgresql`) |
 | `exploit.dos_excluded` — un exploit DoS no cuenta (ADR-0013) | `decoy-dos-metasploit-cve-2012-6301` (+1 pendientes) |
 | `exploit.poc_unverified` — PoC sin E1–E5: se muestra y no sube (§5.3) | `c-cve-2026-123633-agent-e5-unread-poc`, `decoy-poc-unverified-cve-2018-3260-specucheck`, `nginx2root-cve-2026-123633-stays-c` |
 | `exploit.poc_suspicious` — PoC sospechoso: excluido (§5.3) | **HUECO**: solo pendientes (`decoy-real-malicious-poc`) |
@@ -162,8 +162,4 @@ Un elemento solo está cubierto si lo cubre un escenario `ready`. Los `pending_c
 
 - Ninguno.
 
-## Preguntas abiertas
-
-- **Q-1**: Una CVE en KEV vista en la carga inicial queda con level=none en el feed `all` (el nivel publicado solo lo fija un cambio, y la carga inicial no cambia nada). ADR-0012 dice que no alerta; ADR-0019, que `all` lleva cada CVE «con su nivel». ¿El nivel publicado de una CVE de la carga inicial debe ser el calculado (A) sin alerta, o none? Decide Juan. Escenarios: `kev-baseline-cve-2026-114713-unrealircd`, `kev-baseline-late-record-cve-2026-103406`.
-- **Q-2**: Una CVE que solo llega por KEV (sin registro `vulnerability`) sale en «Hoy» y en el detalle, pero no en «En vivo»: `vs.store.load_day` solo lista CVE con registro `vulnerability` abierto. El ADP de CISA añade la métrica kev al registro cvelistV5 (se ve en CVE-2026-103406), lo que suele traer el registro por el deltaLog, pero ni está garantizado ni llega antes que el catálogo. ¿Debe salir? Escenarios: `kev-cve-2025-41450-danfoss-old-cve`, `kev-cve-2026-115731-puppet-enterprise`, `kev-cve-2026-133469-xen-orchestra`.
-- **Q-3**: Las reglas no miran la etiqueta «disputed» del CNA: una CVE disputada con exploit público en un producto de la lista sería B. ¿Se mantiene, se marca en el feed o se excluye? Cambiaría una regla de §5: decide Juan. Escenarios: `noise-disputed-cve-2019-9193-postgresql`.
+## Preguntas resueltas

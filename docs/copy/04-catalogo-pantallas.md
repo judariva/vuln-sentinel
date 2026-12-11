@@ -210,6 +210,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.cve.path` | Detalle de una CVE | Su camino hoy | 24 | = |
 | `live.cve.history` | Detalle | Su historial de nivel | 24 | = |
 | `live.cve.what` | Detalle | Qué hacer | 16 | Qué hacer. |
+| `live.cve.disputed` | Distintivo | Disputada por el CNA | 30 | = |
 | `live.cve.full` | Enlace | Ficha completa: productos, rangos y fuentes | 50 | = |
 | `live.step.rules` | Paso del camino | Reglas: nivel {nivel} | 30 | Reglas: nivel |
 | `live.step.agent` | Paso | El agente lee con `fetch_url` (solo GET, dominios permitidos) | 70 | — |
@@ -279,6 +280,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 |---|---|---|---|---|
 | `alert.back` | Enlace | ← Hoy | 12 | = |
 | `alert.withdrawn` | Insignia | Retirada | 14 | = |
+| `alert.disputed` | Insignia | Disputada por el CNA | 30 | = |
 | `alert.summary` | Bajo el título | Impacto: {impacto} · Publicada {fecha} | 80 | · Impacto: {impact_class} · Publicada |
 | `alert.do.title` | Bloque nuevo, arriba | Qué hacer | 16 | — |
 | `alert.do.update` | Con versión | Actualiza {producto} a {versión} o posterior. {plazo}. | 120 | — |

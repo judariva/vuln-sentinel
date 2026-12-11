@@ -17,6 +17,7 @@ import copy
 import json
 import os
 import uuid
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -25,14 +26,25 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
 
 from tests.fakes import FakeTransport, fixture_bytes, ok
-from vs.feed.sign import UnavailableSigner, jwks, verify_detached
+from tests.test_feed import CONFIG, LISTS, kev, make, vuln
+from vs.api.serve import DbFeed
+from vs.feed.osv import alert_id
+from vs.feed.rights import PUBLIC
+from vs.feed.sign import LocalDevSigner, UnavailableSigner, jwks, verify_detached
 from vs.heartbeat import FakeHeartbeatClient
+from vs.instance import load_instance
 from vs.jobs import daily, ingest, investigate, publish
 from vs.jobs.settings import ROOT, Settings, run_main
 from vs.model.migrate import normalize_url, upgrade
+from vs.rules.engine import LevelChange
+from vs.rules.levels import Level
 from vs.sources import cisa_kev, cvelistv5
+from vs.sources.base import LicenseClass
+from vs.sources.run import RunStatus, SourceRunResult
+from vs.store import Ingestor, IngestStats, ensure_sources, save_feed
 
 URL = os.environ.get("VS_TEST_DATABASE_URL")
 
@@ -177,21 +189,138 @@ def execute(url: str, sql: str, **params) -> None:
 
 
 @pytest.mark.db
+def test_kev_no_crea_fila_minima_con_licencia_no_open(fresh_db_url):
+    engine = create_engine(normalize_url(fresh_db_url))
+    cve = "CVE-2099-1908"
+    record = replace(
+        kev(cve, T1),
+        source="cisa_kev",
+        license_class=LicenseClass.RESTRICTED,
+        licensee="example-license",
+    )
+    run = SourceRunResult("cisa_kev", T1, T1, RunStatus.OK, records=(record,))
+    ingestor = Ingestor(engine, load_instance(ROOT / "config/instance.public.yaml"), PUBLIC)
+    try:
+        with Session(engine) as session, session.begin():
+            ensure_sources(session, [cisa_kev.CisaKevConnector()])
+            run_id = ingestor._insert_run(session, run)
+            ingestor._ingest(session, run, run_id, [record], IngestStats())
+        assert (
+            scalar(fresh_db_url, "SELECT count(*) FROM vulnerability WHERE cve_id = :cve", cve=cve)
+            == 0
+        )
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.db
+def test_disputed_llega_del_cna_al_registro_firmado(fresh_db_url, tmp_path):
+    s = settings(tmp_path, fresh_db_url)
+    fake = transport(1)
+    disputed = json.loads(fixture_bytes("cvelistv5", "CVE-2026-103406.json"))
+    disputed["containers"]["cna"]["tags"] = ["disputed"]
+    plain = json.loads(fixture_bytes("cvelistv5", "CVE-2026-131916.json"))
+    plain["containers"]["cna"].pop("tags", None)
+    fake.routes[cve_url(KNOWN_IN_KEV)] = ok(json.dumps(disputed).encode())
+    fake.routes[cve_url("CVE-2026-131916")] = ok(json.dumps(plain).encode())
+    assert ingest.run(s, transport=fake, clock=lambda: T1) == 0
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0
+    feed = tmp_path / "feed"
+    keys = json.loads((feed / ".well-known/vuln-sentinel/keys.json").read_bytes())
+    for cve, expected in [(KNOWN_IN_KEV, True), ("CVE-2026-131916", False)]:
+        path = feed / f"v1/vulns/VS-{cve}.json"
+        body = path.read_bytes()
+        jws = path.with_suffix(".json.jws").read_text()
+        assert verify_detached(jws, body, keys)
+        ext = json.loads(body)["database_specific"]["vuln_sentinel"]
+        if expected:
+            assert ext["disputed"] is True
+        else:
+            assert "disputed" not in ext
+
+
+@pytest.mark.db
+def test_restauracion_api_separa_nivel_inicial_de_alerta(fresh_db_url):
+    initial, alerted = "CVE-2099-1905", "CVE-2099-1906"
+    _, pub = make()
+    pub.publish(initial, [vuln(initial), kev(initial, T1)], Level.NONE, [], T1, alerting=False)
+    history = [
+        LevelChange(alerted, PUBLIC.name, Level.NONE, Level.B, ("revision_humana",), "analista", T1)
+    ]
+    pub.publish(alerted, [vuln(alerted)], Level.B, history, T1, alerting=True)
+    engine = create_engine(normalize_url(fresh_db_url))
+    try:
+        with Session(engine) as session, session.begin():
+            session.execute(
+                text(
+                    "INSERT INTO source (name, freshness_threshold, license_class) "
+                    "VALUES ('cvelistv5', interval '1 day', 'open')"
+                )
+            )
+            session.execute(
+                text(
+                    "INSERT INTO vulnerability "
+                    "(cve_id, source_published_at, observed_at, source, license_class) "
+                    "VALUES (:cve, :at, :at, 'cvelistv5', 'open')"
+                ),
+                {"cve": alerted, "at": T1},
+            )
+            session.execute(
+                text(
+                    "INSERT INTO alert "
+                    "(alert_id, cve_id, level, reason, status, first_published_at, modified_at) "
+                    "VALUES (:id, :cve, 'B', ARRAY['revision_humana'], 'active', :at, :at)"
+                ),
+                {"id": alert_id(alerted), "cve": alerted, "at": T1},
+            )
+            save_feed(
+                session,
+                pub.published_records(),
+                {k: v.entries() for k, v in pub.logs.items()},
+                T1 - timedelta(days=1),
+            )
+        db_feed = DbFeed(
+            engine, PUBLIC, CONFIG, LocalDevSigner.generate(CONFIG.key_id), LISTS, clock=lambda: T1
+        )
+        with Session(engine) as session:
+            restored = db_feed._load(session, {})
+        latest = json.loads(restored.alerts_latest(T1).body)
+        assert [a["id"] for a in latest["alerts"]] == [alert_id(alerted)]
+        assert latest["alerts"][0]["level"] == "B"
+        assert (
+            restored.record(alert_id(initial))["database_specific"]["vuln_sentinel"]["level"] == "A"
+        )
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.db
 def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     s = settings(tmp_path, db_url)
 
     # 1. Carga inicial: nada alerta.
     assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
-    assert scalar(db_url, "SELECT count(*) FROM vulnerability") == 2
+    # Las dos CVE del KEV sin registro CVE entran con la fila mínima de KEV (ADR-0038, Q-2).
+    assert scalar(db_url, "SELECT count(*) FROM vulnerability") == 4
+    assert scalar(db_url, "SELECT count(*) FROM vulnerability WHERE source = 'cisa_kev'") == 2
+    minimal = rows(
+        db_url,
+        "SELECT source_published_at, vendor, product, cwe FROM vulnerability WHERE cve_id = :cve",
+        cve=LATE_KEV,
+    )[0]
+    assert minimal[0] == datetime(2026, 11, 25, tzinfo=UTC)
+    assert minimal[1:] == ("Vates", "Xen Orchestra", ["CWE-287", "CWE-1287"])
     assert scalar(db_url, "SELECT count(*) FROM alert") == 0
     assert scalar(db_url, "SELECT count(*) FROM source WHERE baseline_completed_at IS NULL") == 0
-    # Las dos CVE del KEV que aún no conocemos quedan anotadas, sin guardar.
-    assert scalar(db_url, "SELECT count(*) FROM fact_seen WHERE NOT stored") == 2
-    assert scalar(db_url, "SELECT count(*) FROM signal WHERE kind = 'kev_cisa'") == 1
+    assert scalar(db_url, "SELECT count(*) FROM fact_seen WHERE NOT stored") == 0
+    assert scalar(db_url, "SELECT count(*) FROM signal WHERE kind = 'kev_cisa'") == 3
 
     assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0
-    assert scalar(db_url, "SELECT count(*) FROM feed_record") == 2
-    assert scalar(db_url, "SELECT count(*) FROM feed_record WHERE level <> 'none'") == 0
+    assert scalar(db_url, "SELECT count(*) FROM feed_record") == 4
+    # El feed `all` publica el nivel calculado (Q-1); `alerts` sigue vacío.
+    assert scalar(db_url, "SELECT count(*) FROM feed_record WHERE level <> 'none'") == 3
+    latest = json.loads((tmp_path / "feed" / "v1/feed/alerts/latest.json").read_bytes())
+    assert latest["alerts"] == []
 
     # 2. Idempotente: la misma ingesta no guarda nada nuevo.
     counts = scalar(
@@ -217,9 +346,13 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         )
         == 1
     )
-    # La señal KEV de la carga inicial se guarda al llegar su CVE, sin perder su marca.
+    # La señal KEV de la carga inicial conserva su marca, y su registro CVE sustituye a la fila
+    # mínima sin alertar (ya estaba en la lista de arriba: no hay alerta de LATE_KEV).
     late = rows(db_url, "SELECT kind, baseline FROM signal WHERE cve_id = :cve", cve=LATE_KEV)
     assert ("kev_cisa", True) in [tuple(r) for r in late]
+    assert rows(db_url, "SELECT source FROM vulnerability WHERE cve_id = :cve", cve=LATE_KEV) == [
+        ("cvelistv5",)
+    ]
 
     assert publish.run(s, clock=lambda: T3) == 0
     feed = tmp_path / "feed"
@@ -271,6 +404,7 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         r = client.get("/v1/feed/alerts/latest.json")
         assert r.status_code == 200
         assert len(r.json()["alerts"]) == 2
+        assert f"VS-{LATE_KEV}" not in {a["id"] for a in r.json()["alerts"]}
         r = client.get(f"/v1/vulns/VS-{NEW_KEV_KNOWN}.json")
         assert r.status_code == 200 and r.content == body
         jws_api = client.get(f"/v1/vulns/VS-{NEW_KEV_KNOWN}.json.jws").text
@@ -461,7 +595,8 @@ def test_failed_static_write_is_retried_by_the_next_publish(fresh_db_url, tmp_pa
     assert scalar(fresh_db_url, "SELECT count(*) FROM feed_signature") == 0
     # La siguiente ejecución lo escribe todo.
     assert publish.run(s, clock=lambda: T1 + timedelta(minutes=2)) == 0
-    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_record") == 2
+    # Las dos de cvelistV5 y las dos que solo trae KEV (ADR-0038, Q-2).
+    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_record") == 4
     feed = tmp_path / "feed"
     for cve in ("CVE-2026-131916", KNOWN_IN_KEV):
         assert (feed / f"v1/vulns/VS-{cve}.json").is_file()

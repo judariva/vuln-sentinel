@@ -389,9 +389,19 @@ class RuleEngine:
         if not all(r.baseline for r in new):
             vuln = _latest_vuln(all_records)
             published = vuln.source_published_at if vuln else None
+            # Si la CVE ya se conocía en la carga inicial por la fila mínima de KEV, su registro
+            # CVE no la vuelve «nueva» (ADR-0038): la carga inicial no alerta (ADR-0012).
+            new_ids = {id(r) for r in new}
+            prev = _latest_vuln(r for r in all_records if id(r) not in new_ids)
+            known_at_baseline = prev is not None and prev.source == "cisa_kev" and prev.baseline
             # Una fecha futura (error de la fuente) no hace «reciente» a la CVE (VS-REV-1).
             eligible_a = (
-                published is not None and published <= now and now - published <= self.config.recent
+                vuln is not None
+                and not known_at_baseline
+                and vuln.source != "cisa_kev"  # fila mínima: fecha de alta en KEV, no de la CVE
+                and published is not None
+                and published <= now
+                and now - published <= self.config.recent
             )
             if eligible_a and trigger is None:
                 trigger = next((r for r in new if r.entity is Entity.SIGNAL), None)

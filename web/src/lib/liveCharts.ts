@@ -84,12 +84,18 @@ export function funnelFromFlow(doc: TodayFlow): FunnelK {
 /**
  * Sin documento del día: el total y los niveles del feed completo (reales); los dos anillos del
  * medio no los da esta vía y salen con la proporción de la demo, rotulados «simulado».
+ *
+ * El último anillo cuenta CVE **con nivel** A, B o C, no alertas (ADR-0038): en `all` una CVE de la
+ * carga inicial tiene nivel y no alerta. Por eso se rotula «con nivel A, B o C» y no «piden actuar»,
+ * y sigue cuadrando con el reparto por nivel de abajo, que sale del mismo feed.
  */
 export function funnelFromFeed(total: number, levels: Record<Lv, number>): FunnelK {
-  const alerted = levels.A + levels.B + levels.C;
-  const mid1 = Math.max(alerted, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
-  const mid2 = Math.max(alerted, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
-  return finish("feed", [total, mid1, mid2, alerted], stageLabels(), levels, [1, 2]);
+  const leveled = levels.A + levels.B + levels.C;
+  const mid1 = Math.max(leveled, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
+  const mid2 = Math.max(leveled, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
+  const labels = stageLabels();
+  labels[3] = t("live.funnel.leveled");
+  return finish("feed", [total, mid1, mid2, leveled], labels, levels, [1, 2]);
 }
 
 /** Sin ningún dato: la demo entera, rotulada «simulado». */
@@ -224,8 +230,6 @@ export interface ClockData {
 
 export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
   const alerts = pulse.hours.flatMap((h, i) => h.alerts.map((a, k) => ({ ...a, h: i + (k + 0.5) / h.alerts.length })));
-  const fromHours = { A: 0, B: 0, C: 0 };
-  for (const a of alerts) fromHours[a.level]++;
   // Hora en curso: la del documento; si el día ya acabó, la última del día.
   const cur = Math.min(23, pulse.nowHour);
   const slots = Array.from({ length: 24 }, (_, i) => {
@@ -243,8 +247,8 @@ export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
     slots,
     windowAlerts,
     nowHour: pulse.nowHour,
-    total: doc ? doc.counts.ingested : pulse.hours.reduce((n, h) => n + h.n, 0),
-    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : fromHours,
+    total: doc ? doc.counts.ingested : pulse.total,
+    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : pulse.levels,
     complete: doc ? doc.complete : pulse.complete,
   };
 }

@@ -57,6 +57,7 @@ export default {
   "alert.notFound.today": "View today's alerts",
   "alert.level.meaning": ": what this level means",
   "alert.withdrawn": "Rejected",
+  "alert.disputed": "Disputed by CNA",
   "alert.device": "Device type:",
   "alert.vendor": "· Vendor:",
   "alert.device.link.type": " (View all alerts for this device type)",

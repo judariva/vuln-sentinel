@@ -3,6 +3,7 @@ import type es from "./live.es";
 
 export default {
   "live.title": "Today, live",
+  "live.cve.disputed": "Disputed by CNA",
   "live.lead": "CVEs pass through sources, rules and signing. Check each control’s status and the alerts needing attention.",
   "live.tour": "Tour (5 steps)",
   "live.real": "real",
@@ -36,6 +37,8 @@ export default {
   "live.funnel.product": "name product and version",
   "live.funnel.exposed": "affect something exposed",
   "live.funnel.act": "need action",
+  "live.funnel.leveled": "with level A, B or C",
+  "live.funnel.note.feed": "Levels from the full feed. Having a level isn't alerting: the baseline doesn't alert. Alerts come from the alerts feed.",
   "live.funnel.eligible": "are eligible",
   "live.funnel.simulatedStage": "(simulated)",
   "live.funnel.demo": "figures are the demo's",
@@ -68,7 +71,7 @@ export default {
   // -- B · 24-hour pulse --------------------------------------------------------------------------------------
   "live.pulse.title": "24-hour pulse",
   "live.pulse.caption": "CVEs reviewed each hour (UTC) and those that ended as alerts.",
-  "live.pulse.caption.feed": "CVEs with changes each hour (UTC) in the full feed, and those with a level.",
+  "live.pulse.caption.feed": "CVEs with changes each hour (UTC) in the full feed and alerts from the alerts feed.",
   "live.pulse.summary": "{n} advisories and {a} with level A, B or C on {day} (UTC). The clock shows the last 24 h, with “now” at the top; hours with no data (before 00:00 UTC) are dashed.",
   "live.pulse.partial": "The source wasn't read in full: figures are a minimum.",
   "live.pulse.table": "Advisories and alerts per hour, last 24 hours",
@@ -254,6 +257,7 @@ export default {
   "live.bay.srcUnknown": "Source status unknown.",
   "live.bay.dec": "Decisions",
   "live.bay.dec.chip": "{n} alerts",
+  "live.bay.dec.chip.min": "at least {n} alerts",
   "live.bay.dec.feedOnly": "feed only",
   "live.agent.title": "Research agent",
   "live.agent.tools.label": "Tools: <tools/>. Limits: {steps} steps and {usd} USD a day.",
