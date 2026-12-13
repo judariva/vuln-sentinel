@@ -106,7 +106,8 @@ describe("bloque en Hoy", () => {
     renderBlock();
     const kev = await screen.findByTestId("changes-kev");
     expect(kev).toHaveTextContent("Entran en KEV · 1 caso");
-    expect(kev).not.toHaveTextContent("no se pudo leer la ficha");
+    // El aviso de `kevUnknown`, en singular o en plural.
+    expect(kev).not.toHaveTextContent(/no se pud(o|ieron) leer/i);
     expect(calls.some((u) => u.includes("/v1/vulns/"))).toBe(false);
   });
 

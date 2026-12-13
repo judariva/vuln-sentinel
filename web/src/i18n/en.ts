@@ -254,7 +254,7 @@ export default {
   "home.days.sr.noFeed": "{span}: an average of {avg} alerts a day. Today: no data, couldn't read the alerts feed.",
   "home.days.sr.noData": "No data for earlier days. Today: no data, couldn't read the alerts feed.",
   "home.types.title": "Today's alerts by device type",
-  "home.types.missing": "each alert's device type",
+  "home.types.atLeast": "at least {n}",
   "home.sources.title.30": "Source status, last 30 days",
   "home.sources.title.today": "Source status today",
   "home.sources.sub.30": "Each mark is a day. In magenta, days with a partial response. Dashed marks are days when the source didn't respond and what depended on it stayed unknown.",

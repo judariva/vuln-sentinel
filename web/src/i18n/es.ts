@@ -255,7 +255,7 @@ export default {
   "home.days.sr.noFeed": "{span}: media de {avg} alertas al día. Hoy: sin datos, no se pudo leer el feed de alertas.",
   "home.days.sr.noData": "Sin datos de días anteriores. Hoy: sin datos, no se pudo leer el feed de alertas.",
   "home.types.title": "Alertas de hoy por tipo de equipo",
-  "home.types.missing": "el tipo de equipo de cada alerta",
+  "home.types.atLeast": "al menos {n}",
   "home.sources.title.30": "Estado de las fuentes, últimos 30 días",
   "home.sources.title.today": "Estado de las fuentes hoy",
   "home.sources.sub.30": "Cada marca es un día. En magenta, días con respuesta parcial. Las discontinuas son días en los que la fuente no respondió y lo que dependía de ella quedó como desconocido.",

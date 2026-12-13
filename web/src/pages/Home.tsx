@@ -613,8 +613,6 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
     example
       ? Array.from({ length: 30 }, (_, d) => (d === 29 ? today(s) : i === 1 && d === 17 ? "unknown" : i === 2 && (d === 9 || d === 22) ? "partial" : "ok"))
       : [today(s)];
-  const typed = day.alerts.some((a) => a.device);
-  const typeDay = mode !== "real" || typed || !day.alerts.length ? day : simulatedDay();
   const avg = days.reduce((s, d) => s + d.A + d.B + d.C, 0) / Math.max(1, n);
   const starts = example || !n ? null : t("home.seriesStarts", { date: dayEs(days[0].day) });
   return (
@@ -649,7 +647,7 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
               ? // Ni hoy ni días anteriores: no hay media (una de 0,0 sería falsa).
                 t("home.days.sr.noData")
               : unknown
-              ?t("home.days.sr.noFeed", { span: tp("home.days.withData", n), avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
+              ? t("home.days.sr.noFeed", { span: tp("home.days.withData", n), avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
               : t("home.days.sr", {
                   span: example ? t("home.days.last30") : tp("home.days.withData", n),
                   avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),
@@ -660,12 +658,8 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
                 })}
           </p>
         </Card>
-        <Card
-          title={t("home.types.title")}
-          sub={t("today.blocks.title")}
-          tag={typeDay !== day ? <Simulated className="static" missing={t("home.types.missing")} /> : null}
-        >
-          <TypeBars day={typeDay} unknown={unknown} />
+        <Card title={t("home.types.title")} sub={t("today.blocks.title")}>
+          <TypeBars day={day} unknown={unknown} />
         </Card>
         <Card
           className="md:col-span-2"

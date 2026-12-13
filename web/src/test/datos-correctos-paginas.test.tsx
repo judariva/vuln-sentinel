@@ -173,8 +173,8 @@ describe("A10 · la ficha inexistente dice la verdad (CA-6)", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/alertas/VS-CVE-2099-9999");
     const nf = await screen.findByTestId("alert-not-found");
-    expect(nf).not.toHaveTextContent("Puede que no tenga alerta");
     expect(nf).toHaveTextContent("no está en el feed");
+    expect(nf).toHaveTextContent("Toda CVE del feed completo tiene ficha, tenga alerta o no.");
   });
 });
 
@@ -190,7 +190,9 @@ describe("T5 · Tendencias pinta los revisados por tipo si la API los trae (CA-6
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/metrics/daily.json": { ...METRICS, rows } })));
     renderAt("/tendencias");
     await screen.findByTestId("radar-links");
-    expect(document.body).not.toHaveTextContent("la API no publica esa serie");
+    expect(document.body).toHaveTextContent("y los avisos revisados por tipo en los últimos 30.");
+    // Ni la nota ni el pie de «simulados» (`trends.devices.simNote` y `caption`).
+    expect(document.body).not.toHaveTextContent(/avisos revisados por tipo[^.]*simulados/i);
     expect(document.body).not.toHaveTextContent("avisos revisados (simulado)");
     const table = screen.getByRole("table", { name: "Alertas por tipo de equipo" });
     const details = table.closest("details")!;

@@ -140,7 +140,7 @@ export default {
   // -- lo que importa hoy ------------------------------------------------------------------------------
   "live.top.title": "Lo que importa hoy",
   "live.top.caption": "De A a C, y lo más reciente primero.",
-  "live.top.empty": "Hoy no hay ninguna alerta activa con nivel A, B o C.",
+  "live.top.empty": "Ninguna alerta activa A, B o C nueva ni cambiada hoy.",
   "live.top.replayEmpty": "Aún nada con nivel en este momento de la repetición.",
   "live.top.record": ": ficha",
   "live.top.follow": "{id}: ver su camino. ",

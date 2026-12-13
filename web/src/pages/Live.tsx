@@ -20,7 +20,7 @@ import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
 import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
-import { summarizeToday, type TodaySummary } from "@/lib/today";
+import { summarizeToday, withdrawnIds, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { paths } from "@/routes";
 import { levelClass } from "@/theme/tokens";
@@ -78,12 +78,13 @@ function alertsOfDay(summary: TodaySummary): number {
   return summary.byLevel.A.length + summary.byLevel.B.length + summary.byLevel.C.length;
 }
 
-function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean): LiveData["dayLevels"] {
+/** Una CVE retirada cuenta en el total del día, pero sin nivel (como `summarizeToday`). */
+function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean, withdrawn: ReadonlySet<string>): LiveData["dayLevels"] {
   const day = generatedAt.slice(0, 10);
   const last = new Map<string, ChangeEntry>();
   for (const e of entries) if (e.modified.startsWith(day) && (last.get(e.id)?.modified ?? "") <= e.modified) last.set(e.id, e);
   const counts = { A: 0, B: 0, C: 0, none: 0 };
-  for (const e of last.values()) counts[e.level === "A" || e.level === "B" || e.level === "C" ? e.level : "none"]++;
+  for (const e of last.values()) counts[!withdrawn.has(e.id) && (e.level === "A" || e.level === "B" || e.level === "C") ? e.level : "none"]++;
   return { counts, total: last.size, complete };
 }
 
@@ -92,14 +93,25 @@ async function loadReal(signal: AbortSignal): Promise<LiveData> {
     getTodayFlow(signal),
     getChangesHead(signal).then((h): HeadInput => ({ status: "ok", ...h })).catch((): HeadInput => ({ status: "error" })),
     Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)])
-      .then(([c, l]) => ({ summary: summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts), entries: c.entries, complete: c.complete }))
+      .then(([c, l]) => ({ summary: summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts), entries: c.entries, complete: c.complete, withdrawn: withdrawnIds(l.alerts) }))
       .catch(() => null),
-    getAllChanges("all", signal)
-      .then((r) => ({ levels: dayLevels(r.generatedAt, r.entries, r.complete), generatedAt: r.generatedAt, entries: r.entries, complete: r.complete }))
-      .catch(() => null),
+    getAllChanges("all", signal).catch(() => null),
   ]);
   if (signal.aborted) throw new DOMException("abortado", "AbortError");
-  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts?.summary ?? null, dayLevels: all?.levels ?? null, example: null, pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries) : null, pulseMissing: !all ? "all" : !alerts ? "alerts" : null, alertsComplete: alerts?.complete ?? false };
+  // Solo sin documento del día: con él, los totales son los suyos y las retiradas no se restan aquí.
+  // Sin el feed de alertas no se sabe cuáles son: los niveles son los del feed completo.
+  const withdrawn = (flow.status === "ok" ? undefined : alerts?.withdrawn) ?? new Set<string>();
+  return {
+    flow,
+    flowDoc: flow.status === "ok" ? flow.doc : null,
+    head,
+    summary: alerts?.summary ?? null,
+    dayLevels: all ? dayLevels(all.generatedAt, all.entries, all.complete, withdrawn) : null,
+    example: null,
+    pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries, withdrawn) : null,
+    pulseMissing: !all ? "all" : !alerts ? "alerts" : null,
+    alertsComplete: alerts?.complete ?? false,
+  };
 }
 
 function loadExample(): Promise<LiveData> {

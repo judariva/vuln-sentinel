@@ -17,6 +17,14 @@ export interface TodaySummary {
 }
 
 /**
+ * CVE retiradas según `latest.json`. Conservan su nivel, pero no cuentan como alerta ni en el reparto
+ * por nivel.
+ */
+export function withdrawnIds(latest: LatestAlert[]): Set<string> {
+  return new Set(latest.filter((a) => a.withdrawn === true).map((a) => a.id));
+}
+
+/**
  * Alertas del día (UTC del `generated_at` de la API) agrupadas por nivel ACTUAL, con los tipos de
  * cambio del día. El nivel sale de `latest.json` (estado actual); si falta, del último cambio.
  */
@@ -40,7 +48,7 @@ export function summarizeToday(
   }
   // Una CVE retirada conserva su nivel en `latest.json`, pero no es una alerta del día. Su cambio
   // sigue en `changes`.
-  const withdrawn = new Set(latest.filter((a) => a.withdrawn === true).map((a) => a.id));
+  const withdrawn = withdrawnIds(latest);
   const byLevel = { A: [], B: [], C: [] } as TodaySummary["byLevel"];
   for (const item of acc.values()) {
     if (item.level !== "none" && !withdrawn.has(item.id)) byLevel[item.level].push(item);

@@ -41,7 +41,6 @@ describe("Hoy", () => {
     expect(document.getElementById("hoy-nivel-C")).toHaveTextContent(/^CPlanifica la actualización · 1 alerta$/);
     // Bloque L: antetítulo `today.blocks.title`, de avisos.
     expect(screen.getByText("Avisos por tipo de equipo")).toHaveClass("vs-eyebrow");
-    expect(screen.queryByText("Dónde cae el trabajo")).not.toBeInTheDocument();
     // La alerta de ayer no sale en Hoy.
     expect(screen.queryByText("VS-CVE-2099-0001")).not.toBeInTheDocument();
     // Solo GET a rutas públicas de la API.

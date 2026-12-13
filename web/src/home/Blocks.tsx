@@ -3,7 +3,7 @@ import { DeviceThumb } from "@/components/DeviceThumb";
 import { fmtDate, fmtNum, t } from "@/i18n";
 import { prefersReducedMotion } from "@/lib/capabilities";
 import { FLOW_DEVICE_TYPES } from "@/engine/contract";
-import { DEVICE_KIND_LABEL,alertsByDevice, type AlertLevel, type Day, type FunnelStep } from "@/lib/day";
+import { DEVICE_KIND_LABEL, alertsByDevice, type AlertLevel, type Day, type FunnelStep } from "@/lib/day";
 import { cn } from "@/lib/utils";
 import { useReveal } from "./useReveal";
 
@@ -117,15 +117,30 @@ export function Kpis({ items }: { items: Kpi[] }) {
 
 // -- Alertas de hoy por tipo de equipo -------------------------------------------------------------
 
-/** `unknown`: sin el feed de alertas no se sabe cuántas hay por tipo; cada fila dice «Sin datos». */
+/**
+ * `unknown`: sin el feed de alertas no se sabe cuántas hay por tipo; cada fila dice «Sin datos».
+ * Con la lista recortada (`complete: false`) y alertas fuera de ella, cada cifra es un mínimo y lo
+ * dice; donde no se ve ninguna, no se sabe.
+ */
 export function TypeBars({ day, unknown }: { day: Day; unknown?: boolean }) {
   const { ref, shown } = useReveal<HTMLDivElement>();
   const by = alertsByDevice(day.alerts);
   // Con «Sin clasificar», como el radar de Tendencias: sin él la suma no da el total del día.
-  const rows = FLOW_DEVICE_TYPES.map((t) =>({ t, ...by[t], tot: by[t].A + by[t].B + by[t].C }));
+  const rows = FLOW_DEVICE_TYPES.map((t) => ({ t, ...by[t], tot: by[t].A + by[t].B + by[t].C }));
   const max = Math.max(2, ...rows.map((r) => r.tot));
+  const cut = !day.complete && day.alerts.length < day.alerted;
+  // Ninguna alerta trae su tipo (documento 1.0.0, o sin registros): van todas a «Sin clasificar» y
+  // de los demás tipos no se sabe. `unknown` sí es un dato.
+  const untyped = day.alerts.length > 0 && day.alerts.every((a) => a.device === null);
+  const count = (n: number) => {
+    if (unknown || ((cut || untyped) && !n)) return t("home.noData");
+    if (cut) return t("home.types.atLeast", { n: String(n) });
+    return n || "—";
+  };
+  // Con texto en vez de cifra, la última columna se ensancha igual en todas las filas.
+  const wide = unknown || cut || untyped;
   return (
-    <div ref={ref} className={cn("vs-trows", shown && "vs-in")} data-testid="type-bars">
+    <div ref={ref} className={cn("vs-trows", wide && "vs-wide", shown && "vs-in")} data-testid="type-bars">
       {rows.map((r, i) => {
         const top: AlertLevel | "U" = r.A ? "A" : r.B ? "B" : r.C ? "C" : "U";
         return (
@@ -137,7 +152,7 @@ export function TypeBars({ day, unknown }: { day: Day; unknown?: boolean }) {
                 r[k] ? <span key={k} className={`vs-lv-${k.toLowerCase()}`} style={{ ["--w" as string]: `${(r[k] / max) * 100}%`, ["--i" as string]: i }} /> : null,
               )}
             </div>
-            <b>{unknown ? t("home.noData") : r.tot || "—"}</b>
+            <b>{count(r.tot)}</b>
           </div>
         );
       })}

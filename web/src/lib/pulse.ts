@@ -38,8 +38,11 @@ function nowHourOf(generatedAt: string, day: string): number {
   return generatedAt.slice(0, 10) === day ? Number(generatedAt.slice(11, 13)) : 24;
 }
 
-/** Del feed completo salen los cambios; las alertas salen solo de su feed. */
-export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], complete: boolean, alertEntries: ChangeEntry[]): Pulse {
+/**
+ * Del feed completo salen los cambios; las alertas salen solo de su feed. Una CVE retirada sigue
+ * contando como aviso, pero no como alerta ni por su nivel (como `summarizeToday`).
+ */
+export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], complete: boolean, alertEntries: ChangeEntry[], withdrawn: ReadonlySet<string> = new Set()): Pulse {
   const day = generatedAt.slice(0, 10);
   const hours = empty();
   const seen = new Set<string>();
@@ -57,7 +60,7 @@ export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], compl
   }
   const alertSeen = new Set<string>();
   for (const e of [...alertEntries].sort((a, b) => a.modified.localeCompare(b.modified))) {
-    if (!e.modified.startsWith(day) || !isLv(e.level)) continue;
+    if (!e.modified.startsWith(day) || !isLv(e.level) || withdrawn.has(e.id)) continue;
     const h = Number(e.modified.slice(11, 13));
     const key = `${h}:${e.id}`;
     if (alertSeen.has(key)) continue;
@@ -65,7 +68,7 @@ export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], compl
     hours[h].alerts.push({ id: e.id, level: e.level });
   }
   const levels = { A: 0, B: 0, C: 0 };
-  for (const e of latest.values()) if (isLv(e.level)) levels[e.level]++;
+  for (const e of latest.values()) if (isLv(e.level) && !withdrawn.has(e.id)) levels[e.level]++;
   return { via: "feed", source: "/v1/feed/all/changes + /v1/feed/alerts/changes", day, hours, total: cves.size, levels, nowHour: nowHourOf(generatedAt, day), complete };
 }
 
