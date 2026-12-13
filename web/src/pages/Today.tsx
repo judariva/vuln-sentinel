@@ -167,7 +167,7 @@ function TodayView({
   recsError?: () => void;
   /** Lo que dice la firma del documento del día (V9), bajo la cabecera. */
   note?: ReactNode;
-  /** Sin documento: alertas activas en `latest.json`, hayan cambiado hoy o no (I5 / H9). */
+  /** Sin documento: alertas vigentes en `latest.json`, hayan cambiado hoy o no (I5 / H9). */
   active?: number;
 }) {
   const fromDoc = mode !== "feed";

@@ -16,7 +16,7 @@ export interface DayAlerts {
   C: number;
 }
 
-/** Alertas por día y nivel; solo los días que tienen alguna fila de `funnel.alerted`. */
+/** Evaluaciones con alerta por día y nivel; solo los días con alguna fila de `funnel.alerted`. */
 export function dailyAlerts(rows: MetricRow[]): DayAlerts[] {
   const m = new Map<string, DayAlerts>();
   for (const r of rows) {

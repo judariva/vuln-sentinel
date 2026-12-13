@@ -13,6 +13,7 @@ import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
 import { fmtNum, t as tr, tp, type PlainKey } from "@/i18n";
 import "@/i18n/live";
+import "@/i18n/shared";
 import { rt, type RichMap } from "@/i18n/rich";
 import { afterLoadIdle } from "@/lib/capabilities";
 import { scenesAllowed } from "@/home/useScenes";
@@ -44,6 +45,11 @@ import { pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
  *
  * Textos: `t` es el instante de la repetición en este fichero; el texto va con `tr` (VS-I18N-1).
  */
+
+/** Estado de una fuente que no está bien, con el nombre del glosario: «Parcial» o «Sin datos». */
+function sourceState(status: string): string {
+  return tr(status.toLowerCase() === "partial" ? "source.partial" : "source.unknown");
+}
 
 /**
  * K lleva three: se carga en diferido (D-1.3), después del texto y de los datos de la pantalla.
@@ -285,7 +291,7 @@ function LiveCharts({ data }: { data: LiveData }) {
             <ul className="sr-only">
               {beat.rows.map((b) => (
                 <li key={b.name}>
-                  {b.name}: {b.ok ? "OK" : tr("live.beat.sr.unknown", { status: b.status })}
+                  {b.name}: {b.ok ? "OK" : sourceState(b.status)}
                   {b.downSince ? tr("live.beat.sr.since", { at: hhmmUtc(b.downSince) }) : ""}
                   {b.down.length ? tr("live.beat.sr.gaps", { n: String(b.down.length) }) : ""}
                 </li>
@@ -294,7 +300,7 @@ function LiveCharts({ data }: { data: LiveData }) {
             <DataTable
               caption={tr("live.beat.table")}
               head={[tr("live.beat.col.source"), tr("live.beat.col.state"), tr("live.beat.col.gaps"), tr("live.beat.col.runs")]}
-              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : tr("live.beat.cell.unknown", { status: b.status }), String(b.down.length), b.runs ? `${beat.runsCut ? tr("live.bay.atLeast") : ""}${b.total}` : tr("data.simulated.tag")])}
+              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : sourceState(b.status), String(b.down.length), b.runs ? `${beat.runsCut ? tr("live.bay.atLeast") : ""}${b.total}` : tr("data.simulated.tag")])}
             />
           </div>
         ) : (
@@ -776,7 +782,7 @@ function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSk
 function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; children: ReactNode; id: string }) {
   return (
     <Card aria-labelledby={id} className="grid content-start gap-2.5 px-4 py-3.5">
-      <h2 id={id} className="flex items-center justify-between gap-2 text-sm font-semibold">
+      <h2 id={id} className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         {title} {chip ? <span className="rounded-md border px-1.5 text-[11.5px] font-normal whitespace-nowrap text-muted-foreground tabular-nums">{chip}</span> : null}
       </h2>
       {children}
@@ -847,14 +853,17 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
 
 function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number }) {
   const st = model.stations.agent;
-  if (!model.agentDay) {
+  // Con el agente apagado el documento del día trae `agent_day` a cero y sus controles «previsto»
+  // (`agent_disabled`): ni «en espera» ni investigaciones de hoy, que dirían que está funcionando.
+  if (!model.agentDay || st.st === "planned") {
     const lim = agentLimits();
     return (
       <Bay id="bay-ag" title={tr("live.agent.title")}>
         <div>
           <StatePill st={st.st} />
         </div>
-        <p className="text-xs text-muted-foreground">{st.ev}</p>
+        {/* Con documento, la evidencia de la estación es un código de la API, no una frase. */}
+        {model.agentDay ? null : <p className="text-xs text-muted-foreground">{st.ev}</p>}
         <p className="text-xs text-muted-foreground">
           {rt("live.agent.tools.label", { tools: () => AGENT_TOOLS.map((x, i) => <span key={x}>{i ? tr("live.agent.tools.and") : ""}<code className="font-mono">{x}</code></span>) }, { steps: lim.steps, usd: lim.usd })}
         </p>

@@ -64,7 +64,7 @@ describe("indicador de la cabecera", () => {
   it("si la API falla, «Fuentes ?», nunca «todo bien»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/como-funciona");
-    expect(await screen.findByRole("link", { name: /^Fuentes \?: estado desconocido/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /^Fuentes \?: sin datos de su estado/ })).toBeInTheDocument();
   });
 });
 

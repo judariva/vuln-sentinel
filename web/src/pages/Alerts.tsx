@@ -63,8 +63,8 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
   const detailed = hasDetailFields(all);
   const go = (key: "nivel" | "tipo" | "fabricante" | "q", value: string | null) => navigate({ search: withFilter(search, key, value) }, { replace: true });
   const filtered = hasFilters(filters);
-  // Activas = sin retirar (A9). Una retirada conserva el nivel y sale en la tabla, marcada, pero no
-  // suma en «alertas activas»: se cuenta aparte.
+  // Vigentes = sin retirar (A9). Una retirada conserva el nivel y sale en la tabla, marcada, pero no
+  // suma en «alertas vigentes»: se cuenta aparte.
   const active = all.filter(isActive).length;
   const withdrawn = all.length - active;
   return (

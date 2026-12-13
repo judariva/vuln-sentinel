@@ -53,8 +53,8 @@ describe("S1 · En vivo sin documento: una CVE retirada no cuenta por su nivel",
   it("el pulso: ni en el resumen ni en las alertas por hora", async () => {
     stub(routes);
     renderAt("/en-vivo");
-    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 avisos y 1 con nivel");
-    const table = await openTable(/Avisos y alertas por hora/);
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 CVE y 1 con nivel");
+    const table = await openTable(/CVE y alertas por hora/);
     await waitFor(() => expect(table).toHaveTextContent("C VS-CVE-2099-1004"));
     expect(table).not.toHaveTextContent("VS-CVE-2099-1001");
   });
@@ -62,7 +62,7 @@ describe("S1 · En vivo sin documento: una CVE retirada no cuenta por su nivel",
   it("con documento del día, el pulso no cambia: sus totales vienen del documento (otra ronda)", async () => {
     stub({ ...routes, "/v1/today/flow.json": flow11 });
     renderAt("/en-vivo");
-    const table = await openTable(/Avisos y alertas por hora/);
+    const table = await openTable(/CVE y alertas por hora/);
     await waitFor(() => expect(table).toHaveTextContent("A VS-CVE-2099-1001"));
   });
 
@@ -70,7 +70,7 @@ describe("S1 · En vivo sin documento: una CVE retirada no cuenta por su nivel",
     stub({ ...routes, "/v1/feed/alerts/latest.json": LATEST });
     renderAt("/en-vivo");
     expect(await screen.findByTestId("bay-levels")).toHaveTextContent(/A1B0C1—0/);
-    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 avisos y 2 con nivel");
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 CVE y 2 con nivel");
   });
 });
 
@@ -83,9 +83,9 @@ describe("S2 · En vivo: la lista vacía habla solo de lo nuevo o cambiado hoy",
   };
 
   it.each([
-    ["/en-vivo", "Ninguna alerta activa A, B o C nueva ni cambiada hoy."],
-    ["/en/live", "No new or changed active A, B or C alerts today."],
-  ])("%s, con una activa de ayer", async (path, text) => {
+    ["/en-vivo", "Ninguna alerta vigente con novedad hoy."],
+    ["/en/live", "No current alerts new or changed today."],
+  ])("%s, con una vigente de ayer", async (path, text) => {
     stub(routes);
     renderAt(path);
     const panel = await screen.findByTestId("top-panel");

@@ -135,7 +135,9 @@ describe("estado de los controles", () => {
     expect(buildModel({ status: "absent" }, { ...HEAD_OK, sources: [] } as HeadInput).stations.src.st).toBe("degraded");
     const down = buildModel({ status: "absent" }, { ...HEAD_OK, sources: [{ name: "osv", status: "unknown", since: "2099-03-01T16:00:00Z" }] } as HeadInput);
     expect(down.stations.src.st).toBe("degraded");
-    expect(down.stations.src.ev).toContain("osv en UNKNOWN desde las 16:00 UTC");
+    expect(down.stations.src.ev).toContain("La fuente osv está en «Sin datos» desde las 16:00 UTC");
+    const half = buildModel({ status: "absent" }, { ...HEAD_OK, sources: [{ name: "osv", status: "partial", since: "2099-03-01T16:00:00Z" }] } as HeadInput);
+    expect(half.stations.src.ev).toContain("La fuente osv está en «Parcial» desde las 16:00 UTC");
   });
 });
 

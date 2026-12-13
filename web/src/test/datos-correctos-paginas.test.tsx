@@ -42,7 +42,7 @@ describe("I3 · Inicio con el feed de alertas cortado (CA-1)", () => {
     expect(steps.at(-1)).toHaveTextContent("Sin datos");
     expect(steps.at(-2)).toHaveTextContent("Sin datos");
     expect(screen.getByTestId("river-summary")).not.toHaveTextContent(/A 0|B 0|C 0/);
-    expect(document.body.textContent).not.toMatch(/Hoy, 0/);
+    expect(document.body.textContent).not.toMatch(/Hoy, alertas con novedad hoy: 0/);
   });
 
   it("con el feed leído, las cifras siguen saliendo (mutante: no todo es «Sin datos»)", async () => {
@@ -58,28 +58,28 @@ const QUIET_CHANGES: ChangesPage = { ...CHANGES, entries: CHANGES.entries.filter
 const QUIET_LATEST: AlertsLatest = { ...LATEST, alerts: LATEST.alerts.filter((a) => !a.modified.startsWith(DAY)) };
 
 describe("I5 / H9 · «Ninguna alerta» solo sin ninguna vigente (CA-2)", () => {
-  it("Inicio: sin cambios hoy pero con una vigente, no dice «Ninguna alerta hoy» ni «nada que actuar»", async () => {
+  it("Inicio: sin cambios hoy pero con una vigente, no dice «Ninguna alerta vigente»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/");
     await waitFor(() => expect(screen.getByTestId("cards-empty")).toBeInTheDocument());
-    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta activa nueva ni cambiada hoy" })).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent("Ninguna alerta activa hoy");
-    expect(document.body).not.toHaveTextContent("nada que actuar");
-    expect(screen.getByTestId("cards-empty")).toHaveTextContent("1 alerta activa");
+    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta vigente con novedad hoy" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("Ninguna alerta vigente hoy");
+    expect(screen.getByTestId("cards-empty")).not.toHaveTextContent(/no tiene ninguna|^Ninguna alerta vigente\./);
+    expect(screen.getByTestId("cards-empty")).toHaveTextContent("1 alerta vigente de días anteriores");
   });
 
   it("Inicio (mutante): sin ninguna vigente, sí dice «Ninguna alerta»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } })));
     renderAt("/");
-    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("nada que actuar");
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("El feed de alertas no tiene ninguna alerta vigente.");
   });
 
   it("Hoy: sin cambios hoy pero con una vigente, el título no dice «Ninguna alerta hoy»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/hoy");
-    const h = await screen.findByRole("heading", { level: 2, name: /Ninguna alerta|alerta activa|cambi/ });
-    expect(h).not.toHaveTextContent("Ninguna alerta activa hoy");
-    expect(screen.getByTestId("today-active")).toHaveTextContent("1 alerta activa");
+    const h = await screen.findByRole("heading", { level: 2, name: /^Ninguna alerta/ });
+    expect(h).not.toHaveTextContent("Ninguna alerta vigente hoy");
+    expect(screen.getByTestId("today-active")).toHaveTextContent("1 alerta vigente");
   });
 });
 
@@ -96,29 +96,30 @@ describe("I5 / H9 con documento del día (CA-2)", () => {
   it("Inicio: 0 alertas en el documento y una activa de ayer en latest.json: no dice «Ninguna alerta hoy»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/");
-    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("1 alerta activa");
-    expect(screen.queryByText("Ninguna alerta activa hoy")).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent("nada que actuar");
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("1 alerta vigente de días anteriores");
+    expect(screen.queryByText("Ninguna alerta vigente hoy")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ninguna alerta vigente.")).not.toBeInTheDocument();
   });
 
-  it("Inicio: sin poder leer latest.json, no afirma «nada que actuar»", async () => {
+  it("Inicio: sin poder leer latest.json, no afirma que no quede ninguna vigente", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc() })));
     renderAt("/");
-    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("ni cambiada. No se pudo leer el feed de alertas: no sabemos si quedan alertas activas");
-    expect(document.body).not.toHaveTextContent("nada que actuar");
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("con novedad hoy. No se pudo leer el feed de alertas: no sabemos si quedan alertas vigentes");
+    expect(screen.queryByText("Ninguna alerta vigente hoy")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ninguna alerta vigente.")).not.toBeInTheDocument();
   });
 
-  it("Inicio (mutante): 0 alertas en el documento y ninguna activa: «Ninguna alerta hoy: nada que actuar»", async () => {
+  it("Inicio (mutante): 0 alertas en el documento y ninguna vigente: «Ninguna alerta vigente»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } })));
     renderAt("/");
-    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("Ninguna alerta activa hoy: nada que actuar.");
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("Ninguna alerta vigente.");
   });
 
   it("Hoy: 0 alertas en el documento y una activa: el título no dice «Ninguna alerta hoy»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/hoy");
-    expect(await screen.findByTestId("today-active")).toHaveTextContent("1 alerta activa");
-    expect(screen.queryByRole("heading", { level: 2, name: "Ninguna alerta activa hoy" })).not.toBeInTheDocument();
+    expect(await screen.findByTestId("today-active")).toHaveTextContent("1 alerta vigente");
+    expect(screen.queryByRole("heading", { level: 2, name: "Ninguna alerta vigente hoy" })).not.toBeInTheDocument();
   });
 });
 
@@ -150,7 +151,7 @@ describe("I10 · Hoy carga un documento con observed_at y since a null (CA-3)", 
 });
 
 describe("A9 · el contador de activas no suma las retiradas (CA-5)", () => {
-  it("dos activas y una retirada: «2 alertas activas», y dice la retirada", async () => {
+  it("dos vigentes y una retirada: «2 alertas vigentes», y dice la retirada", async () => {
     const latest: AlertsLatest = {
       schema_version: "1.1.0",
       generated_at: `${DAY}T18:00:00Z`,
@@ -163,7 +164,7 @@ describe("A9 · el contador de activas no suma las retiradas (CA-5)", () => {
     renderAt("/alertas");
     await screen.findByRole("table");
     const count = screen.getByTestId("alerts-count");
-    expect(count).toHaveTextContent("2 alertas activas");
+    expect(count).toHaveTextContent("2 alertas vigentes");
     expect(count).toHaveTextContent("1 retirada");
   });
 });
@@ -190,11 +191,11 @@ describe("T5 · Tendencias pinta los revisados por tipo si la API los trae (CA-6
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/metrics/daily.json": { ...METRICS, rows } })));
     renderAt("/tendencias");
     await screen.findByTestId("radar-links");
-    expect(document.body).toHaveTextContent("y los avisos revisados por tipo en los últimos 30.");
-    // Ni la nota ni el pie de «simulados» (`trends.devices.simNote` y `caption`).
-    expect(document.body).not.toHaveTextContent(/avisos revisados por tipo[^.]*simulados/i);
-    expect(document.body).not.toHaveTextContent("avisos revisados (simulado)");
-    const table = screen.getByRole("table", { name: "Alertas por tipo de equipo" });
+    expect(document.body).toHaveTextContent("y las CVE revisadas por tipo en los últimos 30.");
+    // Ni la nota ni el pie de «simuladas» (`trends.devices.simNote` y `caption`).
+    expect(document.body).not.toHaveTextContent(/CVE revisadas por tipo[^.]*simuladas/i);
+    expect(document.body).not.toHaveTextContent("CVE revisadas (simulado)");
+    const table = screen.getByRole("table", { name: "Evaluaciones con alerta por tipo de equipo" });
     const details = table.closest("details")!;
     details.open = true;
     fireEvent(details, new Event("toggle"));

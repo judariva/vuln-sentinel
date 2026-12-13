@@ -54,7 +54,7 @@ describe("el mismo número del día en portada, Hoy y En vivo", () => {
     expect(cnt("in")).toBe(want.total);
     expect([cnt("A"), cnt("B"), cnt("C")]).toEqual([want.byLevel.A, want.byLevel.B, want.byLevel.C]);
     expect(cnt("d1") + cnt("d2") + cnt("A") + cnt("B") + cnt("C")).toBe(want.total);
-    expect(screen.getByTestId("river-summary")).toHaveTextContent(`${want.total} avisos hoy`);
+    expect(screen.getByTestId("river-summary")).toHaveTextContent(`${want.total} CVE revisadas hoy`);
     expect(screen.getByTestId("river-summary")).toHaveTextContent(`A ${want.byLevel.A} · B ${want.byLevel.B} · C ${want.byLevel.C}`);
   });
 

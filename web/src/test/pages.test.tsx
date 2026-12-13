@@ -39,8 +39,9 @@ describe("Hoy", () => {
     expect(document.getElementById("hoy-nivel-A")).toHaveTextContent(/^AActúa hoy · 1 alerta$/);
     expect(document.getElementById("hoy-nivel-B")).toHaveTextContent(/^BActúa esta semana · 0 alertas$/);
     expect(document.getElementById("hoy-nivel-C")).toHaveTextContent(/^CPlanifica la actualización · 1 alerta$/);
-    // Bloque L: antetítulo `today.blocks.title`, de avisos.
-    expect(screen.getByText("Avisos por tipo de equipo")).toHaveClass("vs-eyebrow");
+    // Bloque L: antetítulo `today.blocks.title`, de CVE.
+    expect(screen.getByText("CVE por tipo de equipo")).toHaveClass("vs-eyebrow");
+    expect(screen.queryByText("Dónde cae el trabajo")).not.toBeInTheDocument();
     // La alerta de ayer no sale en Hoy.
     expect(screen.queryByText("VS-CVE-2099-0001")).not.toBeInTheDocument();
     // Solo GET a rutas públicas de la API.
@@ -124,7 +125,7 @@ describe("Detalle de alerta", () => {
     // A10 (VS-DATA-2): la API sirve ficha de toda CVE del feed; un 404 es que no está en el feed.
     expect(nf).toHaveTextContent("no está en el feed");
     expect(nf).toHaveTextContent("Puede que todavía no haya llegado de ninguna fuente o que el identificador esté mal");
-    expect(within(nf).getByRole("link", { name: "Ver las alertas de hoy" })).toHaveAttribute("href", "/hoy");
+    expect(within(nf).getByRole("link", { name: "Ver las alertas con novedad hoy" })).toHaveAttribute("href", "/hoy");
     expect(within(nf).getByRole("link", { name: "Ir a Inicio" })).toHaveAttribute("href", "/");
     expect(within(nf).getByRole("link", { name: /cve\.org/ }).getAttribute("href")).toMatch(/^https:\/\/www\.cve\.org\/CVERecord\?id=CVE-2099-9999$/);
     expect(within(nf).getByRole("link", { name: /OSV/ }).getAttribute("href")).toMatch(/^https:\/\/osv\.dev\/vulnerability\/CVE-2099-9999$/);

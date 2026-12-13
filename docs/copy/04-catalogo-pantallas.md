@@ -200,7 +200,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.tour.close` / `.skip` | Botones | Cerrar · Saltar | 10 | = |
 | `live.top.title` | Panel derecho | Lo que importa hoy | 24 | = |
 | `live.top.caption` | Pie | De A a C, y lo más reciente primero. | 50 | nivel A → C, y lo más reciente |
-| `live.top.empty` | Sin alertas | Ninguna alerta activa A, B o C nueva ni cambiada hoy. | 60 | = |
+| `live.top.empty` | Sin alertas | Ninguna alerta vigente con novedad hoy. | 60 | = |
 | `live.top.replayEmpty` | Repetición, sin nada aún | Aún nada con nivel en este momento de la repetición. | 70 | = |
 | `live.fix.loading` | Buscando la versión | Buscando la versión corregida en su registro… | 60 | Buscando la solución en su registro… |
 | `live.fix.error` | Falla el registro | No se pudo leer su registro: abre la ficha. | 60 | = |
@@ -232,16 +232,16 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.funnel.title` | Gráfico | Embudo del día | 30 | = |
 | `live.funnel.caption.flow` | Con `flow.json` | Recuento por etapa y alertas por nivel, del documento del día. | 80 | recuento por etapa y alertas por nivel del documento del día |
 | `live.funnel.caption.feed` | Solo feed | CVE revisadas hoy y su nivel, del feed completo. Las etapas intermedias no salen por esta vía. | 110 | … las dos etapas del medio no las da esta vía |
-| `live.funnel.caption.demo` | Ninguna vía | No responden las fuentes. Se muestran datos de ejemplo. | 60 | ninguna vía respondió: la escena de la demo |
+| `live.funnel.caption.demo` | Ninguna vía | No se pudieron leer los datos del día. Se muestran datos de ejemplo. | 70 | ninguna vía respondió: la escena de la demo |
 | `live.funnel.note` | Pie | Toda CVE entra en el feed; solo A, B y C avisan. | 60 | = |
 | `live.beat.title` | Gráfico | Latido de las fuentes | 30 | = |
 | `live.beat.caption` | Pie | Cada lectura de cada fuente, con su hora y lo que trajo, y los tramos sin respuesta. | 100 | = |
 | `live.beat.caption.sim` | Pie, lecturas simuladas | Estado de cada fuente y sus tramos sin respuesta. La hora y el volumen de cada lectura, simulados. | 110 | = |
 | `live.beat.noFlow` | Sin documento | Sin documento del día no hay recuento por fuente: solo su estado. | 80 | = |
 | `live.pulse.title` | Gráfico | Pulso de las 24 horas | 30 | = |
-| `live.pulse.caption` | Pie | CVE revisadas en cada hora del día (UTC) y las que acabaron en alerta. | 90 | avisos del documento del día por hora en que se observaron, y las alertas en su hora |
+| `live.pulse.caption` | Pie | CVE vistas por primera vez en cada hora de hoy (UTC) y, de ellas, las que acabaron en alerta. | 100 | avisos del documento del día por hora en que se observaron, y las alertas en su hora |
 | `live.pulse.axis` | Eje | Hora (UTC) | 12 | = |
-| `live.notice.noFlow` | Aviso arriba | La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas del día y su versión corregida. Agente, citas y firma salen como «previsto». | 220 | … y su solución … |
+| `live.notice.noFlow` | Aviso arriba | La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas con novedad hoy y su versión corregida, si la hay. El agente de IA todavía no está activo: agente, citas y firma salen como «previsto». | 260 | … y su solución … |
 
 ---
 
@@ -343,7 +343,7 @@ Las claves de esta sección sustituyen los textos escritos directamente en la we
 |---|---|---|---:|---|
 | `nav.alerts` | Menú | Alertas | 14 | = |
 | `alerts.title` | H1 | Alertas | 24 | Alertas |
-| `alerts.lead` | Entradilla | Alertas activas, de A a C. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. | 120 | Todo lo que está en alerta ahora, de la más urgente a la menos. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. |
+| `alerts.lead` | Entradilla | Alertas vigentes, de A a C. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. | 120 | Todo lo que está en alerta ahora, de la más urgente a la menos. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. |
 | `alerts.search.label` | Campo | Buscar por CVE | 30 | = |
 | `alerts.search.button` | Botón | Buscar | 16 | = |
 | `alerts.filter.level` | Filtro | Nivel | 20 | Nivel |
@@ -358,11 +358,11 @@ Las claves de esta sección sustituyen los textos escritos directamente en la we
 | `alerts.col.kevDue` | Columna | Fecha límite de KEV | 28 | = |
 | `alerts.col.first` | Columna | Primera alerta (UTC) | 28 | = |
 | `alerts.col.last` | Columna | Último cambio (UTC) | 28 | = |
-| `alerts.count.one` | Recuento sin filtros | {n} alerta activa. | 48 | N alertas activas. |
-| `alerts.count.other` | Recuento sin filtros | {n} alertas activas. | 48 | N alertas activas. |
+| `alerts.count.one` | Recuento sin filtros | {n} alerta vigente. | 48 | N alertas activas. |
+| `alerts.count.other` | Recuento sin filtros | {n} alertas vigentes. | 48 | N alertas activas. |
 | `alerts.count.filtered` | Recuento con filtros | Coincidencias con estos filtros: {n} de {total}. | 70 | N de M alertas con estos filtros. |
 | `alerts.clear` | Botón | Quitar los filtros | 30 | = |
-| `alerts.empty` | Feed leído, sin alertas | Ninguna alerta activa. | 40 | = |
+| `alerts.empty` | Feed leído, sin alertas | Ninguna alerta vigente. | 40 | = |
 | `alerts.empty.filtered` | Feed leído, sin coincidencias | Ninguna alerta con estos filtros. | 50 | = |
 | `alerts.withdrawn` | CVE retirada | Retirada el {fecha} | 40 | = |
 | `alerts.kev.none` | Sin fecha límite publicada | Sin fecha | 24 | sin fecha |
@@ -384,7 +384,7 @@ Las claves de esta sección sustituyen los textos escritos directamente en la we
 | `today.filter.clearType` | Botón | Quitar el filtro de tipo | 40 | = |
 | `today.filter.count` | Recuento filtrado | Alertas listadas con estos filtros: {n} de {total}. | 80 | N de M alertas listadas con estos filtros. |
 | `today.filter.empty` | Sin coincidencias | Ninguna con estos filtros. | 40 | = |
-| `card.type.link` | Enlace accesible | Ver las alertas de hoy de este tipo de equipo | 70 | ver las alertas de hoy de este tipo |
+| `card.type.link` | Enlace accesible | Ver las alertas con novedad hoy de este tipo de equipo | 70 | ver las alertas de hoy de este tipo |
 | `blocks.hint.filter` | Ayuda de bloques | Pulsa un tipo de equipo para ver el detalle y filtrar las alertas. | 90 | Pulsa un tipo de equipo para ampliarlo y filtrar las alertas. |
 | `blocks.hint.open` | Ayuda de bloques | Pulsa un bloque con alerta para abrir su ficha. | 70 | = |
 

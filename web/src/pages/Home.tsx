@@ -658,7 +658,7 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
                 })}
           </p>
         </Card>
-        <Card title={t("home.types.title")} sub={t("today.blocks.title")}>
+        <Card title={t("home.types.title")} sub={t("home.types.sub")}>
           <TypeBars day={day} unknown={unknown} />
         </Card>
         <Card

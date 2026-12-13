@@ -47,21 +47,21 @@ describe("R1 · el plano de Inicio tiene en cuenta las alertas vigentes de días
   it("con documento sin alertas y una vigente: no dice «Ningún equipo afectado hoy»", async () => {
     stub({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": QUIET_LATEST });
     renderAt("/");
-    await waitFor(() => expect(summary()).toHaveTextContent("1 alerta activa de días anteriores"));
+    await waitFor(() => expect(summary()).toHaveTextContent("1 alerta vigente de días anteriores"));
     expect(summary()).not.toHaveTextContent("Ningún equipo afectado");
   });
 
   it("sin documento y sin cambios hoy, con una vigente: tampoco", async () => {
     stub({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": QUIET_LATEST });
     renderAt("/");
-    await waitFor(() => expect(summary()).toHaveTextContent("1 alerta activa de días anteriores"));
+    await waitFor(() => expect(summary()).toHaveTextContent("1 alerta vigente de días anteriores"));
     expect(summary()).not.toHaveTextContent("Ningún equipo afectado");
   });
 
   it("sin poder leer latest.json: no lo afirma", async () => {
     stub({ "/v1/today/flow.json": quietDoc() });
     renderAt("/");
-    await waitFor(() => expect(summary()).toHaveTextContent("no sabemos si quedan alertas activas"));
+    await waitFor(() => expect(summary()).toHaveTextContent("no sabemos si quedan alertas vigentes"));
     expect(summary()).not.toHaveTextContent("Ningún equipo afectado");
   });
 
@@ -122,7 +122,7 @@ describe("R3 · una CVE retirada no es una alerta del día", () => {
     expect(a.querySelector("[data-value]")).toHaveAttribute("data-value", "0");
     home.unmount();
     renderAt("/hoy");
-    expect(await screen.findByRole("heading", { level: 2, name: "Una alerta" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Una alerta con novedad hoy" })).toBeInTheDocument();
   });
 });
 
@@ -134,18 +134,18 @@ describe("R3 · si lo único de hoy es una retirada, los textos no niegan ese ca
   const gone = { ...QUIET_LATEST.alerts[0], withdrawn: true, withdrawn_at: `${DAY}T10:00:00Z` };
   const other = { ...QUIET_LATEST.alerts[0], id: "VS-CVE-2099-0002" };
 
-  it.each(["/", "/hoy"])("%s con otra alerta activa: habla solo de las activas", async (path) => {
+  it.each(["/", "/hoy"])("%s con otra alerta vigente: habla solo de las vigentes", async (path) => {
     stub({ "/v1/feed/alerts/changes": changes, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [gone, other] } });
     renderAt(path);
-    expect(await screen.findByRole("heading", { level: 2, name: "Ninguna alerta activa nueva ni cambiada hoy" })).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/[Nn]inguna alerta nueva ni cambiada/);
+    expect(await screen.findByRole("heading", { level: 2, name: "Ninguna alerta vigente con novedad hoy" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/[Nn]inguna alerta (con novedad|nueva ni cambiada)/);
   });
 
-  it("Inicio sin ninguna otra: «ninguna alerta activa», no «ninguna alerta»", async () => {
+  it("Inicio sin ninguna otra: «ninguna alerta vigente», no «ninguna alerta»", async () => {
     stub({ "/v1/feed/alerts/changes": changes, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [gone] } });
     renderAt("/");
-    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("El feed de alertas no tiene ninguna alerta activa hoy");
-    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta activa hoy" })).toBeInTheDocument();
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("El feed de alertas no tiene ninguna alerta vigente");
+    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta vigente hoy" })).toBeInTheDocument();
   });
 });
 
@@ -163,7 +163,7 @@ describe("R4 · sin días con métricas y con el feed cortado no hay media", () 
     stub({ "/v1/metrics/daily.json": metrics });
     renderAt("/");
     await screen.findByTestId("feed-error");
-    expect(await screen.findByText(/media de 3,0 alertas al día/)).toBeInTheDocument();
+    expect(await screen.findByText(/media de 3,0 evaluaciones con alerta al día/)).toBeInTheDocument();
   });
 });
 

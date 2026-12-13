@@ -31,7 +31,7 @@ test("Alertas: el contador de activas es el de latest.json sin las retiradas (CA
   const latest = await api<{ alerts: { withdrawn?: boolean }[] }>(request, "/v1/feed/alerts/latest.json");
   const active = latest.alerts.filter((a) => a.withdrawn !== true).length;
   await page.goto("/alertas");
-  await expect(page.getByTestId("alerts-count")).toContainText(`${active} alerta${active === 1 ? "" : "s"} activa${active === 1 ? "" : "s"}.`);
+  await expect(page.getByTestId("alerts-count")).toContainText(`${active} alerta${active === 1 ? "" : "s"} vigente${active === 1 ? "" : "s"}.`);
 });
 
 test("Alertas: con una retirada, el contador la deja fuera y lo dice (CA-5)", async ({ page, request }) => {
@@ -41,7 +41,7 @@ test("Alertas: con una retirada, el contador la deja fuera y lo dice (CA-5)", as
   await page.route("**/v1/feed/alerts/latest.json", (r) => r.fulfill({ json: withdrawn }));
   await page.goto("/alertas");
   const n = latest.alerts.length - 1;
-  await expect(page.getByTestId("alerts-count")).toContainText(`${n} alerta${n === 1 ? "" : "s"} activa${n === 1 ? "" : "s"}. Y 1 retirada`);
+  await expect(page.getByTestId("alerts-count")).toContainText(`${n} alerta${n === 1 ? "" : "s"} vigente${n === 1 ? "" : "s"}. Y 1 retirada`);
 });
 
 test("Fuentes: lecturas y última lectura correcta, las de source_runs del documento del día (CA-4)", async ({ page, request }) => {
@@ -111,9 +111,9 @@ test("Tendencias: revisados por tipo y «Sin clasificar», los de /v1/metrics/da
   await page.goto("/tendencias");
   await expect(page.getByTestId("radar-links")).toBeVisible();
   // La serie de revisados por tipo es la real: el pie lo dice y la nota de «simulados» no está.
-  await expect(page.locator("body")).toContainText("y los avisos revisados por tipo en los últimos 30.");
-  await expect(page.locator("body")).not.toContainText("Los avisos revisados por tipo de equipo van simulados");
-  const table = await openData(page, "Alertas por tipo de equipo");
+  await expect(page.locator("body")).toContainText("y las CVE revisadas por tipo en los últimos 30.");
+  await expect(page.locator("body")).not.toContainText("Las CVE revisadas por tipo de equipo van simuladas");
+  const table = await openData(page, "Evaluaciones con alerta por tipo de equipo");
   const row = (label: string) => table.locator("tr", { hasText: label });
   await expect(row("Servidor")).toBeVisible();
   expect(digits(await row("Servidor").locator("td").nth(3).textContent())).toBe(String(reviewedServer));
@@ -141,17 +141,17 @@ async function quietFlow(request: APIRequestContext) {
   return { ...flow, counts, cves: flow.cves.filter((c) => c.level_final === "none"), discard_counts: undefined, device_type_counts: undefined };
 }
 
-test("Inicio y Hoy sin alertas del día: «siguen n alertas activas» con las de latest.json (CA-2)", async ({ page, request }) => {
+test("Inicio y Hoy sin alertas del día: «siguen n alertas vigentes» con las de latest.json (CA-2)", async ({ page, request }) => {
   const latest = await api<{ alerts: { level: string; withdrawn?: boolean }[] }>(request, "/v1/feed/alerts/latest.json");
   const n = latest.alerts.filter((a) => a.withdrawn !== true && ["A", "B", "C"].includes(a.level)).length;
   expect(n).toBeGreaterThan(1);
   const doc = await quietFlow(request);
   await page.route("**/v1/today/flow.json", (r) => r.fulfill({ json: doc }));
   await page.goto("/");
-  await expect(page.getByTestId("cards-empty")).toContainText(`siguen ${n} alertas activas de días anteriores`);
-  await expect(page.getByTestId("plan-summary")).toContainText(`siguen ${n} alertas activas de días anteriores`);
+  await expect(page.getByTestId("cards-empty")).toContainText(`siguen ${n} alertas vigentes de días anteriores`);
+  await expect(page.getByTestId("plan-summary")).toContainText(`siguen ${n} alertas vigentes de días anteriores`);
   await page.goto("/hoy");
-  await expect(page.getByTestId("today-active")).toContainText(`Siguen ${n} alertas activas de días anteriores.`);
+  await expect(page.getByTestId("today-active")).toContainText(`Siguen ${n} alertas vigentes de días anteriores.`);
 });
 
 test("Fuentes con `sources: []` en la cabeza: las del documento del día (CA-4)", async ({ page, request }) => {
@@ -195,5 +195,5 @@ test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es
   await expect(steps).toHaveCount(5);
   await expect(steps.nth(3)).toHaveText("Sin datos");
   await expect(steps.nth(4)).toHaveText("Sin datos");
-  await expect(page.locator("#cifras")).toContainText(`media de ${avg} alertas al día. Hoy: sin datos`);
+  await expect(page.locator("#cifras")).toContainText(`media de ${avg} evaluaciones con alerta al día. Hoy: sin datos`);
 });

@@ -60,7 +60,7 @@ export default {
   "change.level_up": "sube de nivel",
   "change.kev_added": "entra en KEV",
   "change.poc_added": "exploit publicado",
-  "change.fix_released": "parche publicado",
+  "change.fix_released": "versión corregida publicada",
   "change.epss_jump": "salto de EPSS",
   "change.range_completed": "rangos completos",
   "change.withdrawn": "retirada",

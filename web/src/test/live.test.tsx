@@ -78,8 +78,8 @@ describe("pantalla En vivo", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": all, "/v1/feed/alerts/changes": alerts, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } })));
     renderAt("/en-vivo");
     const pulse = await screen.findByTestId("pulse-summary");
-    expect(pulse).toHaveTextContent("2 avisos y 2 con nivel");
-    const table = screen.getByRole("table", { name: /Avisos y alertas por hora/ });
+    expect(pulse).toHaveTextContent("2 CVE y 2 con nivel");
+    const table = screen.getByRole("table", { name: /CVE y alertas por hora/ });
     (table.closest("details")!.querySelector("summary") as HTMLElement).click();
     expect(await within(table).findByText("A VS-CVE-2099-1902")).toBeInTheDocument();
     expect(table).not.toHaveTextContent("VS-CVE-2099-1901");
@@ -175,7 +175,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     const bay = await screen.findByTestId("bay-levels");
     // Los niveles del feed completo siguen ahí (A 1, B 1); el chip cuenta solo la alerta.
     // Singular (VS-DATA-2): «1 alerta», nunca «1 alertas».
-    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)1 alerta(?!s)/);
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)1 alerta(?!s) con novedad hoy/);
     expect(bay).toHaveTextContent("A1");
     expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Tener nivel no es alertar");
   });
@@ -192,7 +192,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     stubFeeds([BASELINE_A], []);
     renderAt("/en-vivo");
     await screen.findByTestId("bay-levels");
-    expect(document.getElementById("bay-dec")).toHaveTextContent("0 alertas");
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)0 alertas con novedad hoy/);
     const table = await openTable(/Recuento por etapa del embudo del día/);
     const row = (await within(table).findByText("con nivel A, B o C")).closest("tr")!;
     expect(row).toHaveTextContent("1");
@@ -203,11 +203,11 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     renderAt("/en-vivo");
     await screen.findByTestId("bay-levels");
     const frame = document.querySelector<HTMLElement>('figure[data-chart="pulso"]')!;
-    expect(within(frame).getByRole("status")).toHaveTextContent("No se pudo leer el feed de alertas: no sabemos qué pide actuar hoy.");
+    expect(within(frame).getByRole("status")).toHaveTextContent("No se pudo leer el feed de alertas: no sabemos qué alertas hay hoy.");
     expect(screen.queryByTestId("pulse-summary")).toBeNull();
     expect(screen.queryByText("No se pudo leer el feed completo: no sabemos cómo va el día.")).toBeNull();
     // Sin el feed de alertas tampoco hay chip de alertas.
-    expect(document.getElementById("bay-dec")).not.toHaveTextContent("alertas");
+    expect(document.getElementById("bay-dec")).not.toHaveTextContent(/alertas/i);
   });
 
   it("caso 2: alerts sin leer entero y all entero: el pulso dice que las cifras son un mínimo", async () => {
@@ -215,7 +215,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     renderAt("/en-vivo");
     expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("La vía no se leyó entera: las cifras son un mínimo.");
     // El chip de «Decisiones» sale del mismo feed de alertas: también es un mínimo.
-    expect(document.getElementById("bay-dec")).toHaveTextContent(/al menos 1 alerta(?!s)/);
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/al menos 1 alerta(?!s) con novedad hoy/);
   });
 
   it("all sin leer entero y alerts entero: el pulso también dice «mínimo»; el chip no", async () => {
@@ -223,7 +223,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": all, "/v1/feed/alerts/changes": { ...CHANGES, entries: [ALERT_B] }, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [ALERT_B] } })));
     renderAt("/en-vivo");
     expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("La vía no se leyó entera: las cifras son un mínimo.");
-    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)1 alerta(?!s)/);
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)1 alerta(?!s) con novedad hoy/);
     expect(document.getElementById("bay-dec")).not.toHaveTextContent("al menos");
   });
 
@@ -252,8 +252,8 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
   it("caso 3: alerts vacío y all con una A: ninguna alerta en el pulso ni en su tabla", async () => {
     stubFeeds([BASELINE_A], []);
     renderAt("/en-vivo");
-    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("1 avisos y 1 con nivel");
-    const table = await openTable(/Avisos y alertas por hora/);
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("1 CVE y 1 con nivel");
+    const table = await openTable(/CVE y alertas por hora/);
     // La fila de las 09 h tiene el aviso (1) y ninguna alerta.
     const row = (await within(table).findByText("09 h")).closest("tr")!;
     expect(row).toHaveTextContent(/09 h\s*1\s*—/);
@@ -263,7 +263,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
   it("caso 5: /en/live, resumen y pie del pulso en inglés", async () => {
     stubFeeds([BASELINE_A, ALERT_B], [ALERT_B]);
     renderAt("/en/live");
-    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 advisories and 2 with level A, B or C");
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 CVEs and 2 with level A, B or C");
     expect(screen.getByText("CVEs with changes each hour (UTC) in the full feed and alerts from the alerts feed.")).toBeInTheDocument();
     expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Having a level isn't alerting");
   });
@@ -273,9 +273,39 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     renderAt("/en-vivo?ejemplo");
     await screen.findByTestId("bay-levels");
     const { doc } = exampleFlow({ down: true });
-    expect(document.getElementById("bay-dec")).toHaveTextContent(`${doc.counts.A + doc.counts.B + doc.counts.C} alertas`);
+    expect(document.getElementById("bay-dec")).toHaveTextContent(`Decisiones ${doc.counts.A + doc.counts.B + doc.counts.C} alertas con novedad hoy`);
     expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Toda CVE entra en el feed; solo A, B y C avisan.");
     const table = await openTable(/Recuento por etapa del embudo del día/);
     expect(await within(table).findByText("piden actuar")).toBeInTheDocument();
+  });
+});
+
+// -- VS-VOCAB-1: el estado de una fuente que no está bien, con el nombre del glosario --------------
+
+describe("latido de las fuentes: «Parcial» o «Sin datos», nunca el valor crudo de la API", () => {
+  const SOURCES = [
+    { name: "cvelistv5", status: "ok", since: "2099-03-01T00:00:00Z" },
+    { name: "osv", status: "partial", since: "2099-03-01T08:00:00Z" },
+    { name: "kev", status: "unknown", since: "2099-03-01T10:00:00Z" },
+  ];
+  const stub = () =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(fakeFetch({ "/v1/feed/all/changes": { ...CHANGES, feed: "all", sources: SOURCES }, "/v1/feed/alerts/latest.json": LATEST })),
+    );
+
+  it.each([
+    ["/en-vivo", "Parcial", "Sin datos"],
+    ["/en/live", "Partial", "No data"],
+  ])("%s: lista para lector de pantalla y tabla de datos", async (path, partial, unknown) => {
+    stub();
+    renderAt(path);
+    expect(await screen.findByText(new RegExp(`^osv: ${partial}`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^kev: ${unknown}`))).toBeInTheDocument();
+    expect(screen.getByText(/^cvelistv5: OK/)).toBeInTheDocument();
+    const table = await openTable(path === "/en-vivo" ? /^Estado de cada fuente$/ : /^Status of each source$/);
+    expect((await within(table).findByText("osv")).closest("tr")).toHaveTextContent(partial);
+    expect(within(table).getByText("kev").closest("tr")).toHaveTextContent(unknown);
+    expect(table).not.toHaveTextContent(/partial|unknown|desconocido/);
   });
 });

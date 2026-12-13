@@ -59,7 +59,7 @@ export default {
   "change.level_up": "level raised",
   "change.kev_added": "added to KEV",
   "change.poc_added": "exploit published",
-  "change.fix_released": "fix released",
+  "change.fix_released": "fixed version released",
   "change.epss_jump": "EPSS jump",
   "change.range_completed": "ranges completed",
   "change.withdrawn": "rejected",

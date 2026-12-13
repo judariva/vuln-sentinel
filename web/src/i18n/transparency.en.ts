@@ -13,7 +13,7 @@ export default {
 
   // -- period (in Trends) --------------------------------------------------------------------------------
   "transparency.funnel.title": "Funnel for the period",
-  "metrics.funnel.caption": "Reviewed CVEs, candidates and A, B or C alerts over the period.",
+  "metrics.funnel.caption": "Reviewed CVEs, candidates and alerting evaluations (A, B or C) over the period.",
   "transparency.funnel.chart": "Funnel chart",
   "transparency.funnel.table": "Funnel in figures",
   "transparency.step.reviewed": "Reviewed",
@@ -27,8 +27,8 @@ export default {
   "transparency.types.col.type": "Type",
   "transparency.types.col.n": "Changes",
 
-  // -- V7 · exploited without an alert ---------------------------------------------------------------------
-  "transparency.kevMissed.title": "Exploited without a prior alert",
+  // -- V7 · in CISA KEV with no prior A or B alert -----------------------------------------------------------
+  "transparency.kevMissed.title": "In CISA KEV with no prior A or B alert",
   "transparency.kevMissed.desc": "New CISA KEV entries for internet-facing products with no prior A or B alert.",
   "transparency.kevMissed.none": "No data yet: the API doesn't publish this figure for the period.",
   "transparency.kevMissed.zero.one": "No cases yet in {n} day with data.",
@@ -49,8 +49,8 @@ export default {
   "transparency.daysWithData.other": "{n} days with data.",
 
   // -- alerts per day, detection and KEV lead ----------------------------------------------------------------
-  "transparency.perDay.title": "Alerts per day and level",
-  "metrics.perDay.caption": "A, B and C each day.",
+  "transparency.perDay.title": "Alerting evaluations per day and level",
+  "metrics.perDay.caption": "Evaluations ending in A, B or C each day. A CVE can count on several days.",
   "transparency.detection.title": "Time to detection",
   "metrics.detection.caption": "From when the source publishes the fact to the alert. Median and p95, in minutes, on {day}.",
   "transparency.detection.chart": "Time to detection by level",
