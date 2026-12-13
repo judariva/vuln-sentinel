@@ -56,7 +56,7 @@ export default {
   "alert.notFound.other": "This address doesn't match any record: it isn't in the full feed. The identifier may be wrong.",
   "alert.notFound.search": "Search for {cve} in Alerts",
   "alert.notFound.searchAny": "Search in Alerts",
-  "alert.notFound.today": "View today's alerts",
+  "alert.notFound.today": "View alerts new or changed today",
   "alert.level.meaning": ": what this level means",
   "alert.withdrawn": "Rejected",
   "alert.disputed": "Disputed by CNA",

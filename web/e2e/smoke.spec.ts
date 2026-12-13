@@ -302,7 +302,7 @@ test("la tarjeta entera lleva a la ficha, y la ficha vuelve a su origen (cambios
   await page.getByTestId("level-A").getByRole("link", { name: /qué significa el nivel A/ }).first().focus();
   // Nivel → tipo de equipo (filtra Hoy, VS-FRONT-IA-2) → título de la tarjeta.
   await page.keyboard.press("Tab");
-  await expect(page.getByTestId("level-A").getByRole("link", { name: /Ver las alertas de hoy de este tipo de equipo/ }).first()).toBeFocused();
+  await expect(page.getByTestId("level-A").getByRole("link", { name: /Ver las alertas con novedad hoy de este tipo de equipo/ }).first()).toBeFocused();
   await page.keyboard.press("Tab");
   const link = page.getByTestId("level-A").getByRole("link", { name: /ficha de VS-CVE-2099-1001/ });
   await expect(link).toBeFocused();
@@ -314,7 +314,7 @@ test("404 y ficha inexistente con salida, sin «Reintentar» (cambio 5)", async 
   await page.goto("/alertas/VS-CVE-2099-9999");
   const nf = page.getByTestId("alert-not-found");
   await expect(nf).toContainText("CVE-2099-9999 no tiene ficha");
-  await expect(nf.getByRole("link", { name: "Ver las alertas de hoy" })).toHaveAttribute("href", "/hoy");
+  await expect(nf.getByRole("link", { name: "Ver las alertas con novedad hoy" })).toHaveAttribute("href", "/hoy");
   await expect(nf.getByRole("link", { name: "Ir a Inicio" })).toHaveAttribute("href", "/");
   await expect(nf.getByRole("link", { name: /cve\.org/ })).toHaveAttribute("href", "https://www.cve.org/CVERecord?id=CVE-2099-9999");
   await expect(nf.getByRole("link", { name: /OSV/ })).toHaveAttribute("href", "https://osv.dev/vulnerability/CVE-2099-9999");
@@ -378,7 +378,7 @@ test("Hoy con ?nivel=A&tipo=: solo esas tarjetas; la etiqueta de tipo filtra (VS
   await expect(page.getByTestId("level-A").locator("article").first()).toBeVisible();
   await expect(page.getByTestId("level-B")).toHaveCount(0);
   await expect(page.getByTestId("level-C")).toHaveCount(0);
-  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /Ver las alertas de hoy de este tipo de equipo/ });
+  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /Ver las alertas con novedad hoy de este tipo de equipo/ });
   await typeLink.click();
   await expect(page).toHaveURL(/\/hoy\?tipo=[a-z_]+$/);
   await expect(page.getByTestId("today-filters")).toContainText("Tipo de equipo:");

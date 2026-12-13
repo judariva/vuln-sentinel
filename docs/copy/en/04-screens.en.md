@@ -190,7 +190,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.pulse.title` | 24-hour pulse |
 | `live.pulse.caption` | CVEs first seen in each hour today (UTC) and, of those, the ones that ended as alerts. |
 | `live.pulse.axis` | Hour (UTC) |
-| `live.notice.noFlow` | The API doesn't publish today's document yet. This shows only what's real today: source status, today's alerts and their fixed version. Agent, citations and signature show as "planned". |
+| `live.notice.noFlow` | The API doesn't publish today's document yet. This shows only what's real today: source status, alerts new or changed today and their fixed version, if there is one. The AI agent is not active yet: agent, citations and signature show as "planned". |
 
 ## Trends
 
@@ -273,7 +273,7 @@ Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for
 |---|---|
 | `nav.alerts` | Alerts |
 | `alerts.title` | Alerts |
-| `alerts.lead` | Active alerts, from A to C. Search for a CVE or filter by level, device type and vendor. |
+| `alerts.lead` | Current alerts, from A to C. Search for a CVE or filter by level, device type and vendor. |
 | `alerts.search.label` | Search by CVE |
 | `alerts.search.button` | Search |
 | `alerts.filter.level` | Level |
@@ -288,11 +288,11 @@ Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for
 | `alerts.col.kevDue` | KEV due date |
 | `alerts.col.first` | First alert (UTC) |
 | `alerts.col.last` | Last change (UTC) |
-| `alerts.count.one` | {n} active alert. |
-| `alerts.count.other` | {n} active alerts. |
+| `alerts.count.one` | {n} current alert. |
+| `alerts.count.other` | {n} current alerts. |
 | `alerts.count.filtered` | Matches with these filters: {n} of {total}. |
 | `alerts.clear` | Clear filters |
-| `alerts.empty` | No active alerts. |
+| `alerts.empty` | No current alerts. |
 | `alerts.empty.filtered` | No alerts match these filters. |
 | `alerts.withdrawn` | Rejected on {fecha} |
 | `alerts.kev.none` | No date |
@@ -314,7 +314,7 @@ Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for
 | `today.filter.clearType` | Clear device type filter |
 | `today.filter.count` | Alerts listed with these filters: {n} of {total}. |
 | `today.filter.empty` | None match these filters. |
-| `card.type.link` | View today's alerts for this device type |
+| `card.type.link` | View alerts new or changed today for this device type |
 | `blocks.hint.filter` | Select a device type to see details and filter the alerts. |
 | `blocks.hint.open` | Select a block with an alert to open its page. |
 

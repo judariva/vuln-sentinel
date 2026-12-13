@@ -101,6 +101,37 @@ function noUsarTerms(): string[] {
   return out;
 }
 
+// -- estados crudos de fuente ------------------------------------------------------------------------
+
+/** El estado tal como lo da la API (`unknown`, `partial`), en minúsculas, sin pasar por el glosario. */
+const RAW_STATE = /(?<![\p{L}\p{N}_])(unknown|partial)(?![\p{L}\p{N}_])/u;
+/** Nombres de fuente que no salen en ningún texto: así un bloque que los lleve habla de esa fuente. */
+const DEGRADED = [
+  { name: "zzfuente-alfa", status: "partial", since: "2099-03-01T10:00:00Z" },
+  { name: "zzfuente-beta", status: "unknown", since: "2099-03-01T10:00:00Z" },
+];
+
+/** El nombre de una fuente de las pruebas, tal como lo da la API (no «KEV», el catálogo). */
+const SOURCE_NAME = /zzfuente|cvelistv5|(?<!\p{L})kev(?!\p{L})/u;
+
+/**
+ * Lo pintado por bloque y, además, por fila de tabla (el nombre de la fuente y su estado van en
+ * celdas distintas). Los nodos de texto se separan con un espacio: dos `span` hermanos no se pegan.
+ */
+const statePieces = (root: HTMLElement) => [
+  ...paintedBlocks(root, " "),
+  ...[...root.querySelectorAll("tr")].map((tr) => [...tr.children].map((c) => c.textContent ?? "").join(" ")),
+];
+
+/**
+ * Bloques con un estado crudo. En `es` «unknown» y «partial» no salen en ningún texto propio: valen
+ * en cualquier bloque. En `en` son palabras corrientes («device type unknown»): solo se miran los
+ * bloques que nombran una fuente.
+ */
+function rawStates(blocks: string[], lang: Lang): string[] {
+  return blocks.filter((b) => RAW_STATE.test(b) && (lang === "es" || SOURCE_NAME.test(b)));
+}
+
 // -- IA: frases que la mencionan -------------------------------------------------------------------
 
 const AI: Record<Lang, { mention: RegExp; ignore: RegExp; planned: RegExp }> = {
@@ -237,7 +268,7 @@ const API = {
 const BLOCK = "p,li,td,th,h1,h2,h3,h4,h5,h6,dd,dt,caption,figcaption,button,label,summary,option,legend,text,title,div,section,article";
 
 /** Lo que se pinta, por bloque: el texto de cada párrafo, celda o rótulo, y sus atributos leíbles. */
-function paintedBlocks(root: HTMLElement): string[] {
+function paintedBlocks(root: HTMLElement, glue = ""): string[] {
   const groups = new Map<Element, string[]>();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -245,7 +276,7 @@ function paintedBlocks(root: HTMLElement): string[] {
     if (!el || el.closest("script,style")) continue;
     (groups.get(el) ?? groups.set(el, []).get(el)!).push(n.textContent ?? "");
   }
-  const out = [...groups.values()].map((parts) => parts.join("").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const out = [...groups.values()].map((parts) => parts.join(glue).replace(/\s+/g, " ").trim()).filter(Boolean);
   for (const el of root.querySelectorAll("[aria-label],[title],[alt],[placeholder]")) {
     for (const a of ["aria-label", "title", "alt", "placeholder"]) {
       const v = el.getAttribute(a);
@@ -258,7 +289,7 @@ function paintedBlocks(root: HTMLElement): string[] {
 
 const LOADING = /Cargando…|Loading…|Cargando (el|las|los) |Loading (today|alerts|the year|source)|Comprobando la firma|Checking the signature/;
 
-async function paint(path: string): Promise<string[]> {
+async function paint(path: string): Promise<{ blocks: string[]; states: string[] }> {
   const { container, unmount } = render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -270,9 +301,9 @@ async function paint(path: string): Promise<string[]> {
   // Que terminen las cargas (pantalla diferida, datos y firma). Si no terminan, la prueba falla:
   // mirar una pantalla a medio cargar no prueba nada. Las escenas 3D no cuentan (jsdom no tiene WebGL).
   await waitFor(() => expect(container.textContent ?? "").not.toMatch(LOADING), { timeout: 15_000 });
-  const blocks = paintedBlocks(document.body);
+  const painted = { blocks: paintedBlocks(document.body), states: statePieces(document.body) };
   unmount();
-  return blocks;
+  return painted;
 }
 
 afterEach(async () => {
@@ -300,6 +331,22 @@ describe("glosario: la lista que se comprueba", () => {
     for (const approved of ["fixed version", "Until you can update", "No data", "in CISA KEV", "current alerts", "alerts new or changed today", "alerting evaluations per day", "CVEs reviewed", "KEV due date"]) {
       expect({ approved, hits: bannedIn(approved, "en") }).toEqual({ approved, hits: [] });
     }
+  });
+
+  it("«alertas de hoy» y «today's alerts» no sirven de nombre de cifra", () => {
+    for (const es of ["Ver las alertas de hoy", "Ninguna alerta de hoy", "estado de las fuentes, alertas del día", "una alerta del día"]) {
+      expect({ es, hit: bannedIn(es, "es").length > 0 }).toEqual({ es, hit: true });
+    }
+    for (const en of ["View today's alerts", "View today’s alerts", "No today's alert", "the alerts of the day", "No alert today includes", "alert pages for today"]) {
+      expect({ en, hit: bannedIn(en, "en").length > 0 }).toEqual({ en, hit: true });
+    }
+  });
+
+  it("el detector de estados crudos salta con el valor de la API y no con la etiqueta", () => {
+    expect(rawStates(["zzfuente-beta · unknown", "kev: partial"], "es")).toHaveLength(2);
+    expect(rawStates(["zzfuente-beta · Sin datos", "zzfuente-alfa · Parcial"], "es")).toEqual([]);
+    expect(rawStates(["zzfuente-alfa partial"], "en")).toHaveLength(1);
+    expect(rawStates(["zzfuente-alfa Partial", "device type unknown"], "en")).toEqual([]);
   });
 
   it("CA-3: los tres nombres de cifra están en el glosario, en los dos idiomas", () => {
@@ -448,6 +495,36 @@ describe("En vivo con el agente apagado", () => {
   });
 });
 
+describe("fuentes sin datos y parciales: ningún estado crudo en lo pintado", () => {
+  const flow = structuredClone(flow11) as unknown as { sources: unknown[]; source_runs: unknown[] };
+  flow.sources = DEGRADED.map((s) => ({ ...s, runs: 1, unknown_windows: [] }));
+  flow.source_runs = DEGRADED.map((s) => ({ source: s.name, status: s.status, started_at: s.since, finished_at: s.since, items_seen: 0, items_new: 0, error_class: null }));
+  const head = { ...CHANGES, feed: "all", sources: DEGRADED };
+  const withDoc = { ...API, "/v1/feed/all/changes": head, "/v1/today/flow.json": flow };
+  const withoutDoc = { ...withDoc, "/v1/today/flow.json": undefined };
+
+  const cases = (["es", "en"] as const).flatMap((lang) =>
+    Object.entries(ROUTES[lang])
+      .filter(([, path]) => !path.includes("VS-CVE"))
+      .flatMap(([name, path]) => [
+        { lang, name, path, mode: "con documento del día", api: withDoc },
+        { lang, name, path, mode: "sin documento del día", api: withoutDoc },
+      ]),
+  );
+
+  it.each(cases)("$lang · $name, $mode", async ({ lang, path, api }) => {
+    await show(path, api);
+    expect(rawStates(statePieces(document.body), lang)).toEqual([]);
+  }, 40_000);
+
+  // Sin esto las pruebas de arriba podrían pasar sin haber pintado ninguna fuente.
+  it.each(["/fuentes", "/en/sources"])("%s pinta las fuentes de la prueba", async (path) => {
+    await show(path, withDoc);
+    const text = paintedBlocks(document.body).join("\n");
+    for (const s of DEGRADED) expect(text).toContain(s.name);
+  });
+});
+
 describe("las 10 rutas pintadas (CA-1 y CA-2)", () => {
   const cases = (["es", "en"] as const).flatMap((lang) =>
     Object.entries(ROUTES[lang]).flatMap(([name, path]) => [
@@ -458,11 +535,12 @@ describe("las 10 rutas pintadas (CA-1 y CA-2)", () => {
 
   it.each(cases)("$lang · $name ($mode)", async ({ lang, path, mode }) => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch(API)));
-    const blocks = await paint(path);
+    const { blocks, states } = await paint(path);
     // Cabecera, avisos y pie dan unos 17 bloques: con menos de 25 la pantalla no se ha pintado.
     expect(blocks.length).toBeGreaterThan(25);
     const banned = blocks.flatMap((b) => bannedIn(b, lang).map((term) => `${term} ← ${b.slice(0, 140)}`));
     expect(banned).toEqual([]);
+    expect(rawStates(states, lang)).toEqual([]);
     // En «?ejemplo» se cuenta el documento de ejemplo, donde el agente sí actúa: cada uno de sus
     // textos dice que es un ejemplo (ver AGENT_EVENT_KEYS).
     if (mode === "datos") {

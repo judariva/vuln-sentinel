@@ -124,7 +124,7 @@ export default {
 
   // -- tarjeta de alerta (Inicio y Hoy) ------------------------------------------------------------
   "card.level.meaning": ": qué significa el nivel {level}",
-  "card.type.link": " (Ver las alertas de hoy de este tipo de equipo)",
+  "card.type.link": " (Ver las alertas con novedad hoy de este tipo de equipo)",
   "card.type.unknown": "tipo de equipo desconocido",
   "card.record": ": ficha de {id}",
   "card.simulated": "Alerta simulada: la API aún no publica el documento del día.",
@@ -165,7 +165,7 @@ export default {
   "home.hero.missing": "el tipo de equipo y el fabricante de cada alerta",
   "home.hero.shown.one": "{n} equipo afectado hoy en el plano",
   "home.hero.shown.other": "{n} equipos afectados hoy en el plano",
-  "home.hero.noType": "Ninguna alerta de hoy trae su tipo de equipo",
+  "home.hero.noType": "Ninguna alerta con novedad hoy trae su tipo de equipo",
   "home.hero.none": "Ningún equipo afectado hoy",
   "home.hero.none.active.one": "Ninguna alerta vigente con novedad hoy en el plano; sigue {n} alerta vigente de días anteriores",
   "home.hero.none.active.other": "Ninguna alerta vigente con novedad hoy en el plano; siguen {n} alertas vigentes de días anteriores",
@@ -244,8 +244,8 @@ export default {
   "home.kpi.sources.value": "{ok} de {total}",
   "home.kpi.sources.allOk": "todas con estado OK",
   "home.kpi.sources.unknown": "{n} sin datos o con datos parciales",
-  "home.kpi.linesNote": "Las líneas solo pintan días con dato de <code>/v1/metrics/daily.json</code>",
-  "home.kpi.linesError": "; no se pudo leer, así que solo sale hoy",
+  "home.kpi.linesNote": "Las líneas solo pintan días con dato. Los anteriores salen de <code>/v1/metrics/daily.json</code>; hoy, si hay dato, del documento del día o, sin él, del feed de alertas (solo A, B y C)",
+  "home.kpi.linesError": "; las métricas no se han podido leer, así que solo sale hoy",
   "home.days.title": "Evaluaciones con alerta por día, últimos 30 días; hoy, alertas con novedad hoy",
   "home.days.sub": "Cada columna es un día, apilada por nivel. Pasa el ratón por encima para ver el detalle.",
   "home.days.last30": "Últimos 30 días",

@@ -54,7 +54,7 @@ export default {
   "alert.notFound.other": "Esta dirección no corresponde a ninguna ficha: no está en el feed completo. Puede que el identificador esté mal.",
   "alert.notFound.search": "Buscar {cve} en Alertas",
   "alert.notFound.searchAny": "Buscar en Alertas",
-  "alert.notFound.today": "Ver las alertas de hoy",
+  "alert.notFound.today": "Ver las alertas con novedad hoy",
   "alert.level.meaning": ": qué significa este nivel",
   "alert.withdrawn": "Retirada",
   "alert.disputed": "Disputada por el CNA",

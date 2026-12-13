@@ -241,7 +241,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.pulse.title` | Gráfico | Pulso de las 24 horas | 30 | = |
 | `live.pulse.caption` | Pie | CVE vistas por primera vez en cada hora de hoy (UTC) y, de ellas, las que acabaron en alerta. | 100 | avisos del documento del día por hora en que se observaron, y las alertas en su hora |
 | `live.pulse.axis` | Eje | Hora (UTC) | 12 | = |
-| `live.notice.noFlow` | Aviso arriba | La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas del día y su versión corregida. Agente, citas y firma salen como «previsto». | 220 | … y su solución … |
+| `live.notice.noFlow` | Aviso arriba | La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas con novedad hoy y su versión corregida, si la hay. El agente de IA todavía no está activo: agente, citas y firma salen como «previsto». | 260 | … y su solución … |
 
 ---
 
@@ -343,7 +343,7 @@ Las claves de esta sección sustituyen los textos escritos directamente en la we
 |---|---|---|---:|---|
 | `nav.alerts` | Menú | Alertas | 14 | = |
 | `alerts.title` | H1 | Alertas | 24 | Alertas |
-| `alerts.lead` | Entradilla | Alertas activas, de A a C. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. | 120 | Todo lo que está en alerta ahora, de la más urgente a la menos. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. |
+| `alerts.lead` | Entradilla | Alertas vigentes, de A a C. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. | 120 | Todo lo que está en alerta ahora, de la más urgente a la menos. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. |
 | `alerts.search.label` | Campo | Buscar por CVE | 30 | = |
 | `alerts.search.button` | Botón | Buscar | 16 | = |
 | `alerts.filter.level` | Filtro | Nivel | 20 | Nivel |
@@ -358,11 +358,11 @@ Las claves de esta sección sustituyen los textos escritos directamente en la we
 | `alerts.col.kevDue` | Columna | Fecha límite de KEV | 28 | = |
 | `alerts.col.first` | Columna | Primera alerta (UTC) | 28 | = |
 | `alerts.col.last` | Columna | Último cambio (UTC) | 28 | = |
-| `alerts.count.one` | Recuento sin filtros | {n} alerta activa. | 48 | N alertas activas. |
-| `alerts.count.other` | Recuento sin filtros | {n} alertas activas. | 48 | N alertas activas. |
+| `alerts.count.one` | Recuento sin filtros | {n} alerta vigente. | 48 | N alertas activas. |
+| `alerts.count.other` | Recuento sin filtros | {n} alertas vigentes. | 48 | N alertas activas. |
 | `alerts.count.filtered` | Recuento con filtros | Coincidencias con estos filtros: {n} de {total}. | 70 | N de M alertas con estos filtros. |
 | `alerts.clear` | Botón | Quitar los filtros | 30 | = |
-| `alerts.empty` | Feed leído, sin alertas | Ninguna alerta activa. | 40 | = |
+| `alerts.empty` | Feed leído, sin alertas | Ninguna alerta vigente. | 40 | = |
 | `alerts.empty.filtered` | Feed leído, sin coincidencias | Ninguna alerta con estos filtros. | 50 | = |
 | `alerts.withdrawn` | CVE retirada | Retirada el {fecha} | 40 | = |
 | `alerts.kev.none` | Sin fecha límite publicada | Sin fecha | 24 | sin fecha |
@@ -384,7 +384,7 @@ Las claves de esta sección sustituyen los textos escritos directamente en la we
 | `today.filter.clearType` | Botón | Quitar el filtro de tipo | 40 | = |
 | `today.filter.count` | Recuento filtrado | Alertas listadas con estos filtros: {n} de {total}. | 80 | N de M alertas listadas con estos filtros. |
 | `today.filter.empty` | Sin coincidencias | Ninguna con estos filtros. | 40 | = |
-| `card.type.link` | Enlace accesible | Ver las alertas de hoy de este tipo de equipo | 70 | ver las alertas de hoy de este tipo |
+| `card.type.link` | Enlace accesible | Ver las alertas con novedad hoy de este tipo de equipo | 70 | ver las alertas de hoy de este tipo |
 | `blocks.hint.filter` | Ayuda de bloques | Pulsa un tipo de equipo para ver el detalle y filtrar las alertas. | 90 | Pulsa un tipo de equipo para ampliarlo y filtrar las alertas. |
 | `blocks.hint.open` | Ayuda de bloques | Pulsa un bloque con alerta para abrir su ficha. | 70 | = |
 

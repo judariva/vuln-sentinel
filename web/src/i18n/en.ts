@@ -123,7 +123,7 @@ export default {
 
   // -- alert card (Home and Today) -----------------------------------------------------------------
   "card.level.meaning": ": what level {level} means",
-  "card.type.link": " (View today's alerts for this device type)",
+  "card.type.link": " (View alerts new or changed today for this device type)",
   "card.type.unknown": "device type unknown",
   "card.record": ": record for {id}",
   "card.simulated": "Simulated alert: the API doesn't publish today's document yet.",
@@ -164,7 +164,7 @@ export default {
   "home.hero.missing": "each alert's device type and vendor",
   "home.hero.shown.one": "{n} device affected today on the map",
   "home.hero.shown.other": "{n} devices affected today on the map",
-  "home.hero.noType": "No alert today includes its device type",
+  "home.hero.noType": "No alert new or changed today includes its device type",
   "home.hero.none": "No devices affected today",
   "home.hero.none.active.one": "No current alerts new or changed today on the map; {n} current alert from earlier days remains",
   "home.hero.none.active.other": "No current alerts new or changed today on the map; {n} current alerts from earlier days remain",
@@ -243,8 +243,8 @@ export default {
   "home.kpi.sources.value": "{ok} of {total}",
   "home.kpi.sources.allOk": "all with OK status",
   "home.kpi.sources.unknown": "{n} with no data or partial data",
-  "home.kpi.linesNote": "The lines only plot days with data from <code>/v1/metrics/daily.json</code>",
-  "home.kpi.linesError": "; it couldn't be read, so only today shows",
+  "home.kpi.linesNote": "The lines only plot days with data. Earlier days come from <code>/v1/metrics/daily.json</code>; today, when there is data, from today's document or, without it, from the alerts feed (A, B and C only)",
+  "home.kpi.linesError": "; the metrics couldn't be read, so only today shows",
   "home.days.title": "Alerting evaluations per day, last 30 days; today, alerts new or changed today",
   "home.days.sub": "Each column is a day, stacked by level. Hover to see the details.",
   "home.days.last30": "Last 30 days",

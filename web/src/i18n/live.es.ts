@@ -130,7 +130,7 @@ export default {
   "live.state.degraded.long": "falló o falta el dato",
   "live.state.planned.long": "declarado, no operando",
   "live.hint": "Pulsa una CVE para ver qué hacer. Pulsa un control para ver su estado y su prueba.",
-  "live.notice.noFlow": "La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas del día y su versión corregida. El agente de IA todavía no está activo: agente, citas y firma salen como «previsto».",
+  "live.notice.noFlow": "La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas con novedad hoy y su versión corregida, si la hay. El agente de IA todavía no está activo: agente, citas y firma salen como «previsto».",
   "live.foot.example": "Datos de ejemplo con la forma de <code>/v1/today/flow.json</code> (ADR-0029)",
   "live.foot.real": "Fuente: <code>/v1/today/flow.json</code> (ADR-0029), cabeza del índice del feed y registros firmados",
   "live.foot.ids": "Controles e IDs: <code>docs/architecture/architecture.yaml</code> · proyección isométrica inspirada en SIMULAB (KAPRI LAB, MIT)",

@@ -132,7 +132,7 @@ export default {
   "live.state.degraded.long": "failed or data is missing",
   "live.state.planned.long": "declared, not running",
   "live.hint": "Select a CVE to see what to do. Select a control to see its status and test.",
-  "live.notice.noFlow": "The API doesn't publish today's document yet. This shows only what's real today: source status, today's alerts and their fixed version. The AI agent is not active yet: agent, citations and signature show as \"planned\".",
+  "live.notice.noFlow": "The API doesn't publish today's document yet. This shows only what's real today: source status, alerts new or changed today and their fixed version, if there is one. The AI agent is not active yet: agent, citations and signature show as \"planned\".",
   "live.foot.example": "Example data shaped like <code>/v1/today/flow.json</code> (ADR-0029)",
   "live.foot.real": "Source: <code>/v1/today/flow.json</code> (ADR-0029), feed index head and signed records",
   "live.foot.ids": "Controls and IDs: <code>docs/architecture/architecture.yaml</code> · isometric projection inspired by SIMULAB (KAPRI LAB, MIT)",
