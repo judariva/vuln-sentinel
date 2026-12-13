@@ -30,9 +30,9 @@ export default {
 
   // -- alertas del día ------------------------------------------------------------------------------
   "today.alerts.eyebrow": "Lo que pide actuar",
-  "today.alerts.title.none": "Ninguna alerta hoy",
-  "today.alerts.title.active": "Ninguna alerta nueva ni cambiada hoy",
-  "today.alerts.title.unknown": "Ninguna alerta nueva ni cambiada hoy",
+  "today.alerts.title.none": "Ninguna alerta activa hoy",
+  "today.alerts.title.active": "Ninguna alerta activa nueva ni cambiada hoy",
+  "today.alerts.title.unknown": "Ninguna alerta activa nueva ni cambiada hoy",
   "today.alerts.active.one": "Sigue {n} alerta activa de días anteriores.",
   "today.alerts.active.other": "Siguen {n} alertas activas de días anteriores.",
   "today.alerts.active.link": "Ver las alertas activas",

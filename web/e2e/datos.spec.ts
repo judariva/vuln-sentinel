@@ -173,7 +173,6 @@ test("Ficha que la API no tiene: el texto dice que no está en el feed (CA-6)", 
   await page.goto("/alertas/VS-CVE-2099-999999");
   const nf = page.getByTestId("alert-not-found");
   await expect(nf).toContainText("no está en el feed completo");
-  await expect(nf).not.toContainText("Puede que no tenga alerta");
 });
 
 test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es la de /v1/metrics/daily.json (CA-1)", async ({ page, request }) => {

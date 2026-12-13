@@ -142,7 +142,7 @@ export default {
   // -- what matters today ------------------------------------------------------------------------------------
   "live.top.title": "What matters today",
   "live.top.caption": "A to C, newest first.",
-  "live.top.empty": "No CVE has level A, B or C today.",
+  "live.top.empty": "No active CVE has level A, B or C today.",
   "live.top.replayEmpty": "Nothing with a level yet at this point in the replay.",
   "live.top.record": ": record",
   "live.top.follow": "{id}: see its path. ",

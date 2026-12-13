@@ -126,6 +126,29 @@ describe("R3 · una CVE retirada no es una alerta del día", () => {
   });
 });
 
+describe("R3 · si lo único de hoy es una retirada, los textos no niegan ese cambio", () => {
+  const changes: ChangesPage = {
+    ...CHANGES,
+    entries: [{ id: "VS-CVE-2099-0001", modified: `${DAY}T10:00:00Z`, level: "C", type: "withdrawn", sha256: "f".repeat(64) }],
+  };
+  const gone = { ...QUIET_LATEST.alerts[0], withdrawn: true, withdrawn_at: `${DAY}T10:00:00Z` };
+  const other = { ...QUIET_LATEST.alerts[0], id: "VS-CVE-2099-0002" };
+
+  it.each(["/", "/hoy"])("%s con otra alerta activa: habla solo de las activas", async (path) => {
+    stub({ "/v1/feed/alerts/changes": changes, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [gone, other] } });
+    renderAt(path);
+    expect(await screen.findByRole("heading", { level: 2, name: "Ninguna alerta activa nueva ni cambiada hoy" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/[Nn]inguna alerta nueva ni cambiada/);
+  });
+
+  it("Inicio sin ninguna otra: «ninguna alerta activa», no «ninguna alerta»", async () => {
+    stub({ "/v1/feed/alerts/changes": changes, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [gone] } });
+    renderAt("/");
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("El feed de alertas no tiene ninguna alerta activa hoy");
+    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta activa hoy" })).toBeInTheDocument();
+  });
+});
+
 describe("R4 · sin días con métricas y con el feed cortado no hay media", () => {
   it("el texto para lectores de pantalla no dice «media de 0,0»", async () => {
     stub({});

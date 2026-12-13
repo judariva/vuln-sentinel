@@ -62,8 +62,8 @@ describe("I5 / H9 · «Ninguna alerta» solo sin ninguna vigente (CA-2)", () => 
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/");
     await waitFor(() => expect(screen.getByTestId("cards-empty")).toBeInTheDocument());
-    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta nueva ni cambiada hoy" })).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent("Ninguna alerta hoy");
+    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta activa nueva ni cambiada hoy" })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("Ninguna alerta activa hoy");
     expect(document.body).not.toHaveTextContent("nada que actuar");
     expect(screen.getByTestId("cards-empty")).toHaveTextContent("1 alerta activa");
   });
@@ -78,7 +78,7 @@ describe("I5 / H9 · «Ninguna alerta» solo sin ninguna vigente (CA-2)", () => 
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/hoy");
     const h = await screen.findByRole("heading", { level: 2, name: /Ninguna alerta|alerta activa|cambi/ });
-    expect(h).not.toHaveTextContent("Ninguna alerta hoy");
+    expect(h).not.toHaveTextContent("Ninguna alerta activa hoy");
     expect(screen.getByTestId("today-active")).toHaveTextContent("1 alerta activa");
   });
 });
@@ -97,7 +97,7 @@ describe("I5 / H9 con documento del día (CA-2)", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/");
     expect(await screen.findByTestId("cards-empty")).toHaveTextContent("1 alerta activa");
-    expect(screen.queryByText("Ninguna alerta hoy")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ninguna alerta activa hoy")).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("nada que actuar");
   });
 
@@ -111,14 +111,14 @@ describe("I5 / H9 con documento del día (CA-2)", () => {
   it("Inicio (mutante): 0 alertas en el documento y ninguna activa: «Ninguna alerta hoy: nada que actuar»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } })));
     renderAt("/");
-    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("Ninguna alerta hoy: nada que actuar.");
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("Ninguna alerta activa hoy: nada que actuar.");
   });
 
   it("Hoy: 0 alertas en el documento y una activa: el título no dice «Ninguna alerta hoy»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/hoy");
     expect(await screen.findByTestId("today-active")).toHaveTextContent("1 alerta activa");
-    expect(screen.queryByRole("heading", { level: 2, name: "Ninguna alerta hoy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Ninguna alerta activa hoy" })).not.toBeInTheDocument();
   });
 });
 

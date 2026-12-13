@@ -61,7 +61,7 @@ describe("portada", () => {
     renderAt("/");
     expect(await screen.findByTestId("feed-error")).toHaveTextContent("no sabemos qué pide actuar hoy");
     expect(screen.queryByTestId("alert-cards")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Ninguna alerta hoy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ninguna alerta activa hoy/)).not.toBeInTheDocument();
   });
 
   it("las series de 30 días solo pintan días reales y dicen dónde empiezan (decisión 5)", async () => {

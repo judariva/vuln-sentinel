@@ -32,9 +32,9 @@ export default {
 
   // -- today's alerts --------------------------------------------------------------------------------
   "today.alerts.eyebrow": "What needs action",
-  "today.alerts.title.none": "No alerts today",
-  "today.alerts.title.active": "No new or changed alerts today",
-  "today.alerts.title.unknown": "No new or changed alerts today",
+  "today.alerts.title.none": "No active alerts today",
+  "today.alerts.title.active": "No new or changed active alerts today",
+  "today.alerts.title.unknown": "No new or changed active alerts today",
   "today.alerts.active.one": "{n} active alert remains from earlier days.",
   "today.alerts.active.other": "{n} active alerts remain from earlier days.",
   "today.alerts.active.link": "See active alerts",
