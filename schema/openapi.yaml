@@ -1,0 +1,649 @@
+# Descripción OpenAPI 3.1 de la API pública de solo lectura (src/vs/api/app.py).
+#
+# Describe la API tal como es: no la genera ni la cambia. Los cuerpos referencian los esquemas de
+# este mismo directorio (schema/*.json) con rutas relativas, así que el fichero se resuelve igual en
+# el repositorio que servido: la imagen copia schema/ al build del portal y queda en
+# /schema/openapi.yaml, con los esquemas al lado (/schema/*.json).
+#
+# Lo comprueba tests/test_openapi.py: las rutas de app.py y las de este fichero son las mismas,
+# el fichero valida contra el metaesquema de OpenAPI 3.1, cada $ref existe y las respuestas reales
+# de la API casan con lo que se describe aquí.
+openapi: 3.1.0
+info:
+  title: vuln-sentinel · API pública
+  version: 1.1.0
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+  description: |
+    API de solo lectura del feed de vuln-sentinel: registros OSV extendidos, índice de cambios con
+    cursor, alertas vigentes, documento del día, resumen diario, métricas y claves públicas.
+
+    `info.version` es la versión del contrato del feed, la misma que la cabecera `X-VS-Schema`.
+    Dentro de `1.x` los cambios solo añaden campos: nada se quita ni se renombra.
+
+    ## Reglas comunes
+
+    - **Solo `GET`.** Cualquier otro método recibe `405` con `Allow: GET`.
+    - **Sin autenticación.** Todo lo de aquí es público.
+    - Toda respuesta lleva `X-VS-Schema` y `X-Content-Type-Options: nosniff`.
+    - Los errores llevan `Cache-Control: no-store` y un cuerpo `Error`.
+    - Un `200` JSON lleva `ETag` (SHA-256 de los bytes servidos). Con `If-None-Match` igual, la
+      respuesta es `304` sin cuerpo. Las firmas (`.jws`) no llevan `ETag`.
+    - Los hosts dependen del despliegue: `servers` es relativo al origen que sirve este fichero.
+
+    ## Firma y verificación
+
+    Cada documento JSON que se puede verificar tiene su firma en la misma ruta con `.jws`. Es un
+    JWS compacto **detached** ES256 (RFC 7797, `b64: false`) sobre los **bytes exactos** del
+    documento: `<cabecera>..<firma>`. Guarda el documento tal cual lo recibes; si lo reformateas,
+    la firma deja de valer.
+
+    Las claves públicas están en `/.well-known/vuln-sentinel/keys.json` (JWKS, rotación por `kid`;
+    el `kid` es la huella RFC 7638 de la clave). Ese JWKS sale del mismo origen que el feed, así
+    que no basta: fija las huellas publicadas fuera del origen (`docs/feed/keys.md` del repositorio
+    y las notas de release), exige frescura y recuerda el último `modified` visto.
+
+    Cómo hacerlo, con Python o con `openssl`: `examples/verify/` del repositorio
+    (`examples/verify/README.md`, `verify.py`, `verify.sh`).
+
+    La API no tiene la clave de firma: sirve las firmas que guardó el job de publicación. Una firma
+    solo se sirve si casa con los bytes que se sirven; si no la hay, `503 signing_unavailable`. Es
+    lo normal en la cabeza del índice (`/v1/feed/{feed}/changes.jws`): lo verificable son las horas
+    selladas.
+
+    ## Contratos
+
+    Esquemas en `schema/` y contratos en `docs/feed/` del repositorio: `changes-1.x.md`,
+    `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md` y `keys.md`.
+servers:
+  - url: /
+    description: El mismo origen que sirve este fichero.
+tags:
+  - name: feed
+    description: Registros, índice de cambios y alertas vigentes.
+  - name: dia
+    description: Documento del día y resumen de un día cerrado.
+  - name: claves
+    description: Claves públicas para verificar las firmas.
+  - name: metricas
+    description: Métricas diarias y coste, precalculadas.
+
+paths:
+  # -- índice de cambios ---------------------------------------------------------------------------
+  /v1/feed/{feed}/changes:
+    get:
+      tags: [feed]
+      operationId: getChanges
+      summary: Cabeza del índice de cambios, con cursor
+      description: |
+        Entradas posteriores al cursor `since`, en orden `(modified, id)` estrictamente creciente.
+        Sin `since` empieza en el horizonte de la retención (30 días). Sigue con `next` mientras
+        `has_more` sea `true`. `modified` y `sources` dicen cuándo terminó la última ejecución del
+        publicador y el estado de cada fuente (una fuente caída sale como `error`, nunca como «sin
+        novedades»). TTL de 60 s. Contrato: `docs/feed/changes-1.x.md`.
+      parameters:
+        - $ref: "#/components/parameters/Feed"
+        - $ref: "#/components/parameters/Since"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: "Página del índice (`sealed: false`)."
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "changes-1.1.0.json" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+  /v1/feed/{feed}/changes.jws:
+    get:
+      tags: [feed]
+      operationId: getChangesSignature
+      summary: Firma de la cabeza del índice
+      description: |
+        Mismos parámetros que la cabeza. La cabeza cambia en cada petición (`generated_at`), así
+        que solo hay firma donde el origen tiene la clave: la API pública responde `503`. Lo
+        verificable son las horas selladas.
+      parameters:
+        - $ref: "#/components/parameters/Feed"
+        - $ref: "#/components/parameters/Since"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200": { $ref: "#/components/responses/SignatureHead" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "503": { $ref: "#/components/responses/SigningUnavailable" }
+  /v1/feed/{feed}/changes/{hour}.json:
+    get:
+      tags: [feed]
+      operationId: getSealedHour
+      summary: Hora sellada del índice (inmutable)
+      description: |
+        Entradas de una hora UTC cerrada. Solo existen las horas con cambios: una hora vacía, la
+        hora en curso o una futura dan `404`. Fuera de la retención, `410`. Una hora sellada solo
+        con entradas anteriores a 1.1.0 sigue en `schema_version` `1.0.0`, con sus bytes y su firma.
+      parameters:
+        - $ref: "#/components/parameters/Feed"
+        - $ref: "#/components/parameters/Hour"
+      responses:
+        "200":
+          description: "Página sellada (`sealed: true`)."
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlImmutable" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "changes-1.1.0.json"
+                  - $ref: "feed-1.0.0.json#/$defs/changes_page"
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+  /v1/feed/{feed}/changes/{hour}.json.jws:
+    get:
+      tags: [feed]
+      operationId: getSealedHourSignature
+      summary: Firma de una hora sellada
+      parameters:
+        - $ref: "#/components/parameters/Feed"
+        - $ref: "#/components/parameters/Hour"
+      responses:
+        "200": { $ref: "#/components/responses/SignatureImmutable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "503": { $ref: "#/components/responses/SigningUnavailable" }
+
+  # -- alertas vigentes ----------------------------------------------------------------------------
+  /v1/feed/alerts/latest.json:
+    get:
+      tags: [feed]
+      operationId: getAlertsLatest
+      summary: Alertas vigentes (A, B y C)
+      description: |
+        El documento que dejó el job de publicación (sus bytes son los firmados). Cada entrada sale
+        del registro firmado de la CVE. Contrato: `docs/feed/alerts-latest-1.x.md`.
+      responses:
+        "200":
+          description: Estado actual de las alertas.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "alerts-latest-1.1.0.json" }
+        "304": { $ref: "#/components/responses/NotModified" }
+  /v1/feed/alerts/latest.json.jws:
+    get:
+      tags: [feed]
+      operationId: getAlertsLatestSignature
+      summary: Firma de las alertas vigentes
+      responses:
+        "200": { $ref: "#/components/responses/SignatureHead" }
+        "503": { $ref: "#/components/responses/SigningUnavailable" }
+
+  # -- registros -----------------------------------------------------------------------------------
+  /v1/vulns/{id}.json:
+    get:
+      tags: [feed]
+      operationId: getVuln
+      summary: Registro OSV extendido de una CVE
+      description: |
+        Registro OSV 1.9.2 con la extensión `database_specific.vuln_sentinel` (nivel, motivos,
+        señales y fechas). `ETag` es el SHA-256 del registro. Sin `Cache-Control`: el registro
+        cambia cuando cambia la CVE. Contrato: `docs/feed/record-1.x.md`.
+      parameters:
+        - $ref: "#/components/parameters/VulnId"
+      responses:
+        "200":
+          description: Registro completo.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "feed-1.1.0.json" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/vulns/{id}.json.jws:
+    get:
+      tags: [feed]
+      operationId: getVulnSignature
+      summary: Firma del registro de una CVE
+      parameters:
+        - $ref: "#/components/parameters/VulnId"
+      responses:
+        "200": { $ref: "#/components/responses/Signature" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/SigningUnavailable" }
+
+  # -- resumen diario ------------------------------------------------------------------------------
+  /v1/digest/{day}.json:
+    get:
+      tags: [dia]
+      operationId: getDigest
+      summary: Resumen de un día UTC cerrado (inmutable)
+      description: |
+        CVE publicadas o modificadas ese día en el feed `all`, con su nivel al cierre del día. Un
+        día sin cerrar da `404`; fuera de la retención, `410`. Contrato: `docs/feed/digest-1.x.md`.
+      parameters:
+        - $ref: "#/components/parameters/Day"
+      responses:
+        "200":
+          description: Resumen del día.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlImmutable" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Digest" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+  /v1/digest/{day}.json.jws:
+    get:
+      tags: [dia]
+      operationId: getDigestSignature
+      summary: Firma del resumen de un día
+      parameters:
+        - $ref: "#/components/parameters/Day"
+      responses:
+        "200": { $ref: "#/components/responses/SignatureImmutable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "503": { $ref: "#/components/responses/SigningUnavailable" }
+
+  # -- documento del día ---------------------------------------------------------------------------
+  /v1/today/flow.json:
+    get:
+      tags: [dia]
+      operationId: getTodayFlow
+      summary: Documento del día UTC en curso
+      description: |
+        Tal cual lo guardó y firmó el job de publicación. Si todavía no hay documento de hoy
+        (publicación sin correr desde medianoche UTC), `404`; el de ayer sigue en
+        `/v1/days/{day}/flow.json`. Contrato: `docs/feed/today-flow-1.x.md`.
+      responses:
+        "200":
+          description: Documento del día.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "today-flow-1.1.0.json" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/today/flow.json.jws:
+    get:
+      tags: [dia]
+      operationId: getTodayFlowSignature
+      summary: Firma del documento del día en curso
+      responses:
+        "200": { $ref: "#/components/responses/SignatureHead" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/SigningUnavailable" }
+  /v1/days/{day}/flow.json:
+    get:
+      tags: [dia]
+      operationId: getDayFlow
+      summary: Documento de un día (solo hoy y ayer)
+      description: |
+        Solo se guardan el día UTC en curso y el anterior: cualquier otro día da `404`, igual que un
+        día sin documento publicado.
+      parameters:
+        - $ref: "#/components/parameters/Day"
+      responses:
+        "200":
+          description: Documento del día.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "today-flow-1.1.0.json" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/days/{day}/flow.json.jws:
+    get:
+      tags: [dia]
+      operationId: getDayFlowSignature
+      summary: Firma del documento de un día
+      parameters:
+        - $ref: "#/components/parameters/Day"
+      responses:
+        "200": { $ref: "#/components/responses/SignatureHead" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/SigningUnavailable" }
+
+  # -- claves --------------------------------------------------------------------------------------
+  /.well-known/vuln-sentinel/keys.json:
+    get:
+      tags: [claves]
+      operationId: getKeys
+      summary: Claves públicas de firma (JWKS)
+      description: |
+        Claves EC P-256 para verificar los `.jws`, con rotación por `kid`. La clave activa va la
+        primera; detrás, las anteriores aún válidas (la misma clave puede salir con dos `kid`). No
+        confíes en una clave de aquí sin comprobar su huella RFC 7638 contra `docs/feed/keys.md`.
+      responses:
+        "200":
+          description: JWKS.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "feed-1.1.0.json#/$defs/jwks" }
+        "304": { $ref: "#/components/responses/NotModified" }
+
+  # -- métricas ------------------------------------------------------------------------------------
+  /v1/metrics/daily.json:
+    get:
+      tags: [metricas]
+      operationId: getMetricsDaily
+      summary: Métricas diarias
+      description: |
+        Filas de `metric_daily` entre `from` y `to` (ambos incluidos), como mucho 366 días. Por
+        defecto, los 30 días que terminan ayer. Las definiciones de cada métrica están en
+        `docs/metrics/` del repositorio.
+      parameters:
+        - name: from
+          in: query
+          description: Primer día (AAAA-MM-DD). Por defecto, `to` menos 29 días.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Último día (AAAA-MM-DD). Por defecto, ayer (UTC).
+          schema: { type: string, format: date }
+        - name: metric
+          in: query
+          description: |
+            Métricas que se quieren; se puede repetir. Sin él, todas. Pedir una métrica de
+            donaciones con las donaciones desactivadas da `404`.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string, pattern: "^[a-z0-9_]+(\\.[a-z0-9_]+)*$" }
+      responses:
+        "200":
+          description: Filas del periodo.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MetricsDaily" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/metrics/cost.json:
+    get:
+      tags: [metricas]
+      operationId: getMetricsCost
+      summary: Coste real por mes
+      description: |
+        Coste en euros por mes y proveedor, entre `from` y `to` (ambos incluidos), como mucho 36
+        meses. Por defecto, los 12 meses que terminan en el actual. Con las donaciones desactivadas
+        no sale ningún campo de donaciones.
+      parameters:
+        - name: from
+          in: query
+          description: Primer mes (AAAA-MM). Por defecto, `to` menos 11 meses.
+          schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+        - name: to
+          in: query
+          description: Último mes (AAAA-MM). Por defecto, el mes en curso (UTC).
+          schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+      responses:
+        "200":
+          description: Coste por mes.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cost" }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+components:
+  parameters:
+    Feed:
+      name: feed
+      in: path
+      required: true
+      description: "`all` (todas las CVE con su nivel) o `alerts` (solo las de nivel A, B o C). Otro valor da `404`."
+      schema: { type: string, enum: [all, alerts] }
+    Since:
+      name: since
+      in: query
+      description: |
+        Cursor opaco: el `next` de la página anterior. No lo construyas. Mal formado, `400`; más
+        antiguo que la retención, `410` con el enlace al snapshot diario.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      description: Entradas por página. Por defecto 1000; por encima de 5000 se recorta a 5000. `0` o un valor que no sea un entero, `400`.
+      schema: { type: integer, minimum: 1, default: 1000 }
+    Hour:
+      name: hour
+      in: path
+      required: true
+      description: Hora UTC cerrada, `AAAA-MM-DDTHH`. Otro formato, `400`.
+      schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}$" }
+    VulnId:
+      name: id
+      in: path
+      required: true
+      description: ID del registro, `VS-CVE-AAAA-NNNN`. Otro formato o un ID que no está en el feed, `404`.
+      schema: { type: string, pattern: "^VS-CVE-[0-9]{4}-[0-9]{4,}$" }
+    Day:
+      name: day
+      in: path
+      required: true
+      description: Día UTC, `AAAA-MM-DD`. Otro formato, `400`.
+      schema: { type: string, format: date }
+
+  headers:
+    ETag:
+      description: SHA-256 en hexadecimal de los bytes servidos, entre comillas. Sirve para `If-None-Match`.
+      required: true
+      schema: { type: string, pattern: '^"[0-9a-f]{64}"$' }
+    XVSSchema:
+      description: Versión del contrato del feed (`info.version`).
+      required: true
+      schema: { type: string, const: 1.1.0 }
+    CacheControlHead:
+      description: Documento que cambia; TTL de 60 s.
+      required: true
+      schema: { type: string, const: "public, max-age=60" }
+    CacheControlImmutable:
+      description: Documento cerrado que no cambia.
+      required: true
+      schema: { type: string, const: "public, max-age=31536000, immutable" }
+    CacheControlNoStore:
+      description: Los errores no se guardan.
+      required: true
+      schema: { type: string, const: no-store }
+
+  responses:
+    NotModified:
+      description: El `ETag` coincide con `If-None-Match`. Sin cuerpo.
+      headers:
+        ETag: { $ref: "#/components/headers/ETag" }
+        Cache-Control:
+          description: El mismo que el `200`, si el documento lo lleva (el registro de una CVE no).
+          schema:
+            enum: ["public, max-age=60", "public, max-age=31536000, immutable"]
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+    Signature:
+      description: |
+        JWS compacto detached ES256 (RFC 7797) sobre los bytes exactos del documento de la misma
+        ruta sin `.jws`. Se verifica con `/.well-known/vuln-sentinel/keys.json` y
+        `examples/verify/` del repositorio.
+      headers:
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+      content:
+        application/jose:
+          schema: { $ref: "#/components/schemas/DetachedJws" }
+    SignatureHead:
+      description: Firma de un documento que cambia (ver `Signature`).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+      content:
+        application/jose:
+          schema: { $ref: "#/components/schemas/DetachedJws" }
+    SignatureImmutable:
+      description: Firma de un documento cerrado (ver `Signature`).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControlImmutable" }
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+      content:
+        application/jose:
+          schema: { $ref: "#/components/schemas/DetachedJws" }
+    BadRequest:
+      description: Parámetro no válido (`error` = `bad_request`).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControlNoStore" }
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: No existe (`error` = `not_found`).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControlNoStore" }
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Gone:
+      description: Más antiguo que la retención (30 días). Lleva el enlace al snapshot diario.
+      headers:
+        ETag:
+          description: SHA-256 de este cuerpo de error. No sirve para nada útil; se describe porque sale.
+          schema: { type: string, pattern: '^"[0-9a-f]{64}"$' }
+        Cache-Control: { $ref: "#/components/headers/CacheControlNoStore" }
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+      content:
+        application/json:
+          schema: { $ref: "feed-1.1.0.json#/$defs/gone" }
+    SigningUnavailable:
+      description: |
+        Este origen no tiene firma guardada de estos bytes (`error` = `signing_unavailable`). La API
+        pública no tiene la clave: solo sirve las firmas que guardó el job de publicación.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControlNoStore" }
+        X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    # Solo lo que no tiene esquema versionado en schema/ (docs/feed/digest-1.x.md, «Versión de los
+    # agregados»). Lo demás se referencia, no se copia.
+    Error:
+      type: object
+      required: [error, status, detail]
+      properties:
+        error:
+          type: string
+          enum: [bad_request, not_found, signing_unavailable, method_not_allowed]
+        status: { type: integer }
+        detail: { type: string }
+    DetachedJws:
+      type: string
+      description: "`<cabecera base64url>..<firma base64url>`: la carga va vacía porque es el documento."
+      pattern: "^[A-Za-z0-9_-]+\\.\\.[A-Za-z0-9_-]+$"
+    Digest:
+      type: object
+      description: Sin esquema versionado propio; contrato en `docs/feed/digest-1.x.md`.
+      required: [schema_version, kind, feed, day, counts, entries]
+      properties:
+        schema_version: { type: string, const: 1.1.0 }
+        kind: { type: string, const: digest }
+        feed: { type: string, const: all }
+        day: { type: string, format: date }
+        counts:
+          type: object
+          description: Recuento de CVE por nivel al cierre del día.
+          additionalProperties: { type: integer, minimum: 0 }
+        entries:
+          type: array
+          description: Una entrada por CVE, con su último cambio del día.
+          items:
+            type: object
+            required: [id, level, types, modified, sha256]
+            properties:
+              id: { type: string }
+              level: { type: string }
+              types:
+                type: array
+                description: Tipos de los cambios del día, en el orden en que llegaron.
+                items: { type: string }
+              modified: { type: string, format: date-time }
+              sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+    MetricsDaily:
+      type: object
+      description: Sin esquema versionado propio (`docs/feed/digest-1.x.md`, «Versión de los agregados»).
+      required: [schema_version, kind, from, to, rows]
+      properties:
+        schema_version: { type: string, const: 1.1.0 }
+        kind: { type: string, const: metrics_daily }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [day, metric, dimension, value]
+            properties:
+              day: { type: string, format: date }
+              metric: { type: string }
+              dimension: { type: string, description: "Desglose de la métrica; cadena vacía si no tiene." }
+              value: { type: number }
+    Cost:
+      type: object
+      description: Sin esquema versionado propio (`docs/feed/digest-1.x.md`, «Versión de los agregados»).
+      required: [schema_version, kind, currency, from, to, months]
+      properties:
+        schema_version: { type: string, const: 1.1.0 }
+        kind: { type: string, const: cost }
+        currency: { type: string, const: EUR }
+        from: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+        to: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+        months:
+          type: array
+          items:
+            type: object
+            required: [month, cost_eur, cost_by_provider]
+            properties:
+              month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
+              cost_eur: { type: number }
+              cost_by_provider:
+                type: object
+                additionalProperties: { type: number }
