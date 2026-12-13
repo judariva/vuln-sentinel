@@ -16,13 +16,16 @@ export interface SourceState {
   name: string;
   ok: boolean;
   status: string;
-  /** Desde cuándo tiene el estado actual. Si falla, desde cuándo falla. */
-  since: string;
+  /**
+   * Desde cuándo tiene el estado actual. Si falla, desde cuándo falla. `null` si viene del documento
+   * del día con `since: null` (el esquema lo permite): la página dice «—», no se inventa una fecha.
+   */
+  since: string | null;
 }
 
 export type HeaderSources = { status: "ok"; sources: SourceState[] } | { status: "nodata" } | { status: "error" };
 
-export function toStates(raw: { name: string; status: string; since: string }[]): SourceState[] {
+export function toStates(raw: { name: string; status: string; since: string | null }[]): SourceState[] {
   return raw.map((s) => ({ name: s.name, ok: isSourceOk(s.status), status: s.status.toLowerCase(), since: s.since })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -38,9 +41,12 @@ export async function loadHeaderSources(signal: AbortSignal): Promise<HeaderSour
 }
 
 export interface SourceRow extends SourceState {
-  /** Fin de la última lectura correcta del día; `null` si no hay ninguna o no hay documento. */
+  /**
+   * Última lectura correcta del día: su fin o, si el documento no lo trae (`finished_at: null`, que el
+   * esquema permite), su inicio. `null` si no hay ninguna o no hay documento.
+   */
   lastOk: string | null;
-  /** Lecturas del día (de `source_runs`); `null` sin documento. */
+  /** Lecturas del día (de `source_runs`); `null` sin documento. Con `runsCut`, un mínimo. */
   runs: number | null;
 }
 
@@ -48,33 +54,49 @@ export interface SourcesPageData {
   rows: SourceRow[];
   /** Hay documento del día: la última lectura correcta es un dato, no un «sin datos». */
   withRuns: boolean;
+  /**
+   * `source_runs` llega al tope del contrato (`docs/feed/today-flow-1.x.md`: como mucho 1 000, las
+   * últimas): puede ir recortado y cada recuento de lecturas es «al menos n».
+   */
+  runsCut: boolean;
   modified: string | null;
 }
+
+/** Tope de `source_runs` en el documento del día (contrato 1.1.0). */
+export const SOURCE_RUNS_MAX = 1000;
 
 interface RunLike {
   source?: unknown;
   status?: unknown;
+  started_at?: unknown;
   finished_at?: unknown;
 }
+
+const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
 
 /** Une el estado de cada fuente con su última lectura correcta. Puro. */
 export function sourceRows(states: SourceState[], runs: RunLike[] | null): SourceRow[] {
   return states.map((s) => {
     if (!runs) return { ...s, lastOk: null, runs: null };
     const mine = runs.filter((r) => r.source === s.name);
+    // Una lectura correcta sin `finished_at` (lo permite el esquema) cuenta, con su hora de inicio.
     const oks = mine
-      .filter((r) => typeof r.status === "string" && isSourceOk(r.status) && typeof r.finished_at === "string")
-      .map((r) => r.finished_at as string)
-      .sort();
+      .filter((r) => typeof r.status === "string" && isSourceOk(r.status))
+      .map((r) => (isIso(r.finished_at) ? r.finished_at : isIso(r.started_at) ? r.started_at : null))
+      .filter((at): at is string => at !== null)
+      .sort((a, b) => Date.parse(a) - Date.parse(b));
     return { ...s, lastOk: oks.at(-1) ?? null, runs: mine.length };
   });
 }
 
+type RawSource = { name: string; status: string; since: string | null };
+
 export async function loadSourcesPage(signal: AbortSignal): Promise<SourcesPageData> {
   const [head, flow] = await Promise.all([getChangesHead(signal), getTodayFlow(signal)]);
   const doc = flow.status === "ok" ? (flow.doc as unknown as { sources?: unknown; source_runs?: unknown }) : null;
-  const docSources = Array.isArray(doc?.sources) ? (doc.sources as { name: string; status: string; since: string }[]) : null;
-  const raw = head.sources ?? docSources ?? [];
+  const docSources = Array.isArray(doc?.sources) ? (doc.sources as RawSource[]) : null;
+  // Una cabeza con `sources: []` no dice nada de las fuentes: manda el documento del día (F4).
+  const raw: RawSource[] = head.sources?.length ? head.sources : (docSources ?? head.sources ?? []);
   const runs = Array.isArray(doc?.source_runs) ? (doc.source_runs as RunLike[]) : null;
-  return { rows: sourceRows(toStates(raw), runs), withRuns: runs !== null, modified: head.modified };
+  return { rows: sourceRows(toStates(raw), runs), withRuns: runs !== null, runsCut: runs !== null && runs.length >= SOURCE_RUNS_MAX, modified: head.modified };
 }

@@ -15,10 +15,11 @@ import { Card, Funnel, Kpis, SourcesMonth, TypeBars, type DayState, type Kpi } f
 import { heroPlan } from "@/home/plan";
 import { simulatedDay } from "@/home/simulated";
 import { useScenes } from "@/home/useScenes";
+import { useActiveAlerts, type Active } from "@/hooks/useActiveAlerts";
 import { useApi } from "@/hooks/useApi";
 import { fmtDate, fmtDay as dayEs, fmtNum, t, tp, type PlainKey } from "@/i18n";
 import { rt } from "@/i18n/rich";
-import { DEVICE_KIND_LABEL, alertName, dayFromFlow, funnelSteps, riverFates, type Day } from "@/lib/day";
+import { DEVICE_KIND_LABEL, alertName, dayFromFlow, funnelSteps, riverFates, type Day, type FunnelStep } from "@/lib/day";
 import { detailOf, loadFeedAlerts, withRecord, type FeedAlerts } from "@/lib/feedAlerts";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
 import { utcTime } from "@/lib/format";
@@ -107,11 +108,12 @@ function HomeFromFeed({ why }: { why: "absent" | "error" }) {
   const day = useMemo(() => (data ? feedDay(data, recMap) : null), [data, recMap]);
   if (feed.status === "loading") return <HomeView day={null} mode="feed" flow={null} why={why} />;
   if (feed.status === "error") {
-    // Sin feed no se sabe qué pide actuar: ni tarjetas ni «ninguna alerta» (fail-closed).
+    // Sin feed no se sabe qué pide actuar: ni tarjetas ni «ninguna alerta», y las cifras de alertas
+    // dicen «Sin datos», nunca 0 (fail-closed, I3). El resto del recuento sigue simulado y rotulado.
     const now = new Date().toISOString();
-    return <HomeView day={feedDay({ day: now.slice(0, 10), generatedAt: now, alerts: [] }, null)} mode="feed" flow={null} why={why} feedError />;
+    return <HomeView day={feedDay({ day: now.slice(0, 10), generatedAt: now, alerts: [], active: 0 }, null)} mode="feed" flow={null} why={why} feedError />;
   }
-  return <HomeView day={day} mode="feed" flow={null} why={why} recs={recMap} recsError={recs.status === "error"} />;
+  return <HomeView day={day} mode="feed" flow={null} why={why} recs={recMap} recsError={recs.status === "error"} active={data?.active} />;
 }
 
 function HomeExample() {
@@ -134,6 +136,7 @@ function HomeView({
   recs,
   recsError,
   feedError,
+  active,
 }: {
   day: Day | null;
   mode: Mode;
@@ -141,9 +144,15 @@ function HomeView({
   why?: "absent" | "error";
   recs?: Recs | null;
   recsError?: boolean;
+  /** No se pudo leer el feed de alertas: las cifras de alertas no se saben (I3). */
   feedError?: boolean;
+  /** Sin documento del día: alertas vigentes en `latest.json`, hayan cambiado hoy o no (I5). */
+  active?: number;
 }) {
   const scenes = useScenes();
+  // Con documento y sin ninguna alerta del día, ¿quedan vigentes de días anteriores? (I5 / H9)
+  const fetched = useActiveAlerts(mode === "real" && !!day && day.alerted === 0, "home", REFRESH_MS);
+  const act: Active = mode === "feed" ? active : fetched;
   // Sin documento del día, el recuento del día es simulado (las alertas, no).
   const sim = mode === "feed";
   const P = paths();
@@ -190,7 +199,7 @@ function HomeView({
             </Link>
           )}
         </div>
-        <div className="mt-7">{day ? <Hero day={day} mode={mode} scenes={scenes} /> : <Placeholder className="vs-hero-stage" />}</div>
+        <div className="mt-7">{day ? <Hero day={day} mode={mode} scenes={scenes} unknown={feedError} active={act} /> : <Placeholder className="vs-hero-stage" />}</div>
       </section>
 
       {/* 2 · El problema */}
@@ -206,7 +215,7 @@ function HomeView({
             <p className="max-w-[62ch]">{t("home.prob.p3")}</p>
           </div>
           <Card title={t("home.prob.card")}>
-            {day ? <Funnel steps={funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
+            {day ? <Funnel steps={feedError ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
             <p className="vs-sub">
               <Via mode={mode} what={t("home.via.counts")} />
             </p>
@@ -224,7 +233,7 @@ function HomeView({
           {t("home.river.title", { s: String(LOOP) })}
         </h2>
         <p className="vs-lead">{t("home.river.lead")}</p>
-        <div className="mt-6">{day ? <River day={day} flow={flow} mode={mode} /> : <Placeholder className="vs-hero-stage" />}</div>
+        <div className="mt-6">{day ? <River day={day} flow={flow} mode={mode} unknown={feedError} /> : <Placeholder className="vs-hero-stage" />}</div>
       </section>
 
       {/* 4 · Globo (concepto) */}
@@ -265,7 +274,7 @@ function HomeView({
       </section>
 
       {/* 5 · Hoy en cifras */}
-      {day ? <Figures day={day} mode={mode} scenes={scenes} /> : null}
+      {day ? <Figures day={day} mode={mode} scenes={scenes} unknown={feedError} /> : null}
 
       {/* I · Gravedad frente a uso real */}
       <section className="vs-section" aria-labelledby="h-gravedad">
@@ -281,7 +290,7 @@ function HomeView({
       <section id="hoy" className="vs-section" aria-labelledby="h-hoy">
         <p className="vs-eyebrow">{t("home.cards.eyebrow")}</p>
         <h2 id="h-hoy" className="vs-h2">
-          {day && !feedError ? cardsTitle(day) : t("home.cards.title.unknown")}
+          {day && !feedError ? cardsTitle(day, mode, act) : t("home.cards.title.unknown")}
         </h2>
         <p className="vs-lead">{sim ? t("home.cards.lead.feed") : mode === "example" ? t("home.cards.lead.example") : t("home.cards.lead.real")}</p>
         {feedError ? (
@@ -290,7 +299,7 @@ function HomeView({
             {t("home.cards.feedError")}
           </p>
         ) : day ? (
-          <Cards day={day} mode={mode} recs={recs} recsError={recsError} />
+          <Cards day={day} mode={mode} recs={recs} recsError={recsError} active={act} />
         ) : null}
       </section>
 
@@ -300,9 +309,20 @@ function HomeView({
   );
 }
 
-function cardsTitle(d: Day): string {
+/** Embudo sin el feed de alertas: las etapas de alertas no se saben (`null` = «Sin datos»), nunca 0. */
+function withoutAlerts(steps: FunnelStep[]): FunnelStep[] {
+  return steps.map((s, i) => (i >= steps.length - 2 ? { ...s, n: null } : s));
+}
+
+function cardsTitle(d: Day, mode: Mode, active: Active): string {
   const n = d.alerted;
-  if (!n) return t("home.cards.title.none");
+  if (!n) {
+    if (mode === "example") return t("home.cards.title.none");
+    // Hoy no hay ninguna del día, pero quedan vigentes: no es «Ninguna alerta» (I5 / H9). Sin saberlo
+    // (leyendo o sin feed), el título no afirma nada.
+    if (typeof active !== "number") return t("home.cards.title.unknown");
+    return active ? t("home.cards.title.active") : t("home.cards.title.none");
+  }
   // Hasta seis, en letra (`home.cards.words`, separadas por comas); más, con cifra.
   const words = t("home.cards.words").split(",");
   const head = n < words.length ? words[n] : tp("home.cards.n", n);
@@ -362,7 +382,17 @@ function DataTable({ caption, head, rows }: { caption: string; head: string[]; r
 
 // -- 1 · Hero ------------------------------------------------------------------------------------------
 
-function Hero({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean }) {
+/**
+ * Plano sin ningún equipo: «ninguno afectado» solo si además no queda ninguna alerta vigente, como en
+ * las tarjetas y su título (I5 / H9). Mientras se lee `latest.json`, no se afirma nada.
+ */
+function emptyPlan(day: Day, mode: Mode, active: Active): string | null {
+  if (mode === "example" || day.alerted > 0 || active === 0) return t("home.hero.none");
+  if (active === undefined) return null;
+  return active === "error" ? t("home.hero.none.unknown") : tp("home.hero.none.active", active);
+}
+
+function Hero({ day, mode, scenes, unknown, active }: { day: Day; mode: Mode; scenes: boolean; unknown?: boolean; active: Active }) {
   // Con documento 1.0.0 (sin tipo de equipo en ninguna alerta) el plano sale simulado y rotulado.
   // Sin documento, las alertas son las del feed: el plano pinta las que traen tipo en su registro y
   // cuenta las demás; nunca alertas simuladas (VS-FRONT-IA-1, cambio 2).
@@ -370,6 +400,13 @@ function Hero({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean }) 
   const simulated = mode === "real" && day.alerts.length > 0 && real.typed === 0;
   const plan = simulated ? heroPlan(simulatedDay()) : real;
   const shown = plan.cells.filter((c) => c.alert);
+  const summary = unknown
+    ? t("home.hero.noData")
+    : shown.length
+      ? tp("home.hero.shown", shown.length)
+      : !simulated && plan.hidden
+        ? t("home.hero.noType")
+        : emptyPlan(day, mode, active);
   return (
     <div data-chart="plano" data-status={simulated ? "simulated" : mode === "example" ? "example" : "real"}>
       <div className="relative">
@@ -383,8 +420,9 @@ function Hero({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean }) 
         {simulated ? <Simulated missing={t("home.hero.missing")} /> : null}
       </div>
       <p className="mt-2 text-xs text-muted-foreground" data-testid="plan-summary">
-        {shown.length ? tp("home.hero.shown", shown.length) : !simulated && plan.hidden ? t("home.hero.noType") : t("home.hero.none")}
-        {!simulated && plan.hidden ? ` · ${t("home.hero.hidden", { n: String(plan.hidden) })}` : ""}.
+        {summary}
+        {!simulated && plan.hidden ? ` · ${t("home.hero.hidden", { n: String(plan.hidden) })}` : ""}
+        {summary === null ? "" : "."}
       </p>
       <DataTable
         caption={t("home.hero.table")}
@@ -467,7 +505,7 @@ function HowItWorks({ scenes }: { scenes: boolean }) {
 
 // -- A · Río ---------------------------------------------------------------------------------------------
 
-function River({ day, flow, mode }: { day: Day; flow: Extract<FlowInput, { status: "ok" }> | null; mode: Mode }) {
+function River({ day, flow, mode, unknown }: { day: Day; flow: Extract<FlowInput, { status: "ok" }> | null; mode: Mode; unknown?: boolean }) {
   const fates = riverFates(day, { eligible: flow ? flow.doc.counts.eligible : day.total });
   const data: RiverInput = useMemo(() => {
     const rows = [...day.sources].sort((a, b) => b.listed - a.listed).slice(0, 4);
@@ -480,7 +518,9 @@ function River({ day, flow, mode }: { day: Day; flow: Extract<FlowInput, { statu
     <div data-chart="rio" data-status={sim ? "simulated" : mode === "example" ? "example" : "real"}>
       <RiverFlow data={data} simulated={sim} />
       <p className="mt-2 text-xs text-muted-foreground" data-testid="river-summary">
-        {t("home.river.summary", { total: fmtNum(day.total), d1: fmtNum(fates.d1), d2: fmtNum(fates.d2), a: String(fates.A), b: String(fates.B), c: String(fates.C) })}{" "}
+        {unknown
+          ? t("home.river.summary.noAlerts", { total: fmtNum(day.total), d1: fmtNum(fates.d1) })
+          : t("home.river.summary", { total: fmtNum(day.total), d1: fmtNum(fates.d1), d2: fmtNum(fates.d2), a: String(fates.A), b: String(fates.B), c: String(fates.C) })}{" "}
         <Via mode={mode} what={t("home.via.fates")} />
         {day.discards || sim ? "" : ` ${t("home.river.v10")}`}
       </p>
@@ -523,37 +563,42 @@ export function realSeries(rows: MetricRow[], day: Day): { cols: DayCol[]; inges
   return { cols, ingested: [...days.map((d) => ingested.get(d) ?? null), day.total] };
 }
 
-function Figures({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean }) {
+function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes: boolean; unknown?: boolean }) {
   const example = mode === "example";
   const sim = mode === "feed";
   const metrics = useApi(example ? "home-metrics:none" : "home-metrics", (signal) => (example ? Promise.resolve(null) : getMetricsDaily(signal)), REFRESH_MS);
   const series = useMemo(() => {
     if (example) return exampleSeries(day);
-    return realSeries(metrics.status === "ok" && metrics.data ? metrics.data.rows : [], day);
-  }, [example, day, metrics]);
+    const s = realSeries(metrics.status === "ok" && metrics.data ? metrics.data.rows : [], day);
+    // Sin el feed de alertas, hoy no tiene dato: la serie acaba en el último día con métricas (I3).
+    return unknown ? { cols: s.cols.slice(0, -1), ingested: s.ingested.slice(0, -1) } : s;
+  }, [example, day, metrics, unknown]);
   const days = series.cols;
   const n = days.length;
   const sum = (k: "A" | "B" | "C") => days.reduce((s, d) => s + d[k], 0);
   // Avisos revisados y descartados: en el modo sin documento, los de hoy son simulados y no entran en
   // la línea real (sin días anteriores, la línea es solo el punto de hoy).
-  const upto = sim ? n - 1 : n;
+  // Sin el feed de alertas, la serie ya no trae hoy: todo lo que queda es real.
+  const upto = sim && !unknown ? n - 1 : n;
   const inSeries = series.ingested.slice(0, upto).filter((v): v is number => v !== null);
   const discSeries = series.ingested.slice(0, upto).flatMap((v, i) => (v === null ? [] : [v - days[i].A - days[i].B - days[i].C]));
   const sIn = inSeries.length ? inSeries : [day.total];
   const ok = day.sources.filter((s) => s.ok).length;
   const inDays = example ? t("home.kpi.in30") : tp("home.kpi.inDays", n);
+  // Sin el feed de alertas, las cifras de alertas de hoy no se saben: «Sin datos», nunca 0 (I3).
+  const levelNote = (k: "A" | "B" | "C") => (unknown && !n ? t("home.kpi.noFeed") : `${sum(k)} ${inDays}`);
   const kpis: Kpi[] = [
     { label: t("home.kpi.reviewed"), value: day.total, note: t("home.kpi.at", { at: utcTime(day.generatedAt) }), series: sIn, color: "--line-strong" },
     {
       label: t("home.kpi.discarded"),
-      value: day.total - day.alerted,
-      note: t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
-      series: example ? sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)) : discSeries.length ? discSeries : [day.total - day.alerted],
+      value: unknown ? t("home.noData") : day.total - day.alerted,
+      note: unknown ? t("home.kpi.noFeed") : t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
+      series: example ? sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)) : discSeries.length ? discSeries : unknown ? [] : [day.total - day.alerted],
       color: "--muted-foreground",
     },
-    { label: t("home.kpi.level", { level: "A" }), value: day.byLevel.A, level: "A", note: `${sum("A")} ${inDays}`, series: days.map((d) => d.A), color: "--lvl-a" },
-    { label: t("home.kpi.level", { level: "B" }), value: day.byLevel.B, level: "B", note: `${sum("B")} ${inDays}`, series: days.map((d) => d.B), color: "--lvl-b" },
-    { label: t("home.kpi.level", { level: "C" }), value: day.byLevel.C, level: "C", note: `${sum("C")} ${inDays}`, series: days.map((d) => d.C), color: "--lvl-c" },
+    { label: t("home.kpi.level", { level: "A" }), value: unknown ? t("home.noData") : day.byLevel.A, level: "A", note: levelNote("A"), series: days.map((d) => d.A), color: "--lvl-a" },
+    { label: t("home.kpi.level", { level: "B" }), value: unknown ? t("home.noData") : day.byLevel.B, level: "B", note: levelNote("B"), series: days.map((d) => d.B), color: "--lvl-b" },
+    { label: t("home.kpi.level", { level: "C" }), value: unknown ? t("home.noData") : day.byLevel.C, level: "C", note: levelNote("C"), series: days.map((d) => d.C), color: "--lvl-c" },
     {
       label: t("home.kpi.sources"),
       value: t("home.kpi.sources.value", { ok: String(ok), total: String(day.sources.length) }),
@@ -568,10 +613,8 @@ function Figures({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean 
     example
       ? Array.from({ length: 30 }, (_, d) => (d === 29 ? today(s) : i === 1 && d === 17 ? "unknown" : i === 2 && (d === 9 || d === 22) ? "partial" : "ok"))
       : [today(s)];
-  const typed = day.alerts.some((a) => a.device);
-  const typeDay = mode !== "real" || typed || !day.alerts.length ? day : simulatedDay();
   const avg = days.reduce((s, d) => s + d.A + d.B + d.C, 0) / Math.max(1, n);
-  const starts = example ? null : t("home.seriesStarts", { date: dayEs(days[0].day) });
+  const starts = example || !n ? null : t("home.seriesStarts", { date: dayEs(days[0].day) });
   return (
     <section id="cifras" className="vs-section" aria-labelledby="h-kpi">
       <p className="vs-eyebrow">
@@ -600,22 +643,23 @@ function Figures({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean 
             )}
           </div>
           <p className="sr-only">
-            {t("home.days.sr", {
-              span: example ? t("home.days.last30") : tp("home.days.withData", n),
-              avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),
-              n: String(day.alerted),
-              a: String(day.byLevel.A),
-              b: String(day.byLevel.B),
-              c: String(day.byLevel.C),
-            })}
+            {unknown && !n
+              ? // Ni hoy ni días anteriores: no hay media (una de 0,0 sería falsa).
+                t("home.days.sr.noData")
+              : unknown
+              ? t("home.days.sr.noFeed", { span: tp("home.days.withData", n), avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
+              : t("home.days.sr", {
+                  span: example ? t("home.days.last30") : tp("home.days.withData", n),
+                  avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),
+                  n: String(day.alerted),
+                  a: String(day.byLevel.A),
+                  b: String(day.byLevel.B),
+                  c: String(day.byLevel.C),
+                })}
           </p>
         </Card>
-        <Card
-          title={t("home.types.title")}
-          sub={t("today.blocks.title")}
-          tag={typeDay !== day ? <Simulated className="static" missing={t("home.types.missing")} /> : null}
-        >
-          <TypeBars day={typeDay} />
+        <Card title={t("home.types.title")} sub={t("today.blocks.title")}>
+          <TypeBars day={day} unknown={unknown} />
         </Card>
         <Card
           className="md:col-span-2"
@@ -686,14 +730,37 @@ function Gravity({ day, mode }: { day: Day; mode: Mode }) {
 
 // -- 6 · Tarjetas ---------------------------------------------------------------------------------------
 
-function Cards({ day, mode, recs: given, recsError }: { day: Day; mode: Mode; recs?: Recs | null; recsError?: boolean }) {
+function Cards({ day, mode, recs: given, recsError, active }: { day: Day; mode: Mode; recs?: Recs | null; recsError?: boolean; active: Active }) {
   const top = day.alerts.slice(0, CARDS);
   // Sin documento, los registros ya los leyó quien construyó el día (`HomeFromFeed`).
   const ids = mode === "real" ? top.map((a) => a.id) : [];
   const recs = useApi(`home-recs:${ids.join(",")}`, (signal) => (ids.length ? loadRecords(ids, signal) : Promise.resolve<Recs>(new Map())), REFRESH_MS);
+  if (!top.length && mode !== "example") {
+    // Leyendo `latest.json`: todavía no se sabe si queda alguna vigente; no se afirma nada.
+    if (active === undefined) return null;
+    if (active === "error") {
+      return (
+        <p role="status" className="mt-5 text-sm" data-testid="cards-empty">
+          <span aria-hidden="true">! </span>
+          {t("home.cards.activeError")}
+        </p>
+      );
+    }
+  }
   if (!top.length) {
+    // Hoy no hay ninguna del día, pero quedan vigentes en `latest.json`: no es «nada que actuar» (I5 / H9).
+    if (typeof active === "number" && active > 0) {
+      return (
+        <p className="mt-5 text-sm" data-testid="cards-empty">
+          {tp("home.cards.empty.active", active)}{" "}
+          <Link className="underline underline-offset-4" to={paths().alerts}>
+            {t("home.cards.empty.activeLink")}
+          </Link>
+        </p>
+      );
+    }
     return (
-      <p className="mt-5 text-sm text-muted-foreground">
+      <p className="mt-5 text-sm text-muted-foreground" data-testid="cards-empty">
         {mode === "feed" ? t("home.cards.empty.feed") : t("home.cards.empty")}
       </p>
     );

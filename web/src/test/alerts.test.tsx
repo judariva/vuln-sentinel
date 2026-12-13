@@ -149,7 +149,8 @@ describe("página /alertas", () => {
     const withdrawn = table.querySelector('[data-alert="VS-CVE-2099-1013"]')!;
     expect(withdrawn).toHaveTextContent("Retirada el 01-03-2099");
     expect(withdrawn).toHaveTextContent("sin dato"); // CVSS null: nunca 0
-    expect(screen.getByTestId("alerts-count")).toHaveTextContent("3 alertas activas.");
+    // A9 (VS-DATA-2): la retirada sale en la tabla, marcada, pero no suma en «activas».
+    expect(screen.getByTestId("alerts-count")).toHaveTextContent("2 alertas activas. Y 1 retirada, marcada en la tabla.");
   });
 
   it("filtro en la URL: ?nivel=A&fabricante=examplesoft", async () => {

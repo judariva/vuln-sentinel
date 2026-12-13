@@ -376,10 +376,13 @@
   }
   .vs-trow {
     display: grid;
-    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.3fr) 24px;
+    grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1.3fr) var(--vs-tn, 24px);
     gap: 12px;
     align-items: center;
     font-size: 13px;
+  }
+  .vs-trows.vs-wide {
+    --vs-tn: 88px;
   }
   .vs-trow .vs-tbar {
     display: flex;
@@ -692,7 +695,7 @@
   }
   @media (max-width: 520px) {
     .vs-trow {
-      grid-template-columns: 48px minmax(0, 1fr) 20px;
+      grid-template-columns: 48px minmax(0, 1fr) var(--vs-tn, 20px);
     }
     .vs-trow .vs-tbar {
       grid-column: 2 / 4;

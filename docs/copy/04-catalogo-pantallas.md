@@ -200,7 +200,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.tour.close` / `.skip` | Botones | Cerrar · Saltar | 10 | = |
 | `live.top.title` | Panel derecho | Lo que importa hoy | 24 | = |
 | `live.top.caption` | Pie | De A a C, y lo más reciente primero. | 50 | nivel A → C, y lo más reciente |
-| `live.top.empty` | Sin alertas | Hoy no hay ninguna CVE con nivel A, B o C. | 60 | = |
+| `live.top.empty` | Sin alertas | Ninguna alerta activa A, B o C nueva ni cambiada hoy. | 60 | = |
 | `live.top.replayEmpty` | Repetición, sin nada aún | Aún nada con nivel en este momento de la repetición. | 70 | = |
 | `live.fix.loading` | Buscando la versión | Buscando la versión corregida en su registro… | 60 | Buscando la solución en su registro… |
 | `live.fix.error` | Falla el registro | No se pudo leer su registro: abre la ficha. | 60 | = |

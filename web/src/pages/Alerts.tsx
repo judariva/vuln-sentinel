@@ -12,6 +12,7 @@ import { FLOW_DEVICE_TYPES } from "@/engine/contract";
 import { useApi } from "@/hooks/useApi";
 import { ALERT_LEVELS, filterAlerts, hasDetailFields, hasFilters, parseFilters, sortAlerts, vendorsOf, withFilter } from "@/lib/alertsList";
 import { DEVICE_KIND_LABEL, LEVEL_TEXT } from "@/lib/day";
+import { isActive } from "@/lib/feedAlerts";
 import { fmtDay, t, tp } from "@/i18n";
 import "@/i18n/alerts";
 import { rt } from "@/i18n/rich";
@@ -62,6 +63,10 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
   const detailed = hasDetailFields(all);
   const go = (key: "nivel" | "tipo" | "fabricante" | "q", value: string | null) => navigate({ search: withFilter(search, key, value) }, { replace: true });
   const filtered = hasFilters(filters);
+  // Activas = sin retirar (A9). Una retirada conserva el nivel y sale en la tabla, marcada, pero no
+  // suma en «alertas activas»: se cuenta aparte.
+  const active = all.filter(isActive).length;
+  const withdrawn = all.length - active;
   return (
     <>
       {/* La clave rehace el buscador si la búsqueda cambia desde fuera (p. ej. «Quitar los filtros»). */}
@@ -82,7 +87,7 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
           ? null
           : filtered
             ? t("alerts.count.filtered", { n: shown.length, total: all.length })
-            : tp("alerts.count", all.length)}{" "}
+            : `${tp("alerts.count", active)}${withdrawn ? ` ${tp("alerts.count.withdrawn", withdrawn)}` : ""}`}{" "}
         {filtered ? (
           <Link className="underline underline-offset-4" to={paths().alerts}>
             {t("alerts.clear")}

@@ -18,13 +18,15 @@ export interface FlowAgent {
   claims_accepted: number;
   claims_rejected: number;
   citations_rejected_by_reason?: Partial<Record<CitationReason, number>>;
-  proposed: FlowLevel;
-  final: FlowLevel;
+  /** El esquema los permite a `null` (`nullable_level`). */
+  proposed: FlowLevel | null;
+  final: FlowLevel | null;
   blocked_downgrade: boolean;
   e5?: "verified" | "not_verified" | null;
-  started_at: string;
-  finished_at: string;
-  duration_s: number;
+  /** El esquema los permite a `null` (`nullable_timestamp`): sin hora, la escena no la inventa. */
+  started_at: string | null;
+  finished_at: string | null;
+  duration_s: number | null;
   cost_usd?: number;
   /**
    * Pasos en orden. Puede faltar: hasta que el agente tenga un registro único de llamadas, la traza
@@ -39,7 +41,8 @@ export interface FlowCve {
   id: string;
   source: string;
   source_published_at: string | null;
-  observed_at: string;
+  /** `null` lo permite el esquema (`nullable_timestamp`): la CVE cuenta, pero no tiene hora. */
+  observed_at: string | null;
   rules: { eligible: boolean; level: FlowLevel; reason: string[]; evaluated_at: string };
   agent: FlowAgent | null;
   level_final: FlowLevel;
@@ -89,7 +92,8 @@ export interface FlowSourceRun {
 export interface FlowSource {
   name: string;
   status: string;
-  since: string;
+  /** `null` lo permite el esquema: no se sabe desde cuándo tiene el estado. */
+  since: string | null;
   runs: number;
   unknown_windows: [string, string | null][];
 }
@@ -127,7 +131,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 const isTime = (v: unknown): v is string => isStr(v) && !Number.isNaN(Date.parse(v));
+/** `nullable_timestamp` del esquema: una fecha o `null`. Descartar el documento por un `null` válido era I10. */
+const isTimeOrNull = (v: unknown): v is string | null => v === null || isTime(v);
 const LEVELS = new Set(["A", "B", "C", "none"]);
+/** `nullable_level` del esquema: un nivel o `null`. */
+const isLevelOrNull = (v: unknown) => v === null || LEVELS.has(v as string);
 const STATES = new Set(["active", "blocked", "degraded", "planned"]);
 const ID_RE = /^VS-CVE-\d{4}-\d{4,}$/;
 /** Recuento: entero no negativo (VS-REV-1: antes valía cualquier número). */
@@ -156,8 +164,8 @@ function isAgent(a: unknown): a is FlowAgent {
     ["ok", "rejected", "needs_human"].includes(a.status as string) &&
     isNum(a.steps) && isNum(a.max_steps) && isNum(f.record) && isNum(f.advisory) && isNum(f.code) &&
     isNum(a.blocked_urls) && isNum(a.denied_tools) && isNum(a.claims_accepted) && isNum(a.claims_rejected) &&
-    LEVELS.has(a.proposed as string) && LEVELS.has(a.final as string) && typeof a.blocked_downgrade === "boolean" &&
-    isTime(a.started_at) && isTime(a.finished_at) && isNum(a.duration_s) &&
+    isLevelOrNull(a.proposed) && isLevelOrNull(a.final) && typeof a.blocked_downgrade === "boolean" &&
+    isTimeOrNull(a.started_at) && isTimeOrNull(a.finished_at) && (a.duration_s === null || isNum(a.duration_s)) &&
     (a.trace === undefined || a.trace === null || Array.isArray(a.trace))
   );
 }
@@ -165,7 +173,7 @@ function isAgent(a: unknown): a is FlowAgent {
 function isCve(c: unknown): c is FlowCve {
   if (!isObj(c) || !isObj(c.rules)) return false;
   return (
-    isStr(c.id) && ID_RE.test(c.id) && isStr(c.source) && isTime(c.observed_at) &&
+    isStr(c.id) && ID_RE.test(c.id) && isStr(c.source) && isTimeOrNull(c.observed_at) &&
     LEVELS.has(c.rules.level as string) && isReasonList(c.rules.reason) && isTime(c.rules.evaluated_at) &&
     (c.agent === null || isAgent(c.agent)) && LEVELS.has(c.level_final as string) &&
     (c.published_at === null || isTime(c.published_at))
@@ -177,7 +185,7 @@ export function isTodayFlow(d: unknown): d is TodayFlow {
   if (!isStr(d.day) || !isTime(d.generated_at) || typeof d.complete !== "boolean") return false;
   const c = d.counts;
   if (!isObj(c) || !countsAddUp(c)) return false;
-  if (!Array.isArray(d.sources) || !d.sources.every((s) => isObj(s) && isStr(s.name) && isStr(s.status) && isTime(s.since))) return false;
+  if (!Array.isArray(d.sources) || !d.sources.every((s) => isObj(s) && isStr(s.name) && isStr(s.status) && isTimeOrNull(s.since))) return false;
   if (!Array.isArray(d.cves) || !d.cves.every(isCve)) return false;
   if (!Array.isArray(d.in_progress) || !Array.isArray(d.publish_runs)) return false;
   if (!d.publish_runs.every((r) => isObj(r) && isTime(r.at) && isNum(r.documents))) return false;

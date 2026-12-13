@@ -22,6 +22,8 @@ export default {
   "sources.failingSince": "No data since {date}",
   "sources.noData": "no data",
   "sources.noneToday": "none today",
+  "sources.runs.atLeast": "at least {n}",
+  "sources.foot.runsCut": "Today's document carries at most 1,000 reads, the latest ones. Today it hits that cap, so each count is “at least”.",
   "sources.foot": "Source: header of /v1/feed/all/changes (sources). Error text is not published.",
   "sources.foot.runs": "Source: header of /v1/feed/all/changes (sources) and /v1/today/flow.json (source_runs). Error text is not published.",
   "sources.flow.title": "Flow into the core",

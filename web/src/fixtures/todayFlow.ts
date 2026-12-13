@@ -56,13 +56,13 @@ export function exampleFlow(opts: ExampleOptions = {}): { doc: TodayFlow; soluti
     if (agent) {
       const arrive = obs + pl.L[AT_AGENT] / V;
       const start = Math.max(arrive, free);
-      const end = start + agent.duration_s / 10;
+      const end = start + (agent.duration_s ?? 0) / 10;
       free = end;
       atSign = end + (pl.len - pl.L[AT_AGENT]) / V;
       a = { ...agent, started_at: iso(start), finished_at: iso(end) };
     }
     const pubMin = Math.ceil(atSign / 10) * 10;
-    const final: FlowLevel = a ? a.final : lv;
+    const final: FlowLevel = a?.final ?? lv;
     cves.push({
       id,
       source,
@@ -120,7 +120,7 @@ export function exampleFlow(opts: ExampleOptions = {}): { doc: TodayFlow; soluti
   }
   mk(52, "CISA KEV", "A", null);
 
-  cves.sort((a, b) => a.observed_at.localeCompare(b.observed_at));
+  cves.sort((a, b) => (a.observed_at ?? "").localeCompare(b.observed_at ?? ""));
   const inv = cves.filter((c) => c.agent);
   const blockedDown = inv.filter((c) => c.agent!.blocked_downgrade).length;
   const blockedUrls = inv.reduce((s, c) => s + c.agent!.blocked_urls, 0);
