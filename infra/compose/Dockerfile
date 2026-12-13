@@ -39,6 +39,8 @@ COPY config ./config
 COPY schema ./schema
 COPY docs/metrics ./docs/metrics
 COPY --from=web /web/dist ./web/dist
+# OpenAPI y esquemas en /schema/, como en la imagen de producción (tests/test_openapi.py).
+COPY schema ./web/dist/schema
 
 # Sin root. /data guarda la clave de desarrollo y el feed escrito (volumen de compose).
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin vs \
