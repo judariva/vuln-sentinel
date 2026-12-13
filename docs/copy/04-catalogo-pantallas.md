@@ -201,6 +201,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.top.title` | Panel derecho | Lo que importa hoy | 24 | = |
 | `live.top.caption` | Pie | De A a C, y lo más reciente primero. | 50 | nivel A → C, y lo más reciente |
 | `live.top.empty` | Sin alertas | Ninguna alerta vigente con novedad hoy. | 60 | = |
+| `live.top.cut` | Sin alertas leídas, feed de alertas a medias | El feed de alertas no se ha leído entero: no sabemos si hay alertas con novedad hoy. | 90 | — |
 | `live.top.replayEmpty` | Repetición, sin nada aún | Aún nada con nivel en este momento de la repetición. | 70 | = |
 | `live.fix.loading` | Buscando la versión | Buscando la versión corregida en su registro… | 60 | Buscando la solución en su registro… |
 | `live.fix.error` | Falla el registro | No se pudo leer su registro: abre la ficha. | 60 | = |
