@@ -155,8 +155,15 @@ for (const [file, table] of Object.entries(mods)) {
   Object.assign(DICT[lang], table);
 }
 
-/** El valor sin marcas ni variables: «Actualiza <b>{fix}</b>» → «Actualiza x». */
-const plain = (v: string) => v.replace(/<\/?\w+\/?>/g, "").replace(/\{\w+\}/g, "x");
+/**
+ * El valor sin marcas ni variables: «Actualiza <b>{fix}</b>» → «Actualiza x». Tras quitar las
+ * etiquetas se quitan los `<` y `>` sueltos: así no queda ninguna marca a medias.
+ */
+const plain = (v: string) =>
+  v
+    .replace(/<\/?\w+\/?>/g, "")
+    .replace(/[<>]/g, "")
+    .replace(/\{\w+\}/g, "x");
 
 // -- páginas pintadas ------------------------------------------------------------------------------
 
