@@ -173,6 +173,44 @@ for (const [from, to] of [
   });
 }
 
+/**
+ * La sección Fuentes no mueve En vivo al llegar (Lighthouse escritorio dio CLS 0,52 cuando se
+ * montaba antes que la escena). Mismo cálculo que el CLS: la ventana de sesión con más desplazamiento.
+ */
+test("En vivo a 1280: la sección Fuentes no provoca desplazamientos de diseño (CLS < 0,1)", async ({ page }) => {
+  await page.setViewportSize({ width: 1350, height: 940 });
+  await page.addInitScript(() => {
+    const w = window as unknown as { __shifts: { t: number; v: number }[] };
+    w.__shifts = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { startTime: number; value: number; hadRecentInput: boolean }[]) {
+        if (!e.hadRecentInput) w.__shifts.push({ t: e.startTime, v: e.value });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/en-vivo");
+  await expect(page.getByTestId("sources-section").getByTestId("sources-table")).toBeAttached({ timeout: 30_000 });
+  await page.waitForTimeout(3_000);
+  const cls = await page.evaluate(() => {
+    const shifts = (window as unknown as { __shifts: { t: number; v: number }[] }).__shifts;
+    let best = 0;
+    let cur = 0;
+    let start = -Infinity;
+    let last = -Infinity;
+    for (const s of shifts) {
+      if (s.t - last > 1000 || s.t - start > 5000) {
+        start = s.t;
+        cur = 0;
+      }
+      cur += s.v;
+      last = s.t;
+      best = Math.max(best, cur);
+    }
+    return best;
+  });
+  expect(cls).toBeLessThan(0.1);
+});
+
 test("el indicador de fuentes de la cabecera lleva a la misma sección", async ({ page }) => {
   await page.goto("/como-funciona");
   await page.getByTestId("sources-indicator").click();

@@ -151,10 +151,14 @@ export function LivePage() {
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <LiveView data={state.data} tourAsk={tourAsk} />}
       {state.status === "ok" && <LiveCharts data={state.data} />}
-      {/* Fuentes, como sección (VS-NAV-1). Bloque aparte: no suma al presupuesto de En vivo. */}
-      <Suspense fallback={null}>
-        <SourcesSection />
-      </Suspense>
+      {/* Fuentes, como sección (VS-NAV-1). Bloque aparte: no suma al presupuesto de En vivo. Se
+          monta cuando En vivo ya tiene su contenido: antes, la escena llegaba después y empujaba la
+          sección dentro de la vista (CLS 0,52 en Lighthouse escritorio). */}
+      {state.status !== "loading" && (
+        <Suspense fallback={null}>
+          <SourcesSection />
+        </Suspense>
+      )}
     </section>
   );
 }
