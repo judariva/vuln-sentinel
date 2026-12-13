@@ -183,6 +183,7 @@ test("el indicador de fuentes de la cabecera lleva a la misma sección", async (
 test("Gestión fuera del portal público: /gestion no se monta en el build y no aparece en menú ni pie", async ({ page }) => {
   await page.goto("/gestion");
   await expect(page.getByTestId("not-found")).toBeVisible();
+  await expect(page).toHaveTitle(/^Página no encontrada · /);
   await expect(page.getByTestId("access-notice")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Gestión|Administración/ })).toHaveCount(0);
 });

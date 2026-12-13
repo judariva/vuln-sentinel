@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { altPath, collidesWithApi, cveOf, PATHS, PATHS_EN, REDIRECTS, titleFor } from "@/routes";
+import { altPath, collidesWithApi, cveOf, PATHS, PATHS_EN, REDIRECTS, screenName, titleFor } from "@/routes";
 
 describe("rutas del portal", () => {
   it.each(Object.entries(PATHS))("%s (%s) no invade ningún prefijo de la API", (_name, path) => {
@@ -38,6 +38,11 @@ describe("título de la pestaña por ruta (VS-FRONT-IA-1, cambio 1)", () => {
     expect(titleFor("/fuentes", B)).toBe("En vivo · vuln-sentinel");
     expect(REDIRECTS["/fuentes"]).toBe("/en-vivo#fuentes");
     expect(REDIRECTS["/en/sources"]).toBe("/en/live#fuentes");
+  });
+
+  it("Gestión (VS-NAV-1): en producción no es una pantalla, así que /gestion no lleva su nombre", () => {
+    expect(screenName("/gestion", true)).toBe("Administración");
+    expect(screenName("/gestion", false)).toBeUndefined();
   });
 
   it("la misma pantalla en el otro idioma desde una ruta antigua", () => {

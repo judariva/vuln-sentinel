@@ -116,11 +116,14 @@ const SCREEN_KEY: Record<Exclude<PathName, "detail">, PlainKey> = {
   admin: "nav.admin",
 };
 
-/** Nombre de la pantalla de una ruta (en cualquiera de los dos idiomas); `undefined` si no es una. */
-export function screenName(path: string): string | undefined {
+/**
+ * Nombre de la pantalla de una ruta (en cualquiera de los dos idiomas); `undefined` si no es una.
+ * Gestión solo es una pantalla en desarrollo: en producción su ruta da 404 y el título lo dice.
+ */
+export function screenName(path: string, dev: boolean = import.meta.env.DEV): string | undefined {
   const p = resolved(path);
   for (const lang of ["es", "en"] as const) {
-    const hit = (Object.keys(SCREEN_KEY) as (keyof typeof SCREEN_KEY)[]).find((k) => BY_LANG[lang][k] === p);
+    const hit = (Object.keys(SCREEN_KEY) as (keyof typeof SCREEN_KEY)[]).find((k) => BY_LANG[lang][k] === p && (dev || k !== "admin"));
     if (hit) return t(SCREEN_KEY[hit]);
   }
   return undefined;

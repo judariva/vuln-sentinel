@@ -132,7 +132,23 @@ describe("Documentación (VS-NAV-1): página mínima, sin contenido inventado", 
     expect(screen.getByTestId("docs-status")).toHaveTextContent(status);
     const links = within(screen.getByTestId("docs")).getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(links).toContain(feed);
+    expect(links).toContain(feed.replace("#usar-el-feed", "#firma"));
     expect(links).toContain(`${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json`);
+  });
+});
+
+describe("Fuentes en En vivo con ?ejemplo (VS-NAV-1)", () => {
+  it("no consulta el estado de las fuentes para la sección, lo dice y enlaza al estado real", async () => {
+    const fetch = vi.fn(fakeFetch({}));
+    vi.stubGlobal("fetch", fetch);
+    renderAt("/en-vivo?ejemplo");
+    const note = await screen.findByTestId("sources-example", {}, { timeout: 15_000 });
+    expect(note).toHaveTextContent("Con datos de ejemplo no se consulta el estado de las fuentes.");
+    expect(within(note).getByRole("link", { name: "Ver su estado real" })).toHaveAttribute("href", "/en-vivo#fuentes");
+    expect(screen.queryByTestId("sources-table")).not.toBeInTheDocument();
+    // La sección no pide el documento del día (lo pediría `loadSourcesPage`).
+    const urls = fetch.mock.calls.map(([u]) => String(u));
+    expect(urls.filter((u) => u.includes("/v1/today/flow.json"))).toEqual([]);
   });
 });
 
