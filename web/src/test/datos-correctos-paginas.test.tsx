@@ -104,7 +104,7 @@ describe("I5 / H9 con documento del día (CA-2)", () => {
   it("Inicio: sin poder leer latest.json, no afirma «nada que actuar»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": quietDoc() })));
     renderAt("/");
-    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("no sabemos si quedan alertas activas");
+    expect(await screen.findByTestId("cards-empty")).toHaveTextContent("ni cambiada. No se pudo leer el feed de alertas: no sabemos si quedan alertas activas");
     expect(document.body).not.toHaveTextContent("nada que actuar");
   });
 

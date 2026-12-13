@@ -149,7 +149,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.tour.close` / `.skip` | Close · Skip |
 | `live.top.title` | What matters today |
 | `live.top.caption` | A to C, newest first. |
-| `live.top.empty` | No CVE has level A, B or C today. |
+| `live.top.empty` | No active alert has level A, B or C today. |
 | `live.top.replayEmpty` | Nothing with a level yet at this point in the replay. |
 | `live.fix.loading` | Looking up the fixed version in its record… |
 | `live.fix.error` | Couldn't read its record: open the record page. |

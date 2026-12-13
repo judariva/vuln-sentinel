@@ -316,7 +316,7 @@ export default {
   "home.cards.empty.active.one": "Hoy no hay ninguna alerta activa nueva ni cambiada, pero sigue {n} alerta activa de días anteriores.",
   "home.cards.empty.active.other": "Hoy no hay ninguna alerta activa nueva ni cambiada, pero siguen {n} alertas activas de días anteriores.",
   "home.cards.empty.activeLink": "Ver las alertas activas",
-  "home.cards.activeError": "Hoy no hay ninguna alerta activa nueva ni cambiada.No se pudo leer el feed de alertas: no sabemos si quedan alertas activas de días anteriores.",
+  "home.cards.activeError": "Hoy no hay ninguna alerta activa nueva ni cambiada. No se pudo leer el feed de alertas: no sabemos si quedan alertas activas de días anteriores.",
   "home.cards.all": "Ver las {n} alertas de hoy",
   "home.sig.eyebrow": "Confianza",
   "home.sig.title": "Cómo saber que la alerta es nuestra",

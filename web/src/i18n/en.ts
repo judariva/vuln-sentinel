@@ -315,7 +315,7 @@ export default {
   "home.cards.empty.active.one": "No new or changed active alerts today, but {n} active alert remains from earlier days.",
   "home.cards.empty.active.other": "No new or changed active alerts today, but {n} active alerts remain from earlier days.",
   "home.cards.empty.activeLink": "See active alerts",
-  "home.cards.activeError": "No new or changed active alerts today.Couldn't read the alerts feed: we don't know whether active alerts remain from earlier days.",
+  "home.cards.activeError": "No new or changed active alerts today. Couldn't read the alerts feed: we don't know whether active alerts remain from earlier days.",
   "home.cards.all": "See all {n} alerts for today",
   "home.sig.eyebrow": "Trust",
   "home.sig.title": "How to know the alert is ours",
