@@ -204,7 +204,7 @@ def changes_page_version(entries: Iterable[ChangeEntry]) -> str:
     """
     if any(e.types is not None for e in entries):
         return CHANGES_SCHEMA_VERSION
-    return FEED_SCHEMA_VERSION
+    return "1.0.0"
 
 
 def classify(
@@ -271,6 +271,7 @@ class FeedPublisher:
             "alerts": ChangeLog("alerts", retention, self.snapshot_url),
         }
         self._records: dict[str, _Published] = {}
+        self._alerting: set[str] = set()
         self._stored: dict[str, StoredSignature] = {}
         self._last: datetime | None = None
         self.status: FeedStatus | None = None
@@ -308,6 +309,8 @@ class FeedPublisher:
         level: Level,
         history: Sequence[LevelChange],
         now: datetime,
+        *,
+        alerting: bool | None = None,
     ) -> ChangeEntry | None:
         """Publica (o actualiza) el registro de una CVE. None si no hay nada nuevo que publicar."""
         ident = alert_id(cve_id)
@@ -318,8 +321,26 @@ class FeedPublisher:
         if foreign:
             raise ValueError(f"historial de niveles de otro feed: {sorted(foreign)}")
         history = [c for c in history if c.cve_id == cve_id]
+        previously_alerting = ident in self._alerting
+        was_alerting = level is not Level.NONE
         assessment = assess(cve_id, allowed, self.lists)
-        reason = list(history[-1].reason) if history and level is not Level.NONE else []
+        # El feed completo informa del peligro calculado incluso durante la carga inicial.
+        # La existencia de una alerta se decide por separado (ADR-0012).
+        if not history or history[-1].decided_by in ("rules", "ai"):
+            level = max(level, assessment.level)
+        if alerting is None:
+            alerting = was_alerting
+        if alerting:
+            self._alerting.add(ident)
+        else:
+            self._alerting.discard(ident)
+        reason = (
+            list(history[-1].reason)
+            if history and level is not Level.NONE
+            else list(assessment.reason)
+            if level is not Level.NONE
+            else []
+        )
         prev = self._records.get(ident)
         published = (
             datetime.fromisoformat(prev.record["published"].replace("Z", "+00:00")) if prev else now
@@ -365,7 +386,7 @@ class FeedPublisher:
         digest = sha256_hex(body)
         entry = ChangeEntry(ident, modified, level, types[0], digest, tuple(types))
         self.logs["all"].append(entry)
-        if level is not Level.NONE or (prev is not None and prev.level is not Level.NONE):
+        if alerting or previously_alerting:
             self.logs["alerts"].append(entry)
         self._records[ident] = _Published(record, body, digest, level)
         self.stats.published += 1
@@ -377,6 +398,7 @@ class FeedPublisher:
         records: Iterable[tuple[str, bytes, Level]],
         entries: Mapping[str, Iterable[ChangeEntry]] | None = None,
         last_modified: datetime | None = None,
+        alerting_ids: Iterable[str] | None = None,
     ) -> None:
         """Carga el estado publicado guardado (`vs.store`): registros e índices de cambios.
 
@@ -391,6 +413,11 @@ class FeedPublisher:
             log = self._log(feed)
             for e in items:
                 log.append(e)
+        self._alerting = (
+            set(alerting_ids)
+            if alerting_ids is not None
+            else {e.id for e in self.logs["alerts"].entries()}
+        )
         stamps = [log.last_modified for log in self.logs.values() if log.last_modified]
         if last_modified is not None:
             stamps.append(last_modified)
@@ -413,7 +440,14 @@ class FeedPublisher:
         ids = sorted(cve_ids) if cve_ids is not None else engine.cve_ids()
         out = []
         for cve in ids:
-            entry = self.publish(cve, engine.records(cve), engine.level(cve), engine.history, now)
+            entry = self.publish(
+                cve,
+                engine.records(cve),
+                engine.level(cve),
+                engine.history,
+                now,
+                alerting=engine.level(cve) is not Level.NONE,
+            )
             if entry is not None:
                 out.append(entry)
         return out
@@ -561,7 +595,7 @@ class FeedPublisher:
         alerts = [
             latest_entry(ident, pub.record, pub.level, pub.sha256)
             for ident, pub in self._records.items()
-            if pub.level is not Level.NONE
+            if ident in self._alerting
         ]
         alerts.sort(key=lambda a: (-Level.parse(a["level"]), a["id"]))
         doc = {

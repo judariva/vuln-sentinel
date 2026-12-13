@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
@@ -56,6 +56,35 @@ describe("lo que importa hoy", () => {
 });
 
 describe("pantalla En vivo", () => {
+  it.each([
+    ["/en-vivo", "Disputada por el CNA"],
+    ["/en/live", "Disputed by CNA"],
+  ])("muestra la marca disputada en %s", async (path, label) => {
+    const record = structuredClone(RECORD);
+    record.database_specific.vuln_sentinel.disputed = true;
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": CHANGES, "/v1/feed/all/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST, "/v1/vulns/VS-CVE-2099-1001.json": record })));
+    renderAt(path);
+    const top = await screen.findByTestId("top-list");
+    within(top).getByRole("button", { name: /VS-CVE-2099-1001/ }).click();
+    expect(await screen.findByTestId("live-disputed")).toHaveTextContent(label);
+  });
+
+  it("el pulso muestra la CVE inicial con nivel como aviso, sin llamarla alerta", async () => {
+    const all = { ...CHANGES, feed: "all", entries: [
+      { id: "VS-CVE-2099-1901", modified: "2099-03-01T09:00:00Z", level: "A", type: "new", sha256: "a".repeat(64) },
+      { id: "VS-CVE-2099-1902", modified: "2099-03-01T09:10:00Z", level: "A", type: "new", sha256: "b".repeat(64) },
+    ] };
+    const alerts = { ...CHANGES, entries: [all.entries[1]] };
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": all, "/v1/feed/alerts/changes": alerts, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } })));
+    renderAt("/en-vivo");
+    const pulse = await screen.findByTestId("pulse-summary");
+    expect(pulse).toHaveTextContent("2 avisos y 2 con nivel");
+    const table = screen.getByRole("table", { name: /Avisos y alertas por hora/ });
+    (table.closest("details")!.querySelector("summary") as HTMLElement).click();
+    expect(await within(table).findByText("A VS-CVE-2099-1902")).toBeInTheDocument();
+    expect(table).not.toHaveTextContent("VS-CVE-2099-1901");
+  });
+
   it("sin documento del día lo dice, y agente, firma y vigilante salen «previsto»", async () => {
     const calls: string[] = [];
     vi.stubGlobal(
@@ -115,5 +144,137 @@ describe("pantalla En vivo", () => {
     renderAt("/en-vivo?ejemplo");
     expect(await screen.findByTestId("example-tag")).toHaveTextContent("Datos de ejemplo");
     expect(calls).toEqual([]);
+  });
+});
+
+// -- VS-NIGHT-D5C: alertas frente a niveles del feed `all` (ADR-0038) ---------------------------
+
+const entry = (id: string, modified: string, level: "A" | "B" | "C" | "none", sha = "a") => ({ id, modified, level, type: "new", sha256: sha.repeat(64) });
+/** CVE de la carga inicial con nivel A y sin alerta; y una alerta B. Sin documento del día. */
+const BASELINE_A = entry("VS-CVE-2099-1901", "2099-03-01T09:00:00Z", "A", "a");
+const ALERT_B = entry("VS-CVE-2099-1902", "2099-03-01T10:00:00Z", "B", "b");
+
+function stubFeeds(all: unknown[], alerts: unknown[] | null, extra: Partial<typeof CHANGES> = {}) {
+  const latest = { ...LATEST, alerts: (alerts ?? []).map((e) => e as (typeof LATEST.alerts)[number]) };
+  const routes: Record<string, unknown> = { "/v1/feed/all/changes": { ...CHANGES, feed: "all", entries: all }, "/v1/feed/alerts/latest.json": latest };
+  if (alerts) routes["/v1/feed/alerts/changes"] = { ...CHANGES, entries: alerts, ...extra };
+  vi.stubGlobal("fetch", vi.fn(fakeFetch(routes)));
+}
+
+async function openTable(name: RegExp): Promise<HTMLElement> {
+  const table = await screen.findByRole("table", { name });
+  (table.closest("details")!.querySelector("summary") as HTMLElement).click();
+  return table;
+}
+
+describe("En vivo sin documento del día: alertas del feed de alertas, niveles del feed completo (D5C)", () => {
+  it("CA-1: el chip de «Decisiones» no cuenta la CVE de carga inicial con nivel A", async () => {
+    stubFeeds([BASELINE_A, ALERT_B], [ALERT_B]);
+    renderAt("/en-vivo");
+    await screen.findByTestId("flow-notice");
+    const bay = await screen.findByTestId("bay-levels");
+    // Los niveles del feed completo siguen ahí (A 1, B 1); el chip cuenta solo la alerta.
+    expect(document.getElementById("bay-dec")).toHaveTextContent("1 alertas");
+    expect(bay).toHaveTextContent("A1");
+    expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Tener nivel no es alertar");
+  });
+
+  it("CA-2: el último anillo del embudo dice «con nivel A, B o C», no «piden actuar»", async () => {
+    stubFeeds([BASELINE_A, ALERT_B], [ALERT_B]);
+    renderAt("/en-vivo");
+    const table = await openTable(/Recuento por etapa del embudo del día/);
+    expect(await within(table).findByText("con nivel A, B o C")).toBeInTheDocument();
+    expect(table).not.toHaveTextContent("piden actuar");
+  });
+
+  it("caso 6: una A en all sin entrada en alerts, sin documento: 0 alertas y el anillo la cuenta como nivel", async () => {
+    stubFeeds([BASELINE_A], []);
+    renderAt("/en-vivo");
+    await screen.findByTestId("bay-levels");
+    expect(document.getElementById("bay-dec")).toHaveTextContent("0 alertas");
+    const table = await openTable(/Recuento por etapa del embudo del día/);
+    const row = (await within(table).findByText("con nivel A, B o C")).closest("tr")!;
+    expect(row).toHaveTextContent("1");
+  });
+
+  it("caso 1: feed de alertas en error y completo bien: el pulso no se pinta y dice que falta el de alertas", async () => {
+    stubFeeds([BASELINE_A, ALERT_B], null);
+    renderAt("/en-vivo");
+    await screen.findByTestId("bay-levels");
+    const frame = document.querySelector<HTMLElement>('figure[data-chart="pulso"]')!;
+    expect(within(frame).getByRole("status")).toHaveTextContent("No se pudo leer el feed de alertas: no sabemos qué pide actuar hoy.");
+    expect(screen.queryByTestId("pulse-summary")).toBeNull();
+    expect(screen.queryByText("No se pudo leer el feed completo: no sabemos cómo va el día.")).toBeNull();
+    // Sin el feed de alertas tampoco hay chip de alertas.
+    expect(document.getElementById("bay-dec")).not.toHaveTextContent("alertas");
+  });
+
+  it("caso 2: alerts sin leer entero y all entero: el pulso dice que las cifras son un mínimo", async () => {
+    stubFeeds([BASELINE_A, ALERT_B], [ALERT_B], { has_more: true, next: "2099-03-01T10:00:00Z,VS-CVE-2099-1902" });
+    renderAt("/en-vivo");
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("La vía no se leyó entera: las cifras son un mínimo.");
+    // El chip de «Decisiones» sale del mismo feed de alertas: también es un mínimo.
+    expect(document.getElementById("bay-dec")).toHaveTextContent("al menos 1 alertas");
+  });
+
+  it("all sin leer entero y alerts entero: el pulso también dice «mínimo»; el chip no", async () => {
+    const all = { ...CHANGES, feed: "all", entries: [BASELINE_A, ALERT_B], has_more: true, next: "2099-03-01T10:00:00Z,VS-CVE-2099-1902" };
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": all, "/v1/feed/alerts/changes": { ...CHANGES, entries: [ALERT_B] }, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [ALERT_B] } })));
+    renderAt("/en-vivo");
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("La vía no se leyó entera: las cifras son un mínimo.");
+    expect(document.getElementById("bay-dec")).toHaveTextContent("1 alertas");
+    expect(document.getElementById("bay-dec")).not.toHaveTextContent("al menos");
+  });
+
+  it("feed completo en error y alertas bien: el pulso dice que falta el completo y su pie es el de all", async () => {
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": { ...CHANGES, entries: [ALERT_B] }, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [ALERT_B] } })));
+    renderAt("/en-vivo");
+    await screen.findByTestId("flow-notice");
+    const frame = await waitFor(() => {
+      const f = document.querySelector<HTMLElement>('figure[data-chart="pulso"]');
+      expect(f && within(f).queryByRole("status")).toBeTruthy();
+      return f!;
+    });
+    expect(within(frame).getByRole("status")).toHaveTextContent("No se pudo leer el feed completo: no sabemos cómo va el día.");
+    expect(frame.querySelector("code")).toHaveTextContent(/^\/v1\/feed\/all\/changes$/);
+    expect(screen.queryByTestId("pulse-summary")).toBeNull();
+  });
+
+  it("caso 1, pie: con el feed de alertas en error, la vía que falta es la de alertas", async () => {
+    stubFeeds([BASELINE_A, ALERT_B], null);
+    renderAt("/en-vivo");
+    await screen.findByTestId("bay-levels");
+    const frame = document.querySelector<HTMLElement>('figure[data-chart="pulso"]')!;
+    expect(frame.querySelector("code")).toHaveTextContent(/^\/v1\/feed\/alerts\/changes$/);
+  });
+
+  it("caso 3: alerts vacío y all con una A: ninguna alerta en el pulso ni en su tabla", async () => {
+    stubFeeds([BASELINE_A], []);
+    renderAt("/en-vivo");
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("1 avisos y 1 con nivel");
+    const table = await openTable(/Avisos y alertas por hora/);
+    // La fila de las 09 h tiene el aviso (1) y ninguna alerta.
+    const row = (await within(table).findByText("09 h")).closest("tr")!;
+    expect(row).toHaveTextContent(/09 h\s*1\s*—/);
+    expect(table).not.toHaveTextContent("VS-CVE-2099-1901");
+  });
+
+  it("caso 5: /en/live, resumen y pie del pulso en inglés", async () => {
+    stubFeeds([BASELINE_A, ALERT_B], [ALERT_B]);
+    renderAt("/en/live");
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 advisories and 2 with level A, B or C");
+    expect(screen.getByText("CVEs with changes each hour (UTC) in the full feed and alerts from the alerts feed.")).toBeInTheDocument();
+    expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Having a level isn't alerting");
+  });
+
+  it("CA-4: con documento del día no cambia nada: chip y nota del documento, y el embudo «piden actuar»", async () => {
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
+    renderAt("/en-vivo?ejemplo");
+    await screen.findByTestId("bay-levels");
+    const { doc } = exampleFlow({ down: true });
+    expect(document.getElementById("bay-dec")).toHaveTextContent(`${doc.counts.A + doc.counts.B + doc.counts.C} alertas`);
+    expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Toda CVE entra en el feed; solo A, B y C avisan.");
+    const table = await openTable(/Recuento por etapa del embudo del día/);
+    expect(await within(table).findByText("piden actuar")).toBeInTheDocument();
   });
 });

@@ -25,7 +25,7 @@ Esquemas: [`schema/alerts-latest-1.1.0.json`](../../schema/alerts-latest-1.1.0.j
 | | 1.0.0 | 1.1.0 |
 |---|---|---|
 | `schema_version` del documento | `"1.0.0"` | `"1.1.0"` |
-| Cabecera `X-VS-Schema` | `1.0.0` | `1.0.0` (la del feed; no cambia) |
+| Cabecera `X-VS-Schema` | `1.0.0` | `1.1.0` (registro extendido; ADR-0038) |
 | Campos por entrada | 4 | 13 |
 
 ## Campos nuevos de cada `alerts[]`

@@ -187,7 +187,7 @@ export function isTodayFlow(d: unknown): d is TodayFlow {
 }
 
 /**
- * ¿Fuente sana? El estado viene del contrato del feed (`schema/feed-1.0.0.json`: `ok` | `partial` |
+ * ¿Fuente sana? El estado viene del contrato del feed (`schema/feed-1.1.0.json`: `ok` | `partial` |
  * `unknown`, en minúsculas). Comparar con "OK" marcaba todas las fuentes reales como caídas.
  */
 export function isSourceOk(status: string): boolean {

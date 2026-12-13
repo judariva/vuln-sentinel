@@ -201,6 +201,8 @@ class CveListV5Connector(Connector):
                 "cwe": cwes,
                 "vendor": first.get("vendor"),
                 "product": first.get("product") or first.get("packageName"),
+                "disputed": "disputed"
+                in {str(tag).lower() for tag in cna.get("tags") or [] if isinstance(tag, str)},
             },
             None,
         )

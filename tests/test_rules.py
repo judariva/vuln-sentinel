@@ -472,6 +472,32 @@ def test_new_signal_on_old_cve_after_baseline_alerts():
     assert ev.trigger is not None and ev.trigger.kind == "kev_cisa"
 
 
+def test_registro_cve_que_sustituye_la_fila_minima_kev_de_la_carga_inicial_no_alerta():
+    """ADR-0038: la CVE ya se conocía por KEV en la carga inicial (fila mínima). Que llegue su
+    registro de cvelistV5 no la vuelve «reciente»: sin alerta aunque el nivel calculado sea A."""
+    e = engine(baselines_done=())
+    cve = "CVE-2099-3100"
+    minimal = vuln(cve, published=T0, cvss=None, observed=T0, baseline=True, source="cisa_kev")
+    e.ingest([minimal, kev(cve, observed=T0, baseline=True)], now=T0)
+    for s in SOURCES:
+        e.complete_baseline(s, T0)
+    res = e.ingest([vuln(cve, published=T0 - timedelta(days=2), observed=T1)], now=T1)
+    assert res.alerts == []
+    ev = res.evaluations[0]
+    assert ev.computed_level is Level.A and not ev.eligible
+
+
+def test_registro_cve_tras_fila_minima_kev_posterior_a_la_carga_no_repite_alerta():
+    """Contraste: KEV tras la carga inicial alerta por su señal; el registro CVE no la repite."""
+    e = engine()
+    cve = "CVE-2099-3101"
+    minimal = vuln(cve, published=T1, cvss=None, observed=T1, source="cisa_kev")
+    first = e.ingest([minimal, kev(cve, observed=T1)], now=T1)
+    assert [(c.level_from, c.level_to) for c in first.alerts] == [(Level.NONE, Level.A)]
+    later = T1 + timedelta(hours=1)
+    assert e.ingest([vuln(cve, published=T0, observed=later)], now=later).alerts == []
+
+
 def test_irrelevant_new_signal_on_old_cve_does_not_alert():
     """El EPSS diario es una señal nueva, pero no sube el nivel: una CVE antigua no alerta."""
     e = engine(baselines_done=())

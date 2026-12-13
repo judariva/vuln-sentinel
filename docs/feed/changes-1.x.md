@@ -28,7 +28,7 @@ Esquemas: [`schema/changes-1.1.0.json`](../../schema/changes-1.1.0.json) y, para
 |---|---|---|
 | `schema_version` de la cabeza | `"1.0.0"` | `"1.1.0"` siempre |
 | `schema_version` de una hora sellada | `"1.0.0"` | `"1.1.0"` si alguna entrada lleva `types`; si no, `"1.0.0"` |
-| Cabecera `X-VS-Schema` | `1.0.0` | `1.0.0` (la del feed; no cambia) |
+| Cabecera `X-VS-Schema` | `1.0.0` | `1.1.0` (registro extendido; ADR-0038) |
 | Campos por entrada | 5 | 5 + `types` |
 
 ## `types[]`

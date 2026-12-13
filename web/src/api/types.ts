@@ -141,6 +141,8 @@ export interface VulnRecord {
   database_specific: {
     vuln_sentinel: {
       level: LevelLabel;
+      /** 1.1.0: el CNA etiqueta la CVE como disputada; no cambia el nivel. */
+      disputed?: boolean;
       impact_class: string;
       level_reason: string[];
       level_history: LevelHistoryItem[];

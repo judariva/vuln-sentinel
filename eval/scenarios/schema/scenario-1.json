@@ -204,6 +204,7 @@
         "all": {"type": "boolean"},
         "alerts": {"type": "boolean"},
         "level": {"$ref": "#/$defs/level"},
+        "disputed": {"type": "boolean"},
         "impact_class": {"enum": ["rce", "auth_bypass", "arbitrary_rw", "other"]},
         "level_reason": {"type": "array", "items": {"type": "string"}},
         "kev": {"type": "boolean"},
@@ -243,6 +244,7 @@
           "properties": {
             "available": {"type": "boolean"},
             "level": {"$ref": "#/$defs/level"},
+            "disputed": {"type": "boolean"},
             "timeline": {"type": "array", "items": {"$ref": "#/$defs/level"}}
           }
         }

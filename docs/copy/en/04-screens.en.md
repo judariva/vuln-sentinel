@@ -159,6 +159,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.cve.path` | Its path today |
 | `live.cve.history` | Its level history |
 | `live.cve.what` | What to do |
+| `live.cve.disputed` | Disputed by CNA |
 | `live.cve.full` | Full record: products, ranges and sources |
 | `live.step.rules` | Rules: level {level} |
 | `live.step.agent` | The agent reads with `fetch_url` (GET only, allowed domains) |
@@ -224,6 +225,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 |---|---|
 | `alert.back` | ← Today |
 | `alert.withdrawn` | Rejected |
+| `alert.disputed` | Disputed by CNA |
 | `alert.summary` | Impact: {impact} · Published {date} |
 | `alert.do.title` | What to do |
 | `alert.do.update` | Update {product} to {version} or later. {timeframe}. |

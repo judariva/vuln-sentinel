@@ -58,6 +58,14 @@ describe("K · embudo", () => {
     expect(k.simulatedStages).toEqual([1, 2]);
   });
 
+  it("CA-2: del feed, el último anillo son CVE con nivel, no alertas (ADR-0038)", () => {
+    const k = funnelFromFeed(2, { A: 1, B: 1, C: 0 });
+    expect(k.stages[3]).toEqual({ n: 2, label: "con nivel A, B o C" });
+    expect(k.stages.map((s) => s.label)).not.toContain("piden actuar");
+    // Con documento, el último anillo sí son alertas y conserva su rótulo.
+    expect(funnelFromFlow(D11).stages[3].label).toBe("piden actuar");
+  });
+
   it("lo que cae en cada anillo sale de los recuentos (la demo: 65 %, 91 %, 84 %)", () => {
     const k = funnelSimulated();
     expect(k.drop.map((d) => Math.round(d * 100))).toEqual([65, 91, 84]);

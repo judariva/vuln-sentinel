@@ -55,6 +55,7 @@ export default {
   "alert.notFound.today": "Ver las alertas de hoy",
   "alert.level.meaning": ": qué significa este nivel",
   "alert.withdrawn": "Retirada",
+  "alert.disputed": "Disputada por el CNA",
   "alert.device": "Tipo de equipo:",
   "alert.vendor": "· Fabricante:",
   "alert.device.link.type": " (Ver todas las alertas de este tipo de equipo)",

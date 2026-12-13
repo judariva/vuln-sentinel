@@ -578,7 +578,8 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
     await expect(latido.getByRole("status")).toContainText("no sabemos si hay novedades");
     await expect(latido.getByText(/✓|: OK/)).toHaveCount(0);
   }
-  await expect(pulso.getByText("/v1/feed/all/changes", { exact: true })).toBeVisible();
+  // El pulso sale de las dos vías: avisos de `all` y alertas de `alerts` (ADR-0038).
+  await expect(pulso.getByText("/v1/feed/all/changes + /v1/feed/alerts/changes", { exact: true })).toBeVisible();
   await expect(page.getByTestId("pulse-summary")).toContainText("(UTC)");
   // K sin documento del día: total y niveles reales del feed, las etapas del medio «simulado».
   const want = await expectedFunnel(request);
@@ -586,6 +587,9 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
   await expect(embudo).toHaveAttribute("data-status", "simulated");
   await embudo.getByText("Ver los datos").click();
   await expect(embudo.locator("tbody tr").first()).toContainText(String(want.total));
+  // Sin documento, el último anillo son CVE con nivel del feed completo, no alertas.
+  await expect(embudo.locator("tbody")).toContainText("con nivel A, B o C");
+  await expect(embudo.locator("tbody")).not.toContainText("piden actuar");
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(1200);
   // Sin WebGL, K lo dice en su recuadro (fallo aislado); lo demás no puede fallar.

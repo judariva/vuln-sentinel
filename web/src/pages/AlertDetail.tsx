@@ -147,6 +147,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
             <span className="sr-only">{t("alert.level.meaning")}</span>
           </Link>
           {record.withdrawn ? <Badge variant="destructive">{t("alert.withdrawn")}</Badge> : null}
+          {ext.disputed ? <Badge variant="outline" data-testid="disputed">{t("alert.disputed")}</Badge> : null}
         </div>
         <p className="text-sm" data-testid="alert-device">
           {t("alert.device")}{" "}

@@ -40,7 +40,7 @@ class SourceHealth:
         return self.status is RunStatus.UNKNOWN
 
     def to_json(self) -> dict[str, Any]:
-        """Entrada de `sources` en el índice «head» del feed (`schema/feed-1.0.0.json`)."""
+        """Entrada de `sources` en el índice «head» del feed (`schema/feed-1.1.0.json`)."""
         return {"name": self.source, "status": self.status.value, "since": ts(self.since)}
 
 

@@ -37,7 +37,7 @@ RULES: Mapping[str, str] = {
     "none.not_exposed": "none: producto fuera de la lista",
     "none.impact_other": "none: impact_class = other (DoS, fugas de bajo impacto; ADR-0013)",
     "none.rejected": "none: CVE rechazada (withdrawn)",
-    "none.disputed": "none o sin regla: CVE disputada (las reglas no miran la etiqueta)",
+    "none.disputed": "CVE disputada: se marca sin cambiar el nivel (§5)",
     "exploit.dos_excluded": "un exploit DoS no cuenta (ADR-0013)",
     "exploit.poc_unverified": "PoC sin E1–E5: se muestra y no sube (§5.3)",
     "exploit.poc_suspicious": "PoC sospechoso: excluido (§5.3)",
@@ -104,23 +104,30 @@ MINIMUMS: Sequence[tuple[str, str, int]] = (
 
 QUESTIONS: Mapping[str, str] = {
     "Q-1": (
-        "Una CVE en KEV vista en la carga inicial queda con level=none en el feed `all` (el nivel "
-        "publicado solo lo fija un cambio, y la carga inicial no cambia nada). ADR-0012 dice que "
-        "no alerta; ADR-0019, que `all` lleva cada CVE «con su nivel». ¿El nivel publicado de una "
-        "CVE de la carga inicial debe ser el calculado (A) sin alerta, o none? Decide Juan."
+        "Decisión de Juan, 2026-12-05: el feed `all` publica el nivel calculado de la "
+        "carga inicial "
+        "(A si está en KEV); la carga inicial no genera alertas (ADR-0012)."
     ),
     "Q-2": (
-        "Una CVE que solo llega por KEV (sin registro `vulnerability`) sale en «Hoy» y en el "
-        "detalle, pero no en «En vivo»: `vs.store.load_day` solo lista CVE con registro "
-        "`vulnerability` abierto. El ADP de CISA añade la métrica kev al registro cvelistV5 (se ve "
-        "en CVE-2026-103406), lo que suele traer el registro por el deltaLog, pero ni está "
-        "garantizado ni llega antes que el catálogo. ¿Debe salir?"
+        "Decisión de Juan, 2026-12-05: una CVE recibida solo por KEV sale también en «En vivo», "
+        "aunque cvelistV5 todavía no haya entregado su registro."
     ),
     "Q-3": (
-        "Las reglas no miran la etiqueta «disputed» del CNA: una CVE disputada con exploit "
-        "público en un producto de la lista sería B. ¿Se mantiene, se marca en el feed o se "
-        "excluye? Cambiaría una regla de §5: decide Juan."
+        "Decisión de Juan, 2026-12-05: «disputed» del CNA se marca en el feed y el portal; "
+        "se conserva el nivel y no cambian las reglas de §5."
     ),
+}
+RESOLVED_SCENARIOS: Mapping[str, tuple[str, ...]] = {
+    "Q-1": (
+        "kev-baseline-cve-2026-114713-unrealircd",
+        "kev-baseline-late-record-cve-2026-103406",
+    ),
+    "Q-2": (
+        "kev-cve-2025-41450-danfoss-old-cve",
+        "kev-cve-2026-115731-puppet-enterprise",
+        "kev-cve-2026-133469-xen-orchestra",
+    ),
+    "Q-3": ("noise-disputed-cve-2019-9193-postgresql",),
 }
 
 
@@ -277,11 +284,11 @@ def render(scenarios: Sequence[Scenario]) -> str:
         lines.append("- Ninguno.")
 
     used = sorted({q for s in scenarios for q in s.doc.get("open_questions") or []})
-    lines += ["", "## Preguntas abiertas", ""]
+    lines += ["", "## Preguntas resueltas", ""]
     for q in used:
-        users = [s.id for s in scenarios if q in (s.doc.get("open_questions") or [])]
+        users = RESOLVED_SCENARIOS[q]
         lines.append(f"- **{q}**: {QUESTIONS[q]} Escenarios: {', '.join(f'`{u}`' for u in users)}.")
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -36,7 +36,7 @@ from vs.model.schema import JobState
 from vs.rules.lists import RuleLists
 from vs.sources.health import SourceHealth
 from vs.sources.run import RunStatus
-from vs.store import connect, load_feed_entries, load_feed_records, load_signatures
+from vs.store import alerting_ids, connect, load_feed_entries, load_feed_records, load_signatures
 
 PUBLISH_STATE = "publish"
 API_PREFIXES = ("v1/", ".well-known/", "admin/")
@@ -89,7 +89,11 @@ class DbFeed:
     def _load(self, session: Session, state: dict[str, Any]) -> FeedPublisher:
         pub = self._empty()
         horizon = self.clock() - timedelta(days=self.config.retention_days)
-        pub.restore(load_feed_records(session), load_feed_entries(session, horizon))
+        pub.restore(
+            load_feed_records(session),
+            load_feed_entries(session, horizon),
+            alerting_ids=alerting_ids(session),
+        )
         pub.load_signatures(load_signatures(session))  # ADR-0026: lo que firmó publish
         status = status_from_state(state)
         if status is not None:

@@ -1,6 +1,7 @@
 /** Textos de En vivo (escena, motor y gráficos), en español (referencia). */
 export default {
   "live.title": "Hoy en vivo",
+  "live.cve.disputed": "Disputada por el CNA",
   "live.lead": "Las CVE pasan por las fuentes, las reglas y la firma. Puedes ver el estado de cada control y las alertas que requieren atención.",
   "live.tour": "Recorrido (5 pasos)",
   "live.real": "real",
@@ -34,6 +35,8 @@ export default {
   "live.funnel.product": "traen producto y versión",
   "live.funnel.exposed": "afectan a algo expuesto",
   "live.funnel.act": "piden actuar",
+  "live.funnel.leveled": "con nivel A, B o C",
+  "live.funnel.note.feed": "Niveles del feed completo. Tener nivel no es alertar: la carga inicial no avisa. Las alertas salen del feed de alertas.",
   "live.funnel.eligible": "son elegibles",
   "live.funnel.simulatedStage": "(simulado)",
   "live.funnel.demo": "las cifras son las de la demo",
@@ -66,7 +69,7 @@ export default {
   // -- B · pulso de 24 h ------------------------------------------------------------------------------
   "live.pulse.title": "Pulso de las 24 horas",
   "live.pulse.caption": "CVE revisadas en cada hora del día (UTC) y las que acabaron en alerta.",
-  "live.pulse.caption.feed": "CVE con cambios en cada hora del día (UTC) en el feed completo, y las que tenían nivel.",
+  "live.pulse.caption.feed": "CVE con cambios en cada hora del día (UTC) en el feed completo y alertas del feed de alertas.",
   "live.pulse.summary": "{n} avisos y {a} con nivel A, B o C el {day} (UTC). El reloj enseña las últimas 24 h, con «ahora» arriba; las horas sin dato (antes de las 00:00 UTC), en discontinuo.",
   "live.pulse.partial": "La vía no se leyó entera: las cifras son un mínimo.",
   "live.pulse.table": "Avisos y alertas por hora, últimas 24 horas",
@@ -252,6 +255,7 @@ export default {
   "live.bay.srcUnknown": "Estado de las fuentes desconocido.",
   "live.bay.dec": "Decisiones",
   "live.bay.dec.chip": "{n} alertas",
+  "live.bay.dec.chip.min": "al menos {n} alertas",
   "live.bay.dec.feedOnly": "solo feed",
   "live.agent.title": "Agente investigador",
   "live.agent.tools.label": "Herramientas: <tools/>. Topes: {steps} pasos y {usd} USD al día.",
