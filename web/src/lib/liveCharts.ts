@@ -150,7 +150,7 @@ export function beatsFromFlow(doc: TodayFlow): BeatData {
   const runs = sourceRuns(doc);
   const first = Math.min(
     ...(runs?.map((r) => Date.parse(r.started_at)) ?? []),
-    ...doc.cves.map((c) => Date.parse(c.observed_at)),
+    ...doc.cves.flatMap((c) => (c.observed_at ? [Date.parse(c.observed_at)] : [])),
     ...doc.sources.flatMap((s) => (s.unknown_windows ?? []).map(([a]) => Date.parse(a))),
     end - 60 * MIN,
   );
@@ -169,7 +169,9 @@ export function beatsFromFlow(doc: TodayFlow): BeatData {
         down.push([frac(Date.parse(r.started_at), startMs, spanMin), next ? frac(Date.parse(next.started_at), startMs, spanMin) : 1]);
       });
     }
-    if (!ok) down.push([frac(Date.parse(s.since), startMs, spanMin), 1]);
+    // Caída sin `since` (el esquema lo permite): no se sabe desde cuándo, así que toda la ventana
+    // sale sin respuesta (fail-closed), nunca como si respondiera.
+    if (!ok) down.push([s.since ? frac(Date.parse(s.since), startMs, spanMin) : 0, 1]);
     return {
       name: s.name,
       ok,
@@ -183,13 +185,13 @@ export function beatsFromFlow(doc: TodayFlow): BeatData {
 }
 
 /** De la cabeza del índice: solo el estado actual y desde cuándo. Las lecturas, con el ritmo de la demo. */
-export function beatsFromHead(generatedAt: string, sources: { name: string; status: string; since: string }[]): BeatData {
+export function beatsFromHead(generatedAt: string, sources: { name: string; status: string; since: string | null }[]): BeatData {
   const end = Date.parse(generatedAt);
   const startMs = end - 24 * 60 * MIN;
   const spanMin = 24 * 60;
   const rows = sources.map((s): BeatRow => {
     const ok = isSourceOk(s.status);
-    return { name: s.name, ok, status: s.status, runs: null, down: ok ? [] : [[frac(Date.parse(s.since), startMs, spanMin), 1]], downSince: ok ? null : s.since };
+    return { name: s.name, ok, status: s.status, runs: null, down: ok ? [] : [[s.since ? frac(Date.parse(s.since), startMs, spanMin) : 0, 1]], downSince: ok ? null : s.since };
   });
   return { via: "head", startMs, spanMin, rows, simulatedRuns: true };
 }

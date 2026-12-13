@@ -76,13 +76,12 @@ V10 = {"a_total": 2, "a_in_kev": 1, "kev_total": 3, "kev_not_a": 1, "lead_days_n
 @pytest.fixture(scope="module")
 def client(tmp_path_factory) -> TestClient:
     end = FIXTURE_NOW.date() - timedelta(days=1)
-    # El fixture del portal no publica aún `ingested.by_device_type` (VS-API-3): se añade aquí.
-    # V10 sí lo publica desde #53; el del último día se sustituye por `V10` para fijar sus valores,
-    # con dimensión "" como en `vs.metrics.daily.kev_coherence`.
+    # El fixture del portal publica `ingested.by_device_type` (VS-API-3) desde VS-DATA-2 y V10
+    # desde #53; el V10 del último día se sustituye por `V10` para fijar sus valores, con dimensión
+    # "" como en `vs.metrics.daily.kev_coherence`.
     rows = [
         r for r in metric_rows() if not (r.day == end and r.metric.startswith("kev_coherence."))
     ]
-    rows += [MetricRow(end, "ingested.by_device_type", "server", 3.0)]
     rows += [MetricRow(end, f"kev_coherence.{k}", "", float(v)) for k, v in V10.items()]
     cfg = ApiConfig(
         instance=INSTANCE,

@@ -812,7 +812,7 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
   const alerts = model.counts ? model.counts.A + model.counts.B + model.counts.C : data.summary ? alertsOfDay(data.summary) : null;
   const minimum = !model.counts && !data.alertsComplete;
   return (
-    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={alerts === null ? undefined : tr(minimum ? "live.bay.dec.chip.min" : "live.bay.dec.chip", { n: String(alerts) })}>
+    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={alerts === null ? undefined : tp(minimum ? "live.bay.dec.chip.min" : "live.bay.dec.chip", alerts)}>
       {lv ? (
         <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels">
           {(["A", "B", "C", "none"] as const).map((l) => (

@@ -33,6 +33,12 @@ export default {
   // -- today's alerts --------------------------------------------------------------------------------
   "today.alerts.eyebrow": "What needs action",
   "today.alerts.title.none": "No alerts today",
+  "today.alerts.title.active": "No new or changed alerts today",
+  "today.alerts.title.unknown": "No new or changed alerts today",
+  "today.alerts.active.one": "{n} active alert remains from earlier days.",
+  "today.alerts.active.other": "{n} active alerts remain from earlier days.",
+  "today.alerts.active.link": "See active alerts",
+  "today.alerts.active.error": "Couldn't read the alerts feed: we don't know whether active alerts remain from earlier days.",
   "today.alerts.title.one": "One alert",
   "today.alerts.title.other": "{n} alerts, by urgency",
   "today.alerts.lead.feed": "From the alerts feed (no daily document). The fix and what to do meanwhile come from each signed alert page.",

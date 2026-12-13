@@ -20,6 +20,8 @@ export default {
   "sources.failingSince": "Sin datos desde {date}",
   "sources.noData": "sin datos",
   "sources.noneToday": "ninguna hoy",
+  "sources.runs.atLeast": "al menos {n}",
+  "sources.foot.runsCut": "El documento del día trae como mucho 1000 lecturas, las últimas. Hoy llega a ese tope, así que cada recuento es «al menos».",
   "sources.foot": "Fuente: cabecera de /v1/feed/all/changes (sources). El texto de los errores no se publica.",
   "sources.foot.runs": "Fuente: cabecera de /v1/feed/all/changes (sources) y /v1/today/flow.json (source_runs). El texto de los errores no se publica.",
   "sources.flow.title": "Flujo hacia el núcleo",

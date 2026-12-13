@@ -53,7 +53,8 @@ export interface DayAlert {
   id: string;
   level: AlertLevel;
   source: string;
-  observedAt: string;
+  /** `null` si el documento no trae `observed_at` (el esquema lo permite). */
+  observedAt: string | null;
   /** Fecha de publicación en la fuente (`source_published_at`), si la trae. */
   publishedAt: string | null;
   vendor: string | null;
@@ -139,7 +140,7 @@ export function dayFromFlow(doc: TodayFlow): Day {
   const alerts = doc.cves
     .map(dayAlert)
     .filter((a): a is DayAlert => a !== null)
-    .sort((a, b) => RANK[a.level] - RANK[b.level] || b.observedAt.localeCompare(a.observedAt) || a.id.localeCompare(b.id));
+    .sort((a, b) => RANK[a.level] - RANK[b.level] || (b.observedAt ?? "").localeCompare(a.observedAt ?? "") || a.id.localeCompare(b.id));
   const listedBy = new Map<string, number>();
   for (const x of doc.cves) listedBy.set(x.source, (listedBy.get(x.source) ?? 0) + 1);
   const names = [...new Set([...doc.sources.map((s) => s.name), ...listedBy.keys()])];
@@ -164,7 +165,8 @@ export function dayFromFlow(doc: TodayFlow): Day {
 
 /** Las etapas del embudo del día (de lo publicado a lo que se explota ya), del día entero. */
 export interface FunnelStep {
-  n: number;
+  /** `null`: la etapa no se sabe (sin el feed de alertas). Se pinta «Sin datos», nunca 0. */
+  n: number | null;
   label: string;
 }
 

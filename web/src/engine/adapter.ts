@@ -17,7 +17,8 @@ import "@/i18n/live";
 export interface HeadSource {
   name: string;
   status: string;
-  since: string;
+  /** `null` en el documento del día (`nullable_timestamp`): no se sabe desde cuándo. */
+  since: string | null;
 }
 
 /** Cabeza del índice `changes` (CTL-012): `modified` y `sources`, si la API los trae. */
@@ -90,7 +91,7 @@ export const WINDOW_MIN = 120;
 const MIN = 60_000;
 export const RACKS = 4;
 
-const hhmm = (iso: string) => iso.slice(11, 16);
+const hhmm = (iso: string | null) => (iso ? iso.slice(11, 16) : "—");
 
 function outcomeOf(c: FlowCve): Outcome | null {
   const a = c.agent;
@@ -202,7 +203,10 @@ export function buildModel(flow: FlowInput, head: HeadInput): Model {
   const w0 = end - WINDOW_MIN * MIN;
   const at = (iso: string) => (Date.parse(iso) - w0) / MIN;
   const names = doc.sources.map((s) => s.name).slice(0, RACKS);
-  const tracks: Track[] = doc.cves
+  // Una CVE sin `observed_at` (el esquema lo permite) cuenta en los recuentos, pero no tiene sitio en
+  // la escena: no se le inventa una hora.
+  const timed = doc.cves.filter((c): c is FlowCve & { observed_at: string } => c.observed_at !== null);
+  const tracks: Track[] = timed
     .filter((c) => at(c.observed_at) >= 0 && at(c.observed_at) <= WINDOW_MIN)
     .map((c) => {
       const src = doc.sources.find((s) => s.name === c.source);
@@ -219,8 +223,8 @@ export function buildModel(flow: FlowInput, head: HeadInput): Model {
         outcome: outcomeOf(c),
         tObs,
         tRules: Math.max(tObs, at(c.rules.evaluated_at)),
-        tStart: c.agent ? at(c.agent.started_at) : null,
-        tEnd: c.agent ? at(c.agent.finished_at) : null,
+        tStart: c.agent?.started_at ? at(c.agent.started_at) : null,
+        tEnd: c.agent?.finished_at ? at(c.agent.finished_at) : null,
         tPub: c.published_at ? at(c.published_at) : null,
         late,
       };

@@ -73,7 +73,8 @@ export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], compl
 export function pulseFromFlow(doc: TodayFlow): Pulse {
   const hours = empty();
   for (const c of doc.cves) {
-    if (!c.observed_at.startsWith(doc.day)) continue;
+    // Sin `observed_at` (el esquema lo permite) no tiene hora: no se pinta en ninguna.
+    if (!c.observed_at?.startsWith(doc.day)) continue;
     const h = Number(c.observed_at.slice(11, 13));
     hours[h].n += 1;
     if (isLv(c.level_final)) hours[h].alerts.push({ id: c.id, level: c.level_final });
@@ -87,8 +88,11 @@ export interface Beat {
   name: string;
   ok: boolean;
   status: string;
-  /** Desde cuándo está en ese estado (minutos desde las 00:00 UTC del día; negativo = antes del día). */
-  sinceMin: number;
+  /**
+   * Desde cuándo está en ese estado (minutos desde las 00:00 UTC del día; negativo = antes del día).
+   * `null` si el documento del día no lo dice (`since: null`, lo permite el esquema).
+   */
+  sinceMin: number | null;
   /** Ventanas en UNKNOWN dentro del día, en minutos [desde, hasta]; `hasta` null = sigue abierta. */
   unknown: [number, number | null][];
   /** Lecturas del día. `null` si la vía no lo dice (cabeza del índice). */
@@ -117,7 +121,7 @@ export function heartbeatFromFlow(doc: TodayFlow): Heartbeat {
       name: s.name,
       ok: isSourceOk(s.status),
       status: s.status,
-      sinceMin: minOfDay(s.since, doc.day),
+      sinceMin: s.since ? minOfDay(s.since, doc.day) : null,
       unknown: (s.unknown_windows ?? []).map(([a, b]) => [minOfDay(a, doc.day), b === null ? null : minOfDay(b, doc.day)]),
       runs: s.runs,
     })),

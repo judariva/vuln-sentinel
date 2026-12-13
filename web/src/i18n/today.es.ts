@@ -31,6 +31,12 @@ export default {
   // -- alertas del día ------------------------------------------------------------------------------
   "today.alerts.eyebrow": "Lo que pide actuar",
   "today.alerts.title.none": "Ninguna alerta hoy",
+  "today.alerts.title.active": "Ninguna alerta nueva ni cambiada hoy",
+  "today.alerts.title.unknown": "Ninguna alerta nueva ni cambiada hoy",
+  "today.alerts.active.one": "Sigue {n} alerta activa de días anteriores.",
+  "today.alerts.active.other": "Siguen {n} alertas activas de días anteriores.",
+  "today.alerts.active.link": "Ver las alertas activas",
+  "today.alerts.active.error": "No se pudo leer el feed de alertas: no sabemos si quedan alertas activas de días anteriores.",
   "today.alerts.title.one": "Una alerta",
   "today.alerts.title.other": "{n} alertas, ordenadas por urgencia",
   "today.alerts.lead.feed": "Del feed de alertas (sin documento del día). El arreglo y qué hacer mientras tanto salen de la ficha firmada de cada una.",

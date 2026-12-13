@@ -7,8 +7,9 @@ const BASE = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
-  // Las capturas tienen su propia configuración (`playwright.shots.config.ts`).
-  testIgnore: "shots.spec.ts",
+  // Las capturas y los datos correctos tienen su propia configuración y su propio fixture
+  // (`playwright.shots.config.ts`, `playwright.data.config.ts`).
+  testIgnore: ["shots.spec.ts", "datos.spec.ts"],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,

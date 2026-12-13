@@ -284,6 +284,12 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
       <ChartFrame {...frame("ranking", source)} status={st(q.simulated, example)}>
         <BumpQ data={q} />
         {q.simulated ? <PendingNote metric="alerts.by_vendor" /> : null}
+        {/* Sin fabricante no hay puesto, pero se cuentan (T6): el ranking no las esconde en silencio. */}
+        {!q.simulated && q.unattributed > 0 ? (
+          <p className="text-xs text-muted-foreground" data-testid="ranking-unattributed">
+            {tp("trends.vendors.unattributed", q.unattributed)}
+          </p>
+        ) : null}
         {!q.simulated && !example ? (
           <ToAlerts
             label={tr("trends.links.vendor")}
@@ -297,7 +303,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
           rows={q.vendors.map((v, vi) => [v, ...q.rank.map((r, wk) => tr("trends.rank.cell", { rank: tr("trends.bump.rank", { n: String(r[vi] + 1) }), score: String(Math.round(q.score[vi][wk])) }))])}
         />
       </ChartFrame>
-      <ChartFrame {...frame("radar", source)} status={st(p.simulatedAlerts, example)}>
+      <ChartFrame {...frame("radar", source)} data={p.simulatedReviewed ? tr("trends.devices.caption") : tr("trends.devices.caption.real")} status={st(p.simulatedAlerts, example)}>
         <RadarP data={p} />
         {p.simulatedAlerts ? <PendingNote metric="alerts.by_device_type" /> : null}
         {!p.simulatedAlerts && !example && p.counts ? (
@@ -307,16 +313,25 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
             items={RADAR_AXES.filter((_, i) => p.counts!.last30[i] > 0).map((a) => ({ text: a.label, to: `${P.alerts}?tipo=${a.type}` }))}
           />
         ) : null}
-        <p className="text-xs text-muted-foreground">{tr("trends.devices.simNote")}</p>
+        {p.simulatedReviewed ? <p className="text-xs text-muted-foreground">{tr("trends.devices.simNote")}</p> : null}
         <DataTable
           caption={tr("trends.devices.title")}
           head={[tr("trends.col.type"), tr("trends.devices.last30"), tr("trends.devices.prev30"), tr("trends.devices.reviewed")]}
-          rows={RADAR_AXES.map((a, i) => [
-            a.label,
-            p.counts ? String(p.counts.last30[i]) : tr("data.simulated.tag"),
-            p.counts ? String(p.counts.prev30[i]) : tr("data.simulated.tag"),
-            tr("data.simulated.tag"),
-          ])}
+          rows={[
+            ...RADAR_AXES.map((a, i) => [
+              a.label,
+              p.counts ? String(p.counts.last30[i]) : tr("data.simulated.tag"),
+              p.counts ? String(p.counts.prev30[i]) : tr("data.simulated.tag"),
+              p.reviewedCounts ? formatCount(p.reviewedCounts[i]) : tr("data.simulated.tag"),
+            ]),
+            // Con «Sin clasificar» como un tipo más, la suma por tipo es el total del periodo (T6).
+            [
+              tr("trends.col.total"),
+              p.counts ? String(p.counts.last30.reduce((n, v) => n + v, 0)) : tr("data.simulated.tag"),
+              p.counts ? String(p.counts.prev30.reduce((n, v) => n + v, 0)) : tr("data.simulated.tag"),
+              p.reviewedCounts ? formatCount(p.reviewedCounts.reduce((n, v) => n + v, 0)) : tr("data.simulated.tag"),
+            ],
+          ]}
         />
       </ChartFrame>
     </>

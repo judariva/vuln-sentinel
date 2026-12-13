@@ -16,8 +16,17 @@ const LEVELS: AlertLevel[] = ["A", "B", "C"];
 export interface FeedAlerts {
   day: string;
   generatedAt: string;
+  /** Las alertas que cambiaron hoy (las del día). */
   alerts: DayAlert[];
+  /**
+   * Alertas vigentes en `latest.json` (A, B o C y sin retirar), hayan cambiado hoy o no. Que hoy no
+   * cambie ninguna no es «ninguna alerta»: solo lo es si no queda ninguna vigente (I5 / H9).
+   */
+  active: number;
 }
+
+/** Vigente: con nivel A, B o C y sin retirar (`withdrawn: true` conserva el nivel, pero no cuenta). */
+export const isActive = (a: { level: string; withdrawn?: boolean }) => (LEVELS as string[]).includes(a.level) && a.withdrawn !== true;
 
 const isDevice = (t: unknown): t is FlowDeviceType => typeof t === "string" && (FLOW_DEVICE_TYPES as readonly string[]).includes(t);
 
@@ -47,7 +56,7 @@ export async function loadFeedAlerts(signal: AbortSignal): Promise<FeedAlerts> {
       };
     }),
   );
-  return { day: s.day, generatedAt: s.generatedAt, alerts };
+  return { day: s.day, generatedAt: s.generatedAt, alerts, active: latest.alerts.filter(isActive).length };
 }
 
 /** Completa una alerta del feed con su registro: fabricante, producto y tipo (si el registro lo trae). */

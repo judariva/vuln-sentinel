@@ -24,10 +24,11 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
     <div ref={ref} className={cn("vs-funnel", shown && "vs-in")} data-testid="funnel-steps">
       {steps.map((s) => (
         <div key={s.label} className="vs-frow">
-          <b data-value={s.n}>{fmt(s.n)}</b>
+          {/* `null`: la etapa no se sabe (p. ej., sin el feed de alertas). Se dice, nunca 0. */}
+          {s.n === null ? <b className="font-normal text-muted-foreground">{t("home.noData")}</b> : <b data-value={s.n}>{fmt(s.n)}</b>}
           <small>{s.label}</small>
           <div className="vs-fbar" aria-hidden="true">
-            <span style={{ ["--w" as string]: `${Math.max(1.2, (s.n / top) * 100)}%` }} />
+            {s.n === null ? null : <span style={{ ["--w" as string]: `${Math.max(1.2, (s.n / top) * 100)}%` }} />}
           </div>
         </div>
       ))}
@@ -39,6 +40,8 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
 
 /** Línea de 30 días (la `spark` de la demo): trazo que se dibuja y área con degradado. */
 export function Spark({ values, color, id }: { values: number[]; color: string; id: string }) {
+  // Sin ningún día con dato no hay línea (ni una plana, que diría 0).
+  if (!values.length) return null;
   const mx = Math.max(...values);
   const mn = Math.min(...values);
   const r = mx - mn || 1;
@@ -113,7 +116,8 @@ export function Kpis({ items }: { items: Kpi[] }) {
 
 // -- Alertas de hoy por tipo de equipo -------------------------------------------------------------
 
-export function TypeBars({ day }: { day: Day }) {
+/** `unknown`: sin el feed de alertas no se sabe cuántas hay por tipo; cada fila dice «Sin datos». */
+export function TypeBars({ day, unknown }: { day: Day; unknown?: boolean }) {
   const { ref, shown } = useReveal<HTMLDivElement>();
   const by = alertsByDevice(day.alerts);
   const rows = DEVICE_KINDS.map((t) => ({ t, ...by[t], tot: by[t].A + by[t].B + by[t].C }));
@@ -131,7 +135,7 @@ export function TypeBars({ day }: { day: Day }) {
                 r[k] ? <span key={k} className={`vs-lv-${k.toLowerCase()}`} style={{ ["--w" as string]: `${(r[k] / max) * 100}%`, ["--i" as string]: i }} /> : null,
               )}
             </div>
-            <b>{r.tot || "—"}</b>
+            <b>{unknown ? t("home.noData") : r.tot || "—"}</b>
           </div>
         );
       })}

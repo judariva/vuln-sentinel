@@ -17,8 +17,8 @@ const RANK: Record<string, number> = { A: 0, B: 1, C: 2 };
 export interface TopItem {
   id: string;
   level: Exclude<Level, "none">;
-  /** Momento que ordena «la más reciente» (ISO). */
-  at: string;
+  /** Momento que ordena «la más reciente» (ISO). `null` si la CVE del documento no trae `observed_at`. */
+  at: string | null;
   reason: string[];
   outcome: Outcome | null;
 }
@@ -27,7 +27,7 @@ export interface TopItem {
  * Con documento del día: sus CVE. Sin él: las alertas del día del feed firmado. Todas, ordenadas;
  * `visibleTop` recorta a las que ya han pasado por las reglas en el instante de la repetición.
  */
-export function topItems(model: Model, summary: TodaySummary | null, flowCves?: { id: string; level_final: string; observed_at: string; rules: { reason: string[]; level?: string } }[]): TopItem[] {
+export function topItems(model: Model, summary: TodaySummary | null, flowCves?: { id: string; level_final: string; observed_at: string | null; rules: { reason: string[]; level?: string } }[]): TopItem[] {
   let items: TopItem[];
   if (model.flow === "ok" && flowCves) {
     items = flowCves
@@ -38,7 +38,7 @@ export function topItems(model: Model, summary: TodaySummary | null, flowCves?: 
   } else {
     items = [];
   }
-  return items.sort((a, b) => RANK[a.level] - RANK[b.level] || b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
+  return items.sort((a, b) => RANK[a.level] - RANK[b.level] || (b.at ?? "").localeCompare(a.at ?? "") || a.id.localeCompare(b.id));
 }
 
 /** Las `TOPN` primeras que ya tienen nivel en `t` (las de antes de la ventana, siempre). */
@@ -49,7 +49,7 @@ export function visibleTop(items: TopItem[], planById: Map<string, Plan>, t: num
   }).slice(0, TOPN);
 }
 
-const hhmm = (iso: string) => iso.slice(11, 16);
+const hhmm = (iso: string | null) => (iso ? iso.slice(11, 16) : "—");
 const clockAt = (model: Model, min: number) => hhmm(new Date(model.windowStart + min * 60_000).toISOString());
 
 export type Tone = "signal" | "muted" | "active";

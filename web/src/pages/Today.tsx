@@ -16,6 +16,7 @@ import { blockTree, fTabs, openRows, simulatedOpen, simulatedTabs, simulatedTree
 import { OpenLines } from "@/hoy/OpenLines";
 import { Radar, type RadarTab } from "@/hoy/Radar";
 import { simulatedDay } from "@/home/simulated";
+import { useActiveAlerts, type Active } from "@/hooks/useActiveAlerts";
 import { useApi } from "@/hooks/useApi";
 import { fmtDate, t, tp } from "@/i18n";
 import "@/i18n/shared";
@@ -103,7 +104,7 @@ function TodayFeedView({
   why,
   recsError,
 }: {
-  data: { day: string; generatedAt: string; alerts: DayAlert[] };
+  data: { day: string; generatedAt: string; alerts: DayAlert[]; active: number };
   recs: Map<string, VulnRecord | "error"> | null;
   why: "absent" | "error";
   recsError?: () => void;
@@ -114,7 +115,7 @@ function TodayFeedView({
     const sim = simulatedDay(new Date(data.generatedAt));
     return { ...sim, day: data.day, generatedAt: data.generatedAt, alerts: data.alerts.map((a) => withRecord(a, r?.get(a.id))) };
   }, [data, r]);
-  return <TodayView day={day} mode="feed" recs={r} why={why} recsError={recsError} />;
+  return <TodayView day={day} mode="feed" recs={r} why={why} recsError={recsError} active={data.active} />;
 }
 
 // -- vista ----------------------------------------------------------------------------------------------
@@ -156,6 +157,7 @@ function TodayView({
   why,
   recsError,
   note,
+  active: given,
 }: {
   day: Day;
   mode: Mode;
@@ -165,6 +167,8 @@ function TodayView({
   recsError?: () => void;
   /** Lo que dice la firma del documento del día (V9), bajo la cabecera. */
   note?: ReactNode;
+  /** Sin documento: alertas activas en `latest.json`, hayan cambiado hoy o no (I5 / H9). */
+  active?: number;
 }) {
   const fromDoc = mode !== "feed";
   const { search } = useLocation();
@@ -178,6 +182,10 @@ function TodayView({
   const shownAlerts = useMemo(() => day.alerts.filter((a) => (!filters.nivel || a.level === filters.nivel) && (!filters.tipo || a.device === filters.tipo)), [day, filters]);
   // Con documento, el número del día; sin él, las del feed (no hay otro número).
   const count = fromDoc ? day.alerted : day.alerts.length;
+  // Ninguna del día no es «ninguna alerta»: con documento, se mira cuántas siguen activas (I5 / H9).
+  const fetched = useActiveAlerts(mode === "real" && count === 0, "today", REFRESH_MS);
+  const active: Active = mode === "feed" ? given : fetched;
+  const noneTitle = mode === "example" || active === 0 ? t("today.alerts.title.none") : typeof active === "number" ? t("today.alerts.title.active") : t("today.alerts.title.unknown");
   const tabs = useMemo((): RadarTab[] => {
     const ft = fromDoc ? fTabs(day) : null;
     const sim = simulatedTabs();
@@ -234,11 +242,28 @@ function TodayView({
       <section aria-labelledby="hoy-alertas" className="vs-section">
         <p className="vs-eyebrow">{t("today.alerts.eyebrow")}</p>
         <h2 id="hoy-alertas" className="vs-h2">
-          {count === 0 ? t("today.alerts.title.none") : count === 1 ? t("today.alerts.title.one") : t("today.alerts.title.other", { n: count })}
+          {count === 0 ? noneTitle : count === 1 ? t("today.alerts.title.one") : t("today.alerts.title.other", { n: count })}
         </h2>
         <p className="vs-lead">
           {mode === "feed" ? t("today.alerts.lead.feed") : mode === "example" ? t("today.alerts.lead.example") : t("today.alerts.lead.real")}
         </p>
+        {count === 0 && mode !== "example" && active !== undefined && active !== 0 ? (
+          <p role="status" className="mt-3 text-sm" data-testid="today-active">
+            {active === "error" ? (
+              <>
+                <span aria-hidden="true">! </span>
+                {t("today.alerts.active.error")}
+              </>
+            ) : (
+              <>
+                {tp("today.alerts.active", active)}{" "}
+                <Link className="underline underline-offset-4" to={P.alerts}>
+                  {t("today.alerts.active.link")}
+                </Link>
+              </>
+            )}
+          </p>
+        ) : null}
         {recsError ? (
           <p role="status" className="mt-3 text-sm">
             <span aria-hidden="true">! </span>
