@@ -135,7 +135,7 @@ export function exampleFlow(opts: ExampleOptions = {}): { doc: TodayFlow; soluti
 
   const controls: TodayFlow["controls"] = [
     down
-      ? { id: "CTL-012", state: "degraded", events: 1, evidence: "OSV estuvo en UNKNOWN de 12:30 a 13:02 UTC; su atraso entró al volver." }
+      ? { id: "CTL-012", state: "degraded", events: 1, evidence: "OSV estuvo sin datos de 12:30 a 13:02 UTC; su atraso entró al volver." }
       : { id: "CTL-012", state: "active", events: 48, evidence: "4 de 4 fuentes con estado OK en la última lectura." },
     { id: "CTL-001", state: blockedDown ? "blocked" : "active", events: blockedDown || inv.length, evidence: blockedDown ? `${blockedDown} bajada(s) propuesta(s) por la IA y no aplicadas.` : `${inv.length} niveles decididos con max(reglas, IA).` },
     { id: "CTL-002", state: rejected ? "blocked" : "active", events: rejected || inv.length, evidence: rejected ? `${rejected} cita(s) descartada(s) por el verificador.` : "Todas las citas del día verificadas." },

@@ -78,8 +78,8 @@ describe("pantalla En vivo", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": all, "/v1/feed/alerts/changes": alerts, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } })));
     renderAt("/en-vivo");
     const pulse = await screen.findByTestId("pulse-summary");
-    expect(pulse).toHaveTextContent("2 avisos y 2 con nivel");
-    const table = screen.getByRole("table", { name: /Avisos y alertas por hora/ });
+    expect(pulse).toHaveTextContent("2 CVE y 2 con nivel");
+    const table = screen.getByRole("table", { name: /CVE y alertas por hora/ });
     (table.closest("details")!.querySelector("summary") as HTMLElement).click();
     expect(await within(table).findByText("A VS-CVE-2099-1902")).toBeInTheDocument();
     expect(table).not.toHaveTextContent("VS-CVE-2099-1901");
@@ -202,7 +202,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     renderAt("/en-vivo");
     await screen.findByTestId("bay-levels");
     const frame = document.querySelector<HTMLElement>('figure[data-chart="pulso"]')!;
-    expect(within(frame).getByRole("status")).toHaveTextContent("No se pudo leer el feed de alertas: no sabemos qué pide actuar hoy.");
+    expect(within(frame).getByRole("status")).toHaveTextContent("No se pudo leer el feed de alertas: no sabemos qué alertas hay hoy.");
     expect(screen.queryByTestId("pulse-summary")).toBeNull();
     expect(screen.queryByText("No se pudo leer el feed completo: no sabemos cómo va el día.")).toBeNull();
     // Sin el feed de alertas tampoco hay chip de alertas.
@@ -251,8 +251,8 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
   it("caso 3: alerts vacío y all con una A: ninguna alerta en el pulso ni en su tabla", async () => {
     stubFeeds([BASELINE_A], []);
     renderAt("/en-vivo");
-    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("1 avisos y 1 con nivel");
-    const table = await openTable(/Avisos y alertas por hora/);
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("1 CVE y 1 con nivel");
+    const table = await openTable(/CVE y alertas por hora/);
     // La fila de las 09 h tiene el aviso (1) y ninguna alerta.
     const row = (await within(table).findByText("09 h")).closest("tr")!;
     expect(row).toHaveTextContent(/09 h\s*1\s*—/);
@@ -262,7 +262,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
   it("caso 5: /en/live, resumen y pie del pulso en inglés", async () => {
     stubFeeds([BASELINE_A, ALERT_B], [ALERT_B]);
     renderAt("/en/live");
-    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 advisories and 2 with level A, B or C");
+    expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("2 CVEs and 2 with level A, B or C");
     expect(screen.getByText("CVEs with changes each hour (UTC) in the full feed and alerts from the alerts feed.")).toBeInTheDocument();
     expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Having a level isn't alerting");
   });

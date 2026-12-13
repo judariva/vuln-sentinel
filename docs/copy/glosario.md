@@ -37,7 +37,7 @@ La columna **No usar** lista los sinónimos que confunden o suenan a marketing.
 | Afectado | **afectado** · **versiones afectadas** | **affected** · **affected versions** | Producto y rango de versiones que tienen el fallo. | `affected[].ranges` | vulnerable (como sinónimo) |
 | Arreglo | **versión corregida** | **fixed version** | Primera versión que ya no tiene el fallo. Solo si la fuente la da. | `signals.fix.first_fixed_version`; rangos en `affected[].ranges` (OSV) | parche, fix, arreglo, solución |
 | Acción | **actualizar** | **update** | Lo que hay que hacer con la versión corregida. | — | parchear (salvo en «gestión de parches», por SEO) |
-| Mientras tanto | **Mientras tanto** | **Until you can update** | Medida temporal hasta poder actualizar (desactivar una función, filtrar un puerto). Con su fuente. | **No existe en el feed** (solo en el ejemplo de PLAN §3) | workaround, solución temporal, mitigación (en la capa no técnica) |
+| Mientras tanto | **Mientras tanto** | **Until you can update** | Medida temporal hasta poder actualizar (desactivar una función, filtrar un puerto). Con su fuente. Mientras no exista en el feed, la web no la promete: solo la enseña si el registro la trae. | **No existe en el feed** (solo en el ejemplo de PLAN §3) | workaround, solución temporal, mitigación (en la capa no técnica) |
 
 ## Por qué no alerta (motivo de descarte)
 
@@ -87,7 +87,18 @@ Etiqueta de la web: **Por qué no alerta** / **Why no alert**. El término inter
 | Resumen diario | **resumen diario** | **daily digest** | Todo lo del día, también lo que no alertó. | `/v1/digest/{día}.json` | newsletter |
 | Firma | **firma** · **firma válida** · **firma no válida** | **signature** · **valid signature** · **invalid signature** | Prueba de que el documento es nuestro y no ha cambiado (ES256). | `*.jws` | sello, certificado, verificado (a secas) |
 | Clave pública | **clave pública** | **public key** | La que permite comprobar la firma. | `/.well-known/vuln-sentinel/keys.json` | certificado |
-| Revisadas | **revisadas** | **reviewed** | CVE nuevas o cambiadas que han pasado hoy por las reglas. | `counts.ingested` | analizadas, procesadas, escaneadas |
+| Revisadas | **revisadas** | **reviewed** | CVE nuevas o cambiadas que han pasado hoy por las reglas. | `counts.ingested` | analizadas, procesadas, escaneadas, «avisos» como cifra de CVE (un aviso es el del fabricante o el oficial) |
+
+## Cifras de alertas
+
+Tres cifras distintas, con un nombre cada una. No tienen por qué cuadrar entre sí
+(`docs/feed/today-flow-1.x.md`, «Qué cifra usar»).
+
+| Cifra | es | en | Qué cuenta | API | No usar |
+|---|---|---|---|---|---|
+| Lista | **alertas vigentes** | **current alerts** | Las A, B y C que están ahora en la lista de alertas, sean de hoy o de días anteriores. | `/v1/feed/alerts/latest.json` → `alerts[]` | alertas activas |
+| Documento del día | **alertas con novedad hoy** | **alerts new or changed today** | CVE con un hecho nuevo hoy que acaban con nivel A, B o C. | `/v1/today/flow.json` → `discard_counts.alerted` | alertas activas (para esta cifra) |
+| Métricas | **evaluaciones con alerta por día** | **alerting evaluations per day** | Suma, día a día, de las evaluaciones que acaban en A, B o C. Una CVE puede contar varios días: no son alertas distintas. | `/v1/metrics/daily.json` → `funnel.alerted` | alertas por día |
 
 ## Datos que no son reales
 
@@ -104,5 +115,62 @@ Etiqueta de la web: **Por qué no alerta** / **Why no alert**. El término inter
 2. El detalle técnico (PoC, vector CVSS, EPSS, regla E1–E5) va debajo, desplegable.
 3. Las siglas se escriben completas la primera vez en cada página: «CISA KEV (catálogo de
    vulnerabilidades explotadas)».
-4. Nunca «tus equipos expuestos»: el monitor no conoce tu inventario.
+4. Nunca «tus equipos expuestos» ni «las que te tocan»: el monitor no conoce tu inventario.
 5. Una cifra sin fuente no se publica. Si es inventada, se rotula «ejemplo».
+6. El agente de IA está apagado (`src/vs/jobs/investigate.py`). Se describe como previsto:
+   «todavía no está activo» / «not active yet», o en futuro. Nunca en presente.
+
+## Comprobación automática
+
+`web/src/test/vocabulario.test.tsx` pinta las 10 rutas del portal en `es` y en `en` (también los
+diccionarios enteros) y falla si aparece un término de esta tabla. Cada término de la columna
+**No usar** de arriba está aquí o en la tabla de excepciones. Sin distinguir mayúsculas, salvo los
+términos escritos en mayúsculas; `*` al final admite cualquier terminación.
+
+| es | en | Concepto |
+|---|---|---|
+| `zero-day` · `en el mundo real` · `in the wild` · `crítica` | `zero-day` · `in the wild` · `critical` | Nivel A |
+| `peligrosa` · `teórica` | `dangerous` · `theoretical` | Niveles B y C |
+| `ignorada` · `irrelevante` | `ignored` · `irrelevant` | Sin alerta |
+| `SLA` · `obligatorio` · `obligatoria` | `SLA` · `mandatory` | Plazo nuestro |
+| `plazo KEV` · `plazo de KEV` · `deadline` | `KEV deadline` · `deadline` | Fecha límite de KEV |
+| `explotación activa` · `alerta activa` · `alertas activas` | `active exploitation` · `actively exploited` · `active alert*` | Explotada · alertas vigentes |
+| `Explotadas (KEV)` · `explotadas sin alerta` | `Exploited (KEV)` · `exploited without` | Una cifra de KEV se rotula «en CISA KEV» |
+| `arma` · `ataque disponible` | `weaponized` | Exploit público |
+| `falso` · `fake` | `fake` | PoC sin verificar |
+| `hackeo` · `compromiso total` | `hack*` · `full compromise` | Impacto |
+| `criticidad` | `criticality` | Nota CVSS |
+| `riesgo` · `predicción` | `risk` · `prediction` | EPSS |
+| `tus activos` · `tus equipos expuestos` · `te tocan` | `your assets` · `your exposed` · `affect you` | Regla 4: no conoce tu inventario |
+| `parche*` · `arregl*` · `fix` · `solución` · `workaround` | `patch*` · `fix` · `fixes` · `fixing` · `solution` · `workaround` | Versión corregida y actualizar |
+| `qué hacer mientras tanto` · `sin aplicar` | `what to do meanwhile` · `not applied` · `not yet applied` · `without being applied` | «Mientras tanto» no está en el feed; el monitor no sabe qué aplicó nadie |
+| `piden actuar hoy` · `pide actuar hoy` | `need action today` · `needs action today` | El plazo depende del nivel |
+| `degradad*` · `caída` · `caídas` · `caído` · `caídos` · `UNKNOWN` · `SIN DATOS` | `degraded` · `down source*` · `is down` · `UNKNOWN` · `NO DATA` | Fuente sin datos: «Sin datos» |
+| `histórico` · `backfill` | `backfill` | Carga inicial |
+| `suscripción` · `newsletter` · `informe` | `subscription` · `newsletter` · `report` | Feed, resumen diario y ficha |
+| `sello` · `certificado` | `seal` · `certificate` | Firma y clave pública |
+| `analizad*` · `procesad*` · `escanead*` | `analyzed` · `processed` · `scanned` | Revisadas |
+| `alertas por día` | `alerts per day` | Evaluaciones con alerta por día |
+
+### Excepciones: dependen del contexto y no las comprueba el test
+
+| Término | Por qué |
+|---|---|
+| `alta` | Prohibido como nombre del nivel B; «altas en CISA KEV» es otra cosa. |
+| `media` | Prohibido como nombre del nivel C; «media diaria» es otra cosa. |
+| `descartada` | Prohibido para «sin alerta»; «descartadas en la limpieza» cuenta motivos de descarte. |
+| `plazo` | «Plazo» es nuestro término; lo prohibido es «plazo» a secas para la fecha de KEV (se comprueba «plazo KEV»). |
+| `activa` | Prohibido como sinónimo de explotada; se comprueban «explotación activa» y «alertas activas». |
+| `avisos como cifra de CVE` | «Aviso» es el del fabricante o el oficial («sigue el aviso del fabricante»); lo prohibido es contar CVE como «avisos». |
+| `se explota sin fuente` | Exige leer la fuente de cada frase. |
+| `malicioso` | Solo está prohibido sin prueba. |
+| `gravedad` | Solo está prohibido como sinónimo de nota CVSS. |
+| `vulnerable` | Solo está prohibido como sinónimo de afectado. |
+| `mitigación` | Solo está prohibido en la capa no técnica. |
+| `proveedor` | Prohibido para una fuente; «proveedor» de nube en el coste es otra cosa. |
+| `feed` | Prohibido para una fuente; es el nombre del feed. |
+| `error` | Prohibido como estado de una fuente; los mensajes de error lo necesitan. |
+| `sin novedades` | Prohibido como estado de una fuente sin datos; «nunca como sin novedades» y el motivo «Antigua, sin novedades» lo necesitan. |
+| `API` | Solo está prohibido como sinónimo de feed. |
+| `boletín` | Prohibido para la ficha; los boletines de los fabricantes son otra cosa. |
+| `verificado` | Prohibido a secas para la firma; «citas verificadas» es otra cosa. |

@@ -106,7 +106,7 @@ describe("pantalla Tendencias", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     renderAt("/tendencias");
     expect(await screen.findByText("Cargando las series del año…")).toBeInTheDocument();
-    for (const [id, name] of [["ondas", "Alertas por día y nivel, últimos 30 días"], ["anio", "Un año de alertas"], ["ranking", "Puesto de cada fabricante por semana"], ["radar", "Alertas por tipo de equipo"]] as const) {
+    for (const [id, name] of [["ondas", "Evaluaciones con alerta por día y nivel, últimos 30 días"], ["anio", "Un año de alertas"], ["ranking", "Puesto de cada fabricante por semana"], ["radar", "Alertas por tipo de equipo"]] as const) {
       const fig = screen.getByRole("figure", { name });
       expect(fig).toHaveAttribute("data-chart", id);
       expect(fig).toHaveAttribute("data-status", "loading");

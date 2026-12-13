@@ -27,8 +27,8 @@ export default {
   "trends.days.other": "{n} days",
 
   // -- E · 30-day waves ---------------------------------------------------------------------------------------------
-  "trends.days.title": "Alerts per day and level, last 30 days",
-  "trends.days.caption": "Alerts per level each day. Days with no data are marked at the base.",
+  "trends.days.title": "Alerting evaluations per day and level, last 30 days",
+  "trends.days.caption": "Alerting evaluations per level each day; a CVE can count on several days. Days with no data are marked at the base.",
   "trends.days.demo": "The API has no day with alerts yet: this is example data.",
   "trends.days.none": "no days with data",
   "trends.days.summary": "{from} to {to}: A {a} · B {b} · C {c}. Days with data: {n} of 30.",
@@ -39,12 +39,12 @@ export default {
   "trends.waves.since": "since {date}",
   "trends.waves.today": "today",
   "trends.waves.lastMetrics": "last day with metrics",
-  "trends.waves.missing": "alerts per day",
+  "trends.waves.missing": "alerting evaluations per day",
   "trends.waves.demo": "the demo series",
 
   // -- N · a year -----------------------------------------------------------------------------------------------------
   "trends.year.title": "A year of alerts",
-  "trends.year.caption": "Alerts per day over the last 12 months, and days with an A. Dashed: no data.",
+  "trends.year.caption": "Alerting evaluations per day over the last 12 months, and days with an A. Dashed: no data.",
   "trends.year.demo": "No day with data yet: this year is example data.",
   "trends.year.none": "No day with data yet: every square shows as “no data”.",
   "trends.year.summary": "{n} alerts over {days} days with data, since {from}; {a} days with level A.",
@@ -79,14 +79,14 @@ export default {
 
   // -- P · radar by device type -------------------------------------------------------------------------------------------
   "trends.devices.title": "Alerts by device type",
-  "trends.devices.caption": "Last 30 days vs. the previous 30. Reviewed advisories by type are simulated.",
+  "trends.devices.caption": "Last 30 days vs. the previous 30. Reviewed CVEs by type are simulated.",
   "trends.links.type": "View a type's alerts in Alerts",
-  "trends.devices.simNote": "Reviewed advisories by device type are simulated: the API doesn't publish that series.",
+  "trends.devices.simNote": "Reviewed CVEs by device type are simulated: the API doesn't publish that series.",
   "trends.col.type": "Type",
   "trends.devices.last30": "Last 30 days",
   "trends.devices.prev30": "Previous 30",
-  "trends.devices.reviewed": "Reviewed advisories",
-  "trends.radar.reviewed": "reviewed advisories (simulated)",
+  "trends.devices.reviewed": "Reviewed CVEs",
+  "trends.radar.reviewed": "reviewed CVEs (simulated)",
   "trends.radar.last30": "alerts, last 30 days",
   "trends.radar.prev30": "alerts, previous 30 days",
   "trends.radar.missing": "alerts by device type (alerts.by_device_type)",

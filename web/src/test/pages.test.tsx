@@ -39,8 +39,8 @@ describe("Hoy", () => {
     expect(document.getElementById("hoy-nivel-A")).toHaveTextContent(/^AActúa hoy · 1 alerta$/);
     expect(document.getElementById("hoy-nivel-B")).toHaveTextContent(/^BActúa esta semana · 0 alertas$/);
     expect(document.getElementById("hoy-nivel-C")).toHaveTextContent(/^CPlanifica la actualización · 1 alerta$/);
-    // Bloque L: antetítulo `today.blocks.title`, de avisos.
-    expect(screen.getByText("Avisos por tipo de equipo")).toHaveClass("vs-eyebrow");
+    // Bloque L: antetítulo `today.blocks.title`, de CVE.
+    expect(screen.getByText("CVE por tipo de equipo")).toHaveClass("vs-eyebrow");
     expect(screen.queryByText("Dónde cae el trabajo")).not.toBeInTheDocument();
     // La alerta de ayer no sale en Hoy.
     expect(screen.queryByText("VS-CVE-2099-0001")).not.toBeInTheDocument();

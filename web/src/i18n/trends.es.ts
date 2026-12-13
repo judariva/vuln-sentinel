@@ -25,8 +25,8 @@ export default {
   "trends.days.other": "{n} días",
 
   // -- E · ondas de 30 días ---------------------------------------------------------------------------------
-  "trends.days.title": "Alertas por día y nivel, últimos 30 días",
-  "trends.days.caption": "Alertas de cada nivel por día. Los días sin dato, marcados en la base.",
+  "trends.days.title": "Evaluaciones con alerta por día y nivel, últimos 30 días",
+  "trends.days.caption": "Evaluaciones con alerta de cada nivel por día; una CVE puede contar varios días. Los días sin dato, marcados en la base.",
   "trends.days.demo": "La API aún no tiene ningún día con alertas: la serie es de ejemplo.",
   "trends.days.none": "sin días con dato",
   "trends.days.summary": "Del {from} al {to}: A {a} · B {b} · C {c}. Días con dato: {n} de 30.",
@@ -37,12 +37,12 @@ export default {
   "trends.waves.since": "desde el {date}",
   "trends.waves.today": "hoy",
   "trends.waves.lastMetrics": "último día con métricas",
-  "trends.waves.missing": "alertas por día",
+  "trends.waves.missing": "evaluaciones con alerta por día",
   "trends.waves.demo": "la serie de la demo",
 
   // -- N · un año ---------------------------------------------------------------------------------------------
   "trends.year.title": "Un año de alertas",
-  "trends.year.caption": "Alertas por día de los últimos 12 meses, y días con alguna A. Discontinuo: sin dato.",
+  "trends.year.caption": "Evaluaciones con alerta por día de los últimos 12 meses, y días con alguna A. Discontinuo: sin dato.",
   "trends.year.demo": "Aún no hay ningún día con dato: el año es de ejemplo.",
   "trends.year.none": "Todavía no hay ningún día con dato: cada cuadro sale como «sin dato».",
   "trends.year.summary": "{n} alertas en {days} días con dato, desde el {from}; {a} días con nivel A.",
@@ -77,14 +77,14 @@ export default {
 
   // -- P · radar por tipo de equipo ----------------------------------------------------------------------------------
   "trends.devices.title": "Alertas por tipo de equipo",
-  "trends.devices.caption": "Últimos 30 días frente a los 30 anteriores. Los avisos revisados por tipo, simulados.",
+  "trends.devices.caption": "Últimos 30 días frente a los 30 anteriores. Las CVE revisadas por tipo, simuladas.",
   "trends.links.type": "Ver las alertas de un tipo en Alertas",
-  "trends.devices.simNote": "Los avisos revisados por tipo de equipo van simulados: la API no publica esa serie.",
+  "trends.devices.simNote": "Las CVE revisadas por tipo de equipo van simuladas: la API no publica esa serie.",
   "trends.col.type": "Tipo",
   "trends.devices.last30": "Últimos 30 días",
   "trends.devices.prev30": "30 anteriores",
-  "trends.devices.reviewed": "Avisos revisados",
-  "trends.radar.reviewed": "avisos revisados (simulado)",
+  "trends.devices.reviewed": "CVE revisadas",
+  "trends.radar.reviewed": "CVE revisadas (simulado)",
   "trends.radar.last30": "alertas, últimos 30 días",
   "trends.radar.prev30": "alertas, 30 días anteriores",
   "trends.radar.missing": "alertas por tipo de equipo (alerts.by_device_type)",

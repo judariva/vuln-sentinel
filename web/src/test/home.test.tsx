@@ -59,7 +59,7 @@ describe("portada", () => {
   it("sin documento del día y sin feed: ni tarjetas ni «ninguna alerta» (fail-closed)", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/");
-    expect(await screen.findByTestId("feed-error")).toHaveTextContent("no sabemos qué pide actuar hoy");
+    expect(await screen.findByTestId("feed-error")).toHaveTextContent("no sabemos qué alertas hay hoy");
     expect(screen.queryByTestId("alert-cards")).not.toBeInTheDocument();
     expect(screen.queryByText(/Ninguna alerta hoy/)).not.toBeInTheDocument();
   });
