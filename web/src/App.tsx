@@ -32,6 +32,7 @@ const LivePage = page(() => import("@/pages/Live"), (m) => m.LivePage);
 const TrendsPage = page(() => import("@/pages/Trends"), (m) => m.TrendsPage);
 const AlertsPage = page(() => import("@/pages/Alerts"), (m) => m.AlertsPage);
 const HowToPage = page(() => import("@/pages/HowTo"), (m) => m.HowToPage);
+const ReferencePage = page(() => import("@/pages/Reference"), (m) => m.ReferencePage);
 
 /** Ruta antigua → la nueva, con la búsqueda y el ancla (un marcador a `/metricas?x#y` sigue sirviendo). */
 function Redirect({ to }: { to: string }) {
@@ -54,6 +55,7 @@ function routesFor(lang: Lang) {
     [P.trends, <TrendsPage />],
     [P.transparency, <MetricsPage />],
     [P.howto, <HowToPage />],
+    [P.reference, <ReferencePage />],
     [P.sources, <SourcesPage />],
     ...(lang === "es" ? ([[PATHS.admin, <AdminPage />]] as [string, ReactNode][]) : []),
   ];

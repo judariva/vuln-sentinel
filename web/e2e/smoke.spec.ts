@@ -36,6 +36,8 @@ const SCREENS = [
   { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Transparencia", path: "/transparencia", ready: firstChart },
   { name: "Cómo funciona", path: "/como-funciona", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
+  { name: "Referencia", h1: "Referencia de la API", path: "/docs/referencia", ready: (p: Page) => expect(p.getByTestId("reference")).toBeVisible() },
+  { name: "Reference (en)", h1: "API reference", path: "/en/docs/reference", ready: (p: Page) => expect(p.getByTestId("reference")).toBeVisible() },
   {
     name: "Ficha inexistente",
     h1: "VS-CVE-2099-9999",

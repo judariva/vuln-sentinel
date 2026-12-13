@@ -47,11 +47,13 @@ if [[ "$event" == "pull_request" ]]; then
         infra/terraform/*) terraform=true ;;
         # Portal y presupuestos/Lighthouse.
         web/*) web=true; lighthouse=true ;;
+        # El build del portal genera la referencia de la API desde schema/ (VS-DOCREF-1).
+        schema/*) web=true; lighthouse=true ;;
         # La API con fixtures que sirve el portal en las pruebas de humo y en Lighthouse.
         src/vs/api/* | tests/portal_fixture.py | pyproject.toml | uv.lock) web=true; lighthouse=true ;;
         # El resto del backend alimenta los fixtures del portal (feed, flujo del día, métricas):
         # pruebas de humo y axe, sí; Lighthouse lo vuelve a medir main con la mediana de 3.
-        src/* | tests/* | config/* | schema/*) web=true ;;
+        src/* | tests/* | config/*) web=true ;;
       esac
     done <<< "$files"
   else

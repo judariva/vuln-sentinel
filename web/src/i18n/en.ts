@@ -13,6 +13,7 @@ export default {
   "nav.sources": "Sources",
   "nav.transparency": "Transparency",
   "nav.howto": "How it works",
+  "nav.reference": "Reference",
   "nav.metrics": "Metrics",
   "nav.admin": "Admin",
   "nav.main": "Main",

@@ -23,6 +23,7 @@ const SCREENS = [
   { slug: "tendencias-ejemplo", path: "/tendencias?ejemplo", ready: "year-summary" },
   { slug: "transparencia", path: "/transparencia", ready: null },
   { slug: "como-funciona", path: "/como-funciona", ready: "howto" },
+  { slug: "referencia", path: "/docs/referencia", ready: "reference" },
   // Fuentes es pública (VS-FRONT-IA-2, punto 10): ya no lleva el aviso de acceso restringido.
   { slug: "fuentes", path: "/fuentes", ready: "sources-table" },
   { slug: "administracion", path: "/gestion", ready: "access-notice" },

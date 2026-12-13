@@ -29,7 +29,8 @@ En un **PR** se mira lo que cambia el PR (el commit de fusión contra su base). 
 | resto de `web/**` | | sí | sí | |
 | `pyproject.toml`, `uv.lock` | | sí | sí | sí |
 | `src/vs/api/**`, `tests/portal_fixture.py` | | sí | sí | |
-| resto de `src/**`, `tests/**`, `config/**`, `schema/**` | | sí | | |
+| `schema/**` (el build del portal genera la referencia de la API) | | sí | sí | |
+| resto de `src/**`, `tests/**`, `config/**` | | sí | | |
 | cualquier otra (`docs/**`, `*.md`, otros workflows…) | | | | |
 
 `image` construye las dos imágenes (`Dockerfile` e `infra/compose/Dockerfile`) **sin publicarlas** y

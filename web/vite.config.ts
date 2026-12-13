@@ -3,10 +3,12 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { apiReference } from "./scripts/api-reference.mjs";
 
 // Hosts, marca y URL base: solo variables VITE_* (ADR-0016). Ver `.env.example`.
+// `apiReference` genera la referencia de la API desde ../schema (VS-DOCREF-1).
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), apiReference()],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),

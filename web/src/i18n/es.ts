@@ -14,6 +14,7 @@ export default {
   "nav.sources": "Fuentes",
   "nav.transparency": "Transparencia",
   "nav.howto": "Cómo funciona",
+  "nav.reference": "Referencia",
   "nav.metrics": "Métricas",
   "nav.admin": "Administración",
   "nav.main": "Principal",

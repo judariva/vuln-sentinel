@@ -23,6 +23,8 @@ export const PATHS = {
   transparency: "/transparencia",
   trends: "/tendencias",
   howto: "/como-funciona",
+  /** Referencia de la API (VS-DOCREF-1). */
+  reference: "/docs/referencia",
   sources: "/fuentes",
   admin: "/gestion",
 } as const;
@@ -42,6 +44,7 @@ export const PATHS_EN: Record<PathName, string> = {
   transparency: "/en/transparency",
   trends: "/en/trends",
   howto: "/en/how-it-works",
+  reference: "/en/docs/reference",
   sources: "/en/sources",
   admin: PATHS.admin,
 };
@@ -80,6 +83,7 @@ const SCREEN_KEY: Record<Exclude<PathName, "detail">, PlainKey> = {
   transparency: "nav.transparency",
   trends: "nav.trends",
   howto: "nav.howto",
+  reference: "nav.reference",
   sources: "nav.sources",
   admin: "nav.admin",
 };

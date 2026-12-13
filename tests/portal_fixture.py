@@ -57,6 +57,7 @@ from vs.api.access import AccessConfig, AccessVerifier
 from vs.feed.devices import load_device_types
 from vs.feed.osv import product_names
 from vs.feed.publish import HEAD, FeedPublisher, FeedStatus
+from vs.feed.sign import SigningUnavailable
 from vs.feed.today import TODAY_PATH, CveOfDay, DayInputs, RunOfDay, build_today_flow, day_path
 from vs.instance import load_instance
 from vs.jobs.publish import presign
@@ -433,10 +434,29 @@ ALERT_VENDORS = (
 )
 
 
-def make_app(volume: int = 0, flow: bool = False):
+class _NoKey:
+    """Firmante sin clave, como la API en Azure (ADR-0026): conserva la pública y no firma."""
+
+    def __init__(self, signer):
+        self.kid = signer.kid
+        self.public_jwk = signer.public_jwk
+
+    def sign(self, _data):
+        raise SigningUnavailable("sin clave")
+
+
+def drop_signatures(pub: FeedPublisher) -> FeedPublisher:
+    """Deja el publicador sin firmas guardadas ni clave: cada `.jws` responde 503."""
+    pub._stored = {path: replace(s, jws=None) for path, s in pub._stored.items()}
+    pub.signer = _NoKey(pub.signer)
+    return pub
+
+
+def make_app(volume: int = 0, flow: bool = False, unsigned: bool = False):
+    pub = publisher(volume, flow)
     cfg = ApiConfig(
         instance=INSTANCE,
-        publisher=publisher(volume, flow),
+        publisher=drop_signatures(pub) if unsigned else pub,
         metrics=MemoryMetricsReader(metric_rows()),
         access=AccessVerifier(AccessConfig()),  # sin Access configurado: /admin cierra (403)
         donations_enabled=False,
@@ -536,8 +556,13 @@ def main() -> None:
         action="store_true",
         help="sirve también /v1/today/flow.json firmado (esquema 1.1.0); sin él, 404 como en main",
     )
+    ap.add_argument(
+        "--unsigned",
+        action="store_true",
+        help="sin clave ni firmas guardadas, como la API en Azure: los .jws dan 503",
+    )
     args = ap.parse_args()
-    client = TestClient(make_app(args.volume, args.flow))
+    client = TestClient(make_app(args.volume, args.flow, args.unsigned))
     server = ThreadingHTTPServer((args.host, args.port), handler(client, args.static))
     print(f"portal fixture en http://{args.host}:{args.port}", flush=True)
     server.serve_forever()

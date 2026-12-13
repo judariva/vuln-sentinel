@@ -1,0 +1,582 @@
+{
+ "getAlertsLatest": {
+  "body": {
+   "alerts": [
+    {
+     "cvss_score": 9.8,
+     "device_type": "server",
+     "first_alerted_at": "2099-03-01T13:05:00Z",
+     "id": "VS-CVE-2099-1001",
+     "kev_due_date": "2099-03-22",
+     "level": "A",
+     "level_changed_at": "2099-03-01T16:05:00Z",
+     "modified": "2099-03-01T16:05:00Z",
+     "product": "exampled",
+     "sha256": "92a19788d148e8c1d98cbd4c8d5e33787fc40760e3c6b251e295f0a840dcbef2",
+     "vendor": "examplesoft",
+     "withdrawn": false,
+     "withdrawn_at": null
+    }
+   ],
+   "feed": "alerts",
+   "generated_at": "2099-03-01T18:00:00Z",
+   "kind": "alerts_latest",
+   "schema_version": "1.1.0"
+  },
+  "contentType": "application/json",
+  "request": "/v1/feed/alerts/latest.json",
+  "truncated": true
+ },
+ "getAlertsLatestSignature": {
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..rzwpVZq6a-CGZBxeQ3Hv2q1ZHKbRJ0NLUerLm4FYlRuQm7wDLLb2864_bqMHduuJuAk57NMg6_vObiA6iK1ALw",
+  "contentType": "application/jose",
+  "request": "/v1/feed/alerts/latest.json.jws",
+  "truncated": false
+ },
+ "getChanges": {
+  "body": {
+   "entries": [
+    {
+     "id": "VS-CVE-2099-1001",
+     "level": "C",
+     "modified": "2099-03-01T13:05:00Z",
+     "sha256": "3fde963d4de69a907582fa57880ba482ef856e58dd4e4a8f7d47f96f21a74517",
+     "type": "new",
+     "types": [
+      "new"
+     ]
+    }
+   ],
+   "feed": "all",
+   "generated_at": "2099-03-01T18:00:00Z",
+   "has_more": false,
+   "kind": "changes",
+   "modified": "2099-03-01T16:06:00Z",
+   "next": "2099-03-01T16:05:00Z,VS-CVE-2099-1001",
+   "schema_version": "1.1.0",
+   "sealed": false,
+   "sources": [
+    {
+     "name": "cisa-kev",
+     "since": "2099-03-01T16:05:00Z",
+     "status": "ok"
+    }
+   ]
+  },
+  "contentType": "application/json",
+  "request": "/v1/feed/all/changes",
+  "truncated": true
+ },
+ "getChangesSignature": {
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..mfXq04Wpgu4uqk6vNVJZG_T3cSJRV3qV92DvwZY3IpWnNFiBIs95bpmal_OQYEP4W3Ikf71Cw6Mfbzpp01KfiQ",
+  "contentType": "application/jose",
+  "request": "/v1/feed/all/changes.jws",
+  "truncated": false
+ },
+ "getDayFlow": {
+  "body": {
+   "agent_day": {
+    "blocked_downgrades": 0,
+    "cap_usd": 1.5,
+    "cost_usd": 0.0,
+    "investigations": 0
+   },
+   "complete": true,
+   "controls": [
+    {
+     "events": 0,
+     "evidence": "agent_disabled",
+     "id": "CTL-001",
+     "state": "planned"
+    }
+   ],
+   "counts": {
+    "A": 1,
+    "B": 1,
+    "C": 1,
+    "candidates": 2,
+    "eligible": 5,
+    "ingested": 5,
+    "none": 2
+   },
+   "cves": [
+    {
+     "agent": null,
+     "cvss_score": 9.8,
+     "cvss_version": "3.1",
+     "decided_by": "rules",
+     "device_type": "server",
+     "discard_reason": "alerted",
+     "epss": 0.42,
+     "epss_date": "2099-03-01",
+     "id": "VS-CVE-2099-1001",
+     "level_final": "A",
+     "observed_at": "2099-03-01T13:05:00Z",
+     "product": "exampled",
+     "published_at": "2099-03-01T16:05:00Z",
+     "rules": {
+      "eligible": true,
+      "evaluated_at": "2099-03-01T16:05:00Z",
+      "exploit_rule": "E1",
+      "exposed": true,
+      "impact_class": "rce",
+      "level": "A",
+      "reason": [
+       "A.kev_cisa"
+      ],
+      "rules_version": "2"
+     },
+     "sha256": "92a19788d148e8c1d98cbd4c8d5e33787fc40760e3c6b251e295f0a840dcbef2",
+     "source": "cvelistv5",
+     "source_published_at": "2099-03-01T12:05:00Z",
+     "vendor": "examplesoft"
+    }
+   ],
+   "day": "2099-03-01",
+   "device_type_counts": {
+    "cloud": 0,
+    "database": 0,
+    "endpoint": 0,
+    "firewall_vpn": 0,
+    "mobile": 0,
+    "router": 0,
+    "server": 3,
+    "unknown": 2
+   },
+   "discard_counts": {
+    "alerted": 3,
+    "no_exploit_evidence": 0,
+    "no_impact": 0,
+    "no_product": 0,
+    "not_eligible_baseline": 0,
+    "not_eligible_old": 0,
+    "not_exposed": 2,
+    "other": 0,
+    "rejected": 0
+   },
+   "generated_at": "2099-03-01T16:06:00Z",
+   "in_progress": [],
+   "kind": "today-flow",
+   "publish_runs": [
+    {
+     "at": "2099-03-01T13:05:00Z",
+     "documents": 5
+    }
+   ],
+   "schema_version": "1.1.0",
+   "source_runs": [
+    {
+     "error_class": null,
+     "finished_at": "2099-03-01T13:05:40Z",
+     "items_new": 11,
+     "items_seen": 11,
+     "source": "cvelistv5",
+     "started_at": "2099-03-01T13:05:00Z",
+     "status": "ok"
+    }
+   ],
+   "sources": [
+    {
+     "name": "cisa-kev",
+     "runs": 1,
+     "since": "2099-03-01T16:05:00Z",
+     "status": "ok",
+     "unknown_windows": []
+    }
+   ]
+  },
+  "contentType": "application/json",
+  "request": "/v1/days/2099-03-01/flow.json",
+  "truncated": true
+ },
+ "getDayFlowSignature": {
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..8hkZ722tbYRvO7j5oPUf_Aa3nspA6Gwubh6OYoOg2PlaJS5VcMQZnp4ZM-bQElg7H71VLGT2qQtJAsn10o9F7A",
+  "contentType": "application/jose",
+  "request": "/v1/days/2099-03-01/flow.json.jws",
+  "truncated": false
+ },
+ "getDigest": {
+  "body": {
+   "counts": {
+    "A": 1,
+    "B": 1,
+    "C": 1,
+    "none": 2
+   },
+   "day": "2099-03-01",
+   "entries": [
+    {
+     "id": "VS-CVE-2099-1001",
+     "level": "A",
+     "modified": "2099-03-01T16:05:00Z",
+     "sha256": "92a19788d148e8c1d98cbd4c8d5e33787fc40760e3c6b251e295f0a840dcbef2",
+     "types": [
+      "new"
+     ]
+    }
+   ],
+   "feed": "all",
+   "kind": "digest",
+   "schema_version": "1.1.0"
+  },
+  "contentType": "application/json",
+  "request": "/v1/digest/2099-03-01.json",
+  "truncated": true
+ },
+ "getDigestSignature": {
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..6e_5SuzFuhIll7bDjj968jCKco77rAVEpUlDyh6SOBQ67__87irDfZXe71mOo8nooMYCjTXPgm97GxtX-L1pGw",
+  "contentType": "application/jose",
+  "request": "/v1/digest/2099-03-01.json.jws",
+  "truncated": false
+ },
+ "getKeys": {
+  "body": {
+   "keys": [
+    {
+     "alg": "ES256",
+     "crv": "P-256",
+     "kid": "example-2026-01",
+     "kty": "EC",
+     "use": "sig",
+     "x": "SAEBLlZPJJV3ARvk2gepdKKvBkS3jpXPE4zp1XwUs9w",
+     "y": "EDDp4kuP-n5yFiN1AZcpof7O143_CKK051UvDc2alGg"
+    }
+   ]
+  },
+  "contentType": "application/json",
+  "request": "/.well-known/vuln-sentinel/keys.json",
+  "truncated": false
+ },
+ "getMetricsCost": {
+  "body": {
+   "currency": "EUR",
+   "from": "2099-02",
+   "kind": "cost",
+   "months": [
+    {
+     "cost_by_provider": {
+      "azure": 71.4,
+      "cloudflare": 5.6
+     },
+     "cost_eur": 77.0,
+     "month": "2099-02"
+    }
+   ],
+   "schema_version": "1.1.0",
+   "to": "2099-02"
+  },
+  "contentType": "application/json",
+  "request": "/v1/metrics/cost.json?from=2099-02&to=2099-02",
+  "truncated": false
+ },
+ "getMetricsDaily": {
+  "body": {
+   "from": "2099-02-28",
+   "kind": "metrics_daily",
+   "rows": [
+    {
+     "day": "2099-02-28",
+     "dimension": "A",
+     "metric": "funnel.alerted",
+     "value": 0.0
+    }
+   ],
+   "schema_version": "1.1.0",
+   "to": "2099-02-28"
+  },
+  "contentType": "application/json",
+  "request": "/v1/metrics/daily.json?from=2099-02-28&to=2099-02-28&metric=funnel.alerted",
+  "truncated": true
+ },
+ "getSealedHour": {
+  "body": {
+   "entries": [
+    {
+     "id": "VS-CVE-2099-1001",
+     "level": "C",
+     "modified": "2099-03-01T13:05:00Z",
+     "sha256": "3fde963d4de69a907582fa57880ba482ef856e58dd4e4a8f7d47f96f21a74517",
+     "type": "new",
+     "types": [
+      "new"
+     ]
+    }
+   ],
+   "feed": "all",
+   "hour": "2099-03-01T13",
+   "kind": "changes",
+   "schema_version": "1.1.0",
+   "sealed": true
+  },
+  "contentType": "application/json",
+  "request": "/v1/feed/all/changes/2099-03-01T13.json",
+  "truncated": true
+ },
+ "getSealedHourSignature": {
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..i2H8nJJ92Fz153lGg8BLLcMTBT1SM4egvJ0T8WFtXEqgYa97DGRBphgjQgG2nK1olnK-aiaGBCYV7TBNNqyY2A",
+  "contentType": "application/jose",
+  "request": "/v1/feed/all/changes/2099-03-01T13.json.jws",
+  "truncated": false
+ },
+ "getTodayFlow": {
+  "body": {
+   "agent_day": {
+    "blocked_downgrades": 0,
+    "cap_usd": 1.5,
+    "cost_usd": 0.0,
+    "investigations": 0
+   },
+   "complete": true,
+   "controls": [
+    {
+     "events": 0,
+     "evidence": "agent_disabled",
+     "id": "CTL-001",
+     "state": "planned"
+    }
+   ],
+   "counts": {
+    "A": 1,
+    "B": 1,
+    "C": 1,
+    "candidates": 2,
+    "eligible": 5,
+    "ingested": 5,
+    "none": 2
+   },
+   "cves": [
+    {
+     "agent": null,
+     "cvss_score": 9.8,
+     "cvss_version": "3.1",
+     "decided_by": "rules",
+     "device_type": "server",
+     "discard_reason": "alerted",
+     "epss": 0.42,
+     "epss_date": "2099-03-01",
+     "id": "VS-CVE-2099-1001",
+     "level_final": "A",
+     "observed_at": "2099-03-01T13:05:00Z",
+     "product": "exampled",
+     "published_at": "2099-03-01T16:05:00Z",
+     "rules": {
+      "eligible": true,
+      "evaluated_at": "2099-03-01T16:05:00Z",
+      "exploit_rule": "E1",
+      "exposed": true,
+      "impact_class": "rce",
+      "level": "A",
+      "reason": [
+       "A.kev_cisa"
+      ],
+      "rules_version": "2"
+     },
+     "sha256": "92a19788d148e8c1d98cbd4c8d5e33787fc40760e3c6b251e295f0a840dcbef2",
+     "source": "cvelistv5",
+     "source_published_at": "2099-03-01T12:05:00Z",
+     "vendor": "examplesoft"
+    }
+   ],
+   "day": "2099-03-01",
+   "device_type_counts": {
+    "cloud": 0,
+    "database": 0,
+    "endpoint": 0,
+    "firewall_vpn": 0,
+    "mobile": 0,
+    "router": 0,
+    "server": 3,
+    "unknown": 2
+   },
+   "discard_counts": {
+    "alerted": 3,
+    "no_exploit_evidence": 0,
+    "no_impact": 0,
+    "no_product": 0,
+    "not_eligible_baseline": 0,
+    "not_eligible_old": 0,
+    "not_exposed": 2,
+    "other": 0,
+    "rejected": 0
+   },
+   "generated_at": "2099-03-01T16:06:00Z",
+   "in_progress": [],
+   "kind": "today-flow",
+   "publish_runs": [
+    {
+     "at": "2099-03-01T13:05:00Z",
+     "documents": 5
+    }
+   ],
+   "schema_version": "1.1.0",
+   "source_runs": [
+    {
+     "error_class": null,
+     "finished_at": "2099-03-01T13:05:40Z",
+     "items_new": 11,
+     "items_seen": 11,
+     "source": "cvelistv5",
+     "started_at": "2099-03-01T13:05:00Z",
+     "status": "ok"
+    }
+   ],
+   "sources": [
+    {
+     "name": "cisa-kev",
+     "runs": 1,
+     "since": "2099-03-01T16:05:00Z",
+     "status": "ok",
+     "unknown_windows": []
+    }
+   ]
+  },
+  "contentType": "application/json",
+  "request": "/v1/today/flow.json",
+  "truncated": true
+ },
+ "getTodayFlowSignature": {
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..PuM4P4HPpmmgHZCf1z67opju4KpW5yUmj-i7_OKsQAuDorqNiNppIuxTvCiiFRutv1HviZYGNaYuR70NepNMMA",
+  "contentType": "application/jose",
+  "request": "/v1/today/flow.json.jws",
+  "truncated": false
+ },
+ "getVuln": {
+  "body": {
+   "affected": [
+    {
+     "database_specific": {
+      "cpe": [
+       "cpe:2.3:a:examplesoft:exampled:*:*:*:*:*:*:*:*"
+      ],
+      "product": "Exampled",
+      "range_source": "cna:example-cna",
+      "source": "cvelistv5",
+      "vendor": "Examplesoft"
+     },
+     "ranges": [
+      {
+       "events": [
+        {
+         "introduced": "1.0.0"
+        }
+       ],
+       "type": "SEMVER"
+      }
+     ]
+    }
+   ],
+   "aliases": [
+    "CVE-2099-1001"
+   ],
+   "database_specific": {
+    "vuln_sentinel": {
+     "ai": {
+      "used": false
+     },
+     "changes": [
+      {
+       "at": "2099-03-01T13:05:00Z",
+       "type": "new"
+      }
+     ],
+     "cwe": [
+      "CWE-787"
+     ],
+     "device_type": "server",
+     "impact_class": "rce",
+     "level": "A",
+     "level_history": [
+      {
+       "at": "2099-03-01T13:05:00Z",
+       "decided_by": "rules",
+       "from": "none",
+       "level": "C",
+       "reason": [
+        "C.exposed_product:web-proxy"
+       ]
+      }
+     ],
+     "level_reason": [
+      "A.kev_cisa"
+     ],
+     "product": "exampled",
+     "signals": {
+      "epss": {
+       "date": "2099-03-01",
+       "delta_7d": null,
+       "model": "v4",
+       "percentile": 0.5,
+       "score": 0.42
+      },
+      "exploits": [
+       {
+        "observed_at": "2099-03-01T15:05:00Z",
+        "origin": "metasploit",
+        "rule": "E1",
+        "source_published_at": null,
+        "status": null,
+        "url": "https://github.com/rapid7/metasploit-framework/blob/master/modules/x.rb"
+       }
+      ],
+      "fix": {
+       "available": true,
+       "first_fixed_at": "2099-03-01T13:05:00Z",
+       "first_fixed_version": "1.4.2",
+       "versions": [
+        "1.4.2"
+       ]
+      },
+      "kev": {
+       "cisa": true,
+       "date_added": "2099-03-01",
+       "due_date": "2099-03-22",
+       "observed_at": "2099-03-01T16:05:00Z"
+      },
+      "ssvc": {
+       "automatable": "yes",
+       "exploitation": "none",
+       "observed_at": "2099-03-01T13:05:00Z",
+       "source_published_at": null,
+       "technical_impact": "total"
+      }
+     },
+     "sources": [
+      {
+       "name": "cisa-kev",
+       "observed_at": "2099-03-01T16:05:00Z",
+       "source_published_at": null,
+       "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search=CVE-2099-1001"
+      }
+     ],
+     "vendor": "examplesoft"
+    }
+   },
+   "id": "VS-CVE-2099-1001",
+   "modified": "2099-03-01T16:05:00Z",
+   "published": "2099-03-01T13:05:00Z",
+   "references": [
+    {
+     "type": "WEB",
+     "url": "https://github.com/rapid7/metasploit-framework/blob/master/modules/x.rb"
+    }
+   ],
+   "schema_version": "1.9.2",
+   "severity": [
+    {
+     "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "source": "CNA",
+     "type": "CVSS_V3"
+    }
+   ]
+  },
+  "contentType": "application/json",
+  "request": "/v1/vulns/VS-CVE-2099-1001.json",
+  "truncated": true
+ },
+ "getVulnSignature": {
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..QqLaHRsNuaq5XTJCKc9RyDTYVHQ_FhgSNiew_T73hmQb_UGbpSp0p15kNk0zNHqLPZPN-eXXfLOJjUGa1arU0g",
+  "contentType": "application/jose",
+  "request": "/v1/vulns/VS-CVE-2099-1001.json.jws",
+  "truncated": false
+ }
+}
