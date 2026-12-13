@@ -18,8 +18,9 @@ export interface FlowAgent {
   claims_accepted: number;
   claims_rejected: number;
   citations_rejected_by_reason?: Partial<Record<CitationReason, number>>;
-  proposed: FlowLevel;
-  final: FlowLevel;
+  /** El esquema los permite a `null` (`nullable_level`). */
+  proposed: FlowLevel | null;
+  final: FlowLevel | null;
   blocked_downgrade: boolean;
   e5?: "verified" | "not_verified" | null;
   /** El esquema los permite a `null` (`nullable_timestamp`): sin hora, la escena no la inventa. */
@@ -133,6 +134,8 @@ const isTime = (v: unknown): v is string => isStr(v) && !Number.isNaN(Date.parse
 /** `nullable_timestamp` del esquema: una fecha o `null`. Descartar el documento por un `null` válido era I10. */
 const isTimeOrNull = (v: unknown): v is string | null => v === null || isTime(v);
 const LEVELS = new Set(["A", "B", "C", "none"]);
+/** `nullable_level` del esquema: un nivel o `null`. */
+const isLevelOrNull = (v: unknown) => v === null || LEVELS.has(v as string);
 const STATES = new Set(["active", "blocked", "degraded", "planned"]);
 const ID_RE = /^VS-CVE-\d{4}-\d{4,}$/;
 /** Recuento: entero no negativo (VS-REV-1: antes valía cualquier número). */
@@ -161,7 +164,7 @@ function isAgent(a: unknown): a is FlowAgent {
     ["ok", "rejected", "needs_human"].includes(a.status as string) &&
     isNum(a.steps) && isNum(a.max_steps) && isNum(f.record) && isNum(f.advisory) && isNum(f.code) &&
     isNum(a.blocked_urls) && isNum(a.denied_tools) && isNum(a.claims_accepted) && isNum(a.claims_rejected) &&
-    LEVELS.has(a.proposed as string) && LEVELS.has(a.final as string) && typeof a.blocked_downgrade === "boolean" &&
+    isLevelOrNull(a.proposed) && isLevelOrNull(a.final) && typeof a.blocked_downgrade === "boolean" &&
     isTimeOrNull(a.started_at) && isTimeOrNull(a.finished_at) && (a.duration_s === null || isNum(a.duration_s)) &&
     (a.trace === undefined || a.trace === null || Array.isArray(a.trace))
   );

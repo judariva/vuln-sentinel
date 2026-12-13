@@ -62,7 +62,7 @@ export function exampleFlow(opts: ExampleOptions = {}): { doc: TodayFlow; soluti
       a = { ...agent, started_at: iso(start), finished_at: iso(end) };
     }
     const pubMin = Math.ceil(atSign / 10) * 10;
-    const final: FlowLevel = a ? a.final : lv;
+    const final: FlowLevel = a?.final ?? lv;
     cves.push({
       id,
       source,

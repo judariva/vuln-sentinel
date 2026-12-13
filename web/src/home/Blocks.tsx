@@ -2,7 +2,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { DeviceThumb } from "@/components/DeviceThumb";
 import { fmtDate, fmtNum, t } from "@/i18n";
 import { prefersReducedMotion } from "@/lib/capabilities";
-import { DEVICE_KINDS, DEVICE_KIND_LABEL, alertsByDevice, type AlertLevel, type Day, type FunnelStep } from "@/lib/day";
+import { FLOW_DEVICE_TYPES } from "@/engine/contract";
+import { DEVICE_KIND_LABEL,alertsByDevice, type AlertLevel, type Day, type FunnelStep } from "@/lib/day";
 import { cn } from "@/lib/utils";
 import { useReveal } from "./useReveal";
 
@@ -120,7 +121,8 @@ export function Kpis({ items }: { items: Kpi[] }) {
 export function TypeBars({ day, unknown }: { day: Day; unknown?: boolean }) {
   const { ref, shown } = useReveal<HTMLDivElement>();
   const by = alertsByDevice(day.alerts);
-  const rows = DEVICE_KINDS.map((t) => ({ t, ...by[t], tot: by[t].A + by[t].B + by[t].C }));
+  // Con «Sin clasificar», como el radar de Tendencias: sin él la suma no da el total del día.
+  const rows = FLOW_DEVICE_TYPES.map((t) =>({ t, ...by[t], tot: by[t].A + by[t].B + by[t].C }));
   const max = Math.max(2, ...rows.map((r) => r.tot));
   return (
     <div ref={ref} className={cn("vs-trows", shown && "vs-in")} data-testid="type-bars">

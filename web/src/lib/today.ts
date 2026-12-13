@@ -38,9 +38,12 @@ export function summarizeToday(
     item.level = current.get(e.id) ?? asLevel(e.level);
     acc.set(e.id, item);
   }
+  // Una CVE retirada conserva su nivel en `latest.json`, pero no es una alerta del día. Su cambio
+  // sigue en `changes`.
+  const withdrawn = new Set(latest.filter((a) => a.withdrawn === true).map((a) => a.id));
   const byLevel = { A: [], B: [], C: [] } as TodaySummary["byLevel"];
   for (const item of acc.values()) {
-    if (item.level !== "none") byLevel[item.level].push(item);
+    if (item.level !== "none" && !withdrawn.has(item.id)) byLevel[item.level].push(item);
   }
   for (const lv of ALERT_LEVELS) byLevel[lv].sort((a, b) => b.lastChange.localeCompare(a.lastChange));
   return { day, generatedAt, byLevel, changes };

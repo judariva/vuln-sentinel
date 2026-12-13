@@ -3,6 +3,7 @@ import { isSourceOk } from "@/engine/contract";
 import { t } from "@/i18n";
 import "@/i18n/live";
 import { discardCounts, sourceRuns } from "./flow11";
+import { SOURCE_RUNS_MAX } from "./sourcesHealth";
 import type { Pulse } from "./pulse";
 
 /**
@@ -117,6 +118,8 @@ export interface BeatRow {
   status: string;
   /** Lecturas reales en el bucle (fracción 0–1 del tramo y altura 0–1). `null`: ritmo simulado. */
   runs: { at: number; a: number }[] | null;
+  /** Lecturas del día, correctas o no, como en Fuentes (`runs` solo trae las correctas). */
+  total?: number;
   /** Tramos sin respuesta, en fracción del tramo [desde, hasta]. */
   down: [number, number][];
   /** Desde cuándo está sin respuesta, si lo está ahora (ISO). */
@@ -131,6 +134,8 @@ export interface BeatData {
   rows: BeatRow[];
   /** Las lecturas (hora y volumen) no vienen de la API: ritmo de la demo. */
   simulatedRuns: boolean;
+  /** `source_runs` llega al tope del contrato: cada recuento de lecturas es «al menos n». */
+  runsCut: boolean;
 }
 
 const MIN = 60_000;
@@ -177,11 +182,13 @@ export function beatsFromFlow(doc: TodayFlow): BeatData {
       ok,
       status: s.status,
       runs: mine && mine.length ? mine.filter((r) => r.status === "ok").map((r) => ({ at: frac(Date.parse(r.started_at), startMs, spanMin), a: 0.35 + 0.65 * (r.items_seen / maxSeen) })) : null,
+      total: mine?.length,
       down: merge(down),
       downSince: ok ? null : s.since,
     };
   });
-  return { via: "flow", startMs, spanMin, rows, simulatedRuns: rows.some((r) => r.runs === null) };
+  const runsCut = (doc.source_runs?.length ?? 0) >= SOURCE_RUNS_MAX;
+  return { via: "flow", startMs, spanMin, rows, simulatedRuns: rows.some((r) => r.runs === null), runsCut };
 }
 
 /** De la cabeza del índice: solo el estado actual y desde cuándo. Las lecturas, con el ritmo de la demo. */
@@ -193,7 +200,7 @@ export function beatsFromHead(generatedAt: string, sources: { name: string; stat
     const ok = isSourceOk(s.status);
     return { name: s.name, ok, status: s.status, runs: null, down: ok ? [] : [[s.since ? frac(Date.parse(s.since), startMs, spanMin) : 0, 1]], downSince: ok ? null : s.since };
   });
-  return { via: "head", startMs, spanMin, rows, simulatedRuns: true };
+  return { via: "head", startMs, spanMin, rows, simulatedRuns: true, runsCut: false };
 }
 
 function merge(xs: [number, number][]): [number, number][] {

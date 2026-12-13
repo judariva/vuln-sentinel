@@ -199,7 +199,7 @@ function HomeView({
             </Link>
           )}
         </div>
-        <div className="mt-7">{day ? <Hero day={day} mode={mode} scenes={scenes} unknown={feedError} /> : <Placeholder className="vs-hero-stage" />}</div>
+        <div className="mt-7">{day ? <Hero day={day} mode={mode} scenes={scenes} unknown={feedError} active={act} /> : <Placeholder className="vs-hero-stage" />}</div>
       </section>
 
       {/* 2 · El problema */}
@@ -382,7 +382,17 @@ function DataTable({ caption, head, rows }: { caption: string; head: string[]; r
 
 // -- 1 · Hero ------------------------------------------------------------------------------------------
 
-function Hero({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes: boolean; unknown?: boolean }) {
+/**
+ * Plano sin ningún equipo: «ninguno afectado» solo si además no queda ninguna alerta vigente, como en
+ * las tarjetas y su título (I5 / H9). Mientras se lee `latest.json`, no se afirma nada.
+ */
+function emptyPlan(day: Day, mode: Mode, active: Active): string | null {
+  if (mode === "example" || day.alerted > 0 || active === 0) return t("home.hero.none");
+  if (active === undefined) return null;
+  return active === "error" ? t("home.hero.none.unknown") : tp("home.hero.none.active", active);
+}
+
+function Hero({ day, mode, scenes, unknown, active }: { day: Day; mode: Mode; scenes: boolean; unknown?: boolean; active: Active }) {
   // Con documento 1.0.0 (sin tipo de equipo en ninguna alerta) el plano sale simulado y rotulado.
   // Sin documento, las alertas son las del feed: el plano pinta las que traen tipo en su registro y
   // cuenta las demás; nunca alertas simuladas (VS-FRONT-IA-1, cambio 2).
@@ -390,6 +400,13 @@ function Hero({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes: bo
   const simulated = mode === "real" && day.alerts.length > 0 && real.typed === 0;
   const plan = simulated ? heroPlan(simulatedDay()) : real;
   const shown = plan.cells.filter((c) => c.alert);
+  const summary = unknown
+    ? t("home.hero.noData")
+    : shown.length
+      ? tp("home.hero.shown", shown.length)
+      : !simulated && plan.hidden
+        ? t("home.hero.noType")
+        : emptyPlan(day, mode, active);
   return (
     <div data-chart="plano" data-status={simulated ? "simulated" : mode === "example" ? "example" : "real"}>
       <div className="relative">
@@ -403,8 +420,9 @@ function Hero({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes: bo
         {simulated ? <Simulated missing={t("home.hero.missing")} /> : null}
       </div>
       <p className="mt-2 text-xs text-muted-foreground" data-testid="plan-summary">
-        {unknown ? t("home.hero.noData") : shown.length ? tp("home.hero.shown", shown.length) : !simulated && plan.hidden ? t("home.hero.noType") : t("home.hero.none")}
-        {!simulated && plan.hidden ? ` · ${t("home.hero.hidden", { n: String(plan.hidden) })}` : ""}.
+        {summary}
+        {!simulated && plan.hidden ? ` · ${t("home.hero.hidden", { n: String(plan.hidden) })}` : ""}
+        {summary === null ? "" : "."}
       </p>
       <DataTable
         caption={t("home.hero.table")}
@@ -627,8 +645,11 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
             )}
           </div>
           <p className="sr-only">
-            {unknown
-              ? t("home.days.sr.noFeed", { span: tp("home.days.withData", n), avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
+            {unknown && !n
+              ? // Ni hoy ni días anteriores: no hay media (una de 0,0 sería falsa).
+                t("home.days.sr.noData")
+              : unknown
+              ?t("home.days.sr.noFeed", { span: tp("home.days.withData", n), avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
               : t("home.days.sr", {
                   span: example ? t("home.days.last30") : tp("home.days.withData", n),
                   avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),

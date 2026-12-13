@@ -282,7 +282,7 @@ function LiveCharts({ data }: { data: LiveData }) {
             <DataTable
               caption={tr("live.beat.table")}
               head={[tr("live.beat.col.source"), tr("live.beat.col.state"), tr("live.beat.col.gaps"), tr("live.beat.col.runs")]}
-              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : tr("live.beat.cell.unknown", { status: b.status }), String(b.down.length), b.runs ? String(b.runs.length) : tr("data.simulated.tag")])}
+              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : tr("live.beat.cell.unknown", { status: b.status }), String(b.down.length), b.runs ? `${beat.runsCut ? tr("live.bay.atLeast") : ""}${b.total}` : tr("data.simulated.tag")])}
             />
           </div>
         ) : (
@@ -649,7 +649,9 @@ function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan
       steps.push([
         at(c.tEnd),
         c.outcome === "bloqueada"
-          ? rt("live.step.propose", lvTag(c.final), { proposed: String(a.proposed) })
+          ? a.proposed === null
+            ? rt("live.step.propose.unknown", lvTag(c.final))
+            : rt("live.step.propose", lvTag(c.final), { proposed: a.proposed })
           : c.outcome === "sube"
             ? rt("live.step.e5", lvTag(c.final))
             : c.outcome === "humano"

@@ -110,7 +110,9 @@ test("Tendencias: revisados por tipo y «Sin clasificar», los de /v1/metrics/da
   expect(reviewedServer).toBeGreaterThan(0);
   await page.goto("/tendencias");
   await expect(page.getByTestId("radar-links")).toBeVisible();
-  await expect(page.locator("body")).not.toContainText("la API no publica esa serie");
+  // La serie de revisados por tipo es la real: el pie lo dice y la nota de «simulados» no está.
+  await expect(page.locator("body")).toContainText("y los avisos revisados por tipo en los últimos 30.");
+  await expect(page.locator("body")).not.toContainText("Los avisos revisados por tipo de equipo van simulados");
   const table = await openData(page, "Alertas por tipo de equipo");
   const row = (label: string) => table.locator("tr", { hasText: label });
   await expect(row("Servidor")).toBeVisible();
@@ -129,4 +131,70 @@ test("En vivo: «Decisiones» con el número de flow.json y en singular si es un
   await page.route("**/v1/today/flow.json", (r) => r.fulfill({ json: one }));
   await page.goto("/en/live");
   await expect(page.locator("#bay-dec")).toContainText(/(^|\D)1 alert(?!s)/);
+});
+
+/** El documento del día sin ninguna alerta: las CVE sin nivel y sus recuentos, de la propia API. */
+async function quietFlow(request: APIRequestContext) {
+  const flow = await api<Json & { cves: { level_final: string }[]; counts: Record<string, number> }>(request, "/v1/today/flow.json");
+  const none = flow.counts.none;
+  const counts = { ...flow.counts, ingested: none, eligible: Math.min(flow.counts.eligible, none), candidates: 0, A: 0, B: 0, C: 0 };
+  return { ...flow, counts, cves: flow.cves.filter((c) => c.level_final === "none"), discard_counts: undefined, device_type_counts: undefined };
+}
+
+test("Inicio y Hoy sin alertas del día: «siguen n alertas activas» con las de latest.json (CA-2)", async ({ page, request }) => {
+  const latest = await api<{ alerts: { level: string; withdrawn?: boolean }[] }>(request, "/v1/feed/alerts/latest.json");
+  const n = latest.alerts.filter((a) => a.withdrawn !== true && ["A", "B", "C"].includes(a.level)).length;
+  expect(n).toBeGreaterThan(1);
+  const doc = await quietFlow(request);
+  await page.route("**/v1/today/flow.json", (r) => r.fulfill({ json: doc }));
+  await page.goto("/");
+  await expect(page.getByTestId("cards-empty")).toContainText(`siguen ${n} alertas activas de días anteriores`);
+  await expect(page.getByTestId("plan-summary")).toContainText(`siguen ${n} alertas activas de días anteriores`);
+  await page.goto("/hoy");
+  await expect(page.getByTestId("today-active")).toContainText(`Siguen ${n} alertas activas de días anteriores.`);
+});
+
+test("Fuentes con `sources: []` en la cabeza: las del documento del día (CA-4)", async ({ page, request }) => {
+  const flow = await api<{ sources: { name: string }[]; source_runs: Run[] }>(request, "/v1/today/flow.json");
+  expect(flow.sources.length).toBeGreaterThan(0);
+  const head = await api(request, "/v1/feed/all/changes?limit=1");
+  await page.route(/\/v1\/feed\/all\/changes/, (r) => r.fulfill({ json: { ...head, sources: [] } }));
+  await page.goto("/fuentes");
+  const table = page.getByTestId("sources-table");
+  await expect(table.getByRole("rowheader")).toHaveCount(flow.sources.length);
+  for (const { name } of flow.sources) {
+    const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
+    await expect(row.getByTestId("source-runs")).toHaveText(String(flow.source_runs.filter((r) => r.source === name).length));
+  }
+});
+
+test("Ficha que la API no tiene: el texto dice que no está en el feed (CA-6)", async ({ page, request }) => {
+  expect((await request.get("/v1/vulns/VS-CVE-2099-999999.json")).status()).toBe(404);
+  await page.goto("/alertas/VS-CVE-2099-999999");
+  const nf = page.getByTestId("alert-not-found");
+  await expect(nf).toContainText("no está en el feed completo");
+  await expect(nf).not.toContainText("Puede que no tenga alerta");
+});
+
+test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es la de /v1/metrics/daily.json (CA-1)", async ({ page, request }) => {
+  const m = await api<{ to: string; rows: Row[] }>(request, "/v1/metrics/daily.json");
+  // «Hoy» es el día siguiente al último con métricas: así hay días anteriores que promediar.
+  const today = new Date(Date.parse(`${m.to}T12:00:00Z`) + 86_400_000);
+  const day = today.toISOString().slice(0, 10);
+  const from = new Date(today.getTime() - 29 * 86_400_000).toISOString().slice(0, 10);
+  const rows = m.rows.filter((r) => (r.metric === "funnel.alerted" || r.metric === "funnel.ingested") && r.day >= from && r.day < day);
+  const n = new Set(rows.map((r) => r.day)).size;
+  expect(n).toBeGreaterThan(0);
+  const alerted = rows.filter((r) => r.metric === "funnel.alerted" && ["A", "B", "C"].includes(r.dimension)).reduce((s, r) => s + r.value, 0);
+  const avg = (alerted / n).toFixed(1).replace(".", ",");
+  await page.clock.setFixedTime(today);
+  await page.route("**/v1/today/flow.json", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
+  await page.route("**/v1/feed/alerts/**", (r) => r.abort());
+  await page.goto("/");
+  await expect(page.getByTestId("feed-error")).toBeVisible();
+  const steps = page.getByTestId("funnel-steps").locator(".vs-frow b");
+  await expect(steps).toHaveCount(5);
+  await expect(steps.nth(3)).toHaveText("Sin datos");
+  await expect(steps.nth(4)).toHaveText("Sin datos");
+  await expect(page.locator("#cifras")).toContainText(`media de ${avg} alertas al día. Hoy: sin datos`);
 });

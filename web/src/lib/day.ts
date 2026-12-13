@@ -207,10 +207,10 @@ export function riverFates(d: Day, fromCounts: { eligible: number }): Record<Fat
   return { d1, d2: Math.max(0, d.total - d1 - d.alerted), A, B, C };
 }
 
-/** Alertas por tipo de equipo (solo las que traen tipo). */
+/** Alertas por tipo de equipo. Sin tipo (`null`) cuenta como `unknown`: la suma da el total. */
 export function alertsByDevice(alerts: readonly DayAlert[]): Record<FlowDeviceType, Record<AlertLevel, number>> {
   const out = Object.fromEntries(FLOW_DEVICE_TYPES.map((t) => [t, { A: 0, B: 0, C: 0 }])) as Record<FlowDeviceType, Record<AlertLevel, number>>;
-  for (const a of alerts) if (a.device) out[a.device][a.level]++;
+  for (const a of alerts) out[a.device ?? "unknown"][a.level]++;
   return out;
 }
 

@@ -164,7 +164,7 @@ function events(doc: TodayFlow, w0: number, tracks: Track[]): LogEvent[] {
     const total = a.claims_accepted + a.claims_rejected;
     const rejected = a.claims_rejected ? tr("live.log.cites.rejected", { n: String(a.claims_rejected) }) : "";
     E.push({ t: c.tEnd, ctl: "CTL-002", st: a.claims_rejected ? "blocked" : "active", txt: tr("live.log.cites", { ok: String(a.claims_accepted), total: String(total), rejected, id: c.id }) });
-    if (c.outcome === "bloqueada") E.push({ t: c.tEnd, ctl: "CTL-001", st: "blocked", txt: tr("live.log.proposes", { proposed: String(a.proposed), rules: c.rulesLevel, final: c.final, id: c.id }) });
+    if (c.outcome === "bloqueada") E.push({ t: c.tEnd, ctl: "CTL-001", st: "blocked", txt: a.proposed === null ? tr("live.log.proposes.unknown", { final: c.final, id: c.id }) : tr("live.log.proposes", { proposed: a.proposed, rules: c.rulesLevel, final: c.final, id: c.id }) });
     if (c.outcome === "sube" && a.e5 === "verified") E.push({ t: c.tEnd, ctl: "CTL-028", st: "active", txt: tr("live.log.e5", { rules: c.rulesLevel, final: c.final, id: c.id }) });
   }
   for (const r of doc.publish_runs) {
