@@ -18,6 +18,7 @@ import { paths } from "@/routes";
 import { SignatureNote } from "@/components/SignatureNote";
 import { getAlertsLatestSigned } from "@/lib/signed";
 import { casos, cost, detectionCases, kevCoherence, kevLeadCases, kevLeadDays, misses } from "@/lib/transparency";
+import { PagePurpose } from "@/components/PagePurpose";
 
 // Recharts va en su propio bloque (T8b): los textos y las tablas con las cifras se pintan antes.
 const MetricsChart = lazy(() => import("@/pages/MetricsCharts"));
@@ -39,6 +40,7 @@ export function MetricsPage() {
       <h1 id="transparencia-titulo" className="text-2xl font-semibold tracking-tight">
         {t("transparency.title")}
       </h1>
+      <PagePurpose k="purpose.transparency" />
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <MetricsView doc={state.data} signature={signature} />}

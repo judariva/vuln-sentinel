@@ -28,6 +28,7 @@ import { detailOf, loadFeedAlerts, withRecord } from "@/lib/feedAlerts";
 import { utcTime } from "@/lib/format";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
 import { paths } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 
 /**
  * Hoy (VS-FRONT-5, tramo 3; ESTILO §5): abre con F («N de M» y la rejilla de todos los avisos),
@@ -139,6 +140,7 @@ function Header({ day, mode, why }: { day: Day | null; mode: Mode; why?: "absent
       <h1 id="hoy-titulo" className="vs-h1">
         {t("today.title")}
       </h1>
+      <PagePurpose k="purpose.today" />
       {mode === "feed" ? (
         <p role="status" data-testid="flow-missing" className="max-w-[62ch] text-sm text-muted-foreground">
           {why === "error" ? t("today.flow.error") : t("today.flow.absent")} {t("today.flow.fromFeed")}

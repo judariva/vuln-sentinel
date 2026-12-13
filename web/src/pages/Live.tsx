@@ -24,6 +24,7 @@ import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText,
 import { summarizeToday, withdrawnIds, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { paths } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 import { levelClass } from "@/theme/tokens";
 import { ChartFrame } from "@/charts/ChartFrame";
 import { Clock24 } from "@/charts/Clock24";
@@ -150,9 +151,15 @@ export function LivePage() {
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <LiveView data={state.data} tourAsk={tourAsk} />}
       {state.status === "ok" && <LiveCharts data={state.data} />}
+      {/* Fuentes, como sección (VS-NAV-1). Bloque aparte: no suma al presupuesto de En vivo. */}
+      <Suspense fallback={null}>
+        <SourcesSection />
+      </Suspense>
     </section>
   );
 }
+
+const SourcesSection = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesSection })));
 
 function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void }) {
   return (
@@ -161,6 +168,7 @@ function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void 
         <h1 id="vivo-titulo" className="text-2xl font-semibold tracking-tight">
           {tr("live.title")}
         </h1>
+        <PagePurpose k="purpose.live" />
         <p className="max-w-[70ch] text-muted-foreground">{tr("live.lead")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

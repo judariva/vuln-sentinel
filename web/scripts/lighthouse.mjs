@@ -71,8 +71,8 @@ const SCREENS = [
   // Antes «metricas» (`/metricas` redirige aquí, VS-FRONT-IA-1).
   { slug: "transparencia", path: "/transparencia" },
   { slug: "como-funciona", path: "/como-funciona" },
-  { slug: "fuentes", path: "/fuentes" },
-  { slug: "administracion", path: "/gestion" },
+  // VS-NAV-1: `/fuentes` redirige a En vivo (ya medida) y Gestión sale del portal público.
+  { slug: "documentacion", path: "/docs" },
   { slug: "en-vivo", path: "/en-vivo" },
 ];
 
@@ -90,8 +90,8 @@ export function selectScreens(value) {
  * de Hoy, y Tendencias, los de Métricas, ADR-0030).
  */
 export const THRESHOLDS = {
-  mobile: { portada: 85, hoy: 85, alertas: 90, detalle: 90, tendencias: 85, transparencia: 85, "como-funciona": 90, fuentes: 90, administracion: 90, "en-vivo": 85 },
-  desktop: { portada: 90, hoy: 90, alertas: 90, detalle: 90, tendencias: 90, transparencia: 90, "como-funciona": 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
+  mobile: { portada: 85, hoy: 85, alertas: 90, detalle: 90, tendencias: 85, transparencia: 85, "como-funciona": 90, documentacion: 90, "en-vivo": 85 },
+  desktop: { portada: 90, hoy: 90, alertas: 90, detalle: 90, tendencias: 90, transparencia: 90, "como-funciona": 90, documentacion: 90, "en-vivo": 90 },
 };
 
 async function waitFor(url, ms = 60_000) {

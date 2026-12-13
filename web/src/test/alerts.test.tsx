@@ -124,11 +124,12 @@ describe("lista y filtros (puro)", () => {
 });
 
 describe("página /alertas", () => {
-  it("menú: Hoy · Alertas · Tendencias · En vivo", () => {
+  it("menú: Alertas, en el Panel ejecutivo, marcada como la página abierta (VS-NAV-1)", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/latest.json": LATEST_11 })));
     renderAt("/alertas");
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Hoy", "Alertas", "Tendencias", "En vivo"]);
+    const panel = within(screen.getByRole("navigation", { name: "Principal" })).getByRole("group", { name: "Panel ejecutivo" });
+    expect(within(panel).getAllByRole("link").map((a) => a.textContent)).toEqual(["Hoy", "Alertas", "Tendencias"]);
+    expect(within(panel).getByRole("link", { name: "Alertas" })).toHaveAttribute("aria-current", "page");
   });
 
   it("tabla con cabeceras reales; la retirada lo dice con texto", async () => {

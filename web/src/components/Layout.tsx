@@ -1,6 +1,6 @@
-import { LockKeyhole, Moon, Sun } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import * as m from "motion/react-m";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { SourcesBanner, SourcesIndicator, useHeaderSources } from "@/components/SourcesIndicator";
@@ -12,35 +12,117 @@ import { altPath, paths, titleFor } from "@/routes";
 import { applyTheme, storedTheme, THEME_KEY, type Theme } from "@/theme/tokens";
 
 /**
- * Menú (VS-FRONT-IA-1, decisión 1): Hoy · Alertas · Tendencias · En vivo, y la marca lleva a Inicio.
- * «Alertas» entra con su página (VS-FRONT-IA-2, punto 12); también queda activa en la ficha, que
- * cuelga de ella. Administración sale del menú y del pie: solo se abre por su URL.
+ * Menú en 3 bloques (VS-NAV-1; mapa de `docs/producto/00-propuesta-portal.md` §5, aprobado por Juan
+ * el 2026-12-13): Producto (Cómo funciona · En vivo · Transparencia) · Panel ejecutivo (Hoy ·
+ * Alertas · Tendencias) · Para equipos técnicos (Documentación). La marca lleva a Inicio. «Alertas»
+ * queda activa también en la ficha, que cuelga de ella. Gestión no está ni en el menú ni en el pie.
  */
-function nav(): { to: string; label: string }[] {
+type NavItem = { to: string; label: string };
+type NavGroup = { id: "product" | "panel" | "tech"; label: string; items: NavItem[] };
+function groups(): NavGroup[] {
   const P = paths();
   return [
-    { to: P.today, label: t("nav.today") },
-    { to: P.alerts, label: t("nav.alerts") },
-    { to: P.trends, label: t("nav.trends") },
-    { to: P.live, label: t("nav.live") },
+    {
+      id: "product",
+      label: t("nav.group.product"),
+      items: [
+        { to: P.howto, label: t("nav.howto") },
+        { to: P.live, label: t("nav.live") },
+        { to: P.transparency, label: t("nav.transparency") },
+      ],
+    },
+    {
+      id: "panel",
+      label: t("nav.group.panel"),
+      items: [
+        { to: P.today, label: t("nav.today") },
+        { to: P.alerts, label: t("nav.alerts") },
+        { to: P.trends, label: t("nav.trends") },
+      ],
+    },
+    { id: "tech", label: t("nav.group.tech"), items: [{ to: P.docs, label: t("nav.docs") }] },
   ];
 }
 
-/** Pie: Cómo funciona · Transparencia · Fuentes · Feed y API · Claves de firma · Código. */
-type FootLink = { label: string; to?: string; href?: string; restricted?: boolean };
-function foot(): FootLink[] {
+/**
+ * Pie: los tres bloques con sus páginas (Inicio en Producto; «Feed y API» en el bloque técnico hasta
+ * que lo absorba Documentación) y, aparte, Claves de firma y Código.
+ */
+type FootLink = { label: string; to?: string; href?: string };
+function footGroups(): NavGroup[] {
   const P = paths();
+  const [product, panel, tech] = groups();
   return [
-    { label: t("nav.howto"), to: P.howto },
-    { label: t("nav.transparency"), to: P.transparency },
-    // Pública desde VS-FRONT-IA-2 (punto 10): datos reales, sin candado.
-    { label: t("nav.sources"), to: P.sources },
+    { ...product, items: [{ to: P.home, label: t("nav.home") }, ...product.items] },
+    panel,
     // El ancla no puede parecer un color hexadecimal: lo vigila test/units.test.tsx.
-    { label: t("foot.feed"), to: `${P.howto}#usar-el-feed` },
+    { ...tech, items: [...tech.items, { to: `${P.howto}#usar-el-feed`, label: t("foot.feed") }] },
+  ];
+}
+function footMore(): FootLink[] {
+  return [
     { label: t("foot.keys"), href: `${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json` },
     // Sin URL configurada (repositorio privado), no hay enlace.
     ...(config.repoUrl ? [{ label: t("foot.code"), href: config.repoUrl }] : []),
   ];
+}
+
+const groupLabelClass = "text-xs font-medium text-muted-foreground";
+
+/**
+ * Menú principal. Desde `md`, en su propia fila y siempre visible. En móvil, detrás del botón «Menú»
+ * (`aria-expanded`, `aria-controls`): se cierra al cambiar de página y con Escape, que devuelve el
+ * foco al botón. Cada bloque es un `role="group"` con su nombre visible; la página abierta lleva
+ * `aria-current="page"` (NavLink).
+ */
+function MainNav({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <nav
+      id="menu-principal"
+      aria-label={t("nav.main")}
+      data-testid="main-nav"
+      className={cn("order-last basis-full md:block", open ? "block" : "hidden")}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) onClose();
+      }}
+    >
+      <div className="flex flex-col gap-3 py-1 md:flex-row md:flex-wrap md:items-center md:gap-x-6 md:gap-y-1 md:py-0">
+        {groups().map((g) => (
+          <div key={g.id} role="group" aria-labelledby={`menu-${g.id}`} data-testid={`nav-group-${g.id}`} className="flex flex-col gap-1 md:flex-row md:items-center md:gap-1">
+            <span id={`menu-${g.id}`} className={cn(groupLabelClass, "md:mr-1")}>
+              {g.label}
+            </span>
+            <ul className="flex flex-wrap gap-1">
+              {g.items.map((item) => (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    className={({ isActive }) =>
+                      cn(
+                        "inline-flex min-h-8 shrink-0 items-center rounded-md px-2 py-1.5 text-sm whitespace-nowrap",
+                        isActive ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground",
+                      )
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+function MenuButton({ open, onToggle, buttonRef }: { open: boolean; onToggle: () => void; buttonRef: RefObject<HTMLButtonElement | null> }) {
+  return (
+    <Button ref={buttonRef} variant="outline" size="sm" className="md:hidden" aria-expanded={open} aria-controls="menu-principal" onClick={onToggle} data-testid="menu-button">
+      {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+      {t("nav.menu")}
+    </Button>
+  );
 }
 
 /**
@@ -127,44 +209,37 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [location.pathname]);
   useHeadLang(location.pathname);
   const P = paths();
+  // Menú móvil: abierto solo en la página en que se abrió, así se cierra al cambiar de página
+  // (también con el botón atrás) sin un efecto que lo reponga.
+  const [menuAt, setMenuAt] = useState<string | null>(null);
+  const menuOpen = menuAt === location.pathname;
+  const setMenuOpen = (open: boolean) => setMenuAt(open ? location.pathname : null);
+  const menuButton = useRef<HTMLButtonElement | null>(null);
   return (
     <div className="min-h-screen">
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
         {t("nav.skip")}
       </a>
-      {/* Móvil: marca, idioma y tema en la primera fila; la navegación debajo, en una sola línea que
-          se desplaza si no cabe. Desde `md`, todo en una fila. */}
+      {/* Primera fila: marca, idioma, tema, «Menú» (solo móvil) y, desde `md`, el indicador de
+          fuentes (en móvil, en su propia fila). Después, el menú en 3 bloques (en móvil, solo
+          abierto). El orden del DOM es el visual y el del foco: el menú va detrás del botón. */}
       <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:py-4">
         <Link to={P.home} className="rounded-sm text-lg font-semibold tracking-tight" aria-label={t("nav.brand.label", { brand: config.brandName })}>
           {config.brandName}
         </Link>
-        <nav
-          aria-label={t("nav.main")}
-          // `relative`: los textos `sr-only` (posición absoluta) se quedan dentro de la barra que se
-          // desplaza; sin él escapaban y ensanchaban la página en móvil.
-          className="relative order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:flex-1 md:px-0"
-        >
-          {nav().map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm whitespace-nowrap sm:px-3",
-                  isActive ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground",
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        {/* Idioma y tema: junto a la marca en móvil; al final de la fila desde `md`. */}
-        <div className="ml-auto flex items-center gap-2 md:order-last md:ml-0">
+        <div className="ml-auto flex items-center gap-2">
           <LangSwitch />
           <ThemeToggle />
+          <MenuButton open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} buttonRef={menuButton} />
         </div>
         <SourcesIndicator state={sources} example={example} />
+        <MainNav
+          open={menuOpen}
+          onClose={() => {
+            setMenuOpen(false);
+            menuButton.current?.focus();
+          }}
+        />
       </header>
       <Separator />
       <SourcesBanner state={sources} />
@@ -195,28 +270,29 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
       <Separator />
       <footer className="mx-auto max-w-6xl px-4 py-6">
-        <nav aria-label={t("nav.footer")}>
-          <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {foot().map((f) => (
-              <li key={f.label}>
-                {f.to ? (
-                  <Link to={f.to} className={cn(footClass, "inline-flex items-center gap-1")}>
-                    {f.label}
-                    {f.restricted ? (
-                      <>
-                        <LockKeyhole className="size-3" aria-hidden="true" />
-                        <span className="sr-only">{t("nav.restricted")}</span>
-                      </>
-                    ) : null}
-                  </Link>
-                ) : (
-                  <a href={f.href} className={footClass}>
-                    {f.label}
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
+        <nav aria-label={t("nav.footer")} className="grid gap-6 text-sm sm:grid-cols-2 md:grid-cols-4">
+          {[...footGroups(), { id: "more" as const, label: t("foot.more"), items: footMore() }].map((g) => (
+            <div key={g.id} role="group" aria-labelledby={`pie-${g.id}`} data-testid={`foot-group-${g.id}`} className="space-y-2">
+              <span id={`pie-${g.id}`} className={cn(groupLabelClass, "block")}>
+                {g.label}
+              </span>
+              <ul className="grid gap-1.5">
+                {(g.items as FootLink[]).map((f) => (
+                  <li key={f.label}>
+                    {f.to ? (
+                      <Link to={f.to} className={footClass}>
+                        {f.label}
+                      </Link>
+                    ) : (
+                      <a href={f.href} className={footClass}>
+                        {f.label}
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
       </footer>
     </div>

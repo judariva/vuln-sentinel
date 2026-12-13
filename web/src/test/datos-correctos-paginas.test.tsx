@@ -130,8 +130,9 @@ describe("F1 · Fuentes con source_runs en el tope (CA-4)", () => {
     // Cabeza con `sources: []` (F4): la tabla sale de las fuentes del documento del día.
     const head = { ...CHANGES, feed: "all", modified: `${DAY}T17:46:00Z`, sources: [] };
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": head, "/v1/today/flow.json": { ...flow11, source_runs: runs } })));
+    // `/fuentes` redirige a la sección «Fuentes» de En vivo (VS-NAV-1), que se carga aparte.
     renderAt("/fuentes");
-    await screen.findByTestId("sources-table");
+    await screen.findByTestId("sources-table", {}, { timeout: 15_000 });
     const cells = screen.getAllByTestId("source-runs");
     expect(cells[0]).toHaveTextContent("al menos");
     expect(screen.getByTestId("runs-cut")).toBeInTheDocument();

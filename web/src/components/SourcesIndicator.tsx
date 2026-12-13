@@ -4,7 +4,7 @@ import { utc } from "@/lib/format";
 import { loadHeaderSources, type HeaderSources } from "@/lib/sourcesHealth";
 import { t } from "@/i18n";
 import { rt } from "@/i18n/rich";
-import { paths } from "@/routes";
+import { sourcesHref } from "@/routes";
 
 /**
  * Indicador de fuentes de la cabecera (VS-FRONT-IA-2, punto 10; ESTILO §3.1): una forma y un texto,
@@ -46,13 +46,14 @@ export function SourcesIndicator({ state, example }: { state: ReturnType<typeof 
   }
   return (
     <Link
-      to={paths().sources}
+      to={sourcesHref()}
       aria-label={label}
       data-testid="sources-indicator"
       // Sitio fijo (CLS). En móvil, su propia fila, la última: junto a la marca no cabe siempre, y que
       // quepa o no dependía de la fuente, así que al llegar Geist la cabecera cambiaba de 2 a 3 filas
-      // y la página entera bajaba (CLS 0,38 en Lighthouse móvil). Desde `md`, entre el menú y el tema.
-      className={`order-last inline-flex min-w-[7.5rem] shrink-0 basis-full items-center justify-start gap-1.5 rounded-md py-1 text-sm whitespace-nowrap hover:text-foreground md:order-none md:basis-auto md:justify-end md:px-2 md:py-1.5 ${tone}`}
+      // y la página entera bajaba (CLS 0,38 en Lighthouse móvil). Desde `md`, al final de la primera
+      // fila, tras el tema (el menú va en la segunda, VS-NAV-1).
+      className={`inline-flex min-w-[7.5rem] shrink-0 basis-full items-center justify-start gap-1.5 rounded-md py-1 text-sm whitespace-nowrap hover:text-foreground md:basis-auto md:justify-end md:px-2 md:py-1.5 ${tone}`}
     >
       <span aria-hidden="true" className="font-mono">
         {mark}
@@ -76,7 +77,7 @@ export function SourcesBanner({ state }: { state: ReturnType<typeof useHeaderSou
         ))}
         {rt("sources.banner.rest", {
           link: (c) => (
-            <Link className="underline underline-offset-4" to={paths().sources}>
+            <Link className="underline underline-offset-4" to={sourcesHref()}>
               {c}
             </Link>
           ),

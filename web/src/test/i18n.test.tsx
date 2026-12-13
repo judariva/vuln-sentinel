@@ -151,9 +151,9 @@ describe("rutas por idioma", () => {
       alerts: "/en/alerts",
       live: "/en/live",
       trends: "/en/trends",
-      sources: "/en/sources",
       transparency: "/en/transparency",
       howto: "/en/how-it-works",
+      docs: "/en/docs",
     });
   });
 
@@ -206,7 +206,9 @@ describe("pantallas en inglés", () => {
     renderAt("/en/today?ejemplo");
     expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeInTheDocument();
     expect(screen.getByText("Alerts new or changed today, out of the CVEs reviewed")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent("TodayAlertsTrendsLive");
+    expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent(
+      "ProductHow it worksLiveTransparencyExecutive dashboardTodayAlertsTrendsFor technical teamsDocumentation",
+    );
   });
 
   it("volver al español desde el inglés: /hoy en español", async () => {

@@ -27,6 +27,7 @@ import { addDays, dailyAlerts } from "@/lib/trends";
 import { checkSignature, loadKeys } from "@/lib/signed";
 import type { Verdict } from "@/lib/verify";
 import { paths } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 import type { DayCol, PipeStep } from "@/home/Scenes3D";
 
 /**
@@ -176,6 +177,7 @@ function HomeView({
         <h1 id="h-hero" className="vs-h1">
           {t("home.h1")}
         </h1>
+        <PagePurpose k="purpose.home" className="mt-2" />
         <p className="vs-lead">{t("home.lead", { brand: config.brandName })}</p>
         {sim ? (
           <p role="status" data-testid="flow-missing" className="mt-4 max-w-[62ch] text-sm text-muted-foreground">

@@ -23,9 +23,10 @@ const SCREENS = [
   { slug: "tendencias-ejemplo", path: "/tendencias?ejemplo", ready: "year-summary" },
   { slug: "transparencia", path: "/transparencia", ready: null },
   { slug: "como-funciona", path: "/como-funciona", ready: "howto" },
-  // Fuentes es pública (VS-FRONT-IA-2, punto 10): ya no lleva el aviso de acceso restringido.
+  // Fuentes es una sección de En vivo y Gestión sale del portal público (VS-NAV-1).
   { slug: "fuentes", path: "/fuentes", ready: "sources-table" },
-  { slug: "administracion", path: "/gestion", ready: "access-notice" },
+  { slug: "documentacion", path: "/docs", ready: "docs-status" },
+  { slug: "en-documentacion", path: "/en/docs", ready: "docs-status" },
   // «En vivo» (ADR-0028): con los datos reales del fixture de la API y con el documento de ejemplo.
   { slug: "en-vivo", path: "/en-vivo", ready: "live-scene" },
   { slug: "en-vivo-ejemplo", path: "/en-vivo?ejemplo", ready: "live-scene" },
