@@ -53,7 +53,11 @@ for (const theme of ["dark", "light"] as const) {
           // Hoy ya no tiene escena 3D (el embudo R3F salió en VS-FRONT-5, tramo 3): sin `?escena=forzar`.
           await page.goto(s.path);
           if (s.ready) await expect(page.getByTestId(s.ready).first()).toBeVisible();
-          else await expect(page.locator(".recharts-surface").first()).toBeVisible();
+          else {
+            // La primera gráfica no se monta hasta entrar en pantalla (VS-PERF-1).
+            await page.getByTestId("chart-slot").first().scrollIntoViewIfNeeded();
+            await expect(page.locator(".recharts-surface").first()).toBeVisible();
+          }
           // Desplazarse poco a poco monta las gráficas (Métricas) y deja que cada gráfico vivo se
           // anime mientras está en pantalla (fuera de ella se para con su último fotograma).
           for (let i = 0; i < 10; i++) {

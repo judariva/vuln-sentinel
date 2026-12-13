@@ -64,7 +64,7 @@ function LazyChart({ spec, label }: { spec: ChartSpec; label: string }) {
     return whenIdle(() => startTransition(() => setIdle(true)));
   }, [visible]);
   return (
-    <div ref={ref} className="h-64 w-full">
+    <div ref={ref} className="h-64 w-full" data-testid="chart-slot">
       {visible && idle ? (
         <Suspense fallback={null}>
           <MetricsChart spec={spec} label={label} />
