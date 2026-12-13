@@ -27,7 +27,7 @@ describe("lo que importa hoy", () => {
     const rank = { A: 0, B: 1, C: 2 };
     for (let i = 1; i < all.length; i++) {
       const [a, b] = [all[i - 1], all[i]];
-      expect(rank[a.level] < rank[b.level] || (a.level === b.level && a.at >= b.at)).toBe(true);
+      expect(rank[a.level] < rank[b.level] || (a.level === b.level && a.at! >= b.at!)).toBe(true);
     }
     const plans = new Map(plan(m.tracks).map((p) => [p.track.id, p]));
     expect(visibleTop(all, plans, Infinity)).toHaveLength(5);
@@ -174,7 +174,8 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     await screen.findByTestId("flow-notice");
     const bay = await screen.findByTestId("bay-levels");
     // Los niveles del feed completo siguen ahí (A 1, B 1); el chip cuenta solo la alerta.
-    expect(document.getElementById("bay-dec")).toHaveTextContent("Alertas con novedad hoy: 1");
+    // Singular (VS-DATA-2): «1 alerta», nunca «1 alertas».
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)1 alerta(?!s) con novedad hoy/);
     expect(bay).toHaveTextContent("A1");
     expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Tener nivel no es alertar");
   });
@@ -191,7 +192,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     stubFeeds([BASELINE_A], []);
     renderAt("/en-vivo");
     await screen.findByTestId("bay-levels");
-    expect(document.getElementById("bay-dec")).toHaveTextContent("Alertas con novedad hoy: 0");
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)0 alertas con novedad hoy/);
     const table = await openTable(/Recuento por etapa del embudo del día/);
     const row = (await within(table).findByText("con nivel A, B o C")).closest("tr")!;
     expect(row).toHaveTextContent("1");
@@ -214,7 +215,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     renderAt("/en-vivo");
     expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("La vía no se leyó entera: las cifras son un mínimo.");
     // El chip de «Decisiones» sale del mismo feed de alertas: también es un mínimo.
-    expect(document.getElementById("bay-dec")).toHaveTextContent("Alertas con novedad hoy: al menos 1");
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/al menos 1 alerta(?!s) con novedad hoy/);
   });
 
   it("all sin leer entero y alerts entero: el pulso también dice «mínimo»; el chip no", async () => {
@@ -222,7 +223,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": all, "/v1/feed/alerts/changes": { ...CHANGES, entries: [ALERT_B] }, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [ALERT_B] } })));
     renderAt("/en-vivo");
     expect(await screen.findByTestId("pulse-summary")).toHaveTextContent("La vía no se leyó entera: las cifras son un mínimo.");
-    expect(document.getElementById("bay-dec")).toHaveTextContent("Alertas con novedad hoy: 1");
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/(^|\D)1 alerta(?!s) con novedad hoy/);
     expect(document.getElementById("bay-dec")).not.toHaveTextContent("al menos");
   });
 
@@ -272,7 +273,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     renderAt("/en-vivo?ejemplo");
     await screen.findByTestId("bay-levels");
     const { doc } = exampleFlow({ down: true });
-    expect(document.getElementById("bay-dec")).toHaveTextContent(`Alertas con novedad hoy: ${doc.counts.A + doc.counts.B + doc.counts.C}`);
+    expect(document.getElementById("bay-dec")).toHaveTextContent(`Decisiones ${doc.counts.A + doc.counts.B + doc.counts.C} alertas con novedad hoy`);
     expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Toda CVE entra en el feed; solo A, B y C avisan.");
     const table = await openTable(/Recuento por etapa del embudo del día/);
     expect(await within(table).findByText("piden actuar")).toBeInTheDocument();

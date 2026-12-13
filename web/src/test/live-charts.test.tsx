@@ -119,7 +119,7 @@ describe("B · reloj", () => {
     expect(c.levels).toEqual({ A: doc.counts.A, B: doc.counts.B, C: doc.counts.C });
     expect(c.hours).toHaveLength(24);
     // Cada alerta en su hora, dentro de la hora.
-    for (const a of c.alerts) expect(Math.floor(a.h)).toBe(Number(doc.cves.find((x) => x.id === a.id)!.observed_at.slice(11, 13)));
+    for (const a of c.alerts) expect(Math.floor(a.h)).toBe(Number(doc.cves.find((x) => x.id === a.id)!.observed_at!.slice(11, 13)));
   });
 
   it("ventana móvil de 24 h: la hora en curso al final, las de ayer sin dato (null, no cero)", () => {

@@ -200,7 +200,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.tour.close` / `.skip` | Botones | Cerrar · Saltar | 10 | = |
 | `live.top.title` | Panel derecho | Lo que importa hoy | 24 | = |
 | `live.top.caption` | Pie | De A a C, y lo más reciente primero. | 50 | nivel A → C, y lo más reciente |
-| `live.top.empty` | Sin alertas | Hoy no hay ninguna CVE con nivel A, B o C. | 60 | = |
+| `live.top.empty` | Sin alertas | Ninguna alerta vigente con novedad hoy. | 60 | = |
 | `live.top.replayEmpty` | Repetición, sin nada aún | Aún nada con nivel en este momento de la repetición. | 70 | = |
 | `live.fix.loading` | Buscando la versión | Buscando la versión corregida en su registro… | 60 | Buscando la solución en su registro… |
 | `live.fix.error` | Falla el registro | No se pudo leer su registro: abre la ficha. | 60 | = |
@@ -232,14 +232,14 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.funnel.title` | Gráfico | Embudo del día | 30 | = |
 | `live.funnel.caption.flow` | Con `flow.json` | Recuento por etapa y alertas por nivel, del documento del día. | 80 | recuento por etapa y alertas por nivel del documento del día |
 | `live.funnel.caption.feed` | Solo feed | CVE revisadas hoy y su nivel, del feed completo. Las etapas intermedias no salen por esta vía. | 110 | … las dos etapas del medio no las da esta vía |
-| `live.funnel.caption.demo` | Ninguna vía | No responden las fuentes. Se muestran datos de ejemplo. | 60 | ninguna vía respondió: la escena de la demo |
+| `live.funnel.caption.demo` | Ninguna vía | No se pudieron leer los datos del día. Se muestran datos de ejemplo. | 70 | ninguna vía respondió: la escena de la demo |
 | `live.funnel.note` | Pie | Toda CVE entra en el feed; solo A, B y C avisan. | 60 | = |
 | `live.beat.title` | Gráfico | Latido de las fuentes | 30 | = |
 | `live.beat.caption` | Pie | Cada lectura de cada fuente, con su hora y lo que trajo, y los tramos sin respuesta. | 100 | = |
 | `live.beat.caption.sim` | Pie, lecturas simuladas | Estado de cada fuente y sus tramos sin respuesta. La hora y el volumen de cada lectura, simulados. | 110 | = |
 | `live.beat.noFlow` | Sin documento | Sin documento del día no hay recuento por fuente: solo su estado. | 80 | = |
 | `live.pulse.title` | Gráfico | Pulso de las 24 horas | 30 | = |
-| `live.pulse.caption` | Pie | CVE revisadas en cada hora del día (UTC) y las que acabaron en alerta. | 90 | avisos del documento del día por hora en que se observaron, y las alertas en su hora |
+| `live.pulse.caption` | Pie | CVE vistas por primera vez en cada hora de hoy (UTC) y, de ellas, las que acabaron en alerta. | 100 | avisos del documento del día por hora en que se observaron, y las alertas en su hora |
 | `live.pulse.axis` | Eje | Hora (UTC) | 12 | = |
 | `live.notice.noFlow` | Aviso arriba | La API todavía no publica el documento del día. Aquí solo sale lo real que ya existe: estado de las fuentes, alertas del día y su versión corregida. Agente, citas y firma salen como «previsto». | 220 | … y su solución … |
 

@@ -88,7 +88,7 @@ export function exampleFlow11(opts: ExampleOptions = {}): ReturnType<typeof exam
     const vendor = reason === "no_product" ? null : `vendor-${String(1 + Math.floor(Math.pow(rnd(), 1.6) * 14)).padStart(2, "0")}`;
     discards[reason]++;
     devices[reason === "no_product" ? "unknown" : device]++;
-    const t = Date.parse(template.observed_at) + k * 157_000;
+    const t = Date.parse(template.observed_at ?? doc.generated_at) + k * 157_000;
     const at = new Date(Math.min(t, Date.parse(doc.generated_at))).toISOString().replace(".000Z", "Z");
     cves.push({
       ...template,
@@ -116,7 +116,7 @@ export function exampleFlow11(opts: ExampleOptions = {}): ReturnType<typeof exam
   const enriched: TodayFlow = {
     ...doc,
     schema_version: "1.1.0",
-    cves: cves.sort((a, b) => a.observed_at.localeCompare(b.observed_at)),
+    cves: cves.sort((a, b) => (a.observed_at ?? "").localeCompare(b.observed_at ?? "")),
     discard_counts: discards,
     device_type_counts: devices,
     source_runs: doc.sources.map((s, k) => ({

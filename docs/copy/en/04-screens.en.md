@@ -149,7 +149,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.tour.close` / `.skip` | Close · Skip |
 | `live.top.title` | What matters today |
 | `live.top.caption` | A to C, newest first. |
-| `live.top.empty` | No CVE has level A, B or C today. |
+| `live.top.empty` | No current alerts new or changed today. |
 | `live.top.replayEmpty` | Nothing with a level yet at this point in the replay. |
 | `live.fix.loading` | Looking up the fixed version in its record… |
 | `live.fix.error` | Couldn't read its record: open the record page. |
@@ -181,14 +181,14 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.funnel.title` | Today's funnel |
 | `live.funnel.caption.flow` | Count per stage and alerts per level, from today's document. |
 | `live.funnel.caption.feed` | CVEs reviewed today and their level, from the full feed. Middle stages aren't available this way. |
-| `live.funnel.caption.demo` | Sources did not respond. Example data is shown. |
+| `live.funnel.caption.demo` | Today's data couldn't be read. Example data is shown. |
 | `live.funnel.note` | Every CVE goes into the feed; only A, B and C alert. |
 | `live.beat.title` | Source heartbeat |
 | `live.beat.caption` | Every read of every source, with its time and what it returned, and gaps with no response. |
 | `live.beat.caption.sim` | Each source's status and its gaps. Read times and volumes are simulated. |
 | `live.beat.noFlow` | Without today's document there's no per-source count: only its status. |
 | `live.pulse.title` | 24-hour pulse |
-| `live.pulse.caption` | CVEs reviewed each hour (UTC) and those that ended as alerts. |
+| `live.pulse.caption` | CVEs first seen in each hour today (UTC) and, of those, the ones that ended as alerts. |
 | `live.pulse.axis` | Hour (UTC) |
 | `live.notice.noFlow` | The API doesn't publish today's document yet. This shows only what's real today: source status, today's alerts and their fixed version. Agent, citations and signature show as "planned". |
 

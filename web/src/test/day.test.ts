@@ -72,7 +72,7 @@ describe("documento del día 1.1.0", () => {
     expect(steps[0]).toBe(d.total);
     expect(steps[3]).toBe(d.alerted);
     expect(steps[4]).toBe(d.byLevel.A);
-    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeLessThanOrEqual(steps[i - 1]);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]!).toBeLessThanOrEqual(steps[i - 1]!);
     const f = riverFates(d, doc.counts);
     expect(f.d1 + f.d2 + f.A + f.B + f.C).toBe(d.total);
   });

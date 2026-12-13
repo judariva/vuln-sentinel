@@ -47,6 +47,9 @@ COPY schema ./schema
 COPY docs/metrics ./docs/metrics
 # Portal estático: solo el build, sin node_modules ni fuentes.
 COPY --from=web /web/dist ./web/dist
+# Descripción OpenAPI y sus esquemas como ficheros estáticos del portal: /schema/openapi.yaml, con
+# los $ref relativos resueltos al lado (/schema/*.json). Lo fija tests/test_openapi.py.
+COPY schema ./web/dist/schema
 ENV VS_WEB_DIST=/app/web/dist
 
 # Sin root (UID fijo, sin shell de login). El contenedor no necesita escribir en /app.

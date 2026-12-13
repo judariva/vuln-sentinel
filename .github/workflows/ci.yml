@@ -267,6 +267,10 @@ jobs:
         run: npx playwright install-deps chromium
       - name: Prueba de humo y axe
         run: npx playwright test
+      # VS-DATA-2 (CA-8): cada cifra corregida del portal es la de la API, con su propio fixture
+      # (`--volume 240 --flow`, playwright.data.config.ts).
+      - name: Datos correctos (cifras del portal frente a la API)
+        run: npx playwright test -c playwright.data.config.ts
 
   # Lighthouse (T8c, ADR-0024, VS-CI-1): una pantalla por job, móvil y escritorio. Falla si no se
   # cumplen los umbrales de THRESHOLDS (web/scripts/lighthouse.mjs). Cada pasada tiene su tope

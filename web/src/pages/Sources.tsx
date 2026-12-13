@@ -38,12 +38,12 @@ export function SourcesPage() {
       </header>
       {state.status === "loading" ? <Loading label={t("sources.loading")} /> : null}
       {state.status === "error" ? <LoadError error={state.error} onRetry={state.retry} /> : null}
-      {state.status === "ok" ? <SourcesView rows={state.data.rows} withRuns={state.data.withRuns} modified={state.data.modified} /> : null}
+      {state.status === "ok" ? <SourcesView rows={state.data.rows} withRuns={state.data.withRuns} runsCut={state.data.runsCut} modified={state.data.modified} /> : null}
     </section>
   );
 }
 
-function SourcesView({ rows, withRuns, modified }: { rows: SourceRow[]; withRuns: boolean; modified: string | null }) {
+function SourcesView({ rows, withRuns, runsCut, modified }: { rows: SourceRow[]; withRuns: boolean; runsCut: boolean; modified: string | null }) {
   if (rows.length === 0) {
     return (
       <p role="status" data-testid="sources-empty">
@@ -97,18 +97,30 @@ function SourcesView({ rows, withRuns, modified }: { rows: SourceRow[]; withRuns
                       {t(st.label)}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
-                      {r.ok ? utc(r.since) : <span data-testid="failing-since">{r.status === "partial" ? utc(r.since) : t("sources.failingSince", { date: utc(r.since) })}</span>}
+                      {r.ok || !r.since ? utc(r.since) : <span data-testid="failing-since">{r.status === "partial" ? utc(r.since) : t("sources.failingSince", { date: utc(r.since) })}</span>}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {!withRuns ? <span className="font-sans text-muted-foreground">{t("sources.noData")}</span> : r.lastOk ? utc(r.lastOk) : <span className="font-sans">{t("sources.noneToday")}</span>}
                     </TableCell>
-                    <TableCell className="font-mono">{r.runs === null ? <span className="font-sans text-muted-foreground">{t("sources.noData")}</span> : r.runs}</TableCell>
+                    <TableCell className="font-mono" data-testid="source-runs">
+                      {r.runs === null ? (
+                        <span className="font-sans text-muted-foreground">{t("sources.noData")}</span>
+                      ) : runsCut ? (
+                        // `source_runs` en el tope del contrato: pueden faltar las primeras del día.
+                        <span className="font-sans">{t("sources.runs.atLeast", { n: String(r.runs) })}</span>
+                      ) : (
+                        r.runs
+                      )}
+                    </TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
-          <p className="mt-3 text-xs text-muted-foreground">{withRuns ? t("sources.foot.runs") : t("sources.foot")}</p>
+          <p className="mt-3 text-xs text-muted-foreground">
+            {withRuns ? t("sources.foot.runs") : t("sources.foot")}
+            {runsCut ? <span data-testid="runs-cut"> {t("sources.foot.runsCut")}</span> : null}
+          </p>
         </CardContent>
       </Card>
       <Card>

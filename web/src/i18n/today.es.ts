@@ -30,7 +30,13 @@ export default {
 
   // -- alertas del día ------------------------------------------------------------------------------
   "today.alerts.eyebrow": "Por nivel de urgencia",
-  "today.alerts.title.none": "Ninguna alerta con novedad hoy",
+  "today.alerts.title.none": "Ninguna alerta vigente hoy",
+  "today.alerts.title.active": "Ninguna alerta vigente con novedad hoy",
+  "today.alerts.title.unknown": "Ninguna alerta vigente con novedad hoy",
+  "today.alerts.active.one": "Sigue {n} alerta vigente de días anteriores.",
+  "today.alerts.active.other": "Siguen {n} alertas vigentes de días anteriores.",
+  "today.alerts.active.link": "Ver las alertas vigentes",
+  "today.alerts.active.error": "No se pudo leer el feed de alertas: no sabemos si quedan alertas vigentes de días anteriores.",
   "today.alerts.title.one": "Una alerta con novedad hoy",
   "today.alerts.title.other": "{n} alertas con novedad hoy, ordenadas por urgencia",
   "today.alerts.lead.feed": "Del feed de alertas (sin documento del día). Cada tarjeta enlaza a su ficha firmada, con la versión corregida si la fuente la da.",
@@ -58,7 +64,7 @@ export default {
   // -- H · cuánto llevan abiertas --------------------------------------------------------------------
   "today.age.title": "Cuánto llevan abiertas",
   "today.age.h2": "Días desde el aviso con la versión corregida",
-  "today.age.lead": "Cada alerta abierta como una línea de tiempo: cuándo se publicó, cuándo salió el aviso con la versión corregida y cuántos días han pasado desde entonces. En las de CISA KEV, su fecha límite de KEV.",
+  "today.age.lead": "Las alertas con novedad hoy (hasta 10), cada una como una línea de tiempo: cuándo se publicó, cuándo salió el aviso con la versión corregida y cuántos días han pasado desde entonces. En las de CISA KEV, su fecha límite de KEV.",
   "today.age.missing": "las fichas de las alertas de hoy",
   "today.age.simulated": "alertas de un día normal",
   "today.age.foot.simulated": "Simulado: no hay fichas de alertas de hoy que leer.",

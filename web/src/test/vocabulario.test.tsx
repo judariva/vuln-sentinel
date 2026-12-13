@@ -159,6 +159,8 @@ const AGENT_EVENT_KEYS = [
   "live.log.human",
   "live.log.cites",
   "live.log.e5",
+  "live.step.propose.unknown",
+  "live.log.proposes.unknown",
 ];
 const SAYS_NOT_REAL: Record<Lang, RegExp> = {
   es: /(^|\()\s*ejemplo(?!\p{L})|todav[ií]a no est[aá] activo/iu,
@@ -406,13 +408,13 @@ describe("CA-3: el título que pinta una cifra lleva su nombre del glosario", ()
     expect(DICT.en["home.days3d.todayAlerts"]).toContain("new or changed today");
   });
 
-  it("Inicio sin ninguna alerta hoy: no dice que no haya nada que actuar", async () => {
+  it("Inicio sin ninguna alerta vigente: lo dice así y no que no haya nada que actuar", async () => {
     await show("/", { ...API, "/v1/today/flow.json": undefined, "/v1/feed/alerts/changes": { ...CHANGES, entries: [] }, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } });
-    await waitFor(() => expect(document.getElementById("h-hoy")).toHaveTextContent("Ninguna alerta con novedad hoy"));
+    await waitFor(() => expect(document.getElementById("h-hoy")).toHaveTextContent("Ninguna alerta vigente hoy"));
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Las de días anteriores pueden seguir vigentes.");
+    expect(text).toContain("El feed de alertas no tiene ninguna alerta vigente.");
     expect(text).not.toContain("nada que actuar");
-    expect(text).toContain("Las de tipo sin clasificar no salen en las barras");
+    expect(text).toContain("Las alertas sin tipo de equipo conocido salen en «Sin clasificar».");
   });
 
   it("En vivo: la cifra de «Decisiones» son alertas con novedad hoy", async () => {

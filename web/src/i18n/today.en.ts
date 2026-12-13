@@ -32,7 +32,13 @@ export default {
 
   // -- today's alerts --------------------------------------------------------------------------------
   "today.alerts.eyebrow": "By urgency level",
-  "today.alerts.title.none": "No alerts new or changed today",
+  "today.alerts.title.none": "No current alerts today",
+  "today.alerts.title.active": "No current alerts new or changed today",
+  "today.alerts.title.unknown": "No current alerts new or changed today",
+  "today.alerts.active.one": "{n} current alert remains from earlier days.",
+  "today.alerts.active.other": "{n} current alerts remain from earlier days.",
+  "today.alerts.active.link": "See current alerts",
+  "today.alerts.active.error": "Couldn't read the alerts feed: we don't know whether current alerts remain from earlier days.",
   "today.alerts.title.one": "One alert new or changed today",
   "today.alerts.title.other": "{n} alerts new or changed today, by urgency",
   "today.alerts.lead.feed": "From the alerts feed (no daily document). Each card links to its signed alert page, with the fixed version if the source gives it.",
@@ -60,7 +66,7 @@ export default {
   // -- H · how long they've been open -----------------------------------------------------------------
   "today.age.title": "How long they've been open",
   "today.age.h2": "Days since the advisory with the fixed version",
-  "today.age.lead": "Each open alert as a timeline: when it was published, when the advisory with the fixed version came out and how many days have passed since. For CISA KEV entries, their KEV due date.",
+  "today.age.lead": "Alerts new or changed today (up to 10), each as a timeline: when it was published, when the advisory with the fixed version came out and how many days have passed since. For CISA KEV entries, their KEV due date.",
   "today.age.missing": "the pages for today's alerts",
   "today.age.simulated": "alerts from a typical day",
   "today.age.foot.simulated": "Simulated: there are no alert pages for today to read.",

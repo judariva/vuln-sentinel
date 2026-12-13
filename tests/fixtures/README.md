@@ -21,6 +21,7 @@ hacen llamadas de red: un transporte simulado (`tests/fakes.py`) sirve estos fic
 | `nomisec/CVE-2018-3260.json` (T7) | `https://raw.githubusercontent.com/nomi-sec/PoC-in-GitHub/master/2018/CVE-2018-3260.json` | CC0 1.0 | 1 entrada real, sin `description` ni campos de avatar |
 | `heartbeat/contract-v1.yaml` (VS-OBS-1) | Copia del contrato de columnas v1 de la tabla del latido, que mantiene la plataforma | — | Solo columnas y tipos, sin nombres de recursos |
 | `device-types/regression.yaml` (VS-API-3) | Registros CVE 5 de cvelistV5 (`…/cvelistV5/main/cves/…`) del `deltaLog` de ~30 días, descargados el 2026-11-29 | CVE Program Terms of Use | Solo el CVE, fabricante, producto y primer CPE de 48 registros reales, con el `device_type` esperado; los dudosos, `unknown` con su motivo |
+| `openapi/oas-3.1-schema-2022-10-07.json` (VS-OPENAPI-1) | Metaesquema oficial de OpenAPI 3.1, `https://spec.openapis.org/oas/3.1/schema/2022-10-07` (el mismo que reparte `openapi-spec-validator`), copiado el 2026-12-13 | Apache-2.0 (OpenAPI Initiative) | Íntegro, sin cambios. Lo usa `tests/test_openapi.py` para validar `schema/openapi.yaml` con `jsonschema`, sin dependencia nueva |
 | `nginx2root/` (T12) | cvelistV5, NVD (registro e historial), API de GitHub (metadatos), nomi-sec y CISA KEV | Ver `nginx2root/README.md` | Snapshots reconstruidos de la prueba de aceptación R6; origen, hashes y recortes en su README |
 
 Las heurísticas `poc_suspicious` se prueban con repositorios, ficheros, binarios y blobs

@@ -17,6 +17,7 @@
     "perf:mobile": "VS_PERF_PROFILES=mobile node scripts/lighthouse.mjs ../local/tmp/lighthouse-mobile",
     "perf:desktop": "VS_PERF_PROFILES=desktop node scripts/lighthouse.mjs ../local/tmp/lighthouse-desktop",
     "shots": "playwright test -c playwright.shots.config.ts",
+    "test:data": "playwright test -c playwright.data.config.ts",
     "lint": "eslint . && tsc -b --noEmit"
   },
   "dependencies": {
