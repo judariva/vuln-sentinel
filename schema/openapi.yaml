@@ -470,18 +470,23 @@ components:
   headers:
     ETag:
       description: SHA-256 en hexadecimal de los bytes servidos, entre comillas. Sirve para `If-None-Match`.
+      required: true
       schema: { type: string, pattern: '^"[0-9a-f]{64}"$' }
     XVSSchema:
       description: Versión del contrato del feed (`info.version`).
+      required: true
       schema: { type: string, const: 1.1.0 }
     CacheControlHead:
       description: Documento que cambia; TTL de 60 s.
+      required: true
       schema: { type: string, const: "public, max-age=60" }
     CacheControlImmutable:
       description: Documento cerrado que no cambia.
+      required: true
       schema: { type: string, const: "public, max-age=31536000, immutable" }
     CacheControlNoStore:
       description: Los errores no se guardan.
+      required: true
       schema: { type: string, const: no-store }
 
   responses:
@@ -489,6 +494,10 @@ components:
       description: El `ETag` coincide con `If-None-Match`. Sin cuerpo.
       headers:
         ETag: { $ref: "#/components/headers/ETag" }
+        Cache-Control:
+          description: El mismo que el `200`, si el documento lo lleva (el registro de una CVE no).
+          schema:
+            enum: ["public, max-age=60", "public, max-age=31536000, immutable"]
         X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
     Signature:
       description: |
@@ -535,6 +544,9 @@ components:
     Gone:
       description: Más antiguo que la retención (30 días). Lleva el enlace al snapshot diario.
       headers:
+        ETag:
+          description: SHA-256 de este cuerpo de error. No sirve para nada útil; se describe porque sale.
+          schema: { type: string, pattern: '^"[0-9a-f]{64}"$' }
         Cache-Control: { $ref: "#/components/headers/CacheControlNoStore" }
         X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
       content:

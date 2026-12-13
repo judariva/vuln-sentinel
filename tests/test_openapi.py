@@ -49,6 +49,9 @@ NOT_PUBLIC = {
     "/admin/{}": "administración: exige el JWT de Access",
 }
 
+#: Cabeceras que forman parte del contrato: si una respuesta las lleva, tienen que estar descritas.
+CONTRACT_HEADERS = ("etag", "cache-control", "x-vs-schema")
+
 BASE_URI = "file:///schema/"
 METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
@@ -256,11 +259,18 @@ def check_response(spec: dict[str, Any], url: str, resp) -> None:
     code = str(resp.status_code)
     assert code in op["responses"], f"{url}: {code} no está descrito ({sorted(op['responses'])})"
     described = deref(spec, op["responses"][code])
-    for name, header in described.get("headers", {}).items():
-        header = deref(spec, header)
-        assert name in resp.headers, f"{url} {code}: falta la cabecera {name}"
+    headers = {k.lower(): deref(spec, v) for k, v in described.get("headers", {}).items()}
+    # Las cabeceras de contrato que salen tienen que estar descritas, y no al revés solo.
+    for name in CONTRACT_HEADERS:
+        if name in resp.headers:
+            assert name in headers, f"{url} {code}: sale {name} y no está descrita"
+    for name, header in headers.items():
+        if name not in resp.headers:
+            assert not header.get("required"), f"{url} {code}: falta la cabecera {name}"
+            continue
         errs = list(body_validator(spec, header["schema"]).iter_errors(resp.headers[name]))
         assert not errs, f"{url} {code} {name}={resp.headers[name]!r}: {errs[0].message}"
+    assert resp.headers["x-content-type-options"] == "nosniff", url
     content = described.get("content")
     if not content:
         assert resp.content == b"", f"{url} {code}: se describe sin cuerpo"
@@ -326,6 +336,9 @@ ERROR_CASES = [
     ("/v1/days/2099-01-01/flow.json", 404),
     ("/v1/days/2099-01-01/flow.json.jws", 404),
     ("/v1/metrics/daily.json?from=ayer", 400),
+    ("/v1/metrics/daily.json?from=2099-03-01&to=2099-02-01", 400),
+    ("/v1/metrics/daily.json?from=2098-01-01&to=2099-02-01", 400),  # más de 366 días
+    ("/v1/metrics/cost.json?from=2096-01&to=2099-02", 400),  # más de 36 meses
     ("/v1/metrics/daily.json?metric=donations.sats", 404),
     ("/v1/metrics/cost.json?from=2099-1", 400),
 ]
@@ -337,6 +350,17 @@ def test_errors_match_the_description(spec, api, url, status):
     resp = client.get(url)
     assert resp.status_code == status, (url, resp.text)
     check_response(spec, url, resp)
+
+
+def test_only_get_405_as_described(spec, api):
+    """La descripción dice «solo GET; otro método, 405 con Allow: GET»."""
+    assert "`405` con `Allow: GET`" in spec["info"]["description"]
+    client, pub = api
+    for url in public_paths(pub)[:3]:
+        resp = client.post(url)
+        assert resp.status_code == 405, url
+        assert resp.headers["Allow"] == "GET"
+        assert json.loads(resp.content)["error"] == "method_not_allowed"
 
 
 def test_error_cases_cover_every_described_error_code(spec):
