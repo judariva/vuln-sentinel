@@ -97,7 +97,7 @@ export default {
   "alert.timeline.col.observed": "Seen by {brand}",
   "alert.sources.title": "Sources",
   "alert.ai.title": "AI research",
-  "alert.ai.done": "The agent reviewed this alert. Every citation is verified and AI never lowers the level.",
+  "alert.ai.done": "The AI agent is not active yet: this mark is not a real investigation. Once it is, every citation will be verified and AI will never lower the level.",
   "alert.ai.none": "The AI agent is not active yet: the level is the one set by the rules.",
 
   // -- timeline (lib/timeline) ---------------------------------------------------------------------

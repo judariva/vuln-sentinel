@@ -106,15 +106,17 @@ function noUsarTerms(): string[] {
 const AI: Record<Lang, { mention: RegExp; ignore: RegExp; planned: RegExp }> = {
   es: {
     mention: /(?<![\p{L}])(IA|[Aa]gente)(?![\p{L}])/u,
-    // «sin IA» habla de las reglas; «agente de gestión» es un tipo de equipo de la demo.
-    ignore: /\bsin IA\b|agente de gesti[oó]n/giu,
-    // «todavía no está activo», o futuro y condicional (hará, podrán, podría) o «cuando».
-    planned: /todav[ií]a no est[aá] activo|\p{L}+(rá|rán|ría|rían)(?!\p{L})|(?<!\p{L})cuando(?!\p{L})/iu,
+    // «sin IA» habla de las reglas; «agente de gestión» es un tipo de equipo de la demo. Los
+    // sustantivos en «-ería» no son condicionales: se quitan antes de buscar el futuro.
+    ignore: /\bsin IA\b|agente de gesti[oó]n|(?<!\p{L})(bater|tuber|ingenier|galer|mensajer|librer)[ií]as?(?!\p{L})/giu,
+    // «todavía no está activo», «Ejemplo: …» o «(ejemplo)», «cuando», o un verbo en futuro
+    // (hará, leerá, podrá, tendrá) o condicional (haría, leería, podría). «categoría» no lo es.
+    planned: /todav[ií]a no est[aá] activo|(^|\()\s*ejemplo(?!\p{L})|\p{L}*(ar|er|ir|dr|br|rr|har)(á|án|ía|ían)(?!\p{L})|(?<!\p{L})cuando(?!\p{L})/iu,
   },
   en: {
     mention: /\b(AI|[Aa]gents?)\b/,
     ignore: /\b(no|without) AI\b|management agent/gi,
-    planned: /not active yet|\b(will|would|could|once)\b/i,
+    planned: /not active yet|(^|\()\s*example\b|\b(will|would|could|once)\b/i,
   },
 };
 
@@ -132,19 +134,36 @@ function aiInPresent(text: string, lang: Lang): boolean {
 
 /**
  * Claves que solo se pintan cuando un dato dice que el agente actuó (un evento del documento del
- * día o `ai.used` de la ficha). Con el agente apagado no salen con datos reales; en «?ejemplo»
- * cuentan lo que pasa en el documento de ejemplo.
+ * día o `ai.used` de la ficha). Con el agente apagado ese dato solo existe en el ejemplo: cada una
+ * lo dice en su propio texto, también las cortas que la heurística tomaría por rótulos. Ninguna
+ * queda exenta de CA-2.
  */
-const AI_EVENT_KEYS = new Set([
+const AGENT_EVENT_KEYS = [
   "alert.ai.done",
+  "live.top.queue",
   "live.top.agent",
   "live.why.raised",
   "live.why.blocked",
   "live.why.human",
+  "live.agent.busy",
+  "live.agent.reads",
   "live.step.agent",
   "live.step.propose",
+  "live.step.human",
   "live.log.proposes",
-]);
+  "live.step.dossier",
+  "live.step.e5",
+  "live.step.confirm",
+  "live.log.blockedUrls",
+  "live.log.deniedTools",
+  "live.log.human",
+  "live.log.cites",
+  "live.log.e5",
+];
+const SAYS_NOT_REAL: Record<Lang, RegExp> = {
+  es: /(^|\()\s*ejemplo(?!\p{L})|todav[ií]a no est[aá] activo/iu,
+  en: /(^|\()\s*example\b|not active yet/i,
+};
 
 // -- diccionarios ----------------------------------------------------------------------------------
 
@@ -302,9 +321,23 @@ describe("diccionarios (todas las claves, también las que solo salen en un esta
 
   it.each(["es", "en"] as const)("CA-2 · %s: ninguna frase sobre la IA en presente", (lang) => {
     const hits = Object.entries(DICT[lang])
-      .filter(([k, v]) => !AI_EVENT_KEYS.has(k) && aiInPresent(plain(v), lang))
+      .filter(([, v]) => aiInPresent(plain(v), lang))
       .map(([k]) => k);
     expect(hits).toEqual([]);
+  });
+
+  it.each(["es", "en"] as const)("CA-2 · %s: lo que cuenta un hecho del agente dice que es un ejemplo o que no está activo", (lang) => {
+    const hits = AGENT_EVENT_KEYS.filter((k) => !SAYS_NOT_REAL[lang].test(plain(DICT[lang][k] ?? "")));
+    expect(hits).toEqual([]);
+  });
+
+  it("la heurística no toma «categoría» ni «batería» por un futuro", () => {
+    for (const present of ["El agente revisa cada categoría de la lista.", "El agente cambia la batería del equipo cada día."]) {
+      expect({ present, hit: aiInPresent(present, "es") }).toEqual({ present, hit: true });
+    }
+    for (const planned of ["El agente revisará cada categoría de la lista.", "El agente podría revisar cada categoría de la lista."]) {
+      expect({ planned, hit: aiInPresent(planned, "es") }).toEqual({ planned, hit: false });
+    }
   });
 
   it("CA-3: la web usa los tres nombres de cifra", () => {
@@ -319,6 +352,97 @@ describe("CA-4: el H1 de Inicio es el del mensaje base", () => {
     const h1 = (md: string) => /\*\*H1:\*\*\s*(.+)/.exec(md)?.[1].trim();
     expect(DICT.es["home.h1"]).toBe(h1(mensajeBase));
     expect(DICT.en["home.h1"]).toBe(h1(coreMessage));
+  });
+});
+
+/** Monta una ruta y la deja en pantalla, con sus datos ya cargados. */
+async function show(path: string, api: Record<string, unknown> = API): Promise<void> {
+  // Una ruta con valor `undefined` responde 404 (sin documento del día).
+  vi.stubGlobal("fetch", vi.fn(fakeFetch(Object.fromEntries(Object.entries(api).filter(([, v]) => v !== undefined)))));
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="*" element={<App />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await screen.findByRole("heading", { level: 1 }, { timeout: 15_000 });
+  await waitFor(() => expect(document.body.textContent ?? "").not.toMatch(LOADING), { timeout: 15_000 });
+}
+
+/** «alerta» o «alertas» sin más: ni «evaluaciones con alerta» ni un nombre de cifra del glosario. */
+const BARE_ALERTS = /(?<!evaluaci(ón|ones) con )(?<![\p{L}])alertas?(?![\p{L}])(?! (con novedad|vigentes))/iu;
+
+describe("CA-3: el título que pinta una cifra lleva su nombre del glosario", () => {
+  it("Tendencias: cada cifra de funnel.alerted y sus desgloses son evaluaciones con alerta", async () => {
+    await show("/tendencias");
+    const figure = (id: string) => document.querySelector<HTMLElement>(`[data-chart="${id}"]`)!;
+    await waitFor(() => expect(figure("ondas")).toHaveAttribute("data-status", "real"));
+    const heading = (id: string) => figure(id).querySelector("h2,h3,figcaption")!.textContent ?? "";
+    for (const id of ["ondas", "anio", "ranking", "radar"]) {
+      expect({ id, text: heading(id) }).toEqual({ id, text: expect.stringMatching(/evaluaciones con alerta/i) });
+    }
+    const summary = screen.getByTestId("trends-summary").textContent ?? "";
+    expect(summary).toContain("3 evaluaciones con alerta");
+    const texts = [summary, screen.getByTestId("year-summary").textContent ?? "", ...[...document.querySelectorAll("th, caption")].map((e) => e.textContent ?? "")];
+    expect(texts.filter((x) => BARE_ALERTS.test(x))).toEqual([]);
+  });
+
+  it("Hoy: el título de la lista dice «alertas con novedad hoy»", async () => {
+    await show("/hoy");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).join(" | ")).toMatch(/alertas? con novedad hoy/i);
+  });
+
+  it("Inicio: las tarjetas, los tipos y la firma dicen «con novedad hoy»; la serie dice qué es la columna de hoy", async () => {
+    await show("/");
+    // El título de espera ya dice «con novedad hoy»: se espera al del día, con sus alertas.
+    await waitFor(() => expect(document.getElementById("h-hoy")).toHaveTextContent("con novedad hoy, por urgencia"));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Alertas con novedad hoy por tipo de equipo");
+    expect(text).toContain("Evaluaciones con alerta por día, últimos 30 días; hoy, alertas con novedad hoy");
+    expect(screen.getByTestId("signature")).toHaveTextContent("alertas con novedad hoy");
+    // El globo de la columna de hoy (la escena 3D no se monta en jsdom) no la llama «evaluaciones».
+    expect(DICT.es["home.days3d.todayAlerts"]).toContain("con novedad hoy");
+    expect(DICT.en["home.days3d.todayAlerts"]).toContain("new or changed today");
+  });
+
+  it("Inicio sin ninguna alerta hoy: no dice que no haya nada que actuar", async () => {
+    await show("/", { ...API, "/v1/today/flow.json": undefined, "/v1/feed/alerts/changes": { ...CHANGES, entries: [] }, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } });
+    await waitFor(() => expect(document.getElementById("h-hoy")).toHaveTextContent("Ninguna alerta con novedad hoy"));
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Las de días anteriores pueden seguir vigentes.");
+    expect(text).not.toContain("nada que actuar");
+    expect(text).toContain("Las de tipo sin clasificar no salen en las barras");
+  });
+
+  it("En vivo: la cifra de «Decisiones» son alertas con novedad hoy", async () => {
+    await show("/en-vivo");
+    expect(document.getElementById("bay-dec")).toHaveTextContent(/alertas con novedad hoy/i);
+  });
+});
+
+describe("En vivo con el agente apagado", () => {
+  const off = structuredClone(flow11) as unknown as {
+    controls: { id: string; state: string; events: number; evidence: string }[];
+    cves: { agent: unknown }[];
+    agent_day: { investigations: number; cost_usd: number; blocked_downgrades: number };
+    in_progress: unknown[];
+  };
+  // Lo que publica la API con `VS_AGENT_ENABLED` sin poner (`src/vs/feed/today.py`, `controls`).
+  const agentControls = ["CTL-001", "CTL-002", "CTL-003", "CTL-004", "CTL-006", "CTL-022", "CTL-028"];
+  off.controls = off.controls.map((c) => (agentControls.includes(c.id) ? { id: c.id, state: "planned", events: 0, evidence: "agent_disabled" } : c));
+  for (const c of off.cves) c.agent = null;
+  off.in_progress = [];
+  Object.assign(off.agent_day, { investigations: 0, cost_usd: 0, blocked_downgrades: 0 });
+
+  it.each([
+    ["con el documento del día", { ...API, "/v1/today/flow.json": off }],
+    ["sin documento del día", { ...API, "/v1/today/flow.json": undefined }],
+  ] as const)("%s, la tarjeta del agente dice que todavía no está activo", async (_name, api) => {
+    await show("/en-vivo", api);
+    const card = document.getElementById("bay-ag")!.closest("section")!;
+    expect(card).toHaveTextContent("El agente de IA todavía no está activo");
+    expect(card).not.toHaveTextContent(/en espera|Investigaciones hoy|agent_disabled/);
   });
 });
 
@@ -337,7 +461,8 @@ describe("las 10 rutas pintadas (CA-1 y CA-2)", () => {
     expect(blocks.length).toBeGreaterThan(25);
     const banned = blocks.flatMap((b) => bannedIn(b, lang).map((term) => `${term} ← ${b.slice(0, 140)}`));
     expect(banned).toEqual([]);
-    // En «?ejemplo» se cuenta el documento de ejemplo, donde el agente sí actúa (ver AI_EVENT_KEYS).
+    // En «?ejemplo» se cuenta el documento de ejemplo, donde el agente sí actúa: cada uno de sus
+    // textos dice que es un ejemplo (ver AGENT_EVENT_KEYS).
     if (mode === "datos") {
       const ai = blocks.filter((b) => aiInPresent(b, lang)).map((b) => b.slice(0, 160));
       expect(ai).toEqual([]);

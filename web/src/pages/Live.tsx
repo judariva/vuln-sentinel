@@ -768,7 +768,7 @@ function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSk
 function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; children: ReactNode; id: string }) {
   return (
     <Card aria-labelledby={id} className="grid content-start gap-2.5 px-4 py-3.5">
-      <h2 id={id} className="flex items-center justify-between gap-2 text-sm font-semibold">
+      <h2 id={id} className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         {title} {chip ? <span className="rounded-md border px-1.5 text-[11.5px] font-normal whitespace-nowrap text-muted-foreground tabular-nums">{chip}</span> : null}
       </h2>
       {children}
@@ -839,14 +839,17 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
 
 function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number }) {
   const st = model.stations.agent;
-  if (!model.agentDay) {
+  // Con el agente apagado el documento del día trae `agent_day` a cero y sus controles «previsto»
+  // (`agent_disabled`): ni «en espera» ni investigaciones de hoy, que dirían que está funcionando.
+  if (!model.agentDay || st.st === "planned") {
     const lim = agentLimits();
     return (
       <Bay id="bay-ag" title={tr("live.agent.title")}>
         <div>
           <StatePill st={st.st} />
         </div>
-        <p className="text-xs text-muted-foreground">{st.ev}</p>
+        {/* Con documento, la evidencia de la estación es un código de la API, no una frase. */}
+        {model.agentDay ? null : <p className="text-xs text-muted-foreground">{st.ev}</p>}
         <p className="text-xs text-muted-foreground">
           {rt("live.agent.tools.label", { tools: () => AGENT_TOOLS.map((x, i) => <span key={x}>{i ? tr("live.agent.tools.and") : ""}<code className="font-mono">{x}</code></span>) }, { steps: lim.steps, usd: lim.usd })}
         </p>

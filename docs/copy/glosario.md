@@ -118,7 +118,9 @@ Tres cifras distintas, con un nombre cada una. No tienen por qué cuadrar entre 
 4. Nunca «tus equipos expuestos» ni «las que te tocan»: el monitor no conoce tu inventario.
 5. Una cifra sin fuente no se publica. Si es inventada, se rotula «ejemplo».
 6. El agente de IA está apagado (`src/vs/jobs/investigate.py`). Se describe como previsto:
-   «todavía no está activo» / «not active yet», o en futuro. Nunca en presente.
+   «todavía no está activo» / «not active yet», o en futuro. Nunca en presente. Única salvedad: lo
+   que cuenta un hecho del documento de ejemplo lo dice en el propio texto, con «Ejemplo: …» al
+   principio o «(ejemplo)».
 
 ## Comprobación automática
 

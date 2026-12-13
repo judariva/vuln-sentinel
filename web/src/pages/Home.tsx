@@ -612,7 +612,7 @@ function Figures({ day, mode, scenes }: { day: Day; mode: Mode; scenes: boolean 
         </Card>
         <Card
           title={t("home.types.title")}
-          sub={t("today.blocks.title")}
+          sub={t("home.types.sub")}
           tag={typeDay !== day ? <Simulated className="static" missing={t("home.types.missing")} /> : null}
         >
           <TypeBars day={typeDay} />

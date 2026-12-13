@@ -13,6 +13,7 @@ import { STATIONS, type StationKey } from "@/engine/catalog";
 // En `events`, `t` es un campo de tiempo: el texto va con `tr`.
 import { t, t as tr } from "@/i18n";
 import "@/i18n/live";
+import "@/i18n/shared";
 
 export interface HeadSource {
   name: string;
@@ -134,7 +135,9 @@ function fromHead(head: HeadInput): StationState {
   }
   const down = head.sources.filter((s) => !isSourceOk(s.status));
   if (down.length) {
-    return { st: "degraded", ev: down.map((s) => t("live.ev.down", { name: s.name, status: s.status.toUpperCase(), since: hhmm(s.since) })).join(" ") + ` ${t("live.ev.downTail")}` };
+    // El estado con el nombre del glosario («Parcial», «Sin datos»), no el valor de la API.
+    const state = (status: string) => t(status.toLowerCase() === "partial" ? "source.partial" : "source.unknown");
+    return { st: "degraded", ev: down.map((s) => t("live.ev.down", { name: s.name, status: state(s.status), since: hhmm(s.since) })).join(" ") + ` ${t("live.ev.downTail")}` };
   }
   const when = head.modified ? ` ${t("live.ev.lastPublish", { at: hhmm(head.modified) })}` : "";
   return { st: "active", ev: `${t("live.ev.allOk", { n: String(head.sources.length) })}${when}` };
