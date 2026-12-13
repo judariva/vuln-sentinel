@@ -47,14 +47,16 @@ export function MetricsPage() {
 }
 
 /**
- * Gráfica que se monta al acercarse a la pantalla y con el navegador libre (T8b). Recharts mide y
+ * Gráfica que se monta al entrar en pantalla y con el navegador libre (T8b). Recharts mide y
  * maqueta al montar: las cinco a la vez, junto con los datos, bloqueaban el hilo principal. Así
- * cada una va en su propia tarea, después de las tablas. El hueco tiene el mismo alto (sin saltos)
- * y las cifras que importan están además en tablas, que se pintan siempre.
+ * cada una va en su propia tarea, después de las tablas. El hueco tiene el mismo alto (sin saltos).
+ *
+ * Sin margen de anticipo (VS-PERF-1): con 200 px, en móvil la primera gráfica, que queda bajo el
+ * pliegue, descargaba y ejecutaba Recharts durante la carga (Lighthouse Transparencia: TBT y LCP).
  */
 function LazyChart({ spec, label }: { spec: ChartSpec; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const visible = useVisible(ref);
+  const visible = useVisible(ref, "0px");
   const [idle, setIdle] = useState(false);
   useEffect(() => {
     if (!visible) return;
