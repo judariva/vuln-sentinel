@@ -252,7 +252,7 @@ export default {
   "live.bay.atLeast": "at least ",
   "live.bay.cveToday": "CVEs today",
   "live.bay.partial": "PART",
-  "live.bay.srcUnknown": "Source status unknown.",
+  "live.bay.srcUnknown": "No data on source status.",
   "live.bay.dec": "Decisions",
   "live.bay.dec.chip": "{n} alerts",
   "live.bay.dec.chip.min": "at least {n} alerts",

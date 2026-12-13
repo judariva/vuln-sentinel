@@ -278,3 +278,33 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     expect(await within(table).findByText("piden actuar")).toBeInTheDocument();
   });
 });
+
+// -- VS-VOCAB-1: el estado de una fuente que no está bien, con el nombre del glosario --------------
+
+describe("latido de las fuentes: «Parcial» o «Sin datos», nunca el valor crudo de la API", () => {
+  const SOURCES = [
+    { name: "cvelistv5", status: "ok", since: "2099-03-01T00:00:00Z" },
+    { name: "osv", status: "partial", since: "2099-03-01T08:00:00Z" },
+    { name: "kev", status: "unknown", since: "2099-03-01T10:00:00Z" },
+  ];
+  const stub = () =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(fakeFetch({ "/v1/feed/all/changes": { ...CHANGES, feed: "all", sources: SOURCES }, "/v1/feed/alerts/latest.json": LATEST })),
+    );
+
+  it.each([
+    ["/en-vivo", "Parcial", "Sin datos"],
+    ["/en/live", "Partial", "No data"],
+  ])("%s: lista para lector de pantalla y tabla de datos", async (path, partial, unknown) => {
+    stub();
+    renderAt(path);
+    expect(await screen.findByText(new RegExp(`^osv: ${partial}`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^kev: ${unknown}`))).toBeInTheDocument();
+    expect(screen.getByText(/^cvelistv5: OK/)).toBeInTheDocument();
+    const table = await openTable(path === "/en-vivo" ? /^Estado de cada fuente$/ : /^Status of each source$/);
+    expect((await within(table).findByText("osv")).closest("tr")).toHaveTextContent(partial);
+    expect(within(table).getByText("kev").closest("tr")).toHaveTextContent(unknown);
+    expect(table).not.toHaveTextContent(/partial|unknown|desconocido/);
+  });
+});

@@ -14,7 +14,7 @@ export default {
   "alerts.clear": "Quitar los filtros",
   "alerts.empty": "Ninguna alerta vigente.",
   "alerts.empty.filtered": "Ninguna alerta con estos filtros.",
-  "alerts.foot": "<src/>, generado el {when} UTC. La nota CVSS se muestra, pero no decide el nivel. La fecha límite de KEV solo obliga a las agencias federales civiles de EE. UU. Para los demás, sirve de referencia. «Sin fecha» en KEV: la CVE no está en el catálogo de CISA o CISA no fija plazo.",
+  "alerts.foot": "<src/>, generado el {when} UTC. La nota CVSS se muestra, pero no decide el nivel. La fecha límite de KEV solo obliga a las agencias federales civiles de EE. UU. Para los demás, sirve de referencia. «Sin fecha» en KEV: la CVE no está en el catálogo de CISA o CISA no fija fecha límite.",
   "alerts.foot.source": "Fuente:",
   "alerts.search.form": "Buscar una CVE",
   "alerts.search.label": "Buscar por CVE",

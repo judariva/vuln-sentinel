@@ -34,7 +34,7 @@ export default {
   "trends.days.summary": "{from} to {to}: A {a} · B {b} · C {c}. Days with data: {n} of 30.",
   "trends.col.day": "Day",
   "trends.waves.lastDay": "Last day",
-  "trends.waves.alerts": "{n} alerts",
+  "trends.waves.alerts": "{n} alerting evaluations",
   "trends.waves.ago30": "30 days ago",
   "trends.waves.since": "since {date}",
   "trends.waves.today": "today",

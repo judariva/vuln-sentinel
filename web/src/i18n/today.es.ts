@@ -29,7 +29,7 @@ export default {
   "today.tabs.noVendor": "Sin fabricante publicado",
 
   // -- alertas del día ------------------------------------------------------------------------------
-  "today.alerts.eyebrow": "Lo que pide actuar",
+  "today.alerts.eyebrow": "Por nivel de urgencia",
   "today.alerts.title.none": "Ninguna alerta con novedad hoy",
   "today.alerts.title.one": "Una alerta con novedad hoy",
   "today.alerts.title.other": "{n} alertas con novedad hoy, ordenadas por urgencia",
@@ -37,7 +37,7 @@ export default {
   "today.alerts.lead.example": "Fabricantes y productos ficticios del documento de ejemplo.",
   "today.alerts.lead.real": "Del documento del día. Cada tarjeta enlaza a su ficha firmada, con la versión corregida si la fuente la da.",
   "today.alerts.recsError": "No se pudieron leer las fichas de las alertas: no sabemos su versión corregida.",
-  "today.alerts.listed": "El documento lista {n} de las {total} alertas del día; el resto, en <link>el feed de alertas</link>.",
+  "today.alerts.listed": "El documento lista {n} de las {total} alertas con novedad hoy; el resto, en <link>el feed de alertas</link>.",
   "today.alerts.maxRecords": "Fichas leídas: las {n} más urgentes. Las demás, en su enlace.",
   "today.group.count.one": "{n} alerta",
   "today.group.count.other": "{n} alertas",
@@ -57,7 +57,7 @@ export default {
 
   // -- H · cuánto llevan abiertas --------------------------------------------------------------------
   "today.age.title": "Cuánto llevan abiertas",
-  "today.age.h2": "Cuántos días lleva publicada la versión corregida",
+  "today.age.h2": "Días desde el aviso con la versión corregida",
   "today.age.lead": "Cada alerta abierta como una línea de tiempo: cuándo se publicó, cuándo salió el aviso con la versión corregida y cuántos días han pasado desde entonces. En las de CISA KEV, su fecha límite de KEV.",
   "today.age.missing": "las fichas de las alertas de hoy",
   "today.age.simulated": "alertas de un día normal",

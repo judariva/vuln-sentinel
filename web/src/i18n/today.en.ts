@@ -31,7 +31,7 @@ export default {
   "today.tabs.noVendor": "No vendor published",
 
   // -- today's alerts --------------------------------------------------------------------------------
-  "today.alerts.eyebrow": "What needs action",
+  "today.alerts.eyebrow": "By urgency level",
   "today.alerts.title.none": "No alerts new or changed today",
   "today.alerts.title.one": "One alert new or changed today",
   "today.alerts.title.other": "{n} alerts new or changed today, by urgency",
@@ -39,7 +39,7 @@ export default {
   "today.alerts.lead.example": "Fictitious vendors and products from the example document.",
   "today.alerts.lead.real": "From today's document. Each card links to its signed alert page, with the fixed version if the source gives it.",
   "today.alerts.recsError": "Couldn't read the alert pages: we don't know their fixed version.",
-  "today.alerts.listed": "The document lists {n} of today's {total} alerts; the rest are in <link>the alerts feed</link>.",
+  "today.alerts.listed": "The document lists {n} of the {total} alerts new or changed today; the rest are in <link>the alerts feed</link>.",
   "today.alerts.maxRecords": "Pages read: the {n} most urgent. The others, via their link.",
   "today.group.count.one": "{n} alert",
   "today.group.count.other": "{n} alerts",
@@ -59,7 +59,7 @@ export default {
 
   // -- H · how long they've been open -----------------------------------------------------------------
   "today.age.title": "How long they've been open",
-  "today.age.h2": "How many days the fixed version has been out",
+  "today.age.h2": "Days since the advisory with the fixed version",
   "today.age.lead": "Each open alert as a timeline: when it was published, when the advisory with the fixed version came out and how many days have passed since. For CISA KEV entries, their KEV due date.",
   "today.age.missing": "the pages for today's alerts",
   "today.age.simulated": "alerts from a typical day",

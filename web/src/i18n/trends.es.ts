@@ -32,7 +32,7 @@ export default {
   "trends.days.summary": "Del {from} al {to}: A {a} · B {b} · C {c}. Días con dato: {n} de 30.",
   "trends.col.day": "Día",
   "trends.waves.lastDay": "Último día",
-  "trends.waves.alerts": "{n} alertas",
+  "trends.waves.alerts": "{n} evaluaciones con alerta",
   "trends.waves.ago30": "hace 30 días",
   "trends.waves.since": "desde el {date}",
   "trends.waves.today": "hoy",
