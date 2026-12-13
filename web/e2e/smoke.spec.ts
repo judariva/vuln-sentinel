@@ -9,6 +9,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 const HOME_H1 = "Vulnerabilidades explotadas: qué priorizar hoy";
 
+/** Las gráficas se montan al entrar en pantalla (VS-PERF-1): se baja hasta la primera y debe pintarse. */
+async function firstChart(p: Page) {
+  await p.getByTestId("chart-slot").first().scrollIntoViewIfNeeded();
+  await expect(p.locator(".recharts-surface").first()).toBeVisible();
+}
+
 const SCREENS = [
   { name: "Portada", h1: HOME_H1, path: "/", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
   { name: "Portada (ejemplo)", h1: HOME_H1, path: "/?ejemplo", ready: (p: Page) => expect(p.getByTestId("river")).toBeVisible() },
@@ -28,7 +34,7 @@ const SCREENS = [
   },
   { name: "Tendencias", path: "/tendencias", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
-  { name: "Transparencia", path: "/transparencia", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
+  { name: "Transparencia", path: "/transparencia", ready: firstChart },
   { name: "Cómo funciona", path: "/como-funciona", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
   {
     name: "Ficha inexistente",
@@ -53,7 +59,7 @@ const SCREENS = [
   { name: "Alert record (en)", h1: "VS-CVE-2099-1001", path: "/en/alerts/VS-CVE-2099-1001", ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible() },
   { name: "Live (en)", h1: "Today, live", path: "/en/live?ejemplo", ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible() },
   { name: "Trends (en)", h1: "Trends", path: "/en/trends", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
-  { name: "Transparency (en)", h1: "Transparency", path: "/en/transparency", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
+  { name: "Transparency (en)", h1: "Transparency", path: "/en/transparency", ready: firstChart },
   { name: "How it works (en)", h1: "How it works", path: "/en/how-it-works", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
   { name: "Sources (en)", h1: "Sources", path: "/en/sources", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
 ];
