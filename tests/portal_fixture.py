@@ -401,7 +401,26 @@ def metric_rows() -> list[MetricRow]:
                 vendor, device = ALERT_VENDORS[(i + k + n) % len(ALERT_VENDORS)]
                 items.append((level, vendor, device))
         rows += alert_breakdown(d, items)
+        # VS-API-3: avisos revisados por tipo de equipo (la capa de abajo del radar P). Suman el
+        # `ingested` del día; lo que no reparte la tabla, `unknown`, que se cuenta (no se oculta).
+        shares = {t: int(ingested * p) for t, p in INGESTED_SHARES}
+        shares["unknown"] = ingested - sum(shares.values())
+        rows += [
+            MetricRow(d, "ingested.by_device_type", t, float(n)) for t, n in shares.items() if n
+        ]
     return rows
+
+
+# Reparto ficticio de los avisos revisados por tipo de equipo; el resto va a `unknown`.
+INGESTED_SHARES = (
+    ("server", 0.30),
+    ("firewall_vpn", 0.10),
+    ("endpoint", 0.10),
+    ("router", 0.08),
+    ("database", 0.07),
+    ("cloud", 0.05),
+    ("mobile", 0.02),
+)
 
 
 # Fabricantes ficticios (y su tipo de equipo) de las alertas sintéticas de las métricas.

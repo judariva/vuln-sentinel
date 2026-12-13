@@ -38,8 +38,11 @@ function nowHourOf(generatedAt: string, day: string): number {
   return generatedAt.slice(0, 10) === day ? Number(generatedAt.slice(11, 13)) : 24;
 }
 
-/** Del feed completo salen los cambios; las alertas salen solo de su feed. */
-export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], complete: boolean, alertEntries: ChangeEntry[]): Pulse {
+/**
+ * Del feed completo salen los cambios; las alertas salen solo de su feed. Una CVE retirada sigue
+ * contando como aviso, pero no como alerta ni por su nivel (como `summarizeToday`).
+ */
+export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], complete: boolean, alertEntries: ChangeEntry[], withdrawn: ReadonlySet<string> = new Set()): Pulse {
   const day = generatedAt.slice(0, 10);
   const hours = empty();
   const seen = new Set<string>();
@@ -57,7 +60,7 @@ export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], compl
   }
   const alertSeen = new Set<string>();
   for (const e of [...alertEntries].sort((a, b) => a.modified.localeCompare(b.modified))) {
-    if (!e.modified.startsWith(day) || !isLv(e.level)) continue;
+    if (!e.modified.startsWith(day) || !isLv(e.level) || withdrawn.has(e.id)) continue;
     const h = Number(e.modified.slice(11, 13));
     const key = `${h}:${e.id}`;
     if (alertSeen.has(key)) continue;
@@ -65,7 +68,7 @@ export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], compl
     hours[h].alerts.push({ id: e.id, level: e.level });
   }
   const levels = { A: 0, B: 0, C: 0 };
-  for (const e of latest.values()) if (isLv(e.level)) levels[e.level]++;
+  for (const e of latest.values()) if (isLv(e.level) && !withdrawn.has(e.id)) levels[e.level]++;
   return { via: "feed", source: "/v1/feed/all/changes + /v1/feed/alerts/changes", day, hours, total: cves.size, levels, nowHour: nowHourOf(generatedAt, day), complete };
 }
 
@@ -73,7 +76,8 @@ export function pulseFromFeed(generatedAt: string, entries: ChangeEntry[], compl
 export function pulseFromFlow(doc: TodayFlow): Pulse {
   const hours = empty();
   for (const c of doc.cves) {
-    if (!c.observed_at.startsWith(doc.day)) continue;
+    // Sin `observed_at` (el esquema lo permite) no tiene hora: no se pinta en ninguna.
+    if (!c.observed_at?.startsWith(doc.day)) continue;
     const h = Number(c.observed_at.slice(11, 13));
     hours[h].n += 1;
     if (isLv(c.level_final)) hours[h].alerts.push({ id: c.id, level: c.level_final });
@@ -87,8 +91,11 @@ export interface Beat {
   name: string;
   ok: boolean;
   status: string;
-  /** Desde cuándo está en ese estado (minutos desde las 00:00 UTC del día; negativo = antes del día). */
-  sinceMin: number;
+  /**
+   * Desde cuándo está en ese estado (minutos desde las 00:00 UTC del día; negativo = antes del día).
+   * `null` si el documento del día no lo dice (`since: null`, lo permite el esquema).
+   */
+  sinceMin: number | null;
   /** Ventanas en UNKNOWN dentro del día, en minutos [desde, hasta]; `hasta` null = sigue abierta. */
   unknown: [number, number | null][];
   /** Lecturas del día. `null` si la vía no lo dice (cabeza del índice). */
@@ -117,7 +124,7 @@ export function heartbeatFromFlow(doc: TodayFlow): Heartbeat {
       name: s.name,
       ok: isSourceOk(s.status),
       status: s.status,
-      sinceMin: minOfDay(s.since, doc.day),
+      sinceMin: s.since ? minOfDay(s.since, doc.day) : null,
       unknown: (s.unknown_windows ?? []).map(([a, b]) => [minOfDay(a, doc.day), b === null ? null : minOfDay(b, doc.day)]),
       runs: s.runs,
     })),
