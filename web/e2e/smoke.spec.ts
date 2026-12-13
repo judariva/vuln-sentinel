@@ -573,7 +573,9 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
     for (const s of head.sources as { name: string; status: string }[]) {
       const st = s.status.toLowerCase();
       const label = st === "ok" ? "OK" : st === "partial" ? "Parcial" : "Sin datos";
-      await expect(latido.getByText(new RegExp(`^${s.name}: ${label}`))).toHaveCount(1);
+      // El nombre viene de la API: se escapa antes de meterlo en una expresión regular.
+      const name = s.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      await expect(latido.getByText(new RegExp(`^${name}: ${label}`))).toHaveCount(1);
     }
   } else {
     // Si la API no publica la salud de las fuentes, es desconocida: nunca «todo bien».
