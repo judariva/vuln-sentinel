@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { getAlertsLatest, getAllChanges, getChangesHead, getTodayFlow, getVuln } from "@/api/client";
 import type { ChangeEntry, VulnRecord } from "@/api/types";
@@ -12,6 +12,7 @@ import type { ControlState, TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
 import { fmtNum, t as tr, tp, type PlainKey } from "@/i18n";
+import { lazyNs } from "@/i18n/lazy";
 import "@/i18n/live";
 import "@/i18n/shared";
 import { rt, type RichMap } from "@/i18n/rich";
@@ -56,7 +57,7 @@ function sourceState(status: string): string {
  * K lleva three: se carga en diferido (D-1.3), después del texto y de los datos de la pantalla.
  * `npm run budget` lo suma a En vivo («En vivo con su 3D»).
  */
-const FunnelK = lazy(() => import("@/charts/FunnelK").then((m) => ({ default: m.FunnelK })));
+const FunnelK = lazyNs(() => import("@/charts/FunnelK"), (m) => m.FunnelK);
 
 const REFRESH_MS = 5 * 60_000;
 const TOUR_KEY = "vs-hoy-recorrido-v1";
@@ -182,7 +183,7 @@ export function LivePage() {
   );
 }
 
-const SourcesSection = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesSection })));
+const SourcesSection = lazyNs(() => import("@/pages/Sources"), (m) => m.SourcesSection);
 
 function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void }) {
   return (

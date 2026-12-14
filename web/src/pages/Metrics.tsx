@@ -1,4 +1,4 @@
-import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { getMetricsDaily } from "@/api/client";
 import { alertsPerDay, changesByType, detection, funnel, kevLead } from "@/api/metrics";
 import type { MetricsDaily } from "@/api/types";
@@ -8,6 +8,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { useApi } from "@/hooks/useApi";
 import { useVisible } from "@/hooks/useVisible";
 import { fmtNum, t, tp, type PlainKey } from "@/i18n";
+import { lazyNs } from "@/i18n/lazy";
 import "@/i18n/transparency";
 import { rt } from "@/i18n/rich";
 import { whenIdle } from "@/lib/capabilities";
@@ -21,7 +22,7 @@ import { casos, cost, detectionCases, kevCoherence, kevLeadCases, kevLeadDays, m
 import { PagePurpose } from "@/components/PagePurpose";
 
 // Recharts va en su propio bloque (T8b): los textos y las tablas con las cifras se pintan antes.
-const MetricsChart = lazy(() => import("@/pages/MetricsCharts"));
+const MetricsChart = lazyNs(() => import("@/pages/MetricsCharts"), (m) => m.default);
 
 export function MetricsPage() {
   const state = useApi("metrics", (signal) => getMetricsDaily(signal));

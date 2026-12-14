@@ -1,24 +1,17 @@
-import { Fragment, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
 import { Loading } from "@/components/States";
-import { langOf, LANGS, ready, setLang, type Lang } from "@/i18n";
+import { langOf, LANGS, setLang, type Lang } from "@/i18n";
+import { lazyNs } from "@/i18n/lazy";
 import { useLang } from "@/i18n/react";
 import { HomePage } from "@/pages/Home";
 import { NotFoundPage } from "@/pages/NotFound";
 import { PATHS, pathsFor, REDIRECTS } from "@/routes";
 
-/**
- * Pantalla diferida que, antes de pintarse, espera a que su espacio de textos esté cargado en el
- * idioma activo (el módulo de la pantalla lo registra al evaluarse; el inglés llega con `import()`).
- */
-function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType) {
-  return lazy(() => load().then(async (m) => {
-    await ready();
-    return { default: pick(m) };
-  }));
-}
+// Pantalla diferida: espera a que su espacio de textos esté cargado en el idioma activo (`lazyNs`).
+const page = lazyNs;
 
 // Solo la portada va en el JS inicial. Las demás pantallas se descargan al abrirlas (T8b:
 // presupuesto y Lighthouse); Recharts, solo con Métricas. Hoy también: con sus gráficos dentro del
