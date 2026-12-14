@@ -10,6 +10,8 @@ Sirve lo que publica `FeedPublisher` (T5) y las métricas precalculadas en `metr
 - `/v1/vulns/{id}.json` (+ `.jws`): registro OSV completo, `ETag` igual a su hash; `304` con
   `If-None-Match`.
 - `/v1/digest/{fecha}.json` (+ `.jws`): resumen de un día cerrado, inmutable.
+- `/v1/feed/all/snapshot/{fecha}.zip` (+ `.jws`): snapshot índice de un día cerrado (VS-SNAPSHOT-2),
+  tal cual lo guardó y firmó publish; el que no existe, 404. Es el enlace de cada `410`.
 - `/v1/today/flow.json` y `/v1/days/{AAAA-MM-DD}/flow.json` (+ `.jws`): documento del día
   (ADR-0029), tal cual lo guardó y firmó publish; solo hoy y ayer. Sin documento guardado, 404.
 - `/.well-known/vuln-sentinel/keys.json`: JWKS con rotación por `kid`.
@@ -398,6 +400,29 @@ def create_app(cfg: ApiConfig) -> FastAPI:
     @app.get("/v1/digest/{raw_day}.json.jws")
     def digest_jws(request: Request, raw_day: str):
         return maybe_signed(request, digest_doc(raw_day), jws=True)
+
+    # -- snapshot índice (enmienda de ADR-0019 §5, VS-SNAPSHOT-2) -------------------------------
+
+    def snapshot_doc(raw_day: str) -> tuple[Document, Document] | Response:
+        # Solo lo que guardó y firmó publish al cerrar el día; aquí no se genera nada.
+        try:
+            day = _day(raw_day, "fecha")
+        except BadRequestError as exc:
+            return error(400, "bad_request", str(exc))
+        found = pub.snapshot(day)
+        if found is None:
+            return error(404, "not_found", f"no hay snapshot del {day.isoformat()}")
+        return found
+
+    @app.get("/v1/feed/all/snapshot/{raw_day}.zip")
+    def feed_snapshot(request: Request, raw_day: str):
+        found = snapshot_doc(raw_day)
+        return found if isinstance(found, Response) else send(request, found[0])
+
+    @app.get("/v1/feed/all/snapshot/{raw_day}.zip.jws")
+    def feed_snapshot_jws(request: Request, raw_day: str):
+        found = snapshot_doc(raw_day)
+        return found if isinstance(found, Response) else send(request, found[1])
 
     # -- documento del día (ADR-0029) ----------------------------------------------------------
 

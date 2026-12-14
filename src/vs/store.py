@@ -24,7 +24,7 @@ import hashlib
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Engine, delete, func, select, text, update
@@ -35,6 +35,9 @@ from vs.feed.changes import ChangeEntry
 from vs.feed.devices import normalize_name
 from vs.feed.osv import alert_id
 from vs.feed.publish import StoredSignature
+from vs.feed.snapshot import PREFIX as SNAPSHOT_PREFIX
+from vs.feed.snapshot import IndexRow, snapshot_path
+from vs.feed.snapshot import path_day as snapshot_day
 from vs.feed.today import TODAY_PATH, AiCallOfDay, CveOfDay, Queued, RunOfDay
 from vs.instance import Instance, audit
 from vs.model.migrate import create_db_engine, require_url
@@ -820,21 +823,53 @@ def save_feed(
 VULN_PATH_PREFIX = "/v1/vulns/"
 
 
-def load_signatures(session: Session) -> list[StoredSignature]:
-    """Firmas que dejó el job de publicación (ADR-0026), para la API."""
-    rows = session.execute(
-        select(
-            FeedSignature.path,
-            FeedSignature.sha256,
-            FeedSignature.jws,
-            FeedSignature.kid,
-            FeedSignature.body,
-        )
-    )
+_SIGNATURE_COLUMNS = (
+    FeedSignature.path,
+    FeedSignature.sha256,
+    FeedSignature.jws,
+    FeedSignature.kid,
+    FeedSignature.body,
+)
+
+
+def _stored(rows: Iterable[Any]) -> list[StoredSignature]:
     return [
         StoredSignature(p, sha, jws, kid, None if body is None else bytes(body))
         for p, sha, jws, kid, body in rows
     ]
+
+
+def load_signatures(session: Session) -> list[StoredSignature]:
+    """Firmas que dejó el job de publicación (ADR-0026), para la API.
+
+    Sin los snapshots índice (VS-SNAPSHOT-2): pesan megas y `DbFeed` carga esto entero en memoria
+    en cada recarga. Se leen uno a uno con `load_snapshot`.
+    """
+    stmt = select(*_SIGNATURE_COLUMNS).where(FeedSignature.path.not_like(SNAPSHOT_PREFIX + "%"))
+    return _stored(session.execute(stmt))
+
+
+def snapshot_days(session: Session) -> set[date]:
+    """Días con snapshot índice guardado (solo la ruta, sin el cuerpo)."""
+    stmt = select(FeedSignature.path).where(FeedSignature.path.like(SNAPSHOT_PREFIX + "%"))
+    return {d for p in session.scalars(stmt) if (d := snapshot_day(p)) is not None}
+
+
+def load_snapshot(session: Session, day: date) -> StoredSignature | None:
+    """El snapshot índice de `day`, con su cuerpo y su firma; None si no existe."""
+    stmt = select(*_SIGNATURE_COLUMNS).where(FeedSignature.path == snapshot_path(day))
+    found = _stored(session.execute(stmt))
+    return found[0] if found else None
+
+
+def index_rows(session: Session, end: datetime) -> list[IndexRow]:
+    """Registros publicados con `modified` anterior a `end`, sin el cuerpo (snapshot índice)."""
+    stmt = (
+        select(FeedRecord.id, FeedRecord.modified, FeedRecord.level, FeedRecord.sha256)
+        .where(FeedRecord.modified < end)
+        .order_by(FeedRecord.id)
+    )
+    return [IndexRow(i, m, Level.parse(lv), sha) for i, m, lv, sha in session.execute(stmt)]
 
 
 def signature_hashes(session: Session) -> dict[str, str]:

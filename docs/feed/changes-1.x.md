@@ -83,6 +83,16 @@ sube de B a A en el mismo cambio:
 }
 ```
 
+## Cursor fuera de la retención: `410` y snapshot índice (VS-SNAPSHOT-2)
+
+Un `since` más antiguo que la retención (30 días) da `410` con `error` = `gone` y `snapshot`: el
+enlace a `/v1/feed/all/snapshot/{AAAA-MM-DD}.zip`, el **último snapshot que existe** (sin ninguno,
+el de ayer). Es un zip con el índice firmado de los registros publicados al cierre de ese día, sin
+los registros. Para ponerte al día: bajas el índice, pides cada `/v1/vulns/{id}.json` que te falte
+o haya cambiado y sigues este índice de cambios con `since` = `cursor` del manifiesto.
+
+Contrato completo y pruebas: [`snapshot-1.x.md`](snapshot-1.x.md).
+
 ## Métrica V6: número de casos
 
 En `/v1/metrics/daily.json`, una fila por día. La calcula `job-daily` (`vs.metrics.daily.kev_lead`)

@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from vs.feed import cvss
@@ -54,6 +54,7 @@ from vs.feed.osv import (
     ts,
 )
 from vs.feed.sign import KidAlias, Signer, jwks, sign_detached
+from vs.feed.snapshot import ZIP, IndexRow, build_manifest, pack, path_day, snapshot_path
 from vs.rules.engine import AudienceLike, LevelChange, RuleEngine, assess
 from vs.rules.levels import Level
 from vs.rules.lists import EMPTY_LISTS, RuleLists
@@ -160,6 +161,30 @@ def _ranges(record: Mapping[str, Any]) -> bool:
 
 def _parse(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def snapshot_headers(body: bytes) -> dict[str, str]:
+    """Cabeceras del zip del snapshot: inmutable y con `ETag` = sha256 de sus bytes."""
+    return {
+        "Content-Type": ZIP,
+        "X-VS-Schema": FEED_SCHEMA_VERSION,
+        "ETag": f'"{sha256_hex(body)}"',
+        "Cache-Control": IMMUTABLE,
+    }
+
+
+def snapshot_documents(row: StoredSignature | None) -> tuple[Document, Document] | None:
+    """(zip, firma) de una fila guardada de snapshot. La firma es la que dejó publish: aquí no se
+    firma nada (ADR-0026). None sin fila, sin cuerpo o sin firma."""
+    if row is None or row.body is None or not row.jws:
+        return None
+    doc = Document(row.path, row.body, snapshot_headers(row.body))
+    jws_headers = {
+        "Content-Type": JWS,
+        "X-VS-Schema": FEED_SCHEMA_VERSION,
+        "Cache-Control": IMMUTABLE,
+    }
+    return doc, Document(row.path + ".jws", row.jws.encode("ascii"), jws_headers)
 
 
 def latest_entry(
@@ -275,13 +300,21 @@ class FeedPublisher:
         self._stored: dict[str, StoredSignature] = {}
         self._last: datetime | None = None
         self.status: FeedStatus | None = None
+        # Días con snapshot índice guardado (VS-SNAPSHOT-2). Solo los días: el cuerpo se lee
+        # bajo demanda (`snapshot`), no se carga con el feed.
+        self.snapshot_days: set[date] = set()
 
     # -- utilidades -----------------------------------------------------------------------------
 
     def snapshot_url(self, now: datetime) -> str:
-        """Último snapshot diario completo (el del día anterior)."""
-        day = (now - timedelta(days=1)).date().isoformat()
-        return self.config.url(f"/v1/feed/all/snapshot/{day}.zip")
+        """Último snapshot índice que existe; sin ninguno, el del día anterior.
+
+        El snapshot de D lo genera la primera publicación tras la medianoche: hasta entonces el
+        último que existe es el de D-1, y el enlace del 410 lleva a ese en vez de a un 404.
+        """
+        yesterday = (now - timedelta(days=1)).date()
+        days = [d for d in self.snapshot_days if d <= yesterday]
+        return self.config.url(snapshot_path(max(days) if days else yesterday))
 
     def _allowed(self, records: Iterable[Record]) -> list[Record]:
         out = []
@@ -486,6 +519,27 @@ class FeedPublisher:
         """Firmas y documentos que dejó el job de publicación (lo que sirve la API, ADR-0026)."""
         for s in stored:
             self._stored[s.path] = s
+            day = path_day(s.path)
+            if day is not None:
+                self.snapshot_days.add(day)
+
+    # -- snapshot índice (VS-SNAPSHOT-2) ----------------------------------------------------------
+
+    def index_rows(self) -> list[IndexRow]:
+        """Lo publicado en memoria como filas del índice (en el job salen de `feed_record`)."""
+        return [
+            IndexRow(i, _parse(p.record["modified"]), p.level, p.sha256)
+            for i, p in self._records.items()
+        ]
+
+    def snapshot_document(self, day: date, rows: Iterable[IndexRow]) -> Document:
+        """El zip del índice del día `day`, con los registros vigentes a su cierre."""
+        body = pack(build_manifest(day, rows))
+        return Document(snapshot_path(day), body, snapshot_headers(body))
+
+    def snapshot(self, day: date) -> tuple[Document, Document] | None:
+        """(zip, firma) del snapshot guardado de `day`; None si no existe o no tiene firma."""
+        return snapshot_documents(self._stored.get(snapshot_path(day)))
 
     def stored_document(self, path: str, cache: str | None = HEAD) -> Document | None:
         """Documento guardado tal cual lo publicó el job (`alerts/latest.json`, `keys.json`)."""

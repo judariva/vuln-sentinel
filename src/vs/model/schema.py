@@ -156,7 +156,8 @@ class FeedSignature(Base):
 
     Una fila por ruta. `sha256` es el de los bytes firmados: la API solo sirve la firma si sus
     bytes tienen ese hash. `body` va solo en los documentos que la API no puede reconstruir igual
-    (`alerts/latest.json` y `keys.json`); `expires_at`, en los que caducan con la retención.
+    (`alerts/latest.json`, `keys.json`, el documento del día y el snapshot índice, VS-SNAPSHOT-2);
+    `expires_at`, en los que caducan con la retención.
     """
 
     __tablename__ = "feed_signature"

@@ -47,6 +47,8 @@ from vs.feed.publish import (
     StoredSignature,
 )
 from vs.feed.sign import Signer
+from vs.feed.snapshot import day_end, expires_at
+from vs.feed.snapshot import path_day as snapshot_day
 from vs.feed.today import (
     DAY_PATH_RE,
     TODAY_PATH,
@@ -64,6 +66,7 @@ from vs.store import (
     alerting_ids,
     connect,
     get_state,
+    index_rows,
     last_feed_modified,
     load_day,
     load_feed_entries,
@@ -123,8 +126,33 @@ def format_backfill(state: dict, alerting: Iterable[str], device_table: str = ""
 
 
 def stores_body(path: str) -> bool:
-    """¿La API sirve este documento tal cual lo guardó publish? (ADR-0026, ADR-0029)."""
-    return path in STORED_BODIES or path == TODAY_PATH or DAY_PATH_RE.fullmatch(path) is not None
+    """¿La API sirve este documento tal cual lo guardó publish?
+
+    ADR-0026, ADR-0029 y el snapshot índice (VS-SNAPSHOT-2).
+    """
+    return (
+        path in STORED_BODIES
+        or path == TODAY_PATH
+        or DAY_PATH_RE.fullmatch(path) is not None
+        or snapshot_day(path) is not None
+    )
+
+
+def closing_day(state: dict, now: datetime) -> date | None:
+    """Día cerrado cuyo snapshot índice se genera en esta ejecución; None si no toca.
+
+    Toca en la primera ejecución tras la medianoche UTC, es decir, si la anterior terminó antes
+    de ella. Así `feed_record` tiene, todavía sin tocar, justo lo vigente al cierre del día. Sin
+    ejecución anterior no hay feed que congelar. Si la anterior ya fue de hoy, ese snapshot ya se
+    hizo (o el día no se puede reconstruir: nunca se genera uno que no sea el del cierre).
+    """
+    last = state.get("modified")
+    if not last:
+        return None
+    day = now.date() - timedelta(days=1)
+    if datetime.fromisoformat(str(last).replace("Z", "+00:00")) >= day_end(day):
+        return None
+    return day
 
 
 def doc_kinds_and_budget(settings: Settings) -> tuple[DocKinds, int, Decimal]:
@@ -343,6 +371,11 @@ def run(
 
     with Session(engine) as session, session.begin():
         state = get_state(session, STATE)
+        # VS-SNAPSHOT-2: el índice del día cerrado se congela ANTES de publicar nada en esta
+        # ejecución, con lo que `feed_record` tenía al cierre (sin cuerpos: id, modified, nivel,
+        # sha256).
+        closing = closing_day(state, now)
+        frozen = index_rows(session, day_end(closing)) if closing is not None else None
         max_run, max_hist = max_ids(session)
         touched = touched_since(
             session, int(state.get("run_id", 0)), max_run, int(state.get("history_id", 0))
@@ -391,7 +424,12 @@ def run(
         # ADR-0026: las firmas entran en la misma transacción que el feed y que el cambio de
         # `job_state` con el que la API recarga, así que la API nunca ve bytes sin su firma.
         already = signature_hashes(session)
-        signed = presign(pub, signable_documents(pub, changed | set(backfill), now), already)
+        to_sign = signable_documents(pub, changed | set(backfill), now)
+        if closing is not None and frozen is not None:
+            # Firmado y guardado con su cuerpo; caduca a los `RETENTION_DAYS` y el borrado de los
+            # caducados va en este mismo paso (`save_signatures`).
+            to_sign.append((pub.snapshot_document(closing, frozen), expires_at(closing)))
+        signed = presign(pub, to_sign, already)
         keys = keys_row(pub, already)
         rows = [(row, expires) for _doc, _jws, row, expires in signed]
         if keys is not None:
@@ -440,6 +478,8 @@ def run(
         backfill=len(set(backfill) - changed),
         reformat=len(reformat),
         reformat_changed=len({alert_id(c) for c in reformat} & changed),
+        snapshot=closing.isoformat() if closing is not None else None,
+        snapshot_records=len(frozen) if frozen is not None else None,
         modified=ts(now),
         unknown_sources=[s.source for s in status.sources if s.unknown],
     )
