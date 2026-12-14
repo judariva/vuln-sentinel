@@ -5,9 +5,9 @@ import { t } from "@/i18n";
 import { paths } from "@/routes";
 
 /**
- * Documentación (VS-NAV-1). Página mínima y honesta mientras no existen `/docs`, `/docs/guias` ni
- * `/docs/referencia` (briefs 5 y 6 de VS-PAGES-1): dice que está en preparación y enlaza solo a lo
- * que ya existe. No inventa contenido.
+ * Documentación (VS-NAV-1). Página mínima y honesta mientras no existen el tutorial ni `/docs/guias`
+ * (brief 5 de VS-PAGES-1): dice qué falta y enlaza solo a lo que ya existe, incluida la referencia
+ * de la API (`/docs/referencia`, VS-DOCREF-1). No inventa contenido.
  */
 export function DocsPage() {
   const P = paths();
@@ -29,6 +29,11 @@ export function DocsPage() {
           {t("docs.now.title")}
         </h2>
         <ul className="grid gap-1.5 text-sm">
+          <li>
+            <Link className={link} to={P.reference}>
+              {t("docs.now.reference")}
+            </Link>
+          </li>
           <li>
             <Link className={link} to={`${P.howto}#usar-el-feed`}>
               {t("docs.now.feed")}

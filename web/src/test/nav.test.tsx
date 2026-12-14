@@ -122,15 +122,18 @@ describe("menú y pie en 3 bloques (VS-NAV-1)", () => {
 
 describe("Documentación (VS-NAV-1): página mínima, sin contenido inventado", () => {
   it.each([
-    ["/docs", "Documentación", "En preparación.", "/como-funciona#usar-el-feed"],
-    ["/en/docs", "Documentation", "In preparation.", "/en/how-it-works#usar-el-feed"],
-  ])("%s: H1, pregunta, «en preparación» y enlaces solo a lo que existe", async (path, h1, status, feed) => {
+    ["/docs", "Documentación", "En preparación.", "/como-funciona#usar-el-feed", "/docs/referencia"],
+    ["/en/docs", "Documentation", "In preparation.", "/en/how-it-works#usar-el-feed", "/en/docs/reference"],
+  ])("%s: H1, pregunta, «en preparación» y enlaces solo a lo que existe", async (path, h1, status, feed, reference) => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt(path);
     expect(await screen.findByRole("heading", { level: 1, name: h1 })).toBeInTheDocument();
     expect(screen.getByTestId("page-purpose")).toBeInTheDocument();
     expect(screen.getByTestId("docs-status")).toHaveTextContent(status);
+    // La referencia ya existe (VS-DOCREF-1): no se da por pendiente y se enlaza.
+    expect(screen.getByTestId("docs-status")).not.toHaveTextContent(/referencia|reference/i);
     const links = within(screen.getByTestId("docs")).getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(links).toContain(reference);
     expect(links).toContain(feed);
     expect(links).toContain(feed.replace("#usar-el-feed", "#firma"));
     expect(links).toContain(`${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json`);

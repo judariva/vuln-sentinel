@@ -28,6 +28,7 @@ type Dicts = typeof es &
   typeof import("./alerts.es").default &
   typeof import("./transparency.es").default &
   typeof import("./howto.es").default &
+  typeof import("./reference.es").default &
   typeof import("./sources.es").default;
 
 export type Key = keyof Dicts & string;

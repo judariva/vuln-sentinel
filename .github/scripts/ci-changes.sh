@@ -37,9 +37,10 @@ if [[ "$event" == "pull_request" ]]; then
     while IFS= read -r f; do
       [[ -z "$f" ]] && continue
       # Imagen: lo que cambia sus bases o sus dependencias. Va aparte porque una ruta puede activar
-      # varios jobs (uv.lock activa también web y lighthouse).
+      # varios jobs (uv.lock activa también web y lighthouse). `schema/` entra en el build del portal
+      # de la imagen (`COPY schema /schema`, VS-DOCREF-1): un cambio solo de esquema la construye.
       case "$f" in
-        Dockerfile | infra/compose/* | uv.lock | pyproject.toml | web/package.json | web/package-lock.json) image=true ;;
+        Dockerfile | infra/compose/* | uv.lock | pyproject.toml | web/package.json | web/package-lock.json | schema/*) image=true ;;
       esac
       case "$f" in
         # La propia CI: cualquier cambio ejecuta todo.
@@ -47,11 +48,13 @@ if [[ "$event" == "pull_request" ]]; then
         infra/terraform/*) terraform=true ;;
         # Portal y presupuestos/Lighthouse.
         web/*) web=true; lighthouse=true ;;
+        # El build del portal genera la referencia de la API desde schema/ (VS-DOCREF-1).
+        schema/*) web=true; lighthouse=true ;;
         # La API con fixtures que sirve el portal en las pruebas de humo y en Lighthouse.
         src/vs/api/* | tests/portal_fixture.py | pyproject.toml | uv.lock) web=true; lighthouse=true ;;
         # El resto del backend alimenta los fixtures del portal (feed, flujo del día, métricas):
         # pruebas de humo y axe, sí; Lighthouse lo vuelve a medir main con la mediana de 3.
-        src/* | tests/* | config/* | schema/*) web=true ;;
+        src/* | tests/* | config/*) web=true ;;
       esac
     done <<< "$files"
   else

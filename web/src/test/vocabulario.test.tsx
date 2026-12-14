@@ -120,8 +120,19 @@ const SOURCE_NAME = /zzfuente|cvelistv5|(?<!\p{L})kev(?!\p{L})/u;
  */
 const statePieces = (root: HTMLElement) => [
   ...paintedBlocks(root, " "),
-  ...[...root.querySelectorAll("tr")].map((tr) => [...tr.children].map((c) => c.textContent ?? "").join(" ")),
+  ...[...withoutLiterals(root).querySelectorAll("tr")].map((tr) => [...tr.children].map((c) => c.textContent ?? "").join(" ")),
 ];
+
+/**
+ * En la referencia de la API, lo que va en `code` son valores literales del contrato (`unknown`,
+ * `seal`, nombres de campo), no prosa: se quitan antes de mirar, igual que las rutas.
+ */
+function withoutLiterals(source: HTMLElement): HTMLElement {
+  if (!source.querySelector('[data-testid="reference"]')) return source;
+  const copy = source.cloneNode(true) as HTMLElement;
+  for (const el of copy.querySelectorAll('[data-testid="reference"] code')) el.remove();
+  return copy;
+}
 
 /**
  * Bloques con un estado crudo. En `es` «unknown» y «partial» no salen en ningún texto propio: valen
@@ -223,6 +234,7 @@ const ROUTES: Record<Lang, Record<string, string>> = {
   es: {
     Inicio: "/",
     "Cómo funciona": "/como-funciona",
+    Referencia: "/docs/referencia",
     "En vivo": "/en-vivo",
     // Redirige a la sección Fuentes de En vivo (VS-NAV-1).
     Fuentes: "/fuentes",
@@ -238,6 +250,7 @@ const ROUTES: Record<Lang, Record<string, string>> = {
   en: {
     Home: "/en",
     "How it works": "/en/how-it-works",
+    Reference: "/en/docs/reference",
     Live: "/en/live",
     Sources: "/en/sources",
     Documentation: "/en/docs",
@@ -271,7 +284,8 @@ const API = {
 const BLOCK = "p,li,td,th,h1,h2,h3,h4,h5,h6,dd,dt,caption,figcaption,button,label,summary,option,legend,text,title,div,section,article";
 
 /** Lo que se pinta, por bloque: el texto de cada párrafo, celda o rótulo, y sus atributos leíbles. */
-function paintedBlocks(root: HTMLElement, glue = ""): string[] {
+function paintedBlocks(source: HTMLElement, glue = ""): string[] {
+  const root = withoutLiterals(source);
   const groups = new Map<Element, string[]>();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {

@@ -23,6 +23,7 @@ const SCREENS = [
   { slug: "tendencias-ejemplo", path: "/tendencias?ejemplo", ready: "year-summary" },
   { slug: "transparencia", path: "/transparencia", ready: null },
   { slug: "como-funciona", path: "/como-funciona", ready: "howto" },
+  { slug: "referencia", path: "/docs/referencia", ready: "reference" },
   // Fuentes es una sección de En vivo y Gestión sale del portal público (VS-NAV-1).
   { slug: "fuentes", path: "/fuentes", ready: "sources-table" },
   { slug: "documentacion", path: "/docs", ready: "docs-status" },

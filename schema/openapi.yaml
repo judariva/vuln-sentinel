@@ -80,8 +80,8 @@ paths:
         Entradas posteriores al cursor `since`, en orden `(modified, id)` estrictamente creciente.
         Sin `since` empieza en el horizonte de la retención (30 días). Sigue con `next` mientras
         `has_more` sea `true`. `modified` y `sources` dicen cuándo terminó la última ejecución del
-        publicador y el estado de cada fuente (una fuente caída sale como `error`, nunca como «sin
-        novedades»). TTL de 60 s. Contrato: `docs/feed/changes-1.x.md`.
+        publicador y el estado de cada fuente (una fuente sin datos sale como `unknown`, nunca como
+        «sin novedades»). TTL de 60 s. Contrato: `docs/feed/changes-1.x.md`.
       parameters:
         - $ref: "#/components/parameters/Feed"
         - $ref: "#/components/parameters/Since"
@@ -510,7 +510,7 @@ components:
         application/jose:
           schema: { $ref: "#/components/schemas/DetachedJws" }
     SignatureHead:
-      description: Firma de un documento que cambia (ver `Signature`).
+      description: "Firma de un documento que cambia: JWS compacto detached sobre sus bytes exactos."
       headers:
         Cache-Control: { $ref: "#/components/headers/CacheControlHead" }
         X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
@@ -518,7 +518,7 @@ components:
         application/jose:
           schema: { $ref: "#/components/schemas/DetachedJws" }
     SignatureImmutable:
-      description: Firma de un documento cerrado (ver `Signature`).
+      description: "Firma de un documento cerrado: JWS compacto detached sobre sus bytes exactos."
       headers:
         Cache-Control: { $ref: "#/components/headers/CacheControlImmutable" }
         X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
@@ -545,7 +545,7 @@ components:
       description: Más antiguo que la retención (30 días). Lleva el enlace al snapshot diario.
       headers:
         ETag:
-          description: SHA-256 de este cuerpo de error. No sirve para nada útil; se describe porque sale.
+          description: SHA-256 de este cuerpo de error. Los errores no se guardan (`no-store`).
           schema: { type: string, pattern: '^"[0-9a-f]{64}"$' }
         Cache-Control: { $ref: "#/components/headers/CacheControlNoStore" }
         X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
@@ -603,7 +603,7 @@ components:
               level: { type: string }
               types:
                 type: array
-                description: Tipos de los cambios del día, en el orden en que llegaron.
+                description: Tipo principal de cada cambio del día, sin repetir y en el orden en que llegaron.
                 items: { type: string }
               modified: { type: string, format: date-time }
               sha256: { type: string, pattern: "^[0-9a-f]{64}$" }

@@ -287,7 +287,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        screen: [portada, hoy, alertas, detalle, tendencias, transparencia, como-funciona, documentacion, en-vivo]
+        screen: [portada, hoy, alertas, detalle, tendencias, transparencia, como-funciona, documentacion, referencia, en-vivo]
     defaults:
       run:
         working-directory: web

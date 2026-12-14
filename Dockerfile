@@ -20,6 +20,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
+# La referencia de la API se genera en el build desde ../schema (VS-DOCREF-1).
+COPY schema /schema
 RUN npm run build
 
 FROM python:3.15-slim-bookworm@sha256:498829c717b1e59fc42f0e7865eafe4e04ca0f70a3769d4ae70ba218df54507c

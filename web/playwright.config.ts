@@ -9,7 +9,7 @@ export default defineConfig({
   testDir: "./e2e",
   // Las capturas y los datos correctos tienen su propia configuración y su propio fixture
   // (`playwright.shots.config.ts`, `playwright.data.config.ts`).
-  testIgnore: ["shots.spec.ts", "datos.spec.ts"],
+  testIgnore: ["shots.spec.ts", "datos.spec.ts", "referencia.spec.ts"],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,

@@ -135,8 +135,9 @@ Bloques del menú y del pie (VS-NAV-1; mapa en `docs/producto/00-propuesta-porta
 
 ## Comprobación automática
 
-`web/src/test/vocabulario.test.tsx` pinta las 10 rutas del portal en `es` y en `en` (también los
-diccionarios enteros) y falla si aparece un término de esta tabla. Cada término de la columna
+`web/src/test/vocabulario.test.tsx` pinta las rutas del portal en `es` y en `en` (también los
+diccionarios enteros; en la referencia de la API no mira lo que va en `code`, que son valores del
+contrato) y falla si aparece un término de esta tabla. Cada término de la columna
 **No usar** de arriba está aquí o en la tabla de excepciones. Sin distinguir mayúsculas, salvo los
 términos escritos en mayúsculas; `*` al final admite cualquier terminación.
 

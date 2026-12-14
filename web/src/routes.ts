@@ -25,10 +25,11 @@ export const PATHS = {
   howto: "/como-funciona",
   /**
    * Documentación para equipos técnicos (VS-NAV-1, decisión 4 de VS-PAGES-1). Hoy, una página mínima
-   * que dice que está en preparación y enlaza a lo que ya existe; el contenido llega con los briefs
-   * 5 y 6 (`/docs/guias`, `/docs/referencia`).
+   * que dice qué falta y enlaza a lo que ya existe; las guías llegan con el brief 5 (`/docs/guias`).
    */
   docs: "/docs",
+  /** Referencia de la API (VS-DOCREF-1), generada del OpenAPI y de `schema/`. */
+  reference: "/docs/referencia",
   /**
    * Gestión: fuera del portal público hasta que lea la API (VS-NAV-1). La ruta solo se monta en
    * desarrollo (`import.meta.env.DEV`, `App.tsx`); el build de producción no la lleva.
@@ -52,6 +53,7 @@ export const PATHS_EN: Record<PathName, string> = {
   trends: "/en/trends",
   howto: "/en/how-it-works",
   docs: "/en/docs",
+  reference: "/en/docs/reference",
   admin: PATHS.admin,
 };
 
@@ -113,6 +115,7 @@ const SCREEN_KEY: Record<Exclude<PathName, "detail">, PlainKey> = {
   trends: "nav.trends",
   howto: "nav.howto",
   docs: "nav.docs",
+  reference: "nav.reference",
   admin: "nav.admin",
 };
 

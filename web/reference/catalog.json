@@ -1,0 +1,1510 @@
+{
+ "text": {
+  "info.description": {
+   "src": "05d7faec892b",
+   "en": "Read-only API of the vuln-sentinel feed: extended OSV records, a change index with a cursor, current alerts, the day document, the daily digest, metrics and public keys.\n\n`info.version` is the version of the feed contract, the same as the `X-VS-Schema` header. Within `1.x`, changes only add fields: nothing is removed or renamed.\n\n## Common rules\n\n- **`GET` only.** Any other method gets `405` with `Allow: GET`.\n- **No authentication.** Everything here is public.\n- Every response carries `X-VS-Schema` and `X-Content-Type-Options: nosniff`.\n- Errors carry `Cache-Control: no-store` and an `Error` body.\n- A JSON `200` carries an `ETag` (SHA-256 of the bytes served). With a matching `If-None-Match`, the response is `304` with no body. Signatures (`.jws`) carry no `ETag`.\n- Hosts depend on the deployment: `servers` is relative to the origin that serves this file.\n\n## Signature and verification\n\nEach JSON document that can be verified has its signature at the same path with `.jws`. It is a compact **detached** ES256 JWS (RFC 7797, `b64: false`) over the **exact bytes** of the document: `<header>..<signature>`. Keep the document exactly as you receive it; if you reformat it, the signature no longer matches.\n\nThe public keys are at `/.well-known/vuln-sentinel/keys.json` (JWKS, rotation by `kid`; the `kid` is the RFC 7638 thumbprint of the key). That JWKS comes from the same origin as the feed, so it is not enough: pin the thumbprints published outside the origin (`docs/feed/keys.md` in the repository and the release notes), require freshness and remember the last `modified` you saw.\n\nHow to do it, with Python or with `openssl`: `examples/verify/` in the repository (`examples/verify/README.md`, `verify.py`, `verify.sh`).\n\nThe API does not hold the signing key: it serves the signatures stored by the publishing job. A signature is only served if it matches the bytes being served; if there is none, `503 signing_unavailable`. That is the normal case for the head of the index (`/v1/feed/{feed}/changes.jws`): what can be verified are the sealed hours.\n\n## Contracts\n\nSchemas in `schema/` and contracts in `docs/feed/` in the repository: `changes-1.x.md`, `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md` and `keys.md`."
+  },
+  "tag.feed": {
+   "src": "54a6c3d6d301",
+   "en": "Records, change index and current alerts."
+  },
+  "tag.dia": {
+   "src": "cb734b3ccfa1",
+   "en": "Day document and digest of a closed day."
+  },
+  "tag.claves": {
+   "src": "db8bf5246689",
+   "en": "Public keys to verify the signatures."
+  },
+  "tag.metricas": {
+   "src": "518d1c1a166c",
+   "en": "Daily metrics and cost, precomputed."
+  },
+  "param.Feed": {
+   "src": "c04923988caa",
+   "en": "`all` (every CVE with its level) or `alerts` (only levels A, B or C). Any other value gives `404`."
+  },
+  "param.Since": {
+   "src": "cd26ece08e22",
+   "en": "Opaque cursor: the `next` of the previous page. Do not build it yourself. Malformed, `400`; older than the retention period, `410` with the link to the daily snapshot."
+  },
+  "param.Limit": {
+   "src": "5457c21f6255",
+   "en": "Entries per page. 1000 by default; above 5000 it is cut to 5000. `0` or a value that is not an integer, `400`."
+  },
+  "param.Hour": {
+   "src": "313187e90491",
+   "en": "Closed UTC hour, `YYYY-MM-DDTHH`. Any other format, `400`."
+  },
+  "param.VulnId": {
+   "src": "d954cfad4e64",
+   "en": "Record ID, `VS-CVE-YYYY-NNNN`. Any other format, or an ID that is not in the feed, `404`."
+  },
+  "param.Day": {
+   "src": "7e89c23c39a0",
+   "en": "UTC day, `YYYY-MM-DD`. Any other format, `400`."
+  },
+  "param.getMetricsDaily.from": {
+   "src": "dcb6f7e468b5",
+   "en": "First day (YYYY-MM-DD). By default, `to` minus 29 days."
+  },
+  "param.getMetricsDaily.to": {
+   "src": "5fafb422bd59",
+   "en": "Last day (YYYY-MM-DD). By default, yesterday (UTC)."
+  },
+  "param.getMetricsDaily.metric": {
+   "src": "76afe91f3bd1",
+   "en": "Metrics you want; can be repeated. Without it, all of them. Asking for a donation metric while donations are disabled gives `404`."
+  },
+  "param.getMetricsCost.from": {
+   "src": "71e96d40030e",
+   "en": "First month (YYYY-MM). By default, `to` minus 11 months."
+  },
+  "param.getMetricsCost.to": {
+   "src": "921a3c84558c",
+   "en": "Last month (YYYY-MM). By default, the current month (UTC)."
+  },
+  "header.ETag": {
+   "src": "85843539d91f",
+   "en": "Hexadecimal SHA-256 of the bytes served, in quotes. Use it with `If-None-Match`."
+  },
+  "header.CacheControlHead": {
+   "src": "335049b868ec",
+   "en": "Document that changes; 60 s TTL."
+  },
+  "header.XVSSchema": {
+   "src": "35847e15e811",
+   "en": "Version of the feed contract (`info.version`)."
+  },
+  "header.Gone.ETag": {
+   "src": "9ff5d326c208",
+   "en": "SHA-256 of this error body. Errors are not stored (`no-store`)."
+  },
+  "header.NotModified.Cache-Control": {
+   "src": "5373417c7257",
+   "en": "The same as on the `200`, if the document carries it (a CVE record does not)."
+  },
+  "header.CacheControlNoStore": {
+   "src": "5e992d86f6e2",
+   "en": "Errors are not stored."
+  },
+  "header.CacheControlImmutable": {
+   "src": "d06d68c7748d",
+   "en": "Closed document that does not change."
+  },
+  "response.NotModified": {
+   "src": "c6edc7e0b9a3",
+   "en": "The `ETag` matches `If-None-Match`. No body."
+  },
+  "response.BadRequest": {
+   "src": "8388a5c9937f",
+   "en": "Invalid parameter (`error` = `bad_request`)."
+  },
+  "response.NotFound": {
+   "src": "81d83cc17953",
+   "en": "Does not exist (`error` = `not_found`)."
+  },
+  "response.Gone": {
+   "src": "3c2693c12b18",
+   "en": "Older than the retention period (30 days). Carries the link to the daily snapshot."
+  },
+  "response.Signature": {
+   "src": "d191d6ee2319",
+   "en": "Compact detached ES256 JWS (RFC 7797) over the exact bytes of the document at the same path without `.jws`. Verified with `/.well-known/vuln-sentinel/keys.json` and `examples/verify/` in the repository."
+  },
+  "response.SignatureHead": {
+   "src": "a74687deade4",
+   "en": "Signature of a document that changes: compact detached JWS over its exact bytes."
+  },
+  "response.SignatureImmutable": {
+   "src": "d401baacc18c",
+   "en": "Signature of a closed document: compact detached JWS over its exact bytes."
+  },
+  "response.SigningUnavailable": {
+   "src": "a3c582297a77",
+   "en": "This origin has no stored signature for these bytes (`error` = `signing_unavailable`). The public API does not hold the key: it only serves the signatures stored by the publishing job."
+  },
+  "response.getChanges.200": {
+   "src": "0e031a257ea0",
+   "en": "Page of the index (`sealed: false`)."
+  },
+  "response.getSealedHour.200": {
+   "src": "7af01bcc5ee7",
+   "en": "Sealed page (`sealed: true`)."
+  },
+  "response.getAlertsLatest.200": {
+   "src": "1d0ab1fb69ec",
+   "en": "Current state of the alerts."
+  },
+  "response.getVuln.200": {
+   "src": "71d0a0e434e8",
+   "en": "Full record."
+  },
+  "response.getDigest.200": {
+   "src": "01a589b60fc6",
+   "en": "Digest of the day."
+  },
+  "response.getTodayFlow.200": {
+   "src": "447b8d281bb8",
+   "en": "Day document."
+  },
+  "response.getDayFlow.200": {
+   "src": "447b8d281bb8",
+   "en": "Day document."
+  },
+  "response.getKeys.200": {
+   "src": "6e5dae7e5816",
+   "en": "JWKS."
+  },
+  "response.getMetricsDaily.200": {
+   "src": "6cdeed9c1cda",
+   "en": "Rows of the period."
+  },
+  "response.getMetricsCost.200": {
+   "src": "c9df1b1bf5fb",
+   "en": "Cost per month."
+  },
+  "op.getChanges.summary": {
+   "src": "af57ce51ab59",
+   "en": "Head of the change index, with a cursor"
+  },
+  "op.getChanges.description": {
+   "src": "67591c044c52",
+   "en": "Entries after the `since` cursor, in strictly increasing `(modified, id)` order. Without `since` it starts at the retention horizon (30 days). Follow `next` while `has_more` is `true`. `modified` and `sources` say when the last publisher run ended and the state of each source (a source with no data shows as `unknown`, never as “nothing new”). 60 s TTL. Contract: `docs/feed/changes-1.x.md`."
+  },
+  "op.getChangesSignature.summary": {
+   "src": "f8934fc5cd77",
+   "en": "Signature of the head of the index"
+  },
+  "op.getChangesSignature.description": {
+   "src": "25a8ff523bb3",
+   "en": "Same parameters as the head. The head changes on every request (`generated_at`), so there is only a signature where the origin holds the key: the public API answers `503`. What can be verified are the sealed hours."
+  },
+  "op.getSealedHour.summary": {
+   "src": "2cb4880314f3",
+   "en": "Sealed hour of the index (immutable)"
+  },
+  "op.getSealedHour.description": {
+   "src": "16a922792d7a",
+   "en": "Entries of a closed UTC hour. Only hours with changes exist: an empty hour, the current hour or a future one give `404`. Outside the retention period, `410`. A sealed hour with only entries older than 1.1.0 stays at `schema_version` `1.0.0`, with its bytes and its signature."
+  },
+  "op.getSealedHourSignature.summary": {
+   "src": "cf492c583375",
+   "en": "Signature of a sealed hour"
+  },
+  "op.getAlertsLatest.summary": {
+   "src": "22a4a5aa8949",
+   "en": "Current alerts (A, B and C)"
+  },
+  "op.getAlertsLatest.description": {
+   "src": "0288a46ab9d2",
+   "en": "The document left by the publishing job (its bytes are the signed ones). Each entry comes from the signed record of the CVE. Contract: `docs/feed/alerts-latest-1.x.md`."
+  },
+  "op.getAlertsLatestSignature.summary": {
+   "src": "9a5fce6b7f6d",
+   "en": "Signature of the current alerts"
+  },
+  "op.getVuln.summary": {
+   "src": "eb505bd564de",
+   "en": "Extended OSV record of a CVE"
+  },
+  "op.getVuln.description": {
+   "src": "00e25a240739",
+   "en": "OSV 1.9.2 record with the `database_specific.vuln_sentinel` extension (level, reasons, signals and dates). `ETag` is the SHA-256 of the record. No `Cache-Control`: the record changes when the CVE changes. Contract: `docs/feed/record-1.x.md`."
+  },
+  "op.getVulnSignature.summary": {
+   "src": "bb77b19629b6",
+   "en": "Signature of a CVE record"
+  },
+  "op.getDigest.summary": {
+   "src": "f23a8203040c",
+   "en": "Digest of a closed UTC day (immutable)"
+  },
+  "op.getDigest.description": {
+   "src": "ff66bcf8efcf",
+   "en": "CVEs published or modified that day in the `all` feed, with their level at the end of the day. A day that is not closed gives `404`; outside the retention period, `410`. Contract: `docs/feed/digest-1.x.md`."
+  },
+  "op.getDigestSignature.summary": {
+   "src": "65121259163a",
+   "en": "Signature of a day digest"
+  },
+  "op.getTodayFlow.summary": {
+   "src": "45c775d2ac8e",
+   "en": "Document of the current UTC day"
+  },
+  "op.getTodayFlow.description": {
+   "src": "e5f1491cbae4",
+   "en": "Exactly as the publishing job stored and signed it. If there is no document for today yet (publishing has not run since midnight UTC), `404`; yesterday's is still at `/v1/days/{day}/flow.json`. Contract: `docs/feed/today-flow-1.x.md`."
+  },
+  "op.getTodayFlowSignature.summary": {
+   "src": "abcdec813750",
+   "en": "Signature of the current day document"
+  },
+  "op.getDayFlow.summary": {
+   "src": "4f5bcac3c950",
+   "en": "Document of one day (today and yesterday only)"
+  },
+  "op.getDayFlow.description": {
+   "src": "10313daac5de",
+   "en": "Only the current UTC day and the previous one are kept: any other day gives `404`, the same as a day with no published document."
+  },
+  "op.getDayFlowSignature.summary": {
+   "src": "d5486265047c",
+   "en": "Signature of the document of one day"
+  },
+  "op.getKeys.summary": {
+   "src": "5597fd6b9c87",
+   "en": "Public signing keys (JWKS)"
+  },
+  "op.getKeys.description": {
+   "src": "37ea62d8e87e",
+   "en": "EC P-256 keys to verify the `.jws` files, with rotation by `kid`. The key in use comes first; after it, the previous ones still valid (the same key can appear with two `kid`). Do not trust a key from here without checking its RFC 7638 thumbprint against `docs/feed/keys.md`."
+  },
+  "op.getMetricsDaily.summary": {
+   "src": "332ff5a2b684",
+   "en": "Daily metrics"
+  },
+  "op.getMetricsDaily.description": {
+   "src": "3bd514127428",
+   "en": "Rows of `metric_daily` between `from` and `to` (both included), 366 days at most. By default, the 30 days ending yesterday. The definition of each metric is in `docs/metrics/` in the repository."
+  },
+  "op.getMetricsCost.summary": {
+   "src": "3fb7e284ee5a",
+   "en": "Actual cost per month"
+  },
+  "op.getMetricsCost.description": {
+   "src": "8f014019ff6e",
+   "en": "Cost in euros per month and provider, between `from` and `to` (both included), 36 months at most. By default, the 12 months ending with the current one. With donations disabled no donation field is returned."
+  }
+ },
+ "fields": {
+  "changes/schema_version": [
+   "Versión del contrato de la página.",
+   "Version of the page contract."
+  ],
+  "changes/kind": [
+   "Tipo de documento.",
+   "Document type."
+  ],
+  "changes/feed": [
+   "Feed al que pertenece la página.",
+   "Feed the page belongs to."
+  ],
+  "changes/sealed": [
+   "`true` en una hora sellada; `false` en la cabeza.",
+   "`true` for a sealed hour; `false` for the head."
+  ],
+  "changes/hour": [
+   "Solo en horas selladas: la hora UTC.",
+   "Sealed hours only: the UTC hour."
+  ],
+  "changes/generated_at": [
+   "Solo en la cabeza: cuándo se generó la respuesta.",
+   "Head only: when the response was generated."
+  ],
+  "changes/entries": [
+   "Cambios, en orden `(modified, id)`.",
+   "Changes, in `(modified, id)` order."
+  ],
+  "changes/entries[].id": [
+   "ID del registro de la CVE.",
+   "ID of the CVE record."
+  ],
+  "changes/entries[].modified": [
+   "Momento del cambio.",
+   "Time of the change."
+  ],
+  "changes/entries[].level": [
+   "Nivel de la CVE en ese cambio.",
+   "Level of the CVE at that change."
+  ],
+  "changes/entries[].type": [
+   "Tipo de cambio de más prioridad.",
+   "Highest priority change type."
+  ],
+  "changes/entries[].sha256": [
+   "Hash del registro tras el cambio.",
+   "Hash of the record after the change."
+  ],
+  "changes/entries[].types": [
+   "1.1.0. Todos los tipos del cambio. Falta en entradas publicadas antes de 1.1.0.",
+   "1.1.0. All the types of the change. Missing in entries published before 1.1.0."
+  ],
+  "changes/next": [
+   "Solo en la cabeza: cursor para la página siguiente.",
+   "Head only: cursor for the next page."
+  ],
+  "changes/has_more": [
+   "Solo en la cabeza: quedan entradas por leer.",
+   "Head only: there are more entries to read."
+  ],
+  "changes/modified": [
+   "Solo en la cabeza: cuándo terminó la última ejecución del publicador.",
+   "Head only: when the last publisher run ended."
+  ],
+  "changes/sources": [
+   "Solo en la cabeza: estado de cada fuente.",
+   "Head only: state of each source."
+  ],
+  "changes/sources[].name": [
+   "Nombre de la fuente.",
+   "Source name."
+  ],
+  "changes/sources[].status": [
+   "Estado: responde, parcial o sin datos.",
+   "State: up, partial or no data."
+  ],
+  "changes/sources[].since": [
+   "Desde cuándo está en ese estado.",
+   "Since when it has been in that state."
+  ],
+  "error/error": [
+   "Código del error.",
+   "Error code."
+  ],
+  "error/status": [
+   "Código HTTP.",
+   "HTTP status code."
+  ],
+  "error/detail": [
+   "Explicación en texto.",
+   "Explanation in text."
+  ],
+  "gone/error": [
+   "Siempre `gone`.",
+   "Always `gone`."
+  ],
+  "gone/status": [
+   "Siempre `410`.",
+   "Always `410`."
+  ],
+  "gone/detail": [
+   "Explicación en texto.",
+   "Explanation in text."
+  ],
+  "gone/snapshot": [
+   "URL del snapshot diario.",
+   "URL of the daily snapshot."
+  ],
+  "alerts-latest/schema_version": [
+   "Versión del contrato.",
+   "Contract version."
+  ],
+  "alerts-latest/kind": [
+   "Tipo de documento.",
+   "Document type."
+  ],
+  "alerts-latest/feed": [
+   "Siempre el feed de alertas.",
+   "Always the alerts feed."
+  ],
+  "alerts-latest/generated_at": [
+   "Cuándo se generó el documento.",
+   "When the document was generated."
+  ],
+  "alerts-latest/alerts": [
+   "Una entrada por CVE con alerta (nivel A, B o C), también las retiradas. Un nivel sin alerta, como los de la carga inicial, no entra.",
+   "One entry per CVE with an alert (level A, B or C), rejected ones included. A level without an alert, such as those from the baseline, is not listed."
+  ],
+  "alerts-latest/alerts[].id": [
+   "ID del registro de la CVE.",
+   "ID of the CVE record."
+  ],
+  "alerts-latest/alerts[].modified": [
+   "Último cambio del registro.",
+   "Last change of the record."
+  ],
+  "alerts-latest/alerts[].level": [
+   "Nivel de la alerta.",
+   "Alert level."
+  ],
+  "alerts-latest/alerts[].sha256": [
+   "Hash del registro.",
+   "Hash of the record."
+  ],
+  "alerts-latest/alerts[].vendor": [
+   "Fabricante normalizado; `null` si no hay dato.",
+   "Normalised vendor; `null` if there is no data."
+  ],
+  "alerts-latest/alerts[].product": [
+   "Producto normalizado; `null` si no hay dato.",
+   "Normalised product; `null` if there is no data."
+  ],
+  "alerts-latest/alerts[].device_type": [
+   "Tipo de equipo; `null` si el registro no lo lleva.",
+   "Device type; `null` if the record does not have it."
+  ],
+  "alerts-latest/alerts[].cvss_score": [
+   "Nota CVSS base; `null` si no se puede calcular. No decide el nivel.",
+   "CVSS base score; `null` if it cannot be computed. It does not decide the level."
+  ],
+  "alerts-latest/alerts[].kev_due_date": [
+   "Fecha límite de KEV; `null` si no está en CISA KEV o no la da.",
+   "KEV due date; `null` if not in CISA KEV or not given."
+  ],
+  "alerts-latest/alerts[].first_alerted_at": [
+   "Primera vez que la CVE tuvo nivel A, B o C. `null` si el historial no lo tiene.",
+   "First time the CVE had level A, B or C. `null` if the history does not have it."
+  ],
+  "alerts-latest/alerts[].level_changed_at": [
+   "Último cambio al nivel actual. `null` si el historial no lo tiene.",
+   "Last change to the current level. `null` if the history does not have it."
+  ],
+  "alerts-latest/alerts[].withdrawn": [
+   "`true` si la CVE está retirada. Conserva el nivel.",
+   "`true` if the CVE is rejected. It keeps its level."
+  ],
+  "alerts-latest/alerts[].withdrawn_at": [
+   "Cuándo se retiró; `null` si no lo está.",
+   "When it was rejected; `null` if it is not."
+  ],
+  "feed/schema_version": [
+   "Versión de OSV del registro.",
+   "OSV version of the record."
+  ],
+  "feed/id": [
+   "ID estable del registro, uno por CVE.",
+   "Stable record ID, one per CVE."
+  ],
+  "feed/aliases": [
+   "Otros identificadores; el primero es el CVE.",
+   "Other identifiers; the first is the CVE."
+  ],
+  "feed/related": [
+   "Registros relacionados (campo OSV).",
+   "Related records (OSV field)."
+  ],
+  "feed/published": [
+   "Primera publicación del registro en el feed.",
+   "First publication of the record in the feed."
+  ],
+  "feed/modified": [
+   "Último cambio del registro en el feed.",
+   "Last change of the record in the feed."
+  ],
+  "feed/withdrawn": [
+   "Solo si la CVE está retirada: cuándo.",
+   "Only if the CVE is rejected: when."
+  ],
+  "feed/summary": [
+   "Resumen (campo OSV).",
+   "Summary (OSV field)."
+  ],
+  "feed/details": [
+   "Descripción (campo OSV).",
+   "Details (OSV field)."
+  ],
+  "feed/severity": [
+   "Vectores CVSS de la CVE.",
+   "CVSS vectors of the CVE."
+  ],
+  "feed/severity[].type": [
+   "Versión de CVSS del vector.",
+   "CVSS version of the vector."
+  ],
+  "feed/severity[].score": [
+   "Vector CVSS como texto.",
+   "CVSS vector as text."
+  ],
+  "feed/severity[].source": [
+   "Quién da el vector, si se sabe.",
+   "Who provides the vector, if known."
+  ],
+  "feed/affected": [
+   "Productos y versiones afectadas.",
+   "Affected products and versions."
+  ],
+  "feed/affected[].package": [
+   "Paquete OSV; solo si hay un ecosistema válido.",
+   "OSV package; only if there is a valid ecosystem."
+  ],
+  "feed/affected[].package.ecosystem": [
+   "Ecosistema OSV.",
+   "OSV ecosystem."
+  ],
+  "feed/affected[].package.name": [
+   "Nombre del paquete.",
+   "Package name."
+  ],
+  "feed/affected[].package.purl": [
+   "Package URL.",
+   "Package URL."
+  ],
+  "feed/affected[].ranges": [
+   "Rangos de versiones en formato OSV.",
+   "Version ranges in OSV format."
+  ],
+  "feed/affected[].ranges[].type": [
+   "Cómo se comparan las versiones.",
+   "How versions are compared."
+  ],
+  "feed/affected[].ranges[].repo": [
+   "Repositorio de un rango `GIT`.",
+   "Repository of a `GIT` range."
+  ],
+  "feed/affected[].ranges[].events": [
+   "Un evento por elemento.",
+   "One event per item."
+  ],
+  "feed/affected[].ranges[].events[].introduced": [
+   "Versión desde la que está afectado.",
+   "Version from which it is affected."
+  ],
+  "feed/affected[].ranges[].events[].fixed": [
+   "Versión corregida.",
+   "Fixed version."
+  ],
+  "feed/affected[].ranges[].events[].last_affected": [
+   "Última versión afectada.",
+   "Last affected version."
+  ],
+  "feed/affected[].ranges[].events[].limit": [
+   "Límite superior del rango (OSV).",
+   "Upper limit of the range (OSV)."
+  ],
+  "feed/affected[].versions": [
+   "Versiones afectadas sueltas.",
+   "Individual affected versions."
+  ],
+  "feed/affected[].database_specific": [
+   "Datos propios del monitor sobre este producto.",
+   "Monitor data about this product."
+  ],
+  "feed/affected[].database_specific.source": [
+   "Fuente del producto.",
+   "Source of the product."
+  ],
+  "feed/affected[].database_specific.range_source": [
+   "De qué aviso o registro salen los rangos.",
+   "Which advisory or record the ranges come from."
+  ],
+  "feed/affected[].database_specific.vendor": [
+   "Fabricante, como lo da la fuente.",
+   "Vendor, as the source gives it."
+  ],
+  "feed/affected[].database_specific.product": [
+   "Producto, como lo da la fuente.",
+   "Product, as the source gives it."
+  ],
+  "feed/affected[].database_specific.cpe": [
+   "Identificadores CPE.",
+   "CPE identifiers."
+  ],
+  "feed/affected[].database_specific.purl": [
+   "Package URL cuando no hay `package`.",
+   "Package URL when there is no `package`."
+  ],
+  "feed/affected[].database_specific.raw_ranges": [
+   "Rangos originales que no se convierten a OSV con exactitud.",
+   "Original ranges that cannot be converted to OSV exactly."
+  ],
+  "feed/references": [
+   "Enlaces de las fuentes.",
+   "Links from the sources."
+  ],
+  "feed/references[].type": [
+   "Tipo de referencia (OSV).",
+   "Reference type (OSV)."
+  ],
+  "feed/references[].url": [
+   "URL.",
+   "URL."
+  ],
+  "feed/database_specific": [
+   "Extensión OSV.",
+   "OSV extension."
+  ],
+  "feed/database_specific.vuln_sentinel": [
+   "Datos propios del monitor.",
+   "Monitor data."
+  ],
+  "feed/database_specific.vuln_sentinel.level": [
+   "Nivel actual: A, B, C o `none` (sin alerta).",
+   "Current level: A, B, C or `none` (no alert)."
+  ],
+  "feed/database_specific.vuln_sentinel.impact_class": [
+   "Clase de impacto que calculan las reglas.",
+   "Impact class computed by the rules."
+  ],
+  "feed/database_specific.vuln_sentinel.level_reason": [
+   "Reglas que dan el nivel. Vacío solo si no hay alerta.",
+   "Rules that give the level. Empty only when there is no alert."
+  ],
+  "feed/database_specific.vuln_sentinel.level_history": [
+   "Cambios de nivel.",
+   "Level changes."
+  ],
+  "feed/database_specific.vuln_sentinel.level_history[].level": [
+   "Nivel nuevo.",
+   "New level."
+  ],
+  "feed/database_specific.vuln_sentinel.level_history[].from": [
+   "Nivel anterior.",
+   "Previous level."
+  ],
+  "feed/database_specific.vuln_sentinel.level_history[].at": [
+   "Cuándo cambió.",
+   "When it changed."
+  ],
+  "feed/database_specific.vuln_sentinel.level_history[].reason": [
+   "Reglas o motivo del cambio.",
+   "Rules or reason of the change."
+  ],
+  "feed/database_specific.vuln_sentinel.level_history[].decided_by": [
+   "Quién decidió el cambio.",
+   "Who decided the change."
+  ],
+  "feed/database_specific.vuln_sentinel.cwe": [
+   "Tipos de debilidad (CWE).",
+   "Weakness types (CWE)."
+  ],
+  "feed/database_specific.vuln_sentinel.signals": [
+   "Evidencia reunida.",
+   "Collected evidence."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.kev": [
+   "CISA KEV.",
+   "CISA KEV."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.kev.cisa": [
+   "`true` si está en CISA KEV.",
+   "`true` if it is in CISA KEV."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.kev.date_added": [
+   "Fecha de alta en el catálogo.",
+   "Date added to the catalogue."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.kev.observed_at": [
+   "Cuándo se vio la señal por primera vez.",
+   "When the signal was first seen."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.kev.due_date": [
+   "Fecha límite de KEV. Solo si está en el catálogo y la da.",
+   "KEV due date. Only if it is in the catalogue and given."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.ssvc": [
+   "Puntos de decisión SSVC.",
+   "SSVC decision points."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.ssvc.exploitation": [
+   "Explotación según SSVC (`none`, `poc`, `active`).",
+   "Exploitation according to SSVC (`none`, `poc`, `active`)."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.ssvc.automatable": [
+   "Si el ataque es automatizable, según SSVC.",
+   "Whether the attack is automatable, according to SSVC."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.ssvc.technical_impact": [
+   "Impacto técnico según SSVC.",
+   "Technical impact according to SSVC."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.ssvc.source_published_at": [
+   "Cuándo lo publicó la fuente.",
+   "When the source published it."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.ssvc.observed_at": [
+   "Cuándo se vio.",
+   "When it was seen."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.epss": [
+   "EPSS de FIRST. Contexto: no decide el nivel.",
+   "FIRST EPSS. Context: it does not decide the level."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.epss.score": [
+   "Probabilidad EPSS, de 0 a 1.",
+   "EPSS probability, from 0 to 1."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.epss.percentile": [
+   "Percentil EPSS, de 0 a 1.",
+   "EPSS percentile, from 0 to 1."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.epss.model": [
+   "Versión del modelo EPSS.",
+   "EPSS model version."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.epss.date": [
+   "Día de la probabilidad EPSS.",
+   "Day of the EPSS probability."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.epss.delta_7d": [
+   "Diferencia con la probabilidad de 7 días antes; `null` si no hay.",
+   "Difference from the probability 7 days earlier; `null` if there is none."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.exploits": [
+   "Exploits y PoC vistos.",
+   "Exploits and PoCs seen."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.exploits[].rule": [
+   "Regla E1 a E5 que lo acepta como exploit público; `null` si no.",
+   "Rule E1 to E5 that accepts it as a public exploit; `null` if none."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.exploits[].status": [
+   "PoC sin verificar o sospechoso; `null` si no.",
+   "Unverified or suspicious PoC; `null` otherwise."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.exploits[].origin": [
+   "De dónde sale.",
+   "Where it comes from."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.exploits[].url": [
+   "Enlace.",
+   "Link."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.exploits[].source_published_at": [
+   "Cuándo lo publicó la fuente.",
+   "When the source published it."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.exploits[].observed_at": [
+   "Cuándo se vio.",
+   "When it was seen."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.vendor_exploited": [
+   "Avisos oficiales que dicen que está explotada.",
+   "Official advisories that say it is exploited."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.vendor_exploited[].url": [
+   "Enlace del aviso.",
+   "Advisory link."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.vendor_exploited[].observed_at": [
+   "Cuándo se vio.",
+   "When it was seen."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.fix": [
+   "Versiones corregidas.",
+   "Fixed versions."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.fix.available": [
+   "`true` si algún rango trae versión corregida.",
+   "`true` if any range has a fixed version."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.fix.versions": [
+   "Versiones corregidas de los rangos.",
+   "Fixed versions found in the ranges."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.fix.first_fixed_version": [
+   "Versión corregida del primer aviso que trajo una.",
+   "Fixed version from the first advisory that had one."
+  ],
+  "feed/database_specific.vuln_sentinel.signals.fix.first_fixed_at": [
+   "Fecha de ese aviso (no la del lanzamiento).",
+   "Date of that advisory (not of the release)."
+  ],
+  "feed/database_specific.vuln_sentinel.sources": [
+   "Fuentes del registro.",
+   "Sources of the record."
+  ],
+  "feed/database_specific.vuln_sentinel.sources[].name": [
+   "Nombre de la fuente.",
+   "Source name."
+  ],
+  "feed/database_specific.vuln_sentinel.sources[].url": [
+   "Enlace al dato; puede ser `null`.",
+   "Link to the data; may be `null`."
+  ],
+  "feed/database_specific.vuln_sentinel.sources[].source_published_at": [
+   "Cuándo lo publicó la fuente.",
+   "When the source published it."
+  ],
+  "feed/database_specific.vuln_sentinel.sources[].observed_at": [
+   "Cuándo se vio por primera vez.",
+   "When it was first seen."
+  ],
+  "feed/database_specific.vuln_sentinel.changes": [
+   "Cambios del registro.",
+   "Changes of the record."
+  ],
+  "feed/database_specific.vuln_sentinel.changes[].type": [
+   "Tipo de cambio.",
+   "Change type."
+  ],
+  "feed/database_specific.vuln_sentinel.changes[].at": [
+   "Cuándo.",
+   "When."
+  ],
+  "feed/database_specific.vuln_sentinel.changes[].level_from": [
+   "Nivel anterior, si cambió.",
+   "Previous level, if it changed."
+  ],
+  "feed/database_specific.vuln_sentinel.changes[].level_to": [
+   "Nivel nuevo, si cambió.",
+   "New level, if it changed."
+  ],
+  "feed/database_specific.vuln_sentinel.ai": [
+   "Uso de IA. El agente todavía no está activo.",
+   "AI use. The agent is not active yet."
+  ],
+  "feed/database_specific.vuln_sentinel.ai.used": [
+   "Hoy es `false`: el agente de IA todavía no está activo.",
+   "Currently `false`: the AI agent is not active yet."
+  ],
+  "feed/database_specific.vuln_sentinel.device_type": [
+   "Tipo de equipo. No entra en el nivel.",
+   "Device type. It does not affect the level."
+  ],
+  "feed/database_specific.vuln_sentinel.vendor": [
+   "Fabricante normalizado. Falta si no hay.",
+   "Normalised vendor. Missing if there is none."
+  ],
+  "feed/database_specific.vuln_sentinel.product": [
+   "Producto normalizado. Falta si no hay.",
+   "Normalised product. Missing if there is none."
+  ],
+  "feed/database_specific.vuln_sentinel.disputed": [
+   "`true` si el CNA la marcó como disputada. No cambia el nivel.",
+   "`true` if the CNA tagged it as disputed. It does not change the level."
+  ],
+  "digest/schema_version": [
+   "Versión del contrato.",
+   "Contract version."
+  ],
+  "digest/kind": [
+   "Tipo de documento.",
+   "Document type."
+  ],
+  "digest/feed": [
+   "Siempre el feed completo.",
+   "Always the full feed."
+  ],
+  "digest/day": [
+   "Día UTC resumido.",
+   "UTC day summarised."
+  ],
+  "digest/counts": [
+   "CVE del día por nivel.",
+   "CVEs of the day by level."
+  ],
+  "digest/counts.*": [
+   "Recuento de un nivel.",
+   "Count for one level."
+  ],
+  "digest/entries": [
+   "Una entrada por CVE.",
+   "One entry per CVE."
+  ],
+  "digest/entries[].id": [
+   "ID del registro.",
+   "Record ID."
+  ],
+  "digest/entries[].level": [
+   "Nivel al cierre del día.",
+   "Level at the end of the day."
+  ],
+  "digest/entries[].types": [
+   "Tipo principal de cada cambio del día, sin repetir. No es la lista completa de tipos.",
+   "Main type of each change of the day, without repeats. It is not the full list of types."
+  ],
+  "digest/entries[].modified": [
+   "Último cambio del día.",
+   "Last change of the day."
+  ],
+  "digest/entries[].sha256": [
+   "Hash del registro.",
+   "Hash of the record."
+  ],
+  "today-flow/schema_version": [
+   "Versión del contrato.",
+   "Contract version."
+  ],
+  "today-flow/kind": [
+   "Tipo de documento.",
+   "Document type."
+  ],
+  "today-flow/day": [
+   "Día UTC.",
+   "UTC day."
+  ],
+  "today-flow/generated_at": [
+   "Cuándo se generó.",
+   "When it was generated."
+  ],
+  "today-flow/complete": [
+   "`false` si `cves` va recortado (más de 2000 CVE o demasiado grande); los recuentos siguen siendo totales.",
+   "`false` if `cves` is truncated (more than 2000 CVEs or too large); counts are still totals."
+  ],
+  "today-flow/counts": [
+   "Recuentos del día.",
+   "Counts of the day."
+  ],
+  "today-flow/counts.ingested": [
+   "CVE revisadas: con un hecho nuevo hoy y pasadas por las reglas.",
+   "CVEs reviewed: with a new fact today and run through the rules."
+  ],
+  "today-flow/counts.eligible": [
+   "CVE cuya evaluación de hoy es elegible (recientes o con una señal nueva que sube su nivel).",
+   "CVEs whose evaluation today is eligible (recent or with a new signal that raises their level)."
+  ],
+  "today-flow/counts.candidates": [
+   "CVE con alerta de nivel B o C.",
+   "CVEs with a level B or C alert."
+  ],
+  "today-flow/counts.A": [
+   "CVE con alerta de nivel A.",
+   "CVEs with a level A alert."
+  ],
+  "today-flow/counts.B": [
+   "CVE con alerta de nivel B.",
+   "CVEs with a level B alert."
+  ],
+  "today-flow/counts.C": [
+   "CVE con alerta de nivel C.",
+   "CVEs with a level C alert."
+  ],
+  "today-flow/counts.none": [
+   "CVE sin alerta.",
+   "CVEs with no alert."
+  ],
+  "today-flow/discard_counts": [
+   "CVE del día por motivo; suman `counts.ingested`.",
+   "CVEs of the day by reason; they add up to `counts.ingested`."
+  ],
+  "today-flow/discard_counts.alerted": [
+   "Con alerta de nivel A, B o C.",
+   "With a level A, B or C alert."
+  ],
+  "today-flow/discard_counts.rejected": [
+   "Retiradas.",
+   "Rejected."
+  ],
+  "today-flow/discard_counts.not_eligible_baseline": [
+   "De la carga inicial, sin novedad que las haga elegibles.",
+   "From the baseline, with nothing that makes them eligible."
+  ],
+  "today-flow/discard_counts.not_eligible_old": [
+   "Antiguas, sin novedades.",
+   "Old, nothing new."
+  ],
+  "today-flow/discard_counts.no_product": [
+   "La CVE no dice qué producto afecta.",
+   "The CVE does not name an affected product."
+  ],
+  "today-flow/discard_counts.not_exposed": [
+   "Producto fuera de la lista de expuestos a Internet.",
+   "Product not on the internet-facing list."
+  ],
+  "today-flow/discard_counts.no_impact": [
+   "Impacto insuficiente.",
+   "Insufficient impact."
+  ],
+  "today-flow/discard_counts.no_exploit_evidence": [
+   "Sin exploit público.",
+   "No public exploit."
+  ],
+  "today-flow/discard_counts.other": [
+   "No encaja en ninguno; se cuenta, no se oculta.",
+   "Fits none; counted, not hidden."
+  ],
+  "today-flow/device_type_counts": [
+   "CVE del día por tipo de equipo; suman `counts.ingested`.",
+   "CVEs of the day by device type; they add up to `counts.ingested`."
+  ],
+  "today-flow/device_type_counts.firewall_vpn": [
+   "Cortafuegos y VPN.",
+   "Firewall & VPN."
+  ],
+  "today-flow/device_type_counts.router": [
+   "Router.",
+   "Router."
+  ],
+  "today-flow/device_type_counts.server": [
+   "Servidor.",
+   "Server."
+  ],
+  "today-flow/device_type_counts.database": [
+   "Base de datos.",
+   "Database."
+  ],
+  "today-flow/device_type_counts.endpoint": [
+   "Equipo de usuario.",
+   "Endpoint."
+  ],
+  "today-flow/device_type_counts.mobile": [
+   "Móvil.",
+   "Mobile."
+  ],
+  "today-flow/device_type_counts.cloud": [
+   "Nube.",
+   "Cloud."
+  ],
+  "today-flow/device_type_counts.unknown": [
+   "Sin clasificar.",
+   "Unclassified."
+  ],
+  "today-flow/sources": [
+   "Estado de cada fuente en el día.",
+   "State of each source during the day."
+  ],
+  "today-flow/sources[].name": [
+   "Nombre de la fuente.",
+   "Source name."
+  ],
+  "today-flow/sources[].status": [
+   "Estado actual.",
+   "Current state."
+  ],
+  "today-flow/sources[].since": [
+   "Desde cuándo.",
+   "Since when."
+  ],
+  "today-flow/sources[].runs": [
+   "Lecturas del día.",
+   "Reads during the day."
+  ],
+  "today-flow/sources[].unknown_windows": [
+   "Tramos del día sin lectura correcta: inicio y fin (`null` si sigue).",
+   "Periods of the day without a good read: start and end (`null` if ongoing)."
+  ],
+  "today-flow/source_runs": [
+   "Cada lectura de fuente del día; las 1000 últimas.",
+   "Each source read of the day; the last 1000."
+  ],
+  "today-flow/source_runs[].source": [
+   "Fuente leída.",
+   "Source read."
+  ],
+  "today-flow/source_runs[].started_at": [
+   "Inicio de la lectura.",
+   "Start of the read."
+  ],
+  "today-flow/source_runs[].finished_at": [
+   "Fin; `null` si falta.",
+   "End; `null` if missing."
+  ],
+  "today-flow/source_runs[].status": [
+   "Resultado de la lectura.",
+   "Result of the read."
+  ],
+  "today-flow/source_runs[].items_seen": [
+   "Registros leídos.",
+   "Records read."
+  ],
+  "today-flow/source_runs[].items_new": [
+   "Registros nuevos guardados.",
+   "New records stored."
+  ],
+  "today-flow/source_runs[].error_class": [
+   "Clase del error, nunca su texto; `null` si fue bien.",
+   "Class of the error, never its text; `null` if it went well."
+  ],
+  "today-flow/cves": [
+   "Una entrada por CVE, primero las de más nivel.",
+   "One entry per CVE, highest levels first."
+  ],
+  "today-flow/cves[].id": [
+   "ID del registro.",
+   "Record ID."
+  ],
+  "today-flow/cves[].source": [
+   "Fuente de la CVE.",
+   "Source of the CVE."
+  ],
+  "today-flow/cves[].source_published_at": [
+   "Cuándo la publicó la fuente.",
+   "When the source published it."
+  ],
+  "today-flow/cves[].observed_at": [
+   "Cuándo se vio.",
+   "When it was seen."
+  ],
+  "today-flow/cves[].rules": [
+   "Evaluación de las reglas del día.",
+   "Rule evaluation of the day."
+  ],
+  "today-flow/cves[].rules.eligible": [
+   "Si la CVE es elegible (reciente o con una señal nueva que sube su nivel).",
+   "Whether the CVE is eligible (recent or with a new signal that raises its level)."
+  ],
+  "today-flow/cves[].rules.exposed": [
+   "Si el producto está en la lista de expuestos a Internet.",
+   "Whether the product is on the internet-facing list."
+  ],
+  "today-flow/cves[].rules.impact_class": [
+   "Clase de impacto.",
+   "Impact class."
+  ],
+  "today-flow/cves[].rules.exploit_rule": [
+   "Regla de exploit (E1 a E5) o `null`.",
+   "Exploit rule (E1 to E5) or `null`."
+  ],
+  "today-flow/cves[].rules.level": [
+   "Nivel de la evaluación; `none` si no es elegible.",
+   "Level of the evaluation; `none` if not eligible."
+  ],
+  "today-flow/cves[].rules.reason": [
+   "Reglas que dan el nivel.",
+   "Rules that give the level."
+  ],
+  "today-flow/cves[].rules.rules_version": [
+   "Versión de las reglas.",
+   "Version of the rules."
+  ],
+  "today-flow/cves[].rules.evaluated_at": [
+   "Cuándo se evaluó.",
+   "When it was evaluated."
+  ],
+  "today-flow/cves[].agent": [
+   "Traza del agente de IA; `null` mientras todavía no está activo.",
+   "AI agent trace; `null` while it is not active yet."
+  ],
+  "today-flow/cves[].agent.status": [
+   "Resultado de la investigación. El agente todavía no está activo.",
+   "Result of the investigation. The agent is not active yet."
+  ],
+  "today-flow/cves[].agent.reason": [
+   "Por qué terminó. El agente todavía no está activo.",
+   "Why it ended. The agent is not active yet."
+  ],
+  "today-flow/cves[].agent.steps": [
+   "Pasos usados. El agente todavía no está activo.",
+   "Steps used. The agent is not active yet."
+  ],
+  "today-flow/cves[].agent.max_steps": [
+   "Tope de pasos.",
+   "Step limit."
+  ],
+  "today-flow/cves[].agent.fetched": [
+   "Documentos leídos por tipo.",
+   "Documents read by type."
+  ],
+  "today-flow/cves[].agent.fetched.record": [
+   "Registros.",
+   "Records."
+  ],
+  "today-flow/cves[].agent.fetched.advisory": [
+   "Avisos.",
+   "Advisories."
+  ],
+  "today-flow/cves[].agent.fetched.code": [
+   "Código.",
+   "Code."
+  ],
+  "today-flow/cves[].agent.fetched.other": [
+   "Otros.",
+   "Other."
+  ],
+  "today-flow/cves[].agent.blocked_urls": [
+   "URL bloqueadas.",
+   "Blocked URLs."
+  ],
+  "today-flow/cves[].agent.denied_tools": [
+   "Herramientas denegadas.",
+   "Denied tools."
+  ],
+  "today-flow/cves[].agent.claims_accepted": [
+   "Afirmaciones con cita comprobada.",
+   "Claims with a checked citation."
+  ],
+  "today-flow/cves[].agent.claims_rejected": [
+   "Afirmaciones rechazadas.",
+   "Rejected claims."
+  ],
+  "today-flow/cves[].agent.citations_rejected_by_reason": [
+   "Citas rechazadas por motivo.",
+   "Rejected citations by reason."
+  ],
+  "today-flow/cves[].agent.citations_rejected_by_reason.not_found": [
+   "La cita no aparece en el documento.",
+   "The quote is not in the document."
+  ],
+  "today-flow/cves[].agent.citations_rejected_by_reason.too_short": [
+   "Cita demasiado corta.",
+   "Quote too short."
+  ],
+  "today-flow/cves[].agent.citations_rejected_by_reason.domain": [
+   "Dominio no permitido.",
+   "Domain not allowed."
+  ],
+  "today-flow/cves[].agent.citations_rejected_by_reason.unavailable": [
+   "Documento no disponible.",
+   "Document not available."
+  ],
+  "today-flow/cves[].agent.citations_rejected_by_reason.lines": [
+   "Líneas citadas que no casan.",
+   "Quoted lines do not match."
+  ],
+  "today-flow/cves[].agent.citations_rejected_by_reason.other_cve": [
+   "La cita habla de otra CVE.",
+   "The quote is about another CVE."
+  ],
+  "today-flow/cves[].agent.proposed": [
+   "Nivel propuesto.",
+   "Proposed level."
+  ],
+  "today-flow/cves[].agent.final": [
+   "Nivel tras aplicar `max` con las reglas.",
+   "Level after applying `max` with the rules."
+  ],
+  "today-flow/cves[].agent.blocked_downgrade": [
+   "Si se bloqueó una bajada de nivel.",
+   "Whether a downgrade was blocked."
+  ],
+  "today-flow/cves[].agent.blocked_impact_inflation": [
+   "Si se bloqueó una subida de impacto sin prueba.",
+   "Whether an unproven impact increase was blocked."
+  ],
+  "today-flow/cves[].agent.e5": [
+   "Resultado de cada comprobación E5.",
+   "Result of each E5 check."
+  ],
+  "today-flow/cves[].agent.started_at": [
+   "Inicio de la investigación.",
+   "Start of the investigation."
+  ],
+  "today-flow/cves[].agent.finished_at": [
+   "Fin.",
+   "End."
+  ],
+  "today-flow/cves[].agent.duration_s": [
+   "Duración en segundos.",
+   "Duration in seconds."
+  ],
+  "today-flow/cves[].agent.trace": [
+   "Llamadas en orden; `null` si no hay registro ordenado.",
+   "Calls in order; `null` if there is no ordered log."
+  ],
+  "today-flow/cves[].agent.trace[].step": [
+   "Número de paso.",
+   "Step number."
+  ],
+  "today-flow/cves[].agent.trace[].tool": [
+   "Herramienta llamada.",
+   "Tool called."
+  ],
+  "today-flow/cves[].agent.trace[].doc_kind": [
+   "Tipo de documento.",
+   "Document kind."
+  ],
+  "today-flow/cves[].agent.trace[].result": [
+   "Resultado de la llamada.",
+   "Result of the call."
+  ],
+  "today-flow/cves[].level_final": [
+   "Nivel de la alerta; `none` si no alertó. No es el nivel calculado del registro, que puede ser mayor.",
+   "Level of the alert; `none` if it did not alert. It is not the computed level of the record, which may be higher."
+  ],
+  "today-flow/cves[].decided_by": [
+   "Quién fijó el nivel: reglas, IA (todavía no está activo el agente) o una persona.",
+   "Who set the level: rules, AI (the agent is not active yet) or a person."
+  ],
+  "today-flow/cves[].published_at": [
+   "Cuándo se publicó en el feed la versión actual del registro.",
+   "When the current version of the record was published in the feed."
+  ],
+  "today-flow/cves[].sha256": [
+   "Hash del registro; `null` si no está publicado.",
+   "Hash of the record; `null` if not published."
+  ],
+  "today-flow/cves[].discard_reason": [
+   "Por qué no alerta, o `alerted`.",
+   "Why no alert, or `alerted`."
+  ],
+  "today-flow/cves[].cvss_version": [
+   "Versión del vector CVSS; `null` si no hay.",
+   "CVSS vector version; `null` if there is none."
+  ],
+  "today-flow/cves[].cvss_score": [
+   "Nota CVSS base; `null` si no se puede calcular.",
+   "CVSS base score; `null` if it cannot be computed."
+  ],
+  "today-flow/cves[].epss": [
+   "Probabilidad EPSS; `null` si no hay.",
+   "EPSS probability; `null` if there is none."
+  ],
+  "today-flow/cves[].epss_date": [
+   "Día de esa probabilidad EPSS.",
+   "Day of that EPSS probability."
+  ],
+  "today-flow/cves[].vendor": [
+   "Fabricante normalizado o `null`.",
+   "Normalised vendor or `null`."
+  ],
+  "today-flow/cves[].product": [
+   "Producto normalizado o `null`.",
+   "Normalised product or `null`."
+  ],
+  "today-flow/cves[].device_type": [
+   "Tipo de equipo.",
+   "Device type."
+  ],
+  "today-flow/in_progress": [
+   "CVE en cola o en investigación. El agente todavía no está activo.",
+   "CVEs queued or being investigated. The agent is not active yet."
+  ],
+  "today-flow/in_progress[].id": [
+   "ID del registro.",
+   "Record ID."
+  ],
+  "today-flow/in_progress[].phase": [
+   "En cola o con el agente, que todavía no está activo.",
+   "Queued or with the agent, which is not active yet."
+  ],
+  "today-flow/in_progress[].since": [
+   "Desde cuándo.",
+   "Since when."
+  ],
+  "today-flow/in_progress[].steps_so_far": [
+   "Pasos hasta ahora, o `null`.",
+   "Steps so far, or `null`."
+  ],
+  "today-flow/publish_runs": [
+   "Ejecuciones de publicación del día.",
+   "Publishing runs of the day."
+  ],
+  "today-flow/publish_runs[].at": [
+   "Cuándo.",
+   "When."
+  ],
+  "today-flow/publish_runs[].documents": [
+   "Documentos publicados.",
+   "Documents published."
+  ],
+  "today-flow/agent_day": [
+   "Totales del agente en el día. El agente todavía no está activo.",
+   "Agent totals for the day. The agent is not active yet."
+  ],
+  "today-flow/agent_day.investigations": [
+   "Investigaciones.",
+   "Investigations."
+  ],
+  "today-flow/agent_day.cost_usd": [
+   "Coste en dólares.",
+   "Cost in dollars."
+  ],
+  "today-flow/agent_day.cap_usd": [
+   "Tope de coste diario en dólares.",
+   "Daily cost limit in dollars."
+  ],
+  "today-flow/agent_day.blocked_downgrades": [
+   "Bajadas de nivel bloqueadas.",
+   "Blocked downgrades."
+  ],
+  "today-flow/controls": [
+   "Controles de seguridad del motor.",
+   "Security controls of the engine."
+  ],
+  "today-flow/controls[].id": [
+   "ID del control en la arquitectura.",
+   "Control ID in the architecture."
+  ],
+  "today-flow/controls[].state": [
+   "Estado del control.",
+   "Control state."
+  ],
+  "today-flow/controls[].events": [
+   "Eventos del día.",
+   "Events of the day."
+  ],
+  "today-flow/controls[].evidence": [
+   "De qué dato sale el estado.",
+   "Which data the state comes from."
+  ],
+  "jwks/keys": [
+   "Claves públicas; la que está en uso, primero.",
+   "Public keys; the one in use first."
+  ],
+  "jwks/keys[].kty": [
+   "Tipo de clave.",
+   "Key type."
+  ],
+  "jwks/keys[].crv": [
+   "Curva.",
+   "Curve."
+  ],
+  "jwks/keys[].x": [
+   "Coordenada x (base64url).",
+   "x coordinate (base64url)."
+  ],
+  "jwks/keys[].y": [
+   "Coordenada y (base64url).",
+   "y coordinate (base64url)."
+  ],
+  "jwks/keys[].kid": [
+   "Identificador de la clave.",
+   "Key identifier."
+  ],
+  "jwks/keys[].use": [
+   "Uso: firma.",
+   "Use: signature."
+  ],
+  "jwks/keys[].alg": [
+   "Algoritmo.",
+   "Algorithm."
+  ],
+  "metricsdaily/schema_version": [
+   "Versión del contrato.",
+   "Contract version."
+  ],
+  "metricsdaily/kind": [
+   "Tipo de documento.",
+   "Document type."
+  ],
+  "metricsdaily/from": [
+   "Primer día.",
+   "First day."
+  ],
+  "metricsdaily/to": [
+   "Último día.",
+   "Last day."
+  ],
+  "metricsdaily/rows": [
+   "Una fila por día, métrica y desglose.",
+   "One row per day, metric and breakdown."
+  ],
+  "metricsdaily/rows[].day": [
+   "Día.",
+   "Day."
+  ],
+  "metricsdaily/rows[].metric": [
+   "Nombre de la métrica.",
+   "Metric name."
+  ],
+  "metricsdaily/rows[].dimension": [
+   "Desglose; cadena vacía si no tiene.",
+   "Breakdown; empty string if none."
+  ],
+  "metricsdaily/rows[].value": [
+   "Valor.",
+   "Value."
+  ],
+  "cost/schema_version": [
+   "Versión del contrato.",
+   "Contract version."
+  ],
+  "cost/kind": [
+   "Tipo de documento.",
+   "Document type."
+  ],
+  "cost/currency": [
+   "Moneda.",
+   "Currency."
+  ],
+  "cost/from": [
+   "Primer mes.",
+   "First month."
+  ],
+  "cost/to": [
+   "Último mes.",
+   "Last month."
+  ],
+  "cost/months": [
+   "Un elemento por mes.",
+   "One item per month."
+  ],
+  "cost/months[].month": [
+   "Mes.",
+   "Month."
+  ],
+  "cost/months[].cost_eur": [
+   "Coste del mes en euros. Sale 0 también si no hay datos del mes.",
+   "Cost of the month in euros. It is also 0 when there is no data for the month."
+  ],
+  "cost/months[].cost_by_provider": [
+   "Coste por proveedor de nube.",
+   "Cost by cloud provider."
+  ],
+  "cost/months[].cost_by_provider.*": [
+   "Coste de un proveedor.",
+   "Cost of one provider."
+  ]
+ }
+}
