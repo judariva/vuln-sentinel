@@ -164,14 +164,15 @@ export function titleFor(pathname: string, brand: string): string {
 
 /**
  * La misma pantalla en el otro idioma: `/hoy` ↔ `/en/today`, `/alertas/X` ↔ `/en/alerts/X`. Una
- * ruta que no es de ninguna pantalla va a Inicio del otro idioma.
+ * ruta que no es de ninguna pantalla va a Inicio del otro idioma. En producción, Gestión no es una
+ * pantalla (su ruta da 404), así que también va a Inicio (VS-NAV-2).
  */
-export function altPath(pathname: string, to: Lang): string {
+export function altPath(pathname: string, to: Lang, dev: boolean = import.meta.env.DEV): string {
   const path = trim(pathname);
   const from = BY_LANG[langOf(path)];
   const dest = BY_LANG[to];
   const p = resolved(path);
   if (p.startsWith(`${from.detail}/`)) return `${dest.detail}${p.slice(from.detail.length)}`;
-  const k = (Object.keys(from) as PathName[]).find((x) => from[x] === p);
+  const k = (Object.keys(from) as PathName[]).find((x) => from[x] === p && (dev || x !== "admin"));
   return k ? dest[k] : dest.home;
 }

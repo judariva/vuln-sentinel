@@ -1,5 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+/**
+ * Texto de una clave en el catálogo (`src/i18n/{es,en}.ts`). Se lee el fichero: importarlo arrastra
+ * al proyecto de TypeScript de los e2e los alias y tipos de la aplicación.
+ */
+function catalog(lang: "es" | "en", key: string): string {
+  const source = readFileSync(new URL(`../src/i18n/${lang}.ts`, import.meta.url), "utf8");
+  const line = source.split("\n").find((l) => l.trimStart().startsWith(`"${key}": "`));
+  if (!line) throw new Error(`falta ${key} en el catálogo ${lang}`);
+  return JSON.parse(line.slice(line.indexOf(": ") + 2).replace(/,\s*$/, "")) as string;
+}
 
 /**
  * Navegación en 3 bloques (VS-NAV-1; mapa de `docs/producto/00-propuesta-portal.md` §5), contra el
@@ -16,26 +28,26 @@ import { expect, test, type Page } from "@playwright/test";
 
 const MAP = {
   es: [
-    { path: "/", h1: "Exploited vulnerabilities" },
-    { path: "/como-funciona", h1: "Cómo funciona" },
-    { path: "/en-vivo", h1: "Hoy en vivo" },
-    { path: "/transparencia", h1: "Transparencia" },
-    { path: "/hoy", h1: "Hoy" },
-    { path: "/alertas", h1: "Alertas" },
-    { path: "/alertas/VS-CVE-2099-1001", h1: "VS-CVE-2099-1001" },
-    { path: "/tendencias", h1: "Tendencias" },
-    { path: "/docs", h1: "Documentación" },
+    { path: "/", h1: "Exploited vulnerabilities", purpose: "purpose.home" },
+    { path: "/como-funciona", h1: "Cómo funciona", purpose: "purpose.howto" },
+    { path: "/en-vivo", h1: "Hoy en vivo", purpose: "purpose.live" },
+    { path: "/transparencia", h1: "Transparencia", purpose: "purpose.transparency" },
+    { path: "/hoy", h1: "Hoy", purpose: "purpose.today" },
+    { path: "/alertas", h1: "Alertas", purpose: "purpose.alerts" },
+    { path: "/alertas/VS-CVE-2099-1001", h1: "VS-CVE-2099-1001", purpose: "purpose.detail" },
+    { path: "/tendencias", h1: "Tendencias", purpose: "purpose.trends" },
+    { path: "/docs", h1: "Documentación", purpose: "purpose.docs" },
   ],
   en: [
-    { path: "/en", h1: "Exploited vulnerabilities" },
-    { path: "/en/how-it-works", h1: "How it works" },
-    { path: "/en/live", h1: "Today, live" },
-    { path: "/en/transparency", h1: "Transparency" },
-    { path: "/en/today", h1: "Today" },
-    { path: "/en/alerts", h1: "Alerts" },
-    { path: "/en/alerts/VS-CVE-2099-1001", h1: "VS-CVE-2099-1001" },
-    { path: "/en/trends", h1: "Trends" },
-    { path: "/en/docs", h1: "Documentation" },
+    { path: "/en", h1: "Exploited vulnerabilities", purpose: "purpose.home" },
+    { path: "/en/how-it-works", h1: "How it works", purpose: "purpose.howto" },
+    { path: "/en/live", h1: "Today, live", purpose: "purpose.live" },
+    { path: "/en/transparency", h1: "Transparency", purpose: "purpose.transparency" },
+    { path: "/en/today", h1: "Today", purpose: "purpose.today" },
+    { path: "/en/alerts", h1: "Alerts", purpose: "purpose.alerts" },
+    { path: "/en/alerts/VS-CVE-2099-1001", h1: "VS-CVE-2099-1001", purpose: "purpose.detail" },
+    { path: "/en/trends", h1: "Trends", purpose: "purpose.trends" },
+    { path: "/en/docs", h1: "Documentation", purpose: "purpose.docs" },
   ],
 } as const;
 
@@ -94,9 +106,9 @@ for (const lang of ["es", "en"] as const) {
       const h1 = page.getByRole("heading", { level: 1 });
       await expect(h1).toBeVisible();
       // Inicio: H1 del mensaje base (lo fija vocabulario.test.tsx); aquí basta con que exista.
-      if (r.path !== "/" && r.path !== "/en") await expect(h1).toContainText(r.h1);
+      if (r.path !== "/" && r.path !== "/en") await expect(page.getByRole("heading", { level: 1, name: r.h1, exact: true })).toBeVisible();
       await expect(page.getByTestId("page-purpose")).toBeVisible();
-      await expect(page.getByTestId("page-purpose")).toHaveText(/\?|\.$/);
+      await expect(page.getByTestId("page-purpose")).toHaveText(catalog(lang, r.purpose));
       await expect(page).not.toHaveTitle("Portal");
       titles.set(r.path, await page.title());
       expect(await graveViolations(page), r.path).toEqual([]);
@@ -143,6 +155,12 @@ for (const lang of ["es", "en"] as const) {
     await page.keyboard.press("Escape");
     await expect(nav).toBeHidden();
     await expect(button).toBeFocused();
+    // Recién abierto, con el foco aún en el botón, Escape también cierra (WCAG 2.1.2).
+    await page.keyboard.press("Enter");
+    await expect(nav).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(nav).toBeHidden();
+    await expect(button).toBeFocused();
     // Abrir y elegir una página: llega y el menú se cierra.
     await button.click();
     await nav.getByRole("link", { name: Object.values(G.groups)[0][0] }).click();
@@ -177,7 +195,7 @@ for (const [from, to] of [
  * La sección Fuentes no mueve En vivo al llegar (Lighthouse escritorio dio CLS 0,52 cuando se
  * montaba antes que la escena). Mismo cálculo que el CLS: la ventana de sesión con más desplazamiento.
  */
-test("En vivo a 1280: la sección Fuentes no provoca desplazamientos de diseño (CLS < 0,1)", async ({ page }) => {
+test("En vivo a 1350×940 (escritorio de Lighthouse): la sección Fuentes no provoca desplazamientos de diseño (CLS < 0,1)", async ({ page }) => {
   await page.setViewportSize({ width: 1350, height: 940 });
   await page.addInitScript(() => {
     const w = window as unknown as { __shifts: { t: number; v: number }[] };
@@ -190,7 +208,18 @@ test("En vivo a 1280: la sección Fuentes no provoca desplazamientos de diseño 
   });
   await page.goto("/en-vivo");
   await expect(page.getByTestId("sources-section").getByTestId("sources-table")).toBeAttached({ timeout: 30_000 });
-  await page.waitForTimeout(3_000);
+  // Nada cargando, fuentes tipográficas puestas y 1 s sin desplazamientos (lo que cierra una ventana
+  // de sesión del CLS).
+  await expect(page.locator('main [data-status="loading"]')).toHaveCount(0, { timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(
+    (since) => {
+      const last = (window as unknown as { __shifts: { t: number }[] }).__shifts.at(-1)?.t ?? 0;
+      return performance.now() - Math.max(since, last) >= 1_000;
+    },
+    await page.evaluate(() => performance.now()),
+    { timeout: 20_000 },
+  );
   const cls = await page.evaluate(() => {
     const shifts = (window as unknown as { __shifts: { t: number; v: number }[] }).__shifts;
     let best = 0;
@@ -224,4 +253,6 @@ test("Gestión fuera del portal público: /gestion no se monta en el build y no 
   await expect(page).toHaveTitle(/^Página no encontrada · /);
   await expect(page.getByTestId("access-notice")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Gestión|Administración/ })).toHaveCount(0);
+  // El selector de idioma no vuelve a la 404: lleva a la portada del otro idioma (VS-NAV-2).
+  await expect(page.getByTestId("lang-switch")).toHaveAttribute("href", "/en");
 });
