@@ -164,6 +164,50 @@ paths:
         "410": { $ref: "#/components/responses/Gone" }
         "503": { $ref: "#/components/responses/SigningUnavailable" }
 
+  # -- snapshot índice -----------------------------------------------------------------------------
+  /v1/feed/all/snapshot/{day}.zip:
+    get:
+      tags: [feed]
+      operationId: getSnapshot
+      summary: Snapshot índice de un día UTC cerrado (inmutable)
+      description: |
+        Es el enlace de cada `410`. Un zip con un solo fichero, `manifest.json`
+        (`schema/snapshot-index-1.0.0.json`): `id`, `modified`, `level` y `sha256` de cada registro
+        del feed `all` vigente al cierre del día, sin los registros. Para ponerte al día: baja cada
+        `/v1/vulns/{id}.json` que te falte o cuyo `sha256` no tengas, y sigue el índice de cambios
+        con `since` = `cursor` del manifiesto. Lo genera el job de publicación en su primera
+        ejecución tras la medianoche UTC y se guarda 7 días. Un día sin snapshot da `404`. El
+        ejemplo enseña el contenido del zip. Contrato: `docs/feed/snapshot-1.x.md`.
+      parameters:
+        - $ref: "#/components/parameters/Day"
+      responses:
+        "200":
+          description: "Zip con `manifest.json`. El `ETag` es el SHA-256 del zip."
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { $ref: "#/components/headers/CacheControlImmutable" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/zip:
+              schema: { type: string, contentMediaType: application/zip }
+        "304": { $ref: "#/components/responses/NotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/feed/all/snapshot/{day}.zip.jws:
+    get:
+      tags: [feed]
+      operationId: getSnapshotSignature
+      summary: Firma del snapshot índice de un día
+      description: |
+        JWS detached sobre los bytes exactos del zip, el que guardó el job de publicación. La firma
+        va fuera del zip para que el zip salga siempre con los mismos bytes.
+      parameters:
+        - $ref: "#/components/parameters/Day"
+      responses:
+        "200": { $ref: "#/components/responses/SignatureImmutable" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   # -- alertas vigentes ----------------------------------------------------------------------------
   /v1/feed/alerts/latest.json:
     get:

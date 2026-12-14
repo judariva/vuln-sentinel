@@ -5,7 +5,8 @@
 La aplicación es la de `create_app` (T6). El feed lo lee de lo que guardó el job de publicación
 (`feed_record`, `feed_change`, `feed_signature`, `job_state`): `DbFeed` lo carga entero y lo
 recarga cuando cambia, como mucho cada `VS_API_REFRESH` segundos (15). Las métricas salen de
-`metric_daily`. En Azure no hay clave (ADR-0026): las firmas son las de `feed_signature`.
+`metric_daily`. En Azure no hay clave (ADR-0026): las firmas son las de `feed_signature`. Los
+snapshots índice (VS-SNAPSHOT-2) no entran en esa carga: se leen de uno en uno, en cada petición.
 
 Con `VS_WEB_DIST` sirve además el build del portal en el **mismo origen** (como la prueba de humo
 de T8a): cualquier ruta que no sea de la API devuelve el fichero o, si no existe, `index.html`.
@@ -17,7 +18,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from vs.api.app import ApiConfig, api_audience, create_app, error
 from vs.feed.config import FeedConfig
-from vs.feed.publish import FeedPublisher, FeedStatus
+from vs.feed.publish import Document, FeedPublisher, FeedStatus, snapshot_documents
 from vs.feed.sign import Signer
 from vs.jobs.settings import Settings, SettingsError, log
 from vs.metrics.store import SqlMetricsReader
@@ -36,7 +37,15 @@ from vs.model.schema import JobState
 from vs.rules.lists import RuleLists
 from vs.sources.health import SourceHealth
 from vs.sources.run import RunStatus
-from vs.store import alerting_ids, connect, load_feed_entries, load_feed_records, load_signatures
+from vs.store import (
+    alerting_ids,
+    connect,
+    load_feed_entries,
+    load_feed_records,
+    load_signatures,
+    load_snapshot,
+    snapshot_days,
+)
 
 PUBLISH_STATE = "publish"
 API_PREFIXES = ("v1/", ".well-known/", "admin/")
@@ -95,6 +104,8 @@ class DbFeed:
             alerting_ids=alerting_ids(session),
         )
         pub.load_signatures(load_signatures(session))  # ADR-0026: lo que firmó publish
+        # VS-SNAPSHOT-2: solo qué días tienen snapshot (para el enlace del 410); el cuerpo no.
+        pub.snapshot_days = snapshot_days(session)
         status = status_from_state(state)
         if status is not None:
             pub.set_status(status)
@@ -119,6 +130,17 @@ class DbFeed:
                     log("feed_loaded", records=len(self._pub.published_records()))
                 session.rollback()
             return self._pub
+
+    def snapshot(self, day: date) -> tuple[Document, Document] | None:
+        """Snapshot índice de `day`, leído de la base de datos en cada petición (VS-SNAPSHOT-2).
+
+        Fuera de `_load`: puede pesar megas y no se queda en la memoria de la réplica. El zip lleva
+        `Cache-Control` inmutable: una caché delante puede servir las repeticiones.
+        """
+        with Session(self.engine) as session:
+            row = load_snapshot(session, day)
+            session.rollback()
+        return snapshot_documents(row)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.current(), name)
