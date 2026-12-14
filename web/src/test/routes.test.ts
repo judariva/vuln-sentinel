@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collidesWithApi, cveOf, PATHS, REDIRECTS, titleFor } from "@/routes";
+import { altPath, collidesWithApi, cveOf, PATHS, PATHS_EN, REDIRECTS, screenName, titleFor } from "@/routes";
 
 describe("rutas del portal", () => {
   it.each(Object.entries(PATHS))("%s (%s) no invade ningún prefijo de la API", (_name, path) => {
@@ -30,7 +30,29 @@ describe("título de la pestaña por ruta (VS-FRONT-IA-1, cambio 1)", () => {
     expect(titleFor("/transparencia", B)).toBe("Transparencia · vuln-sentinel");
     expect(titleFor("/metricas", B)).toBe("Transparencia · vuln-sentinel");
     expect(titleFor("/como-funciona", B)).toBe("Cómo funciona · vuln-sentinel");
+    expect(titleFor("/docs", B)).toBe("Documentación · vuln-sentinel");
     expect(titleFor("/no-existe", B)).toBe("Página no encontrada · vuln-sentinel");
+  });
+
+  it("Fuentes (VS-NAV-1): la ruta antigua lleva el título de su destino, En vivo", () => {
+    expect(titleFor("/fuentes", B)).toBe("En vivo · vuln-sentinel");
+    expect(REDIRECTS["/fuentes"]).toBe("/en-vivo#fuentes");
+    expect(REDIRECTS["/en/sources"]).toBe("/en/live#fuentes");
+  });
+
+  it("Gestión (VS-NAV-1): en producción no es una pantalla, así que /gestion no lleva su nombre", () => {
+    expect(screenName("/gestion", true)).toBe("Administración");
+    expect(screenName("/gestion", false)).toBeUndefined();
+  });
+
+  it("la misma pantalla en el otro idioma desde una ruta antigua", () => {
+    expect(altPath("/fuentes", "en")).toBe("/en/live");
+    expect(altPath("/en/sources", "es")).toBe("/en-vivo");
+    expect(altPath("/docs", "en")).toBe("/en/docs");
+  });
+
+  it("ninguna ruta del portal empieza por /schema (VS-NAV-1)", () => {
+    for (const p of [...Object.values(PATHS), ...Object.values(PATHS_EN), ...Object.keys(REDIRECTS)]) expect(p.startsWith("/schema")).toBe(false);
   });
 
   it("la ficha, con el ID de la CVE", () => {

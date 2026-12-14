@@ -31,6 +31,30 @@ export default {
   "foot.code": "Código",
   "meta.home.title": "Priorizar vulnerabilidades explotadas",
 
+  // -- navegación en 3 bloques (VS-NAV-1; mapa de docs/producto/00-propuesta-portal.md §5) ------------
+  "nav.group.product": "Producto",
+  "nav.group.panel": "Panel ejecutivo",
+  "nav.group.tech": "Para equipos técnicos",
+  "nav.docs": "Documentación",
+  "nav.menu": "Menú",
+  "foot.more": "Más",
+  // Pregunta de cada página, bajo el H1 (§5 y §7 del mapa: pirámide invertida).
+  "purpose.home": "¿Qué es y qué me resuelve?",
+  "purpose.howto": "¿Con qué criterio decide y qué no hace?",
+  "purpose.live": "¿Qué está haciendo ahora mismo y con qué controles?",
+  "purpose.transparency": "¿Funciona el monitor, qué se le escapa y cuánto cuesta?",
+  "purpose.today": "¿Qué pide atención hoy?",
+  "purpose.alerts": "¿Qué alertas hay vigentes? Busca una.",
+  "purpose.detail": "¿Qué es esta CVE, qué hago y para cuándo?",
+  "purpose.trends": "¿Cómo evoluciona y dónde se concentra?",
+  "purpose.docs": "¿Cómo me conecto al feed, lo consumo y compruebo su firma?",
+  // Documentación: página mínima hasta los briefs 5 y 6.
+  "docs.lead": "Para quien integra el feed en un escáner, un SIEM, un gestor de tickets o un script.",
+  "docs.status": "En preparación. El tutorial de la primera llamada, las guías y la referencia de la API todavía no están publicados.",
+  "docs.now.title": "Lo que ya hay",
+  "docs.now.feed": "Cómo leer el feed",
+  "docs.now.sign": "Cómo comprobar la firma",
+
   "header.sources.loading": "Fuentes: cargando su estado. Ver el estado de las fuentes",
   "header.sources.example": "Fuentes: no se consultan con datos de ejemplo. Ver su estado real",
   "header.sources.short": "Fuentes",

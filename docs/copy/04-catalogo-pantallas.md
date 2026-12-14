@@ -38,6 +38,28 @@ Reglas:
 | `nav.restricted` | Junto a una entrada restringida | (con acceso restringido) | 26 | (detrás de Access) |
 | `nav.theme.light` | Botón de tema | Cambiar a tema claro | 30 | = |
 | `nav.theme.dark` | Botón de tema | Cambiar a tema oscuro | 30 | = |
+| `nav.group.product` | Menú y pie: nombre del bloque 1 (VS-NAV-1) | Producto | 22 | — |
+| `nav.group.panel` | Menú y pie: nombre del bloque 2 | Panel ejecutivo | 22 | — |
+| `nav.group.tech` | Menú y pie: nombre del bloque 3 | Para equipos técnicos | 22 | — |
+| `nav.docs` | Menú, pie y H1 de `/docs` | Documentación | 16 | — |
+| `nav.menu` | Botón del menú en móvil | Menú | 8 | — |
+| `foot.more` | Pie: grupo de Claves de firma y Código | Más | 8 | — |
+| `purpose.home` | Pregunta bajo el H1 de Inicio | ¿Qué es y qué me resuelve? | 80 | — |
+| `purpose.howto` | Pregunta bajo el H1 de Cómo funciona | ¿Con qué criterio decide y qué no hace? | 80 | — |
+| `purpose.live` | Pregunta bajo el H1 de En vivo | ¿Qué está haciendo ahora mismo y con qué controles? | 80 | — |
+| `purpose.transparency` | Pregunta bajo el H1 de Transparencia | ¿Funciona el monitor, qué se le escapa y cuánto cuesta? | 80 | — |
+| `purpose.today` | Pregunta bajo el H1 de Hoy | ¿Qué pide atención hoy? | 80 | — |
+| `purpose.alerts` | Pregunta bajo el H1 de Alertas | ¿Qué alertas hay vigentes? Busca una. | 80 | — |
+| `purpose.detail` | Pregunta bajo el H1 de la ficha | ¿Qué es esta CVE, qué hago y para cuándo? | 80 | — |
+| `purpose.trends` | Pregunta bajo el H1 de Tendencias | ¿Cómo evoluciona y dónde se concentra? | 80 | — |
+| `purpose.docs` | Pregunta bajo el H1 de Documentación | ¿Cómo me conecto al feed, lo consumo y compruebo su firma? | 80 | — |
+| `docs.lead` | Entradilla de Documentación | Para quien integra el feed en un escáner, un SIEM, un gestor de tickets o un script. | 120 | — |
+| `docs.status` | Aviso de Documentación mientras no hay contenido | En preparación. El tutorial de la primera llamada, las guías y la referencia de la API todavía no están publicados. | 140 | — |
+| `docs.now.title` | H2 de Documentación | Lo que ya hay | 30 | — |
+| `docs.now.feed` | Enlace a Cómo funciona#usar-el-feed | Cómo leer el feed | 40 | — |
+| `docs.now.sign` | Enlace a Cómo funciona#firma | Cómo comprobar la firma | 40 | — |
+| `sources.example` | Sección Fuentes de En vivo con `?ejemplo` | Con datos de ejemplo no se consulta el estado de las fuentes. | 80 | — |
+| `sources.example.link` | Enlace al estado real | Ver su estado real | 30 | — |
 
 ### Niveles
 

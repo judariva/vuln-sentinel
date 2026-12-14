@@ -26,24 +26,33 @@ function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType) {
 const TodayPage = page(() => import("@/pages/Today"), (m) => m.TodayPage);
 const MetricsPage = page(() => import("@/pages/Metrics"), (m) => m.MetricsPage);
 const AlertDetailPage = page(() => import("@/pages/AlertDetail"), (m) => m.AlertDetailPage);
-const SourcesPage = page(() => import("@/pages/Sources"), (m) => m.SourcesPage);
-const AdminPage = page(() => import("@/pages/Admin"), (m) => m.AdminPage);
+// Gestión, solo en desarrollo (VS-NAV-1): en producción la condición es `false` y el bloque no se
+// genera, así que el portal público no la lleva.
+const AdminPage = import.meta.env.DEV ? page(() => import("@/pages/Admin"), (m) => m.AdminPage) : null;
+const DocsPage = page(() => import("@/pages/Docs"), (m) => m.DocsPage);
 const LivePage = page(() => import("@/pages/Live"), (m) => m.LivePage);
 const TrendsPage = page(() => import("@/pages/Trends"), (m) => m.TrendsPage);
 const AlertsPage = page(() => import("@/pages/Alerts"), (m) => m.AlertsPage);
 const HowToPage = page(() => import("@/pages/HowTo"), (m) => m.HowToPage);
 
-/** Ruta antigua → la nueva, con la búsqueda y el ancla (un marcador a `/metricas?x#y` sigue sirviendo). */
+/**
+ * Ruta antigua → la nueva, con la búsqueda y el ancla (un marcador a `/metricas?x#y` sigue sirviendo).
+ * Si el destino lleva ancla (`/en-vivo#fuentes`), va detrás de la búsqueda; la de la petición manda.
+ */
 function Redirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
-  return <Navigate replace to={`${to}${search}${hash}`} />;
+  const [path, anchor] = to.split("#");
+  return <Navigate replace to={`${path}${search}${hash || (anchor ? `#${anchor}` : "")}`} />;
 }
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>;
 }
 
-/** Las rutas de un idioma. Administración solo existe en español (fuera del catálogo de textos). */
+/**
+ * Las rutas de un idioma. Gestión solo existe en español (fuera del catálogo de textos) y solo en
+ * desarrollo: fuera del portal público hasta que lea la API (VS-NAV-1).
+ */
 function routesFor(lang: Lang) {
   const P = pathsFor(lang);
   const screens: [string, ReactNode][] = [
@@ -54,8 +63,8 @@ function routesFor(lang: Lang) {
     [P.trends, <TrendsPage />],
     [P.transparency, <MetricsPage />],
     [P.howto, <HowToPage />],
-    [P.sources, <SourcesPage />],
-    ...(lang === "es" ? ([[PATHS.admin, <AdminPage />]] as [string, ReactNode][]) : []),
+    [P.docs, <DocsPage />],
+    ...(lang === "es" && AdminPage ? ([[PATHS.admin, <AdminPage />]] as [string, ReactNode][]) : []),
   ];
   return [
     <Route key={`${lang}:home`} path={P.home} element={<HomePage />} />,

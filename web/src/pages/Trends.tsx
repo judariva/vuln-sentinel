@@ -21,6 +21,7 @@ import { bumpOf, radarOf, RADAR_AXES, waves30, wavesExample, yearExample, yearOf
 import { addDays, trendSummary } from "@/lib/trends";
 import { PeriodCards } from "@/pages/Metrics";
 import { paths } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 
 /**
  * Tendencias (VS-FRONT-5b, tramo 5): E ondas de 30 días, N un año, Q ranking de fabricantes, P radar
@@ -60,6 +61,7 @@ export function TrendsPage() {
         <h1 id="tendencias-titulo" className="text-2xl font-semibold tracking-tight">
           {tr("trends.title")}
         </h1>
+        <PagePurpose k="purpose.trends" />
         <p className="max-w-3xl text-muted-foreground">
           {tr("trends.lead")}
           {example ? (

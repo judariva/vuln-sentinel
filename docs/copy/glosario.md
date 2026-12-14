@@ -108,6 +108,17 @@ Tres cifras distintas, con un nombre cada una. No tienen por qué cuadrar entre 
 | Simulado | **simulado** | **simulated** | Serie que la API todavía no da y la web calcula o rellena (p. ej. «revisados por tipo»). | Etiqueta visible «Simulado» / «Simulated» y trazo distinto en el gráfico. |
 | Concepto | **concepto** | **concept** | Función que no existe todavía (p. ej. mapa de ataques). | «Concepto · datos inventados» / «Concept · made-up data». |
 
+## Navegación
+
+Bloques del menú y del pie (VS-NAV-1; mapa en `docs/producto/00-propuesta-portal.md` §5).
+
+| Bloque | es | en | Páginas | Ruta |
+|---|---|---|---|---|
+| Producto | **Producto** | **Product** | Cómo funciona · En vivo (con Fuentes) · Transparencia; Inicio en el pie | `/como-funciona`, `/en-vivo`, `/transparencia` |
+| Panel ejecutivo | **Panel ejecutivo** | **Executive dashboard** | Hoy · Alertas · Tendencias | `/hoy`, `/alertas`, `/tendencias` |
+| Para equipos técnicos | **Para equipos técnicos** | **For technical teams** | Documentación | `/docs` |
+| Página técnica | **Documentación** | **Documentation** | Conectar, consumir y comprobar la firma del feed | `/docs`, `/en/docs` |
+
 ## Reglas de uso
 
 1. En la frase para no técnicos: nivel, qué hacer y plazo. «A · Explotada. Actúa hoy: actualiza a
