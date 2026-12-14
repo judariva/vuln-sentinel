@@ -9,9 +9,11 @@ import { openRows } from "@/hoy/data";
 import { t } from "@/i18n";
 import "@/i18n/transparency";
 import { dayFromFlow, type DayAlert } from "@/lib/day";
-import { funnelFromFeed, funnelFromFlow } from "@/lib/liveCharts";
+import { clockFrom, funnelFromFeed, funnelFromFlow } from "@/lib/liveCharts";
 import { pulseFromFlow } from "@/lib/pulse";
 import { flowLevels, withdrawnOfFlow } from "@/lib/today";
+import { flowGraph } from "@/lib/trendCharts";
+import { sankeyFromFlow } from "@/lib/trends";
 import { CHANGES, DAY, LATEST, fakeFetch } from "./data";
 import flow11 from "./fixtures/today-flow-1.1.0.json";
 
@@ -111,6 +113,17 @@ describe("D3-4 · today-flow 1.2.0: el portal resta las retiradas con nivel", ()
     const p = pulseFromFlow(flow12([B_ID]));
     expect(p.levels).toEqual({ A: 1, B: 0, C: 0 });
     expect(p.hours.flatMap((h) => h.alerts.map((a) => a.id))).not.toContain(B_ID);
+    expect(clockFrom(p, flow12([B_ID])).levels).toEqual({ A: 1, B: 0, C: 0 });
+  });
+
+  it("Tendencias (Sankey y grafo O): la retirada no llega a su nivel; con 1.1.0, sí (mutante)", () => {
+    const levels = (d: TodayFlow) => Object.fromEntries(sankeyFromFlow(d).levels.map((l) => [l.key, l.value]));
+    expect(levels(flow12([B_ID]))).toMatchObject({ A: 1, B: 0 });
+    expect(levels(flow11 as unknown as TodayFlow)).toMatchObject({ A: 1, B: 1 });
+    const into = (d: TodayFlow, id: string) => flowGraph(d).links.filter((l) => l.to === id).reduce((s, l) => s + l.value, 0);
+    expect(into(flow12([B_ID]), "l:B")).toBe(0);
+    expect(into(flow12([B_ID]), "m:rejected")).toBe(into(flow11 as unknown as TodayFlow, "m:rejected") + 1);
+    expect(into(flow11 as unknown as TodayFlow, "l:B")).toBe(1);
   });
 
   it("En vivo con documento 1.2.0: «Decisiones» resta la retirada y la nombra", async () => {

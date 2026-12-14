@@ -276,9 +276,12 @@ export function flowGraph(doc: TodayFlow): FlowGraph {
   node({ id: "m:pass", label: t("flow.pass"), col: 1, tone: "pass" });
   for (const c of doc.cves) {
     const s = node({ id: `s:${c.source}`, label: c.source, col: 0, tone: "source" });
-    const lv = c.level_final;
+    // Una retirada (1.2.0) conserva nivel y motivo `alerted`, pero no es alerta: va a «retirada»,
+    // como en `dayFromFlow` (Inicio y Hoy) y `flowLevels` (En vivo).
+    const gone = c.withdrawn === true;
+    const lv = gone ? "none" : c.level_final;
     if (with11) {
-      const r = discardOf(c)!;
+      const r = gone && discardOf(c) === "alerted" ? "rejected" : discardOf(c)!;
       if (CLEAN[r]) {
         add(s.id, node({ id: `m:${r}`, label: CLEAN[r], col: 1, tone: "drop" }).id);
         continue;

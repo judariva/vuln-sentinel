@@ -122,8 +122,10 @@ export function sankeyFromFlow(doc: TodayFlow): SankeyData {
     mid[m] += 1;
     add(`s:${c.source}`, `m:${m}`);
     if (m === "eligible") {
-      lv[c.level_final] += 1;
-      add(`m:${m}`, `l:${c.level_final}`);
+      // Una retirada (1.2.0) conserva su nivel, pero no es alerta: «sin nivel», como en `flowLevels`.
+      const level = c.withdrawn === true ? "none" : c.level_final;
+      lv[level] += 1;
+      add(`m:${m}`, `l:${level}`);
     }
   }
   return {

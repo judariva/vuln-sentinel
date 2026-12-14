@@ -57,7 +57,9 @@ obligatorio en cada CVE. El `1.1.0` se queda.
   cifras quedan como en 1.1.0. Nunca inventa cuáles están retiradas.
 - **`complete`.** También es `false` si `cves` supera `MAX_CVES_BYTES` (3 000 000 bytes canónicos,
   `src/vs/feed/today.py`), no solo con más de 2 000 CVE. La descripción del esquema 1.2.0 lo dice.
-- **Compatibilidad.** Un lector de 1.0.0 o de 1.1.0 valida un documento 1.2.0 tal cual
+- **Compatibilidad.** Un lector de 1.0.0 o de 1.1.0 que ignora lo que no conoce (campos nuevos y
+  `schema_version`, como el portal) valida un documento 1.2.0. Con el esquema estricto no: su
+  `const` de versión y sus objetos cerrados lo rechazan
   (`tests/test_today_flow.py::test_older_readers_still_validate_1_2_documents`), y 1.2.0 solo añade
   `withdrawn` (`test_1_2_only_adds_withdrawn_to_1_1`). El portal sigue leyendo documentos 1.1.0
   (el de ayer, el día del despliegue).

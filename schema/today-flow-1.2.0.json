@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vuln-sentinel:schema:today-flow:1.2.0",
   "title": "vuln-sentinel today-flow 1.2.0",
-  "description": "Documento público y firmado del día (ADR-0029 y sus enmiendas 1.1.0 y 1.2.0): /v1/today/flow.json y /v1/days/{AAAA-MM-DD}/flow.json, con su .jws. Lista blanca: todo objeto está cerrado y ninguna cadena es libre (cada una tiene enum, const o pattern). Nunca lleva URL, hosts, texto del modelo o de terceros, prompts, dossier, citas, trace_id ni modelo. 1.1.0 solo añade campos a 1.0.0 y 1.2.0 solo añade cves[].withdrawn a 1.1.0: un documento 1.2.0 sin ese campo es un 1.1.0 válido. Contrato: docs/feed/today-flow-1.x.md.",
+  "description": "Documento público y firmado del día (ADR-0029 y sus enmiendas 1.1.0 y 1.2.0): /v1/today/flow.json y /v1/days/{AAAA-MM-DD}/flow.json, con su .jws. Lista blanca: todo objeto está cerrado y ninguna cadena es libre (cada una tiene enum, const o pattern). Nunca lleva URL, hosts, texto del modelo o de terceros, prompts, dossier, citas, trace_id ni modelo. 1.1.0 solo añade campos a 1.0.0 y 1.2.0 solo añade cves[].withdrawn (obligatorio) a 1.1.0: quitado ese campo y con schema_version 1.1.0, un documento 1.2.0 es un 1.1.0 válido. Contrato: docs/feed/today-flow-1.x.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
