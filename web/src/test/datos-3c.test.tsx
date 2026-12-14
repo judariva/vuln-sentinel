@@ -141,6 +141,31 @@ describe("1b · 1.2.0 recortado: el resto de cifras de alertas de Inicio, Hoy y 
     expect(await screen.findByRole("link", { name: "Ver las alertas con novedad hoy (como mucho 2)" })).toBeInTheDocument();
   });
 
+  it("Inicio: embudo «Sin datos» en las etapas de alertas; gravedad, firma, descartadas y río con su cota", async () => {
+    stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
+    renderAt("/");
+    const funnel = await screen.findByTestId("funnel-steps");
+    await waitFor(() => expect(funnel).toHaveTextContent(/Sin datos\s*con alerta: A, B o C/));
+    expect(funnel).toHaveTextContent(/Sin datos\s*con explotación conocida \(A\)/);
+    expect(screen.getByText(/alertas con nota y EPSS/)).toHaveTextContent("de como mucho 2 alertas con nota y EPSS");
+    expect(screen.getByText(/alertas con novedad hoy: como mucho 2\)/)).toBeInTheDocument();
+    const kpis = screen.getByTestId("kpis");
+    expect(within(kpis).getByText("Descartados con motivo").closest(".vs-kpi")!).toHaveTextContent("al menos 2");
+    const river = screen.getByTestId("river");
+    expect(river.querySelector('[data-cnt="A"]')).toHaveTextContent("como mucho 1");
+    expect(river.querySelector('[data-cnt="B"]')).toHaveTextContent(/^0$/);
+    expect(river.querySelector('[data-cnt="d1"]')).toHaveTextContent("al menos");
+  });
+
+  it("mutante: Inicio con 1.2.0 entero, embudo con cifras y firma exacta", async () => {
+    stub({ "/v1/today/flow.json": flow12([B_ID]) });
+    renderAt("/");
+    const funnel = await screen.findByTestId("funnel-steps");
+    await waitFor(() => expect(funnel).not.toHaveTextContent("Sin datos"));
+    expect(screen.getByText(/alertas con novedad hoy: 1\)/)).toBeInTheDocument();
+    expect(screen.getByTestId("river").querySelector('[data-cnt="A"]')).toHaveTextContent(/^1$/);
+  });
+
   it("mutante: Inicio con 1.2.0 entero, río con cifras exactas y enlace sin cota", async () => {
     stub({ "/v1/today/flow.json": flow12([B_ID]) });
     renderAt("/");
@@ -232,6 +257,16 @@ describe("2 · una sola puerta: pulso, «Lo que importa hoy», Sankey y grafo cu
     expect(topItems(m, null, d).map((x) => x.id)).toContain(B_ID);
     expect(sankeyFromFlow(d).levels.find((l) => l.key === "B")!.value).toBe(1);
     expect(flowGraph(d).links.filter((l) => l.to === "l:B").reduce((s, l) => s + l.value, 0)).toBe(1);
+  });
+
+  it("1.2.0 recortado: la retirada que se ve sale de todo a la vez, como en `flowLevels`", () => {
+    const d = truncated(flow12([B_ID]));
+    expect(flowLevels(d).counts.B).toBe(0);
+    expect(pulseFromFlow(d).hours.flatMap((h) => h.alerts.map((a) => a.id))).not.toContain(B_ID);
+    const m = buildModel({ status: "ok", doc: d, example: false }, { status: "error" });
+    expect(topItems(m, null, d).map((x) => x.id)).not.toContain(B_ID);
+    expect(sankeyFromFlow(d).levels.find((l) => l.key === "B")!.value).toBe(0);
+    expect(flowGraph(d).links.filter((l) => l.to === "l:B").reduce((s, l) => s + l.value, 0)).toBe(0);
   });
 
   it("mutante: 1.2.0 con la B retirada, fuera de todo a la vez", () => {

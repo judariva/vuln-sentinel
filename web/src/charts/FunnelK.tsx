@@ -50,9 +50,14 @@ const OUT: Record<Lv, number> = { A: -1.6, B: 0, C: 1.6 };
 const OY = -3.3;
 const N = 1600;
 const fmt = (n: number) => fmtNum(n);
-/** Cifra real con el feed a medias (`partial`): «al menos n» o, si es cero, «Sin datos». */
-const cnt = (d: FunnelData, n: number, simulated = false) =>
-  !d.partial || simulated ? fmt(n) : n ? `${tr("live.bay.atLeast")}${fmt(n)}` : tr("live.count.noData");
+/**
+ * Cifra real con el feed a medias (`partial`): «al menos n» o, si es cero, «Sin datos». Con la lista
+ * del día recortada (`atMost`, VS-DATA-3C), todo menos la entrada (`entry`): «como mucho n».
+ */
+const cnt = (d: FunnelData, n: number, simulated = false, entry = false) =>
+  d.atMost && !simulated && !entry
+    ? n ? `${tr("live.bay.atMost")}${fmt(n)}` : fmt(n)
+    : !d.partial || simulated ? fmt(n) : n ? `${tr("live.bay.atLeast")}${fmt(n)}` : tr("live.count.noData");
 
 /** Colores de la demo, sacados de los tokens (en claro salen sus equivalentes). */
 function derived(c: StageColors) {
@@ -265,7 +270,7 @@ function makeBuild(data: FunnelData): Build {
       el.className = "vs-lb";
       el.style.transform = "translateY(-50%)";
       const b = document.createElement("b");
-      b.textContent = cnt(data, s.n, data.simulatedStages.includes(i));
+      b.textContent = cnt(data, s.n, data.simulatedStages.includes(i), i === 0);
       // En móvil solo la cifra: el texto entero no cabe a la derecha de los anillos.
       const t = document.createElement("span");
       t.className = "hidden sm:inline";

@@ -364,7 +364,7 @@ export default {
   "home.cards.title.max.one": "Como mucho {n} alerta con novedad hoy, por urgencia",
   "home.cards.title.max.other": "Como mucho {n} alertas con novedad hoy, por urgencia",
   "home.types.atMost": "como mucho {n}",
-  "home.atMost": "La lista del documento del día va recortada: las cifras de alertas con novedad hoy son un máximo y pueden incluir CVE retiradas; las descartadas, un mínimo.",
+  "home.atMost": "La lista del documento del día va recortada: las cifras de alertas con novedad hoy son un máximo y pueden incluir CVE retiradas; «Descartados con motivo», un mínimo.",
   "home.sig.eyebrow": "Confianza",
   "home.sig.title": "Cómo saber que la alerta es nuestra",
   "home.sig.p1": "Cada publicación sale firmada con una clave que solo tiene {brand}. La clave pública está a la vista de todos. Con ella, cualquiera puede comprobar dos cosas: que la alerta la publicamos nosotros y que nadie ha cambiado ni una coma desde entonces.",

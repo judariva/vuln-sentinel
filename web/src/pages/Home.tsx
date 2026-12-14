@@ -540,10 +540,10 @@ function River({ day, flow, mode, unknown }: { day: Day; flow: Extract<FlowInput
   const fates = riverFates(day, { eligible: flow ? flow.doc.counts.eligible : day.total });
   const data: RiverInput = useMemo(() => {
     const rows = [...day.sources].sort((a, b) => b.listed - a.listed).slice(0, 4);
-    return { sources: rows.map((s) => ({ name: s.ok ? s.name : `${s.name} · ${t("home.unknown")}`, weight: s.listed || 1 })), fates };
+    return { sources: rows.map((s) => ({ name: s.ok ? s.name : `${s.name} · ${t("home.unknown")}`, weight: s.listed || 1 })), fates, atMost: day.atMost === true };
     // `fates` es un objeto nuevo en cada pintado: se compara por sus cifras.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day.sources, fates.d1, fates.d2, fates.A, fates.B, fates.C]);
+  }, [day.sources, day.atMost, fates.d1, fates.d2, fates.A, fates.B, fates.C]);
   const sim = mode === "feed";
   return (
     <div data-chart="rio" data-status={sim ? "simulated" : mode === "example" ? "example" : "real"}>

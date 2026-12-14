@@ -265,7 +265,7 @@ export default {
   "live.bay.dec.chip.max.one": "at most {n} alert new or changed today",
   "live.bay.dec.chip.max.other": "at most {n} alerts new or changed today",
   "live.bay.atMost": "at most ",
-  "live.funnel.atMost": "The day document's list is truncated: the stages after the entry and A, B and C are a maximum and may include rejected CVEs.",
+  "live.funnel.atMost": "The day document's list is truncated: the stages after \"CVEs in\" and A, B and C are a maximum and may include rejected CVEs.",
   "live.bay.dec.atMost": "The day document's list is truncated: A, B and C are a maximum and may include rejected CVEs; \"no alert\" and the rejected ones, a minimum.",
   "live.bay.dec.feedOnly": "feed only",
   "live.bay.dec.withdrawn.one": "{n} rejected",
