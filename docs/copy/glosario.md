@@ -82,7 +82,7 @@ Etiqueta de la web: **Por qué no alerta** / **Why no alert**. El término inter
 
 | Concepto | es | en | Qué significa | API | No usar |
 |---|---|---|---|---|---|
-| Feed | **feed completo** · **feed de alertas** | **full feed** · **alerts feed** | Todas las CVE con su nivel · solo A, B y C. | `/v1/feed/all`, `/v1/feed/alerts` | API (como sinónimo), suscripción |
+| Feed | **feed completo** · **feed de alertas** | **full feed** · **alerts feed** | Todas las CVE con su nivel · las CVE con alerta, y el cambio con el que una deja de tenerla. | `/v1/feed/all`, `/v1/feed/alerts` | API (como sinónimo), suscripción |
 | Ficha | **ficha** | **alert page** | Página de una alerta: qué pasa, qué hacer, para cuándo y la evidencia. | `/v1/vulns/{id}.json` | informe, boletín |
 | Resumen diario | **resumen diario** | **daily digest** | Todo lo del día, también lo que no alertó. | `/v1/digest/{día}.json` | newsletter |
 | Firma | **firma** · **firma válida** · **firma no válida** | **signature** · **valid signature** · **invalid signature** | Prueba de que el documento es nuestro y no ha cambiado (ES256). | `*.jws` | sello, certificado, verificado (a secas) |

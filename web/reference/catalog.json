@@ -297,8 +297,8 @@
    "en": "1.1.0. database_specific.vuln_sentinel.device_type of the record (config/device-types.yaml). null if the record does not have it."
   },
   "field.alerts-latest/alerts[].cvss_score": {
-   "src": "1c10559265ed",
-   "en": "1.1.0. Base score of the severity[0] vector of the record (vs.feed.cvss). null if there is no vector or it cannot be read; never 0 by default. Only exposed: the level does not come from here."
+   "src": "9a15b17b73b1",
+   "en": "1.1.0. Base score of the severity[0] vector of the record. null if there is no vector or it cannot be read; never 0 by default. Only exposed: the level does not come from here."
   },
   "field.alerts-latest/alerts[].first_alerted_at": {
    "src": "b044bdc4f807",
@@ -309,28 +309,28 @@
    "en": "1.1.0. Last level change to the current level (level_history of the record). null if the history does not have it."
   },
   "field.alerts-latest/alerts[].withdrawn": {
-   "src": "98c1f2976365",
-   "en": "1.1.0. true if the CVE is rejected (REJECTED): the record carries withdrawn. The level is not touched: lowering it is a recorded human action (VS-DATA-1, decision 2, option b)."
+   "src": "22d35ab37e9a",
+   "en": "1.1.0. true if the CVE is rejected (REJECTED): the record carries withdrawn. The level is not touched: lowering it is a recorded human action."
   },
   "field.alerts-latest/alerts[].withdrawn_at": {
    "src": "586b668e086f",
    "en": "1.1.0. withdrawn of the record. null if it is not rejected."
   },
   "field.feed/database_specific.vuln_sentinel.signals.fix.first_fixed_version": {
-   "src": "9149ad9d9179",
-   "en": "Optional (VS-API-2): first version with fixed from the first product record that had one."
+   "src": "9efbc3483e03",
+   "en": "Optional: first version with fixed from the first product record that had one."
   },
   "field.feed/database_specific.vuln_sentinel.device_type": {
-   "src": "7ac0bc125823",
-   "en": "Optional (VS-API-2): device type, from config/device-types.yaml. Only exposed: it does not affect the level."
+   "src": "c82bcf396123",
+   "en": "Optional: device type, from config/device-types.yaml. Only exposed: it does not affect the level."
   },
   "field.feed/database_specific.vuln_sentinel.vendor": {
-   "src": "978117ac3d86",
-   "en": "Optional (VS-API-4): normalised vendor (vs.feed.devices.normalize_name) of the CVE, from the first product that has it or, as a fallback, from KEV. Absent if there is none. Only exposed: it does not affect the level."
+   "src": "4716df9ce74d",
+   "en": "Optional: normalised vendor of the CVE, from the first product that has it or, as a fallback, from KEV. Absent if there is none. Only exposed: it does not affect the level."
   },
   "field.feed/database_specific.vuln_sentinel.product": {
-   "src": "878a5257587e",
-   "en": "Optional (VS-API-4): normalised product, with the same rule as vendor."
+   "src": "c69f4d51dae0",
+   "en": "Optional: normalised product, with the same rule as vendor."
   },
   "field.feed/database_specific.vuln_sentinel.disputed": {
    "src": "bf69ed0c9fb1",
@@ -349,16 +349,16 @@
    "en": "Main type of each change of the day, without repeats and in the order they arrived."
   },
   "field.today-flow/complete": {
-   "src": "91064b3a16ba",
-   "en": "false if cves is truncated: more than 2000 CVEs in the day or more than 3 000 000 canonical bytes in cves (MAX_CVES and MAX_CVES_BYTES of vs.feed.today). The lowest levels are cut first; counts, discard_counts and device_type_counts are still for the whole day."
+   "src": "a215bfc5a91c",
+   "en": "false if cves is truncated: more than 2000 CVEs in the day or more than 3 000 000 canonical bytes in cves (MAX_CVES and MAX_CVES_BYTES). The lowest levels are cut first; counts, discard_counts and device_type_counts are still for the whole day."
   },
   "field.today-flow/discard_counts": {
    "src": "f3b8abe23c53",
    "en": "1.1.0. CVEs of the day by discard_reason, out of the total (like counts), even if cves is truncated. They add up to counts.ingested."
   },
   "field.today-flow/sources[].unknown_windows": {
-   "src": "d2aa503479b3",
-   "en": "Non-ok streaks of the day: [start, end]; end null if still open."
+   "src": "5b140dd84fe6",
+   "en": "Non-ok streaks of the day: [start, end]; end null if still open. At most the last 48 of the day; earlier ones are dropped."
   },
   "field.today-flow/source_runs": {
    "src": "4fb823e6d040",
@@ -369,20 +369,20 @@
    "en": "null if status is ok. Class of the error, never its text."
   },
   "field.today-flow/cves[].agent.trace": {
-   "src": "c2d5024c35bc",
-   "en": "One entry per call, in order. null if the investigation has no ordered log (the portal does not make up the order)."
+   "src": "254be78ffebc",
+   "en": "One entry per call, in order, with a maximum of 64: if there are more, the first 64 are kept. null if the investigation has no ordered log (the portal does not make up the order)."
   },
   "field.today-flow/cves[].discard_reason": {
-   "src": "6ce7d103d16a",
-   "en": "1.1.0. Why it did not alert, from the evaluation of the day (PLAN §5). alerted if and only if level_final is not none."
+   "src": "6f8a1853733c",
+   "en": "1.1.0. Why it did not alert, from the evaluation of the day. alerted if and only if level_final is not none."
   },
   "field.today-flow/cves[].cvss_version": {
    "src": "80025ffa8f23",
    "en": "1.1.0. Version of the stored CVSS vector; null if there is no vector."
   },
   "field.today-flow/cves[].cvss_score": {
-   "src": "6e839b7da262",
-   "en": "1.1.0. Base score computed from the vector (vs.feed.cvss); null if missing or unreadable, never 0 by default."
+   "src": "95f874e0f848",
+   "en": "1.1.0. Base score computed from the vector; null if missing or unreadable, never 0 by default."
   },
   "field.today-flow/cves[].epss": {
    "src": "9f6e7f5fdada",
@@ -401,8 +401,8 @@
    "en": "1.1.0. Normalised product, the same as vendor."
   },
   "field.today-flow/cves[].device_type": {
-   "src": "cfa84e3d6575",
-   "en": "1.1.0. Device type (vs.feed.devices, config/device-types.yaml). Closed taxonomy."
+   "src": "96ca8c6adf87",
+   "en": "1.1.0. Device type (config/device-types.yaml). Closed taxonomy."
   },
   "field.today-flow/cves[].withdrawn": {
    "src": "5e8be91a5ecd",
@@ -431,6 +431,22 @@
   "field.cost/months[].donations_by_channel.*": {
    "src": "5eaf7cdbf13d",
    "en": "Satoshis of one channel."
+  },
+  "field.feed/database_specific.vuln_sentinel.signals.fix.first_fixed_at": {
+   "src": "a236fab69538",
+   "en": "Optional: date of the advisory that brings the fixed version (`source_published_at` of that record: publication of the whole advisory, not the moment the fixed version was added nor the vendor release). Absent if the source gives no date."
+  },
+  "field.feed/database_specific.vuln_sentinel.signals.kev.due_date": {
+   "src": "e944f8dc1a24",
+   "en": "Optional: KEV due date (`dueDate` of the CISA KEV catalog). Only if `cisa` is `true`."
+  },
+  "field.alerts-latest/alerts[].kev_due_date": {
+   "src": "e1d4c4411223",
+   "en": "1.1.0. `signals.kev.due_date` of the record (`dueDate` of CISA KEV). `null` if it is not in KEV or CISA sets no due date."
+  },
+  "field.today-flow/device_type_counts": {
+   "src": "3afb58f27007",
+   "en": "1.1.0. CVEs of the day by `device_type`, out of the total; they add up to `counts.ingested`. `unknown` = what the `config/device-types.yaml` table does not classify: it is counted, not guessed."
   }
  },
  "fields": {
@@ -1514,31 +1530,5 @@
    "Coste de un proveedor.",
    "Cost of one provider."
   ]
- },
- "override": {
-  "feed/database_specific.vuln_sentinel.signals.fix.first_fixed_at": {
-   "src": "6ae765c9fb75",
-   "why": "El esquema dice «arreglo» (glosario: «versión corregida»).",
-   "es": "Opcional: fecha del aviso que trae la versión corregida (`source_published_at` de ese registro: publicación del aviso entero, no del momento en que se añadió la versión corregida ni del lanzamiento del fabricante). Ausente si la fuente no da fecha.",
-   "en": "Optional: date of the advisory that brings the fixed version (`source_published_at` of that record: publication of the whole advisory, not the moment the fixed version was added nor the vendor release). Absent if the source gives no date."
-  },
-  "feed/database_specific.vuln_sentinel.signals.kev.due_date": {
-   "src": "942867ddb0ac",
-   "why": "El esquema dice «plazo de CISA» (glosario: «Fecha límite de KEV»; «plazo» es el nuestro).",
-   "es": "Opcional: fecha límite de KEV (`dueDate` del catálogo CISA KEV). Solo si `cisa` es `true`.",
-   "en": "Optional: KEV due date (`dueDate` of the CISA KEV catalog). Only if `cisa` is `true`."
-  },
-  "alerts-latest/alerts[].kev_due_date": {
-   "src": "7ba0ae44daf5",
-   "why": "El esquema dice «el catálogo no da plazo» (glosario: «Fecha límite de KEV»).",
-   "es": "1.1.0. `signals.kev.due_date` del registro (`dueDate` de CISA KEV). `null` si no está en KEV o CISA no fija fecha límite.",
-   "en": "1.1.0. `signals.kev.due_date` of the record (`dueDate` of CISA KEV). `null` if it is not in KEV or CISA sets no due date."
-  },
-  "today-flow/device_type_counts": {
-   "src": "05fc218f588c",
-   "why": "El esquema escribe `unknown` sin marcar como valor literal: el portal lo pinta como estado crudo.",
-   "es": "1.1.0. CVE del día por `device_type`, del total; suman `counts.ingested`. `unknown` = lo que la tabla `config/device-types.yaml` no clasifica: se cuenta, no se adivina.",
-   "en": "1.1.0. CVEs of the day by `device_type`, out of the total; they add up to `counts.ingested`. `unknown` = what the `config/device-types.yaml` table does not classify: it is counted, not guessed."
-  }
  }
 }

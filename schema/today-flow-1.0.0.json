@@ -122,7 +122,8 @@
         "unknown_windows": {
           "type": "array",
           "maxItems": 48,
-          "description": "Rachas no-ok del día: [inicio, fin]; fin null si sigue abierta.",
+          "$comment": "src/vs/feed/today.py: MAX_WINDOWS y windows[-MAX_WINDOWS:]",
+          "description": "Rachas no-ok del día: [inicio, fin]; fin null si sigue abierta. Como mucho las 48 últimas del día; las anteriores se descartan.",
           "items": {
             "type": "array",
             "minItems": 2,
@@ -262,7 +263,8 @@
         "finished_at": { "$ref": "#/$defs/nullable_timestamp" },
         "duration_s": { "type": ["number", "null"], "minimum": 0 },
         "trace": {
-          "description": "Una entrada por llamada, en orden. null si la investigación no tiene registro ordenado (el portal no inventa el orden).",
+          "$comment": "src/vs/feed/today.py: MAX_TRACE y calls[:MAX_TRACE]",
+          "description": "Una entrada por llamada, en orden, con un máximo de 64: si hay más, se conservan las 64 primeras. null si la investigación no tiene registro ordenado (el portal no inventa el orden).",
           "anyOf": [
             { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/trace_entry" } },
             { "type": "null" }

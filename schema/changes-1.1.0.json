@@ -2,7 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vuln-sentinel:schema:changes:1.1.0",
   "title": "vuln-sentinel índice de cambios 1.1.0",
-  "description": "Página del índice de cambios: /v1/feed/{all|alerts}/changes (cabeza, con cursor) y /v1/feed/{all|alerts}/changes/{AAAA-MM-DDTHH}.json (hora sellada), con su .jws. 1.1.0 (VS-API-5) solo añade types[] a cada entrada de 1.0.0 (schema/feed-1.0.0.json, $defs/changes_page): nada se quita ni se renombra y type sigue siendo el tipo de más prioridad. types[] es opcional: las entradas publicadas antes de 1.1.0 no lo llevan. Una hora sellada solo con entradas anteriores sigue en 1.0.0, con sus bytes. Contrato: docs/feed/changes-1.x.md.",
+  "$comment": "VS-API-5",
+  "description": "Página del índice de cambios: /v1/feed/{all|alerts}/changes (cabeza, con cursor) y /v1/feed/{all|alerts}/changes/{AAAA-MM-DDTHH}.json (hora sellada), con su .jws. 1.1.0 solo añade types[] a cada entrada de 1.0.0 (schema/feed-1.0.0.json, $defs/changes_page): nada se quita ni se renombra y type sigue siendo el tipo de más prioridad. types[] es opcional: las entradas publicadas antes de 1.1.0 no lo llevan. Una hora sellada solo con entradas anteriores sigue en 1.0.0, con sus bytes. Contrato: docs/feed/changes-1.x.md.",
   "type": "object",
   "required": ["schema_version", "kind", "feed", "sealed", "entries"],
   "properties": {

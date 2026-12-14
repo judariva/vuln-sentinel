@@ -2,7 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vuln-sentinel:schema:alerts-latest:1.1.0",
   "title": "vuln-sentinel alerts/latest.json 1.1.0",
-  "description": "Estado actual de las alertas (A, B y C): /v1/feed/alerts/latest.json, con su .jws. 1.1.0 (VS-API-4) solo añade campos a cada entrada de 1.0.0 (schema/feed-1.0.0.json, $defs/alerts_latest): nada se quita ni se renombra. En 1.1.0 los campos nuevos son obligatorios; null es «no hay dato». Todo sale del registro firmado de la CVE (/v1/vulns/{id}.json). Contrato: docs/feed/alerts-latest-1.x.md.",
+  "$comment": "VS-API-4",
+  "description": "Estado actual de las alertas (A, B y C): /v1/feed/alerts/latest.json, con su .jws. 1.1.0 solo añade campos a cada entrada de 1.0.0 (schema/feed-1.0.0.json, $defs/alerts_latest): nada se quita ni se renombra. En 1.1.0 los campos nuevos son obligatorios; null es «no hay dato». Todo sale del registro firmado de la CVE (/v1/vulns/{id}.json). Contrato: docs/feed/alerts-latest-1.x.md.",
   "type": "object",
   "required": ["schema_version", "kind", "feed", "generated_at", "alerts"],
   "properties": {
@@ -60,11 +61,12 @@
           ]
         },
         "cvss_score": {
-          "description": "1.1.0. Puntuación base del vector de severity[0] del registro (vs.feed.cvss). null si no hay vector o no se puede leer; nunca 0 por defecto. Solo se expone: el nivel no sale de aquí.",
+          "$comment": "cálculo: vs.feed.cvss",
+          "description": "1.1.0. Puntuación base del vector de severity[0] del registro. null si no hay vector o no se puede leer; nunca 0 por defecto. Solo se expone: el nivel no sale de aquí.",
           "anyOf": [{ "type": "number", "minimum": 0, "maximum": 10 }, { "type": "null" }]
         },
         "kev_due_date": {
-          "description": "1.1.0. signals.kev.due_date del registro (dueDate de CISA KEV). null si no está en KEV o el catálogo no da plazo.",
+          "description": "1.1.0. `signals.kev.due_date` del registro (`dueDate` de CISA KEV). `null` si no está en KEV o CISA no fija fecha límite.",
           "anyOf": [{ "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }, { "type": "null" }]
         },
         "first_alerted_at": {
@@ -76,7 +78,8 @@
           "$ref": "#/$defs/nullable_timestamp"
         },
         "withdrawn": {
-          "description": "1.1.0. true si la CVE está retirada (REJECTED): el registro lleva withdrawn. El nivel no se toca: la bajada es un acto humano registrado (VS-DATA-1, decisión 2, opción b).",
+          "$comment": "VS-DATA-1, decisión 2, opción b",
+          "description": "1.1.0. true si la CVE está retirada (REJECTED): el registro lleva withdrawn. El nivel no se toca: la bajada es un acto humano registrado.",
           "type": "boolean"
         },
         "withdrawn_at": {

@@ -28,7 +28,7 @@ function catalog(lang: "es" | "en", key: string): string {
 
 const MAP = {
   es: [
-    { path: "/", h1: "Exploited vulnerabilities", purpose: "purpose.home" },
+    { path: "/", h1: "Vulnerabilidades explotadas: qué priorizar hoy", purpose: "purpose.home" },
     { path: "/como-funciona", h1: "Cómo funciona", purpose: "purpose.howto" },
     { path: "/en-vivo", h1: "Hoy en vivo", purpose: "purpose.live" },
     { path: "/transparencia", h1: "Transparencia", purpose: "purpose.transparency" },
@@ -39,7 +39,7 @@ const MAP = {
     { path: "/docs", h1: "Documentación", purpose: "purpose.docs" },
   ],
   en: [
-    { path: "/en", h1: "Exploited vulnerabilities", purpose: "purpose.home" },
+    { path: "/en", h1: "Exploited vulnerabilities: what to prioritize today", purpose: "purpose.home" },
     { path: "/en/how-it-works", h1: "How it works", purpose: "purpose.howto" },
     { path: "/en/live", h1: "Today, live", purpose: "purpose.live" },
     { path: "/en/transparency", h1: "Transparency", purpose: "purpose.transparency" },
@@ -105,8 +105,7 @@ for (const lang of ["es", "en"] as const) {
       await page.goto(r.path);
       const h1 = page.getByRole("heading", { level: 1 });
       await expect(h1).toBeVisible();
-      // Inicio: H1 del mensaje base (lo fija vocabulario.test.tsx); aquí basta con que exista.
-      if (r.path !== "/" && r.path !== "/en") await expect(page.getByRole("heading", { level: 1, name: r.h1, exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: r.h1, exact: true })).toBeVisible();
       await expect(page.getByTestId("page-purpose")).toBeVisible();
       await expect(page.getByTestId("page-purpose")).toHaveText(catalog(lang, r.purpose));
       await expect(page).not.toHaveTitle("Portal");
@@ -211,6 +210,9 @@ test("En vivo a 1350×940 (escritorio de Lighthouse): la sección Fuentes no pro
   // Nada cargando, fuentes tipográficas puestas y 1 s sin desplazamientos (lo que cierra una ventana
   // de sesión del CLS).
   // Los dos marcadores de carga de En vivo: `<Loading/>` y el embudo mientras llega su bloque.
+  // Antes de esperar a que desaparezcan, se espera a que exista el embudo: si no, `toHaveCount(0)`
+  // se cumple al instante, con la página aún sin pintar, y no espera nada.
+  await expect(page.locator('[data-chart="embudo"]')).toBeAttached({ timeout: 30_000 });
   await expect(page.locator('main [role="status"][aria-live="polite"], [data-testid="funnel-k-loading"]')).toHaveCount(0, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(

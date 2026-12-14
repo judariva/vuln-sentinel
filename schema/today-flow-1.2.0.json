@@ -29,7 +29,7 @@
     "generated_at": { "$ref": "#/$defs/timestamp" },
     "complete": {
       "type": "boolean",
-      "description": "false si cves va recortado: más de 2000 CVE en el día o más de 3 000 000 bytes canónicos en cves (MAX_CVES y MAX_CVES_BYTES de vs.feed.today). Se recortan primero las de menos nivel; counts, discard_counts y device_type_counts siguen siendo del día entero."
+      "description": "false si cves va recortado: más de 2000 CVE en el día o más de 3 000 000 bytes canónicos en cves (MAX_CVES y MAX_CVES_BYTES). Se recortan primero las de menos nivel; counts, discard_counts y device_type_counts siguen siendo del día entero."
     },
     "counts": {
       "type": "object",
@@ -73,7 +73,7 @@
       }
     },
     "device_type_counts": {
-      "description": "1.1.0. CVE del día por device_type, del total. unknown = lo que la tabla config/device-types.yaml no clasifica: se cuenta, no se adivina.",
+      "description": "1.1.0. CVE del día por `device_type`, del total; suman `counts.ingested`. `unknown` = lo que la tabla `config/device-types.yaml` no clasifica: se cuenta, no se adivina.",
       "type": "object",
       "additionalProperties": false,
       "required": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"],
@@ -206,7 +206,8 @@
       "else": { "properties": { "error_class": { "not": { "const": null } } } }
     },
     "device_type": {
-      "description": "1.1.0. Tipo de equipo (vs.feed.devices, config/device-types.yaml). Taxonomía cerrada.",
+      "$comment": "vs.feed.devices",
+      "description": "1.1.0. Tipo de equipo (config/device-types.yaml). Taxonomía cerrada.",
       "enum": ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"]
     },
     "source": {
@@ -221,7 +222,8 @@
         "unknown_windows": {
           "type": "array",
           "maxItems": 48,
-          "description": "Rachas no-ok del día: [inicio, fin]; fin null si sigue abierta.",
+          "$comment": "src/vs/feed/today.py: MAX_WINDOWS y windows[-MAX_WINDOWS:]",
+          "description": "Rachas no-ok del día: [inicio, fin]; fin null si sigue abierta. Como mucho las 48 últimas del día; las anteriores se descartan.",
           "items": {
             "type": "array",
             "minItems": 2,
@@ -361,7 +363,8 @@
         "finished_at": { "$ref": "#/$defs/nullable_timestamp" },
         "duration_s": { "type": ["number", "null"], "minimum": 0 },
         "trace": {
-          "description": "Una entrada por llamada, en orden. null si la investigación no tiene registro ordenado (el portal no inventa el orden).",
+          "$comment": "src/vs/feed/today.py: MAX_TRACE y calls[:MAX_TRACE]",
+          "description": "Una entrada por llamada, en orden, con un máximo de 64: si hay más, se conservan las 64 primeras. null si la investigación no tiene registro ordenado (el portal no inventa el orden).",
           "anyOf": [
             { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/trace_entry" } },
             { "type": "null" }
@@ -407,7 +410,8 @@
           "anyOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }]
         },
         "discard_reason": {
-          "description": "1.1.0. Por qué no alertó, de la evaluación del día (PLAN §5). alerted si y solo si level_final no es none.",
+          "$comment": "PLAN §5",
+          "description": "1.1.0. Por qué no alertó, de la evaluación del día. alerted si y solo si level_final no es none.",
           "enum": [
             "alerted",
             "rejected",
@@ -425,7 +429,8 @@
           "enum": ["2.0", "3.0", "3.1", "4.0", null]
         },
         "cvss_score": {
-          "description": "1.1.0. Puntuación base calculada desde el vector (vs.feed.cvss); null si falta o no se puede leer, nunca 0 por defecto.",
+          "$comment": "cálculo: vs.feed.cvss",
+          "description": "1.1.0. Puntuación base calculada desde el vector; null si falta o no se puede leer, nunca 0 por defecto.",
           "anyOf": [{ "type": "number", "minimum": 0, "maximum": 10 }, { "type": "null" }]
         },
         "epss": {
