@@ -51,7 +51,7 @@ describe("Hoy con filtros en la URL", () => {
     renderAt("/hoy");
     await waitFor(() => expect(cards()).toEqual(["VS-CVE-2099-1001", "VS-CVE-2099-1004"]));
     const card = screen.getAllByRole("article")[0];
-    expect(within(card).getByRole("link", { name: /^Servidor ?\(Ver las alertas de hoy de este tipo de equipo\)$/ })).toHaveAttribute("href", "/hoy?tipo=server");
+    expect(within(card).getByRole("link", { name: /^Servidor ?\(Ver las alertas con novedad hoy de este tipo de equipo\)$/ })).toHaveAttribute("href", "/hoy?tipo=server");
   });
 
   it("?nivel=A deja solo el grupo A, y el enlace del nivel se ve elegido", async () => {

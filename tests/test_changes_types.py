@@ -184,7 +184,8 @@ def test_sealed_hours_before_1_1_keep_their_bytes():
     assert pages
     for page in pages:
         doc = json.loads(page.body)
-        assert doc["schema_version"] == FEED_SCHEMA_VERSION == "1.0.0"
+        assert doc["schema_version"] == "1.0.0"
+        assert FEED_SCHEMA_VERSION == "1.1.0"
         assert all("types" not in e for e in doc["entries"])
         assert not list(STRICT_1_0.iter_errors(doc))
         assert page.body == _as_1_0(page.body)

@@ -74,6 +74,42 @@ def run(conn: Connector, *, now: datetime = NOW, **kwargs) -> SourceRunResult:
 
 # -- montaje de cada conector con sus fixtures ---------------------------------------------------
 
+
+def test_etiqueta_disputed_del_cna_se_normaliza_sin_cambiar_las_reglas():
+    raw = json.loads((ROOT / "tests/fixtures/cvelistv5/CVE-2026-103406.json").read_text())
+    raw["containers"]["cna"]["tags"] = ["disputed"]
+    vuln = next(
+        r for r in cvelistv5.CveListV5Connector().normalize(raw) if r.entity is Entity.VULNERABILITY
+    )
+    assert vuln.value["disputed"] is True
+
+
+@pytest.mark.parametrize("tags,expected", [(["DISPUTED"], True), ([1], False), (None, False)])
+def test_etiquetas_disputed_con_mayusculas_o_datos_invalidos(tags, expected):
+    raw = json.loads((ROOT / "tests/fixtures/cvelistv5/CVE-2026-103406.json").read_text())
+    if tags is not None:
+        raw["containers"]["cna"]["tags"] = tags
+    else:
+        raw["containers"]["cna"].pop("tags", None)
+    vuln = next(
+        r for r in cvelistv5.CveListV5Connector().normalize(raw) if r.entity is Entity.VULNERABILITY
+    )
+    assert vuln.value["disputed"] is expected
+
+
+def test_fila_minima_kev_conserva_fecha_y_datos_del_catalogo():
+    from vs.store import kev_vulnerability
+
+    raw = json.loads((ROOT / "tests/fixtures/cisa-kev/kev.json").read_text())
+    item = next(x for x in raw["vulnerabilities"] if x["cveID"] == "CVE-2026-133469")
+    signal = next(iter(cisa_kev.CisaKevConnector().normalize(item)))
+    vuln = kev_vulnerability(signal)
+    assert vuln.source_published_at == datetime(2026, 11, 25, tzinfo=UTC)
+    assert vuln.value["vendor"] == "Vates"
+    assert vuln.value["product"] == "Xen Orchestra"
+    assert vuln.value["cwe"] == ["CWE-287", "CWE-1287"]
+
+
 CVE_BASE = cvelistv5.DEFAULT_RECORD_BASE_URL
 CVE_131916 = CVE_BASE + "2026/131xxx/CVE-2026-131916.json"
 CVE_103406 = CVE_BASE + "2026/103xxx/CVE-2026-103406.json"

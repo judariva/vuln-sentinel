@@ -34,7 +34,7 @@ Decisión: enmienda 1.1.0 de [ADR-0029](../architecture/adr/0029-documento-publi
 
 `schema_version` del documento pasa a `"1.1.0"`. El portal en `main` acepta cualquier `1.x` y no
 mira campos que no conoce (`web/src/engine/contract.ts`), así que el documento nuevo no le rompe.
-La cabecera `X-VS-Schema` es la del feed (`1.0.0`) y no cambia.
+La cabecera `X-VS-Schema` es la del registro del feed (`1.1.0` desde ADR-0038).
 
 ## `/v1/today/flow.json` 1.1.0: campos nuevos
 

@@ -46,8 +46,8 @@ describe("portada", () => {
     }
     expect(within(cards).queryByText(/simulad/i)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/simulada-\d|fabricante \d/);
-    expect(screen.getByRole("heading", { level: 2, name: /Dos alertas, ordenadas por urgencia/ })).toBeInTheDocument();
-    // El recuento del día sigue simulado y rotulado; las alertas y A cuadran con las tarjetas (D-6).
+    expect(screen.getByRole("heading", { level: 2, name: /Dos alertas con novedad hoy, por urgencia/ })).toBeInTheDocument();
+// El recuento del día sigue simulado y rotulado; las alertas y A cuadran con las tarjetas (D-6).
     expect(screen.getByTestId("simulated-page-tag")).toBeInTheDocument();
     for (const id of ["rio", "tuberia"]) expect(document.querySelector(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "simulated");
     const steps = within(screen.getByTestId("funnel-steps")).getAllByText(/^\d/).map((b) => Number(b.getAttribute("data-value")));
@@ -59,9 +59,9 @@ describe("portada", () => {
   it("sin documento del día y sin feed: ni tarjetas ni «ninguna alerta» (fail-closed)", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/");
-    expect(await screen.findByTestId("feed-error")).toHaveTextContent("no sabemos qué pide actuar hoy");
+    expect(await screen.findByTestId("feed-error")).toHaveTextContent("no sabemos qué alertas hay hoy");
     expect(screen.queryByTestId("alert-cards")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Ninguna alerta hoy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ninguna alerta (con novedad|vigente)/)).not.toBeInTheDocument();
   });
 
   it("las series de 30 días solo pintan días reales y dicen dónde empiezan (decisión 5)", async () => {
@@ -91,7 +91,7 @@ describe("portada", () => {
     // Una tarjeta por alerta, enlazada a su ficha.
     const cards = screen.getByTestId("alert-cards");
     for (const a of d.alerts) expect(within(cards).getByRole("link", { name: new RegExp(`ficha de ${a.id}`) })).toHaveAttribute("href", `/alertas/${a.id}`);
-    expect(screen.getByRole("heading", { level: 2, name: /Dos alertas, ordenadas por urgencia/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /Dos alertas con novedad hoy, por urgencia/ })).toBeInTheDocument();
   });
 
   it("con ?ejemplo: datos de ejemplo rotulados, sin pedir nada a la API salvo la clave", async () => {

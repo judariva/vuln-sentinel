@@ -103,8 +103,8 @@ describe("formatos y plurales por idioma", () => {
     expect(fmtNum(1234)).toBe("1234");
     expect(fmtNum(12345)).toBe("12.345");
     expect(fmtDay("2026-11-29")).toBe("29-11-2026");
-    expect(tp("alerts.count", 1)).toBe("1 alerta activa.");
-    expect(tp("alerts.count", 2)).toBe("2 alertas activas.");
+    expect(tp("alerts.count", 1)).toBe("1 alerta vigente.");
+    expect(tp("alerts.count", 2)).toBe("2 alertas vigentes.");
   });
 
   it("inglés: 1,234; fecha aaaa-mm-dd; plural con Intl.PluralRules", async () => {
@@ -112,8 +112,8 @@ describe("formatos y plurales por idioma", () => {
     expect(getLang()).toBe("en");
     expect(fmtNum(1234)).toBe("1,234");
     expect(fmtDay("2026-11-29")).toBe("2026-11-29");
-    expect(tp("alerts.count", 1)).toBe("1 active alert.");
-    expect(tp("alerts.count", 1234)).toBe("1,234 active alerts.");
+    expect(tp("alerts.count", 1)).toBe("1 current alert.");
+    expect(tp("alerts.count", 1234)).toBe("1,234 current alerts.");
     expect(t("nav.today")).toBe("Today");
   });
 
@@ -187,7 +187,7 @@ describe("pantallas en inglés", () => {
     vi.stubGlobal("fetch", fakeFetch({ "/v1/feed/alerts/latest.json": LATEST, [HEADER_SOURCES_URL]: { generated_at: `${DAY}T18:00:00Z`, modified: `${DAY}T18:00:00Z`, entries: [] } }));
     renderAt("/en/alerts");
     expect(await screen.findByRole("heading", { level: 1, name: "Alerts" })).toBeInTheDocument();
-    expect(await screen.findByTestId("alerts-count")).toHaveTextContent(/active alerts?\./);
+    expect(await screen.findByTestId("alerts-count")).toHaveTextContent(/current alerts?\./);
     expect(screen.getByRole("link", { name: "Leer esta página en español" })).toHaveAttribute("href", "/alertas");
     expect(document.documentElement.lang).toBe("en");
     const alt = [...document.head.querySelectorAll('link[rel="alternate"]')].map((l) => `${l.getAttribute("hreflang")} ${new URL(l.getAttribute("href") ?? "").pathname}`);
@@ -205,7 +205,7 @@ describe("pantallas en inglés", () => {
     vi.stubGlobal("fetch", fakeFetch({}));
     renderAt("/en/today?ejemplo");
     expect(await screen.findByRole("heading", { level: 1, name: "Today" })).toBeInTheDocument();
-    expect(screen.getByText("Advisories that need action today")).toBeInTheDocument();
+    expect(screen.getByText("Alerts new or changed today, out of the CVEs reviewed")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main" })).toHaveTextContent("TodayAlertsTrendsLive");
   });
 

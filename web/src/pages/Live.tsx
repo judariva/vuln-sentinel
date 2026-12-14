@@ -13,6 +13,7 @@ import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
 import { fmtNum, t as tr, tp, type PlainKey } from "@/i18n";
 import "@/i18n/live";
+import "@/i18n/shared";
 import { rt, type RichMap } from "@/i18n/rich";
 import { afterLoadIdle } from "@/lib/capabilities";
 import { scenesAllowed } from "@/home/useScenes";
@@ -20,7 +21,7 @@ import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
 import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
-import { summarizeToday, type TodaySummary } from "@/lib/today";
+import { summarizeToday, withdrawnIds, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { paths } from "@/routes";
 import { levelClass } from "@/theme/tokens";
@@ -45,6 +46,11 @@ import { pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
  * Textos: `t` es el instante de la repetición en este fichero; el texto va con `tr` (VS-I18N-1).
  */
 
+/** Estado de una fuente que no está bien, con el nombre del glosario: «Parcial» o «Sin datos». */
+function sourceState(status: string): string {
+  return tr(status.toLowerCase() === "partial" ? "source.partial" : "source.unknown");
+}
+
 /**
  * K lleva three: se carga en diferido (D-1.3), después del texto y de los datos de la pantalla.
  * `npm run budget` lo suma a En vivo («En vivo con su 3D»).
@@ -64,14 +70,27 @@ interface LiveData {
   example: Record<string, ExampleSolution> | null;
   /** B · pulso de 24 h: del feed completo (la misma petición que `dayLevels`) o, en el ejemplo, del documento. */
   pulse: Pulse | null;
+  /**
+   * Qué feed faltó para el pulso. Sin el de alertas no se pinta (fail-closed): unas horas sin alertas
+   * se leerían como «ninguna alerta», y no lo sabemos.
+   */
+  pulseMissing: "all" | "alerts" | null;
+  /** Si el feed de alertas se leyó entero. Si no, el chip de «Decisiones» es un mínimo. */
+  alertsComplete: boolean;
 }
 
-function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean): LiveData["dayLevels"] {
+/** Alertas del día del feed de alertas (sin documento del día): las que cuenta «Decisiones». */
+function alertsOfDay(summary: TodaySummary): number {
+  return summary.byLevel.A.length + summary.byLevel.B.length + summary.byLevel.C.length;
+}
+
+/** Una CVE retirada cuenta en el total del día, pero sin nivel (como `summarizeToday`). */
+function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean, withdrawn: ReadonlySet<string>): LiveData["dayLevels"] {
   const day = generatedAt.slice(0, 10);
   const last = new Map<string, ChangeEntry>();
   for (const e of entries) if (e.modified.startsWith(day) && (last.get(e.id)?.modified ?? "") <= e.modified) last.set(e.id, e);
   const counts = { A: 0, B: 0, C: 0, none: 0 };
-  for (const e of last.values()) counts[e.level === "A" || e.level === "B" || e.level === "C" ? e.level : "none"]++;
+  for (const e of last.values()) counts[!withdrawn.has(e.id) && (e.level === "A" || e.level === "B" || e.level === "C") ? e.level : "none"]++;
   return { counts, total: last.size, complete };
 }
 
@@ -80,14 +99,25 @@ async function loadReal(signal: AbortSignal): Promise<LiveData> {
     getTodayFlow(signal),
     getChangesHead(signal).then((h): HeadInput => ({ status: "ok", ...h })).catch((): HeadInput => ({ status: "error" })),
     Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)])
-      .then(([c, l]) => summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts))
+      .then(([c, l]) => ({ summary: summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts), entries: c.entries, complete: c.complete, withdrawn: withdrawnIds(l.alerts) }))
       .catch(() => null),
-    getAllChanges("all", signal)
-      .then((r) => ({ levels: dayLevels(r.generatedAt, r.entries, r.complete), pulse: pulseFromFeed(r.generatedAt, r.entries, r.complete) }))
-      .catch(() => null),
+    getAllChanges("all", signal).catch(() => null),
   ]);
   if (signal.aborted) throw new DOMException("abortado", "AbortError");
-  return { flow, flowDoc: flow.status === "ok" ? flow.doc : null, head, summary: alerts, dayLevels: all?.levels ?? null, example: null, pulse: all?.pulse ?? null };
+  // Solo sin documento del día: con él, los totales son los suyos y las retiradas no se restan aquí.
+  // Sin el feed de alertas no se sabe cuáles son: los niveles son los del feed completo.
+  const withdrawn = (flow.status === "ok" ? undefined : alerts?.withdrawn) ?? new Set<string>();
+  return {
+    flow,
+    flowDoc: flow.status === "ok" ? flow.doc : null,
+    head,
+    summary: alerts?.summary ?? null,
+    dayLevels: all ? dayLevels(all.generatedAt, all.entries, all.complete, withdrawn) : null,
+    example: null,
+    pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries, withdrawn) : null,
+    pulseMissing: !all ? "all" : !alerts ? "alerts" : null,
+    alertsComplete: alerts?.complete ?? false,
+  };
 }
 
 function loadExample(): Promise<LiveData> {
@@ -101,6 +131,8 @@ function loadExample(): Promise<LiveData> {
     dayLevels: null,
     example: solutions,
     pulse: pulseFromFlow(doc),
+    pulseMissing: null,
+    alertsComplete: true,
   });
 }
 
@@ -259,7 +291,7 @@ function LiveCharts({ data }: { data: LiveData }) {
             <ul className="sr-only">
               {beat.rows.map((b) => (
                 <li key={b.name}>
-                  {b.name}: {b.ok ? "OK" : tr("live.beat.sr.unknown", { status: b.status })}
+                  {b.name}: {b.ok ? "OK" : sourceState(b.status)}
                   {b.downSince ? tr("live.beat.sr.since", { at: hhmmUtc(b.downSince) }) : ""}
                   {b.down.length ? tr("live.beat.sr.gaps", { n: String(b.down.length) }) : ""}
                 </li>
@@ -268,7 +300,7 @@ function LiveCharts({ data }: { data: LiveData }) {
             <DataTable
               caption={tr("live.beat.table")}
               head={[tr("live.beat.col.source"), tr("live.beat.col.state"), tr("live.beat.col.gaps"), tr("live.beat.col.runs")]}
-              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : tr("live.beat.cell.unknown", { status: b.status }), String(b.down.length), b.runs ? String(b.runs.length) : tr("data.simulated.tag")])}
+              rows={beat.rows.map((b) => [b.name, b.ok ? "OK" : sourceState(b.status), String(b.down.length), b.runs ? `${beat.runsCut ? tr("live.bay.atLeast") : ""}${b.total}` : tr("data.simulated.tag")])}
             />
           </div>
         ) : (
@@ -283,7 +315,7 @@ function LiveCharts({ data }: { data: LiveData }) {
         className={FRAME_BARE}
         title={tr("live.pulse.title")}
         data={data.pulse?.via === "flow" ? tr("live.pulse.caption") : tr("live.pulse.caption.feed")}
-        source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? "/v1/feed/all/changes")}
+        source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? (data.pulseMissing === "alerts" ? "/v1/feed/alerts/changes" : "/v1/feed/all/changes"))}
         status={example ? "example" : "real"}
       >
         {clock ? (
@@ -306,7 +338,7 @@ function LiveCharts({ data }: { data: LiveData }) {
         ) : (
           <p role="status" className="rounded-lg border border-dashed border-destructive px-3 py-6 text-sm">
             <span aria-hidden="true">! </span>
-            {tr("error.feedAll")}
+            {tr(data.pulseMissing === "alerts" ? "error.feedAlerts" : "error.feedAll")}
           </p>
         )}
       </ChartFrame>
@@ -635,7 +667,9 @@ function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan
       steps.push([
         at(c.tEnd),
         c.outcome === "bloqueada"
-          ? rt("live.step.propose", lvTag(c.final), { proposed: String(a.proposed) })
+          ? a.proposed === null
+            ? rt("live.step.propose.unknown", lvTag(c.final))
+            : rt("live.step.propose", lvTag(c.final), { proposed: a.proposed })
           : c.outcome === "sube"
             ? rt("live.step.e5", lvTag(c.final))
             : c.outcome === "humano"
@@ -653,7 +687,12 @@ function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan
   }
   return (
     <>
-      <h3 className="text-xs font-semibold text-muted-foreground">{item.id}</h3>
+      <h3 className="text-xs font-semibold text-muted-foreground">
+        {item.id}
+        {record && record !== "error" && record.database_specific.vuln_sentinel.disputed
+          ? <span className="ml-2 rounded border px-1 text-xs" data-testid="live-disputed">{tr("live.cve.disputed")}</span>
+          : null}
+      </h3>
       <p><b>{tr("live.cve.what")}</b> <SolutionLine sol={sol} /></p>
       <p><b>{tr("live.cve.why", { level: item.level })}</b> {whyText(item.level, item.reason.includes(INHERITED) ? item.reason : plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
       {steps.length ? (
@@ -743,7 +782,7 @@ function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSk
 function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; children: ReactNode; id: string }) {
   return (
     <Card aria-labelledby={id} className="grid content-start gap-2.5 px-4 py-3.5">
-      <h2 id={id} className="flex items-center justify-between gap-2 text-sm font-semibold">
+      <h2 id={id} className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         {title} {chip ? <span className="rounded-md border px-1.5 text-[11.5px] font-normal whitespace-nowrap text-muted-foreground tabular-nums">{chip}</span> : null}
       </h2>
       {children}
@@ -787,8 +826,13 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
 
 function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
   const lv = model.counts ?? data.dayLevels?.counts ?? null;
+  // Con documento, sus A, B y C son alertas (nivel final guardado). Sin él, los niveles salen de
+  // `all`, que no son alertas (ADR-0038): el chip cuenta las del feed de alertas, o no sale. Si ese
+  // feed no se leyó entero, la cifra es un mínimo y lo dice.
+  const alerts = model.counts ? model.counts.A + model.counts.B + model.counts.C : data.summary ? alertsOfDay(data.summary) : null;
+  const minimum = !model.counts && !data.alertsComplete;
   return (
-    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={lv ? tr("live.bay.dec.chip", { n: String(lv.A + lv.B + lv.C) }) : undefined}>
+    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={alerts === null ? undefined : tp(minimum ? "live.bay.dec.chip.min" : "live.bay.dec.chip", alerts)}>
       {lv ? (
         <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels">
           {(["A", "B", "C", "none"] as const).map((l) => (
@@ -802,21 +846,24 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
       ) : (
         <p className="text-xs text-muted-foreground">{tr("error.levels")}</p>
       )}
-      <p className="text-xs text-muted-foreground">{tr("live.funnel.note")}</p>
+      <p className="text-xs text-muted-foreground" data-testid="bay-dec-note">{tr(model.counts ? "live.funnel.note" : "live.funnel.note.feed")}</p>
     </Bay>
   );
 }
 
 function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number }) {
   const st = model.stations.agent;
-  if (!model.agentDay) {
+  // Con el agente apagado el documento del día trae `agent_day` a cero y sus controles «previsto»
+  // (`agent_disabled`): ni «en espera» ni investigaciones de hoy, que dirían que está funcionando.
+  if (!model.agentDay || st.st === "planned") {
     const lim = agentLimits();
     return (
       <Bay id="bay-ag" title={tr("live.agent.title")}>
         <div>
           <StatePill st={st.st} />
         </div>
-        <p className="text-xs text-muted-foreground">{st.ev}</p>
+        {/* Con documento, la evidencia de la estación es un código de la API, no una frase. */}
+        {model.agentDay ? null : <p className="text-xs text-muted-foreground">{st.ev}</p>}
         <p className="text-xs text-muted-foreground">
           {rt("live.agent.tools.label", { tools: () => AGENT_TOOLS.map((x, i) => <span key={x}>{i ? tr("live.agent.tools.and") : ""}<code className="font-mono">{x}</code></span>) }, { steps: lim.steps, usd: lim.usd })}
         </p>

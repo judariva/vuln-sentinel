@@ -155,7 +155,7 @@ def test_every_public_endpoint_answers_with_schema_header(client, pub):
     for path in public_paths(pub):
         resp = client.get(path)
         assert resp.status_code == 200, (path, resp.text)
-        assert resp.headers["X-VS-Schema"] == "1.0.0", path
+        assert resp.headers["X-VS-Schema"] == "1.1.0", path
         assert resp.headers["X-Content-Type-Options"] == "nosniff"
         assert "Cache-Control" in resp.headers or path.startswith("/v1/vulns/"), path
 
@@ -203,7 +203,7 @@ def test_changes_bad_cursor_and_limit_give_400(client):
         assert resp.status_code == 400, params
         assert body(resp)["error"] == "bad_request"
         assert resp.headers["Cache-Control"] == "no-store"
-        assert resp.headers["X-VS-Schema"] == "1.0.0"
+        assert resp.headers["X-VS-Schema"] == "1.1.0"
     assert client.get("/v1/feed/otro/changes").status_code == 404
 
 
@@ -242,7 +242,7 @@ def test_vuln_etag_is_hash_and_304(client, pub):
         assert cached.status_code == 304, tag
         assert cached.content == b""
         assert cached.headers["ETag"] == f'"{digest}"'
-        assert cached.headers["X-VS-Schema"] == "1.0.0"
+        assert cached.headers["X-VS-Schema"] == "1.1.0"
     stale = client.get(f"/v1/vulns/{ident}.json", headers={"If-None-Match": '"0000"'})
     assert stale.status_code == 200 and stale.content == resp.content
 
@@ -418,7 +418,7 @@ def test_public_routes_are_get_only(client, pub):
             resp = client.request(method, path)
             assert resp.status_code == 405, (method, path)
             assert resp.headers["Allow"] == "GET"
-            assert resp.headers["X-VS-Schema"] == "1.0.0"
+            assert resp.headers["X-VS-Schema"] == "1.1.0"
 
 
 def test_requests_do_not_change_the_publisher(pub):

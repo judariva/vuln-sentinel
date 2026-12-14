@@ -149,7 +149,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.tour.close` / `.skip` | Close · Skip |
 | `live.top.title` | What matters today |
 | `live.top.caption` | A to C, newest first. |
-| `live.top.empty` | No CVE has level A, B or C today. |
+| `live.top.empty` | No current alerts new or changed today. |
 | `live.top.replayEmpty` | Nothing with a level yet at this point in the replay. |
 | `live.fix.loading` | Looking up the fixed version in its record… |
 | `live.fix.error` | Couldn't read its record: open the record page. |
@@ -159,6 +159,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.cve.path` | Its path today |
 | `live.cve.history` | Its level history |
 | `live.cve.what` | What to do |
+| `live.cve.disputed` | Disputed by CNA |
 | `live.cve.full` | Full record: products, ranges and sources |
 | `live.step.rules` | Rules: level {level} |
 | `live.step.agent` | The agent reads with `fetch_url` (GET only, allowed domains) |
@@ -180,16 +181,16 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.funnel.title` | Today's funnel |
 | `live.funnel.caption.flow` | Count per stage and alerts per level, from today's document. |
 | `live.funnel.caption.feed` | CVEs reviewed today and their level, from the full feed. Middle stages aren't available this way. |
-| `live.funnel.caption.demo` | Sources did not respond. Example data is shown. |
+| `live.funnel.caption.demo` | Today's data couldn't be read. Example data is shown. |
 | `live.funnel.note` | Every CVE goes into the feed; only A, B and C alert. |
 | `live.beat.title` | Source heartbeat |
 | `live.beat.caption` | Every read of every source, with its time and what it returned, and gaps with no response. |
 | `live.beat.caption.sim` | Each source's status and its gaps. Read times and volumes are simulated. |
 | `live.beat.noFlow` | Without today's document there's no per-source count: only its status. |
 | `live.pulse.title` | 24-hour pulse |
-| `live.pulse.caption` | CVEs reviewed each hour (UTC) and those that ended as alerts. |
+| `live.pulse.caption` | CVEs first seen in each hour today (UTC) and, of those, the ones that ended as alerts. |
 | `live.pulse.axis` | Hour (UTC) |
-| `live.notice.noFlow` | The API doesn't publish today's document yet. This shows only what's real today: source status, today's alerts and their fixed version. Agent, citations and signature show as "planned". |
+| `live.notice.noFlow` | The API doesn't publish today's document yet. This shows only what's real today: source status, alerts new or changed today and their fixed version, if there is one. The AI agent is not active yet: agent, citations and signature show as "planned". |
 
 ## Trends
 
@@ -224,6 +225,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 |---|---|
 | `alert.back` | ← Today |
 | `alert.withdrawn` | Rejected |
+| `alert.disputed` | Disputed by CNA |
 | `alert.summary` | Impact: {impact} · Published {date} |
 | `alert.do.title` | What to do |
 | `alert.do.update` | Update {product} to {version} or later. {timeframe}. |
@@ -271,7 +273,7 @@ Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for
 |---|---|
 | `nav.alerts` | Alerts |
 | `alerts.title` | Alerts |
-| `alerts.lead` | Active alerts, from A to C. Search for a CVE or filter by level, device type and vendor. |
+| `alerts.lead` | Current alerts, from A to C. Search for a CVE or filter by level, device type and vendor. |
 | `alerts.search.label` | Search by CVE |
 | `alerts.search.button` | Search |
 | `alerts.filter.level` | Level |
@@ -286,11 +288,11 @@ Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for
 | `alerts.col.kevDue` | KEV due date |
 | `alerts.col.first` | First alert (UTC) |
 | `alerts.col.last` | Last change (UTC) |
-| `alerts.count.one` | {n} active alert. |
-| `alerts.count.other` | {n} active alerts. |
+| `alerts.count.one` | {n} current alert. |
+| `alerts.count.other` | {n} current alerts. |
 | `alerts.count.filtered` | Matches with these filters: {n} of {total}. |
 | `alerts.clear` | Clear filters |
-| `alerts.empty` | No active alerts. |
+| `alerts.empty` | No current alerts. |
 | `alerts.empty.filtered` | No alerts match these filters. |
 | `alerts.withdrawn` | Rejected on {fecha} |
 | `alerts.kev.none` | No date |
@@ -312,7 +314,7 @@ Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for
 | `today.filter.clearType` | Clear device type filter |
 | `today.filter.count` | Alerts listed with these filters: {n} of {total}. |
 | `today.filter.empty` | None match these filters. |
-| `card.type.link` | View today's alerts for this device type |
+| `card.type.link` | View alerts new or changed today for this device type |
 | `blocks.hint.filter` | Select a device type to see details and filter the alerts. |
 | `blocks.hint.open` | Select a block with an alert to open its page. |
 

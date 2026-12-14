@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
-FEED_SCHEMA_VERSION = "1.0.0"  # cabecera X-VS-Schema y schema/feed-1.0.0.json
+FEED_SCHEMA_VERSION = "1.1.0"  # cabecera X-VS-Schema y schema/feed-1.1.0.json
 # VS-API-4: `alerts/latest.json` 1.1.0, cambio compatible (schema/alerts-latest-1.1.0.json,
 # docs/feed/alerts-latest-1.x.md). La cabecera X-VS-Schema sigue siendo la del feed.
 ALERTS_LATEST_SCHEMA_VERSION = "1.1.0"

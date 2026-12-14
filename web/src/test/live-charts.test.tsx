@@ -43,7 +43,7 @@ describe("K · embudo", () => {
     const { doc } = exampleFlow();
     const k = funnelFromFlow(doc);
     const shown = k.stages.filter((s) => !s.hidden);
-    expect(shown.map((s) => s.label)).toEqual(["avisos entran", "son elegibles", "piden actuar"]);
+    expect(shown.map((s) => s.label)).toEqual(["CVE entran", "son elegibles", "piden actuar"]);
     expect(shown.map((s) => s.n)).toEqual([doc.counts.ingested, doc.counts.eligible, doc.counts.A + doc.counts.B + doc.counts.C]);
     expect(k.stages.some((s) => /candidatas/.test(s.label))).toBe(false);
     expect(k.simulatedStages).toEqual([]);
@@ -56,6 +56,14 @@ describe("K · embudo", () => {
     const k = funnelFromFeed(1180, { A: 2, B: 2, C: 2 });
     expect(k.stages.map((s) => s.n)).toEqual([1180, 412, 38, 6]);
     expect(k.simulatedStages).toEqual([1, 2]);
+  });
+
+  it("CA-2: del feed, el último anillo son CVE con nivel, no alertas (ADR-0038)", () => {
+    const k = funnelFromFeed(2, { A: 1, B: 1, C: 0 });
+    expect(k.stages[3]).toEqual({ n: 2, label: "con nivel A, B o C" });
+    expect(k.stages.map((s) => s.label)).not.toContain("piden actuar");
+    // Con documento, el último anillo sí son alertas y conserva su rótulo.
+    expect(funnelFromFlow(D11).stages[3].label).toBe("piden actuar");
   });
 
   it("lo que cae en cada anillo sale de los recuentos (la demo: 65 %, 91 %, 84 %)", () => {
@@ -111,7 +119,7 @@ describe("B · reloj", () => {
     expect(c.levels).toEqual({ A: doc.counts.A, B: doc.counts.B, C: doc.counts.C });
     expect(c.hours).toHaveLength(24);
     // Cada alerta en su hora, dentro de la hora.
-    for (const a of c.alerts) expect(Math.floor(a.h)).toBe(Number(doc.cves.find((x) => x.id === a.id)!.observed_at.slice(11, 13)));
+    for (const a of c.alerts) expect(Math.floor(a.h)).toBe(Number(doc.cves.find((x) => x.id === a.id)!.observed_at!.slice(11, 13)));
   });
 
   it("ventana móvil de 24 h: la hora en curso al final, las de ayer sin dato (null, no cero)", () => {

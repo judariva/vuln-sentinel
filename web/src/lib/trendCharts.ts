@@ -107,6 +107,11 @@ export interface Bump {
   rank: number[][];
   /** Alertas por fabricante y semana. */
   score: number[][];
+  /**
+   * Alertas de las 8 semanas sin fabricante (`<nivel>:unknown`). No tienen puesto en el ranking, pero
+   * se cuentan y la página lo dice: antes se descartaban en silencio (T6).
+   */
+  unattributed: number;
   simulated: boolean;
 }
 
@@ -129,10 +134,15 @@ function ranks(score: number[][], vendors: string[]): number[][] {
 export function bumpOf(rows: MetricRow[], to: string): Bump {
   const start = addDays(to, -WEEKS * 7 + 1);
   const tot = new Map<string, number[]>();
+  let unattributed = 0;
   for (const r of rows) {
     if (r.metric !== BY_VENDOR || r.day < start || r.day > to) continue;
     const [lv, vendor] = levelSplit(r.dimension);
-    if (!lv || vendor === "unknown") continue;
+    if (!lv) continue;
+    if (vendor === "unknown") {
+      unattributed += r.value;
+      continue;
+    }
     const wk = Math.floor((Date.parse(`${r.day}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / (7 * 86_400_000));
     const v = tot.get(vendor) ?? new Array(WEEKS).fill(0);
     v[wk] += r.value;
@@ -141,7 +151,7 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
   if (tot.size >= 2) {
     const vendors = [...tot.entries()].sort((a, b) => b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0) || a[0].localeCompare(b[0])).slice(0, 6).map(([v]) => v);
     const score = vendors.map((v) => tot.get(v)!);
-    return { vendors, score, rank: ranks(score, vendors), simulated: false };
+    return { vendors, score, rank: ranks(score, vendors), unattributed, simulated: false };
   }
   // La demo: seis fabricantes que suben y bajan, con nombres ficticios propios (no los de la demo).
   const rnd = seeded(29);
@@ -150,13 +160,16 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
     let v = 5 + rnd() * 5;
     return Array.from({ length: WEEKS }, () => (v = Math.max(0, v + (rnd() - 0.5) * 6)));
   });
-  return { vendors, score, rank: ranks(score, vendors), simulated: true };
+  return { vendors, score, rank: ranks(score, vendors), unattributed: 0, simulated: true };
 }
 
 // -- P · radar por tipo de equipo -----------------------------------------------------------------------
 
-/** Ejes del radar; el rótulo, en el idioma activo al leerlo. */
-export const RADAR_AXES: { type: DeviceType; label: string }[] = (["server", "cloud", "endpoint", "firewall_vpn", "router", "database", "mobile"] as const).map((type) => ({
+/**
+ * Ejes del radar; el rótulo, en el idioma activo al leerlo. `unknown` («Sin clasificar») es un eje
+ * más: el contrato pide contarlo, no ocultarlo, y sin él la suma por tipo no da el total (T6).
+ */
+export const RADAR_AXES: { type: DeviceType; label: string }[] = (["server", "cloud", "endpoint", "firewall_vpn", "router", "database", "mobile", "unknown"] as const).map((type) => ({
   type,
   get label() {
     return DEVICE_KIND_LABEL[type];
@@ -164,8 +177,14 @@ export const RADAR_AXES: { type: DeviceType; label: string }[] = (["server", "cl
 }));
 
 export interface Radar {
-  /** Avisos revisados por tipo (0–1). La API no da el histórico por tipo: siempre «simulado». */
+  /**
+   * Avisos revisados por tipo, últimos 30 días (0–1, sobre el tipo con más). Salen de
+   * `ingested.by_device_type` (VS-API-3) si la API los trae; si no, los de la demo, «simulados» (T5).
+   */
   reviewed: number[];
+  /** Avisos revisados por tipo sin normalizar, para la tabla; `null` si van simulados. */
+  reviewedCounts: number[] | null;
+  simulatedReviewed: boolean;
   /** Alertas por tipo, últimos 30 días y los 30 anteriores (0–1, sobre el máximo de los dos). */
   last30: number[];
   prev30: number[];
@@ -174,28 +193,45 @@ export interface Radar {
   simulatedAlerts: boolean;
 }
 
-const DEMO_REV = [0.95, 0.62, 0.52, 0.38, 0.31, 0.2, 0.14];
-const DEMO_AL30 = [0.7, 0.35, 0.5, 0.95, 0.6, 0.45, 0.1];
-const DEMO_PREV = [0.55, 0.4, 0.35, 0.6, 0.7, 0.3, 0.2];
+export const INGESTED_BY_DEVICE = "ingested.by_device_type";
+
+const DEMO_REV = [0.95, 0.62, 0.52, 0.38, 0.31, 0.2, 0.14, 0.9];
+const DEMO_AL30 = [0.7, 0.35, 0.5, 0.95, 0.6, 0.45, 0.1, 0.4];
+const DEMO_PREV = [0.55, 0.4, 0.35, 0.6, 0.7, 0.3, 0.2, 0.35];
 
 export function radarOf(rows: MetricRow[], to: string): Radar {
   const from30 = addDays(to, -29);
   const from60 = addDays(to, -59);
+  const axis = (type: string) => RADAR_AXES.findIndex((x) => x.type === type);
   const a = new Array(RADAR_AXES.length).fill(0);
   const p = new Array(RADAR_AXES.length).fill(0);
+  const rev = new Array(RADAR_AXES.length).fill(0);
   let seen = false;
+  let seenRev = false;
   for (const r of rows) {
+    if (r.metric === INGESTED_BY_DEVICE && r.day >= from30 && r.day <= to) {
+      // La dimensión es el tipo, sin nivel. Un tipo fuera de la taxonomía cuenta como «Sin clasificar».
+      const i = axis(r.dimension);
+      rev[i < 0 ? axis("unknown") : i] += r.value;
+      seenRev = true;
+      continue;
+    }
     if (r.metric !== BY_DEVICE || r.day < from60 || r.day > to) continue;
     seen = true;
     const [lv, type] = levelSplit(r.dimension);
-    const i = RADAR_AXES.findIndex((x) => x.type === type);
-    if (!lv || i < 0) continue;
-    if (r.day >= from30) a[i] += r.value;
-    else p[i] += r.value;
+    if (!lv) continue;
+    const i = axis(type);
+    const k = i < 0 ? axis("unknown") : i;
+    if (r.day >= from30) a[k] += r.value;
+    else p[k] += r.value;
   }
-  if (!seen) return { reviewed: DEMO_REV, last30: DEMO_AL30, prev30: DEMO_PREV, counts: null, simulatedAlerts: true };
+  const revMax = Math.max(1, ...rev);
+  const reviewed = seenRev
+    ? { reviewed: rev.map((x) => x / revMax), reviewedCounts: rev, simulatedReviewed: false }
+    : { reviewed: DEMO_REV, reviewedCounts: null, simulatedReviewed: true };
+  if (!seen) return { ...reviewed, last30: DEMO_AL30, prev30: DEMO_PREV, counts: null, simulatedAlerts: true };
   const max = Math.max(1, ...a, ...p);
-  return { reviewed: DEMO_REV, last30: a.map((x) => x / max), prev30: p.map((x) => x / max), counts: { last30: a, prev30: p }, simulatedAlerts: false };
+  return { ...reviewed, last30: a.map((x) => x / max), prev30: p.map((x) => x / max), counts: { last30: a, prev30: p }, simulatedAlerts: false };
 }
 
 // -- O · flujo de fuentes a niveles -----------------------------------------------------------------------

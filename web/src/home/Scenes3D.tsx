@@ -681,7 +681,8 @@ export function Days3D({ days }: { days: DayCol[] }) {
       const c = cols[i];
       const b = document.createElement("b");
       b.textContent = i === n - 1 ? "Hoy" : fmtDay(c.d.day);
-      tip.replaceChildren(b, ` · ${tr("home.days3d.alerts", { n: String(c.d.A + c.d.B + c.d.C) })}`, document.createElement("br"), `A ${c.d.A} · B ${c.d.B} · C ${c.d.C}`);
+      // La columna de hoy no son evaluaciones: son las alertas con novedad hoy (VS-VOCAB-1B).
+      tip.replaceChildren(b, ` · ${tr(i === n - 1 ? "home.days3d.todayAlerts" : "home.days3d.alerts", { n: String(c.d.A + c.d.B + c.d.C) })}`, document.createElement("br"), `A ${c.d.A} · B ${c.d.B} · C ${c.d.C}`);
       tip.style.left = `${x}px`;
       tip.style.top = `${y}px`;
       tip.hidden = false;

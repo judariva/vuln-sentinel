@@ -573,6 +573,8 @@ def build_record(
         }
     }
     ext = doc["database_specific"]["vuln_sentinel"]
+    if vuln is not None and vuln.value.get("disputed"):
+        ext["disputed"] = True
     if device_type is not None:
         ext["device_type"] = device_type
     for key, name in (("vendor", vendor), ("product", product)):

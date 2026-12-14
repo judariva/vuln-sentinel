@@ -3,6 +3,7 @@ import { isSourceOk } from "@/engine/contract";
 import { t } from "@/i18n";
 import "@/i18n/live";
 import { discardCounts, sourceRuns } from "./flow11";
+import { SOURCE_RUNS_MAX } from "./sourcesHealth";
 import type { Pulse } from "./pulse";
 
 /**
@@ -84,12 +85,18 @@ export function funnelFromFlow(doc: TodayFlow): FunnelK {
 /**
  * Sin documento del día: el total y los niveles del feed completo (reales); los dos anillos del
  * medio no los da esta vía y salen con la proporción de la demo, rotulados «simulado».
+ *
+ * El último anillo cuenta CVE **con nivel** A, B o C, no alertas (ADR-0038): en `all` una CVE de la
+ * carga inicial tiene nivel y no alerta. Por eso se rotula «con nivel A, B o C» y no «piden actuar»,
+ * y sigue cuadrando con el reparto por nivel de abajo, que sale del mismo feed.
  */
 export function funnelFromFeed(total: number, levels: Record<Lv, number>): FunnelK {
-  const alerted = levels.A + levels.B + levels.C;
-  const mid1 = Math.max(alerted, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
-  const mid2 = Math.max(alerted, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
-  return finish("feed", [total, mid1, mid2, alerted], stageLabels(), levels, [1, 2]);
+  const leveled = levels.A + levels.B + levels.C;
+  const mid1 = Math.max(leveled, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
+  const mid2 = Math.max(leveled, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
+  const labels = stageLabels();
+  labels[3] = t("live.funnel.leveled");
+  return finish("feed", [total, mid1, mid2, leveled], labels, levels, [1, 2]);
 }
 
 /** Sin ningún dato: la demo entera, rotulada «simulado». */
@@ -111,6 +118,8 @@ export interface BeatRow {
   status: string;
   /** Lecturas reales en el bucle (fracción 0–1 del tramo y altura 0–1). `null`: ritmo simulado. */
   runs: { at: number; a: number }[] | null;
+  /** Lecturas del día, correctas o no, como en Fuentes (`runs` solo trae las correctas). */
+  total?: number;
   /** Tramos sin respuesta, en fracción del tramo [desde, hasta]. */
   down: [number, number][];
   /** Desde cuándo está sin respuesta, si lo está ahora (ISO). */
@@ -125,6 +134,8 @@ export interface BeatData {
   rows: BeatRow[];
   /** Las lecturas (hora y volumen) no vienen de la API: ritmo de la demo. */
   simulatedRuns: boolean;
+  /** `source_runs` llega al tope del contrato: cada recuento de lecturas es «al menos n». */
+  runsCut: boolean;
 }
 
 const MIN = 60_000;
@@ -144,7 +155,7 @@ export function beatsFromFlow(doc: TodayFlow): BeatData {
   const runs = sourceRuns(doc);
   const first = Math.min(
     ...(runs?.map((r) => Date.parse(r.started_at)) ?? []),
-    ...doc.cves.map((c) => Date.parse(c.observed_at)),
+    ...doc.cves.flatMap((c) => (c.observed_at ? [Date.parse(c.observed_at)] : [])),
     ...doc.sources.flatMap((s) => (s.unknown_windows ?? []).map(([a]) => Date.parse(a))),
     end - 60 * MIN,
   );
@@ -163,29 +174,33 @@ export function beatsFromFlow(doc: TodayFlow): BeatData {
         down.push([frac(Date.parse(r.started_at), startMs, spanMin), next ? frac(Date.parse(next.started_at), startMs, spanMin) : 1]);
       });
     }
-    if (!ok) down.push([frac(Date.parse(s.since), startMs, spanMin), 1]);
+    // Caída sin `since` (el esquema lo permite): no se sabe desde cuándo, así que toda la ventana
+    // sale sin respuesta (fail-closed), nunca como si respondiera.
+    if (!ok) down.push([s.since ? frac(Date.parse(s.since), startMs, spanMin) : 0, 1]);
     return {
       name: s.name,
       ok,
       status: s.status,
       runs: mine && mine.length ? mine.filter((r) => r.status === "ok").map((r) => ({ at: frac(Date.parse(r.started_at), startMs, spanMin), a: 0.35 + 0.65 * (r.items_seen / maxSeen) })) : null,
+      total: mine?.length,
       down: merge(down),
       downSince: ok ? null : s.since,
     };
   });
-  return { via: "flow", startMs, spanMin, rows, simulatedRuns: rows.some((r) => r.runs === null) };
+  const runsCut = (doc.source_runs?.length ?? 0) >= SOURCE_RUNS_MAX;
+  return { via: "flow", startMs, spanMin, rows, simulatedRuns: rows.some((r) => r.runs === null), runsCut };
 }
 
 /** De la cabeza del índice: solo el estado actual y desde cuándo. Las lecturas, con el ritmo de la demo. */
-export function beatsFromHead(generatedAt: string, sources: { name: string; status: string; since: string }[]): BeatData {
+export function beatsFromHead(generatedAt: string, sources: { name: string; status: string; since: string | null }[]): BeatData {
   const end = Date.parse(generatedAt);
   const startMs = end - 24 * 60 * MIN;
   const spanMin = 24 * 60;
   const rows = sources.map((s): BeatRow => {
     const ok = isSourceOk(s.status);
-    return { name: s.name, ok, status: s.status, runs: null, down: ok ? [] : [[frac(Date.parse(s.since), startMs, spanMin), 1]], downSince: ok ? null : s.since };
+    return { name: s.name, ok, status: s.status, runs: null, down: ok ? [] : [[s.since ? frac(Date.parse(s.since), startMs, spanMin) : 0, 1]], downSince: ok ? null : s.since };
   });
-  return { via: "head", startMs, spanMin, rows, simulatedRuns: true };
+  return { via: "head", startMs, spanMin, rows, simulatedRuns: true, runsCut: false };
 }
 
 function merge(xs: [number, number][]): [number, number][] {
@@ -224,8 +239,6 @@ export interface ClockData {
 
 export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
   const alerts = pulse.hours.flatMap((h, i) => h.alerts.map((a, k) => ({ ...a, h: i + (k + 0.5) / h.alerts.length })));
-  const fromHours = { A: 0, B: 0, C: 0 };
-  for (const a of alerts) fromHours[a.level]++;
   // Hora en curso: la del documento; si el día ya acabó, la última del día.
   const cur = Math.min(23, pulse.nowHour);
   const slots = Array.from({ length: 24 }, (_, i) => {
@@ -243,8 +256,8 @@ export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
     slots,
     windowAlerts,
     nowHour: pulse.nowHour,
-    total: doc ? doc.counts.ingested : pulse.hours.reduce((n, h) => n + h.n, 0),
-    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : fromHours,
+    total: doc ? doc.counts.ingested : pulse.total,
+    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : pulse.levels,
     complete: doc ? doc.complete : pulse.complete,
   };
 }

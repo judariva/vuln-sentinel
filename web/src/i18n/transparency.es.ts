@@ -11,7 +11,7 @@ export default {
 
   // -- periodo (en Tendencias) -------------------------------------------------------------------------
   "transparency.funnel.title": "Embudo del periodo",
-  "metrics.funnel.caption": "CVE revisadas, candidatas y alertas A, B o C en todo el periodo.",
+  "metrics.funnel.caption": "CVE revisadas, candidatas y evaluaciones con alerta (A, B o C) en todo el periodo.",
   "transparency.funnel.chart": "Gráfica del embudo",
   "transparency.funnel.table": "Embudo en cifras",
   "transparency.step.reviewed": "Revisadas",
@@ -25,8 +25,8 @@ export default {
   "transparency.types.col.type": "Tipo",
   "transparency.types.col.n": "Cambios",
 
-  // -- V7 · explotadas sin alerta --------------------------------------------------------------------------
-  "transparency.kevMissed.title": "Explotadas sin alerta",
+  // -- V7 · en CISA KEV sin alerta A o B previa ---------------------------------------------------------------
+  "transparency.kevMissed.title": "En CISA KEV sin alerta A o B previa",
   "transparency.kevMissed.desc": "Altas en CISA KEV de productos expuestos sin una alerta A o B previa.",
   "transparency.kevMissed.none": "Todavía sin datos: la API no publica esta cifra en el periodo.",
   "transparency.kevMissed.zero.one": "Todavía ningún caso en {n} día con dato.",
@@ -47,8 +47,8 @@ export default {
   "transparency.daysWithData.other": "{n} días con dato.",
 
   // -- alertas por día, detección y ventaja sobre KEV ----------------------------------------------------------
-  "transparency.perDay.title": "Alertas por día y nivel",
-  "metrics.perDay.caption": "A, B y C de cada día.",
+  "transparency.perDay.title": "Evaluaciones con alerta por día y nivel",
+  "metrics.perDay.caption": "Evaluaciones que acaban en A, B o C cada día. Una CVE puede contar varios días.",
   "transparency.detection.title": "Tiempo de detección",
   "metrics.detection.caption": "Desde que la fuente publica el hecho hasta la alerta. Mediana y p95, en minutos, del {day}.",
   "transparency.detection.chart": "Tiempo de detección por nivel",

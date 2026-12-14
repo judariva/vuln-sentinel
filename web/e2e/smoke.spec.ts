@@ -7,7 +7,13 @@ import { expect, test, type Page } from "@playwright/test";
  * defecto) y en claro. Ninguna petición sale de 127.0.0.1.
  */
 
-const HOME_H1 = "Qué vulnerabilidades te tocan hoy y qué hacer con ellas";
+const HOME_H1 = "Vulnerabilidades explotadas: qué priorizar hoy";
+
+/** Las gráficas se montan al entrar en pantalla (VS-PERF-1): se baja hasta la primera y debe pintarse. */
+async function firstChart(p: Page) {
+  await p.getByTestId("chart-slot").first().scrollIntoViewIfNeeded();
+  await expect(p.locator(".recharts-surface").first()).toBeVisible();
+}
 
 const SCREENS = [
   { name: "Portada", h1: HOME_H1, path: "/", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
@@ -28,7 +34,7 @@ const SCREENS = [
   },
   { name: "Tendencias", path: "/tendencias", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Tendencias (ejemplo)", h1: "Tendencias", path: "/tendencias?ejemplo", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
-  { name: "Transparencia", path: "/transparencia", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
+  { name: "Transparencia", path: "/transparencia", ready: firstChart },
   { name: "Cómo funciona", path: "/como-funciona", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
   {
     name: "Ficha inexistente",
@@ -47,13 +53,13 @@ const SCREENS = [
     ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible(),
   },
   // Inglés bajo /en/ (VS-I18N-1): las mismas pantallas, con sus slugs y su texto.
-  { name: "Home (en)", h1: "Which vulnerabilities affect you today and what to do about them", path: "/en", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
+  { name: "Home (en)", h1: "Exploited vulnerabilities: what to prioritize today", path: "/en", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
   { name: "Today (en)", h1: "Today", path: "/en/today", ready: (p: Page) => expect(p.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" })).toBeVisible() },
   { name: "Alerts (en)", h1: "Alerts", path: "/en/alerts", ready: (p: Page) => expect(p.getByTestId("alerts-table")).toBeVisible() },
   { name: "Alert record (en)", h1: "VS-CVE-2099-1001", path: "/en/alerts/VS-CVE-2099-1001", ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible() },
   { name: "Live (en)", h1: "Today, live", path: "/en/live?ejemplo", ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible() },
   { name: "Trends (en)", h1: "Trends", path: "/en/trends", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
-  { name: "Transparency (en)", h1: "Transparency", path: "/en/transparency", ready: (p: Page) => expect(p.locator(".recharts-surface").first()).toBeVisible() },
+  { name: "Transparency (en)", h1: "Transparency", path: "/en/transparency", ready: firstChart },
   { name: "How it works (en)", h1: "How it works", path: "/en/how-it-works", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
   { name: "Sources (en)", h1: "Sources", path: "/en/sources", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
 ];
@@ -243,7 +249,7 @@ test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren 
   const station = page.locator('[data-station="agent"]');
   await station.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("detail")).toContainText("Cómo se valida lo que dice la IA, en orden");
+  await expect(page.getByTestId("detail")).toContainText("Cómo se validará lo que diga la IA, en orden");
   expect(seen.errors).toEqual([]);
   expect(seen.foreign).toEqual([]);
 });
@@ -302,7 +308,7 @@ test("la tarjeta entera lleva a la ficha, y la ficha vuelve a su origen (cambios
   await page.getByTestId("level-A").getByRole("link", { name: /qué significa el nivel A/ }).first().focus();
   // Nivel → tipo de equipo (filtra Hoy, VS-FRONT-IA-2) → título de la tarjeta.
   await page.keyboard.press("Tab");
-  await expect(page.getByTestId("level-A").getByRole("link", { name: /Ver las alertas de hoy de este tipo de equipo/ }).first()).toBeFocused();
+  await expect(page.getByTestId("level-A").getByRole("link", { name: /Ver las alertas con novedad hoy de este tipo de equipo/ }).first()).toBeFocused();
   await page.keyboard.press("Tab");
   const link = page.getByTestId("level-A").getByRole("link", { name: /ficha de VS-CVE-2099-1001/ });
   await expect(link).toBeFocused();
@@ -314,7 +320,7 @@ test("404 y ficha inexistente con salida, sin «Reintentar» (cambio 5)", async 
   await page.goto("/alertas/VS-CVE-2099-9999");
   const nf = page.getByTestId("alert-not-found");
   await expect(nf).toContainText("CVE-2099-9999 no tiene ficha");
-  await expect(nf.getByRole("link", { name: "Ver las alertas de hoy" })).toHaveAttribute("href", "/hoy");
+  await expect(nf.getByRole("link", { name: "Ver las alertas con novedad hoy" })).toHaveAttribute("href", "/hoy");
   await expect(nf.getByRole("link", { name: "Ir a Inicio" })).toHaveAttribute("href", "/");
   await expect(nf.getByRole("link", { name: /cve\.org/ })).toHaveAttribute("href", "https://www.cve.org/CVERecord?id=CVE-2099-9999");
   await expect(nf.getByRole("link", { name: /OSV/ })).toHaveAttribute("href", "https://osv.dev/vulnerability/CVE-2099-9999");
@@ -378,7 +384,7 @@ test("Hoy con ?nivel=A&tipo=: solo esas tarjetas; la etiqueta de tipo filtra (VS
   await expect(page.getByTestId("level-A").locator("article").first()).toBeVisible();
   await expect(page.getByTestId("level-B")).toHaveCount(0);
   await expect(page.getByTestId("level-C")).toHaveCount(0);
-  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /Ver las alertas de hoy de este tipo de equipo/ });
+  const typeLink = page.getByTestId("level-A").locator("article").first().getByRole("link", { name: /Ver las alertas con novedad hoy de este tipo de equipo/ });
   await typeLink.click();
   await expect(page).toHaveURL(/\/hoy\?tipo=[a-z_]+$/);
   await expect(page.getByTestId("today-filters")).toContainText("Tipo de equipo:");
@@ -568,17 +574,22 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
   await expect(latido).toHaveAttribute("data-status", "real");
   await expect(latido.getByText("/v1/feed/all/changes (cabeza)")).toBeVisible();
   if (Array.isArray(head.sources)) {
-    // Cada fuente de la API, con su estado en texto (sr-only) y nunca «OK» si no lo está.
+    // Cada fuente de la API, con su estado en texto (sr-only) y nunca «OK» si no lo está. El estado
+    // va con el nombre del glosario: «Parcial» o «Sin datos», nunca el valor crudo de la API.
     for (const s of head.sources as { name: string; status: string }[]) {
-      const ok = s.status.toLowerCase() === "ok";
-      await expect(latido.getByText(new RegExp(`^${s.name}: ${ok ? "OK" : `${s.status}, desconocido`}`))).toHaveCount(1);
+      const st = s.status.toLowerCase();
+      const label = st === "ok" ? "OK" : st === "partial" ? "Parcial" : "Sin datos";
+      // El nombre viene de la API: se escapa antes de meterlo en una expresión regular.
+      const name = s.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      await expect(latido.getByText(new RegExp(`^${name}: ${label}`))).toHaveCount(1);
     }
   } else {
     // Si la API no publica la salud de las fuentes, es desconocida: nunca «todo bien».
     await expect(latido.getByRole("status")).toContainText("no sabemos si hay novedades");
     await expect(latido.getByText(/✓|: OK/)).toHaveCount(0);
   }
-  await expect(pulso.getByText("/v1/feed/all/changes", { exact: true })).toBeVisible();
+  // El pulso sale de las dos vías: avisos de `all` y alertas de `alerts` (ADR-0038).
+  await expect(pulso.getByText("/v1/feed/all/changes + /v1/feed/alerts/changes", { exact: true })).toBeVisible();
   await expect(page.getByTestId("pulse-summary")).toContainText("(UTC)");
   // K sin documento del día: total y niveles reales del feed, las etapas del medio «simulado».
   const want = await expectedFunnel(request);
@@ -586,6 +597,9 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
   await expect(embudo).toHaveAttribute("data-status", "simulated");
   await embudo.getByText("Ver los datos").click();
   await expect(embudo.locator("tbody tr").first()).toContainText(String(want.total));
+  // Sin documento, el último anillo son CVE con nivel del feed completo, no alertas.
+  await expect(embudo.locator("tbody")).toContainText("con nivel A, B o C");
+  await expect(embudo.locator("tbody")).not.toContainText("piden actuar");
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(1200);
   // Sin WebGL, K lo dice en su recuadro (fallo aislado); lo demás no puede fallar.

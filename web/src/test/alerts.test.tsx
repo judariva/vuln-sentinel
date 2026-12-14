@@ -149,7 +149,8 @@ describe("página /alertas", () => {
     const withdrawn = table.querySelector('[data-alert="VS-CVE-2099-1013"]')!;
     expect(withdrawn).toHaveTextContent("Retirada el 01-03-2099");
     expect(withdrawn).toHaveTextContent("sin dato"); // CVSS null: nunca 0
-    expect(screen.getByTestId("alerts-count")).toHaveTextContent("3 alertas activas.");
+    // A9 (VS-DATA-2): la retirada sale en la tabla, marcada, pero no suma en «vigentes».
+    expect(screen.getByTestId("alerts-count")).toHaveTextContent("2 alertas vigentes. Y 1 retirada, marcada en la tabla.");
   });
 
   it("filtro en la URL: ?nivel=A&fabricante=examplesoft", async () => {
@@ -183,10 +184,10 @@ describe("página /alertas", () => {
     expect(hrefs).toEqual(["/alertas/VS-CVE-2099-1004", "/alertas?nivel=C&tipo=router", "/alertas?nivel=C&fabricante=example+corp", "/alertas/VS-CVE-2099-1004#historia"]);
   });
 
-  it("vacío: «Ninguna alerta activa.»; con filtros sin resultado, lo dice aparte", async () => {
+  it("vacío: «Ninguna alerta vigente.»; con filtros sin resultado, lo dice aparte", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/latest.json": { generated_at: `${DAY}T18:00:00Z`, alerts: [] } })));
     renderAt("/alertas");
-    expect(await screen.findByTestId("alerts-empty")).toHaveTextContent("Ninguna alerta activa.");
+    expect(await screen.findByTestId("alerts-empty")).toHaveTextContent("Ninguna alerta vigente.");
   });
 
   it("con filtros sin resultado: «Ninguna alerta con estos filtros.» y enlace para quitarlos", async () => {

@@ -15,8 +15,8 @@ import type { Frame } from "./useLiveCanvas";
  * polígonos que respiran: avisos revisados (gris), alertas de los últimos 30 días (señal, con
  * puntos) y las de los 30 anteriores (discontinuo). Crecen desde el centro en 1,6 s.
  *
- * Datos: las alertas por tipo salen de `alerts.by_device_type`; los avisos revisados por tipo no
- * los publica la API como serie y van siempre «simulado».
+ * Datos: las alertas por tipo salen de `alerts.by_device_type`; los avisos revisados por tipo, de
+ * `ingested.by_device_type`. Si la API no los trae, van «simulado» y lo dicen.
  */
 
 const TAU = Math.PI * 2;
@@ -116,7 +116,7 @@ export function RadarP({ data }: { data: Radar }) {
       <LiveCanvas testId="radar-p" className="absolute inset-0" draw={draw} options={{ duration: 1.6 }} />
       <div className="vs-ov" aria-hidden="true">
         <span className="vs-lb whitespace-normal" style={{ left: 12, top: 10, right: 12 }}>
-          <b className="text-[var(--line-strong)]">▬</b> {tr("trends.radar.reviewed")} · <b className="text-[var(--signal)]">▬</b> {tr("trends.radar.last30")} ·{" "}
+          <b className="text-[var(--line-strong)]">▬</b> {data.simulatedReviewed ? tr("trends.radar.reviewed") : tr("trends.radar.reviewed.real")} · <b className="text-[var(--signal)]">▬</b> {tr("trends.radar.last30")} ·{" "}
           <b className="text-muted-foreground">┄</b> {tr("trends.radar.prev30")}
         </span>
       </div>
