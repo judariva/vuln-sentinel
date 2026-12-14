@@ -54,7 +54,7 @@ const fmt = (n: number) => fmtNum(n);
  * Cifra real con el feed a medias (`partial`): «al menos n» o, si es cero, «Sin datos». Con la lista
  * del día recortada (`atMost`, VS-DATA-3C), todo menos la entrada (`entry`): «como mucho n».
  */
-const cnt = (d: FunnelData, n: number, simulated = false, entry = false) =>
+export const cnt = (d: FunnelData, n: number, simulated = false, entry = false) =>
   d.atMost && !simulated && !entry
     ? n ? `${tr("live.bay.atMost")}${fmt(n)}` : fmt(n)
     : !d.partial || simulated ? fmt(n) : n ? `${tr("live.bay.atLeast")}${fmt(n)}` : tr("live.count.noData");
@@ -344,8 +344,13 @@ function makeBuild(data: FunnelData): Build {
   };
 }
 
+/** Clave de la escena: cambia con cualquier cosa que cambie un rótulo (también `atMost`, VS-DATA-3C). */
+export function funnelKey(data: FunnelData): string {
+  return `${data.via}:${data.partial ? "min" : ""}:${data.atMost ? "max" : ""}:${data.stages.map((s) => s.n).join(",")}:${LV.map((k) => data.out[k]).join(",")}`;
+}
+
 export function FunnelK({ data }: { data: FunnelData }) {
-  const key = `${data.via}:${data.partial ? "min" : ""}:${data.stages.map((s) => s.n).join(",")}:${LV.map((k) => data.out[k]).join(",")}`;
+  const key = funnelKey(data);
   return (
     <Stage3D
       build={makeBuild(data)}

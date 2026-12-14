@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { buildModel } from "@/engine/adapter";
 import { isTodayFlow, withWithdrawn, type TodayFlow } from "@/engine/contract";
-import { dayFromFlow } from "@/lib/day";
+import { Clock24 } from "@/charts/Clock24";
+import { cnt as funnelCnt, funnelKey } from "@/charts/FunnelK";
+import { dayFromFlow, riverFates } from "@/lib/day";
 import { topItems } from "@/lib/live";
 import { clockFrom, funnelFromFlow } from "@/lib/liveCharts";
 import { pulseFromFlow } from "@/lib/pulse";
@@ -210,6 +212,49 @@ describe("1b · 1.2.0 recortado: el resto de cifras de alertas de Inicio, Hoy y 
     const rows = [...table.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "");
     expect(rows[0]).not.toContain("como mucho");
     expect(rows.slice(1).some((r) => r.includes("como mucho"))).toBe(true);
+  });
+});
+
+describe("rótulos de los gráficos con la lista recortada (revisión de cobertura, ronda 3)", () => {
+  it("Clock24: «como mucho» delante de A, B y C; con 1.2.0 entero, no (mutante)", () => {
+    const d = truncated(flow12([B_ID]));
+    const { container, unmount } = render(<Clock24 data={clockFrom(pulseFromFlow(d), d)} />);
+    const span = container.querySelector("[data-at-most]");
+    expect(span).toHaveTextContent(/^como mucho 1 A · 0 B · 1 C$/);
+    unmount();
+    const e = flow12([B_ID]);
+    const exact = render(<Clock24 data={clockFrom(pulseFromFlow(e), e)} />);
+    expect(exact.container.querySelector("[data-at-most]")).toBeNull();
+    expect(exact.container).toHaveTextContent("1 A · 0 B · 0 C");
+  });
+
+  it("FunnelK: etapas tras la entrada y salidas con «como mucho»; la entrada y el 0, exactos", () => {
+    const k = funnelFromFlow(truncated(flow12([B_ID])));
+    expect(funnelCnt(k, k.stages[0].n, false, true)).toBe(String(k.stages[0].n));
+    expect(funnelCnt(k, k.stages[3].n)).toBe(`como mucho ${k.stages[3].n}`);
+    expect(funnelCnt(k, k.out.A)).toBe("como mucho 1");
+    expect(funnelCnt(k, 0)).toBe("0");
+  });
+
+  it("mutante: FunnelK con 1.2.0 entero, cifras exactas", () => {
+    const k = funnelFromFlow(flow12([B_ID]));
+    expect(funnelCnt(k, k.out.A)).toBe("1");
+  });
+
+  it("FunnelK: la clave de la escena cambia con `atMost` (si no, los rótulos no se rehacen)", () => {
+    const k = funnelFromFlow(truncated(flow12([B_ID])));
+    expect(funnelKey(k)).not.toBe(funnelKey({ ...k, atMost: undefined }));
+  });
+
+  it("río: C con «como mucho», «no llegan a C» sin cota y «descartadas en la limpieza» como mínimo exacto", async () => {
+    const d = truncated(flow12([B_ID]));
+    stub({ "/v1/today/flow.json": d });
+    renderAt("/");
+    const river = await screen.findByTestId("river");
+    const fates = riverFates(dayFromFlow(d), { eligible: d.counts.eligible });
+    await waitFor(() => expect(river.querySelector('[data-cnt="C"]')).toHaveTextContent("como mucho 1"));
+    expect(river.querySelector('[data-cnt="d2"]')).toHaveTextContent(new RegExp(`^${fates.d2}$`));
+    expect(river.querySelector('[data-cnt="d1"]')).toHaveTextContent(new RegExp(`^al menos ${fates.d1}$`));
   });
 });
 
