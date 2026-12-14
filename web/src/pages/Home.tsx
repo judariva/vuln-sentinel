@@ -185,6 +185,12 @@ function HomeView({
             {why === "error" ? t("home.flow.error") : t("home.flow.absent")} {t("home.flow.fromFeed")}
           </p>
         ) : null}
+        {/* VS-DATA-3C: 1.2.0 con la lista recortada; las cifras de alertas de hoy son un máximo. */}
+        {day?.atMost ? (
+          <p role="status" data-testid="home-atmost" className="mt-4 max-w-[62ch] text-sm text-muted-foreground">
+            {t("home.atMost")}
+          </p>
+        ) : null}
         <div className="mt-[22px] flex flex-wrap gap-2.5">
           <Link className="vs-btn vs-btn-primary" to={P.today}>
             {t("home.cta.today")}
@@ -322,6 +328,8 @@ function cardsTitle(d: Day, mode: Mode, active: Active): string {
   const n = d.alerted;
   // Feed de alertas a medias: las del día son un mínimo; sin ninguna leída, el título no afirma nada.
   if (d.alertsComplete === false) return n ? tp("home.cards.title.min", n) : t("home.cards.title.unknown");
+  // Lista del día recortada (1.2.0): pueden ir retiradas dentro; un máximo, nunca una cifra exacta.
+  if (d.atMost && n) return tp("home.cards.title.max", n);
   if (!n) {
     if (mode === "example") return t("home.cards.title.none");
     // Hoy no hay ninguna del día, pero quedan vigentes: no es «Ninguna alerta» (I5 / H9). Sin saberlo
@@ -622,18 +630,29 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
   // Sin el feed de alertas, las cifras de alertas de hoy no se saben: «Sin datos», nunca 0 (I3).
   // Con el feed de alertas a medias, cada nivel de hoy es un mínimo; un cero no se sabe.
   const cut = sim && day.alertsComplete === false;
-  // La suma lleva la columna de hoy: con el feed a medias, también es un mínimo.
+  // Documento 1.2.0 con la lista recortada (VS-DATA-3C): hoy, A, B y C son un máximo (pueden ir
+  // retiradas dentro). Un máximo de 0 es 0.
+  const atMost = !sim && day.atMost === true;
+  const most = (v: number): number | string => (atMost && v ? t("home.types.atMost", { n: String(v) }) : v);
+  // La suma lleva la columna de hoy: con el feed a medias, también es un mínimo; con la lista del día
+  // recortada, un máximo. Un mínimo de 0 no se sabe: «Sin datos», nunca «al menos 0».
   const levelNote = (k: "A" | "B" | "C") =>
-    unknown && !n ? t("home.kpi.noFeed") : `${cut ? t("home.types.atLeast", { n: String(sum(k)) }) : sum(k)} ${inDays}`;
+    unknown && !n ? t("home.kpi.noFeed") : cut && !sum(k) ? t("home.noData") : `${cut ? t("home.types.atLeast", { n: String(sum(k)) }) : most(sum(k))} ${inDays}`;
   const levelValue = (k: "A" | "B" | "C"): number | string =>
-    unknown ? t("home.noData") : cut ? (day.byLevel[k] ? t("home.types.atLeast", { n: String(day.byLevel[k]) }) : t("home.noData")) : day.byLevel[k];
+    unknown ? t("home.noData") : cut ? (day.byLevel[k] ? t("home.types.atLeast", { n: String(day.byLevel[k]) }) : t("home.noData")) : most(day.byLevel[k]);
   const kpis: Kpi[] = [
     { label: t("home.kpi.reviewed"), value: day.total, note: t("home.kpi.at", { at: utcTime(day.generatedAt) }), series: sIn, color: "--line-strong" },
     {
       label: t("home.kpi.discarded"),
       // Con el feed a medias, `alerted` es un mínimo: total − mínimo no es una cifra de descartados.
-      value: unknown || cut ? t("home.noData") : day.total - day.alerted,
-      note: unknown ? t("home.kpi.noFeed") : cut ? t("home.kpi.cut") : t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
+      // Con la lista del día recortada, `alerted` es un máximo: total − máximo es un mínimo.
+      value:
+        unknown || cut || (atMost && day.total === day.alerted)
+          ? t("home.noData")
+          : atMost
+            ? t("home.types.atLeast", { n: String(day.total - day.alerted) })
+            : day.total - day.alerted,
+      note: unknown ? t("home.kpi.noFeed") : cut ? t("home.kpi.cut") : atMost ? t("home.kpi.atMost") : t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
       series: example ? sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)) : discSeries.length ? discSeries : unknown || cut ? [] : [day.total - day.alerted],
       color: "--muted-foreground",
     },
@@ -698,10 +717,10 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
               : t("home.days.sr", {
                   span: example ? t("home.days.last30") : tp("home.days.withData", n),
                   avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),
-                  n: String(day.alerted),
-                  a: String(day.byLevel.A),
-                  b: String(day.byLevel.B),
-                  c: String(day.byLevel.C),
+                  n: String(most(day.alerted)),
+                  a: String(most(day.byLevel.A)),
+                  b: String(most(day.byLevel.B)),
+                  c: String(most(day.byLevel.C)),
                 })}
           </p>
         </Card>
@@ -840,7 +859,7 @@ function Cards({ day, mode, recs: given, recsError, active }: { day: Day; mode: 
       {day.alerted > top.length ? (
         <p className="mt-3 text-sm">
           <Link className="underline underline-offset-4" to={paths().today}>
-            {t(day.alertsComplete === false ? "home.cards.all.min" : "home.cards.all", { n: day.alerted })}
+            {t(day.alertsComplete === false ? "home.cards.all.min" : day.atMost ? "home.cards.all.max" : "home.cards.all", { n: day.alerted })}
           </Link>
         </p>
       ) : null}

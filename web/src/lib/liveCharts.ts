@@ -81,7 +81,8 @@ export function funnelFromFlow(doc: TodayFlow): FunnelK {
   const w = withdrawnOfFlow(doc);
   const out = w ? { A: c.A - w.byLevel.A, B: c.B - w.byLevel.B, C: c.C - w.byLevel.C } : { A: c.A, B: c.B, C: c.C };
   const d0 = discardCounts(doc);
-  const d = d0 && w ? { ...d0, alerted: d0.alerted - w.total, rejected: d0.rejected + w.total } : d0;
+  // Un `alerted` menor que las retiradas con nivel no cuadra: sin desglose (nunca un negativo).
+  const d = d0 && w ? (d0.alerted >= w.total ? { ...d0, alerted: d0.alerted - w.total, rejected: d0.rejected + w.total } : null) : d0;
   if (d) {
     const ingested = doc.counts.ingested;
     const withProduct = Math.max(0, ingested - d.rejected - d.not_eligible_baseline - d.not_eligible_old - d.no_product);

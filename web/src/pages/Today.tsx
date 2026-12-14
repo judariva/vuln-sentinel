@@ -197,7 +197,16 @@ function TodayView({
       : typeof active === "number"
         ? t("today.alerts.title.active")
         : t("today.alerts.title.unknown");
-  const countTitle = cut ? tp("today.alerts.title.min", count) : count === 1 ? t("today.alerts.title.one") : t("today.alerts.title.other", { n: count });
+  // Documento 1.2.0 con la lista recortada (VS-DATA-3C): la cifra del documento es un máximo (puede
+  // incluir retiradas que no salen en la lista). Un máximo de 0 es 0.
+  const atMost = fromDoc && day.atMost === true;
+  const countTitle = cut
+    ? tp("today.alerts.title.min", count)
+    : atMost
+      ? tp("today.alerts.title.max", count)
+      : count === 1
+        ? t("today.alerts.title.one")
+        : t("today.alerts.title.other", { n: count });
   const tabs = useMemo((): RadarTab[] => {
     const ft = fromDoc ? fTabs(day) : null;
     const sim = simulatedTabs();
@@ -265,6 +274,12 @@ function TodayView({
           <p role="status" className="mt-3 text-sm" data-testid="today-cut">
             <span aria-hidden="true">! </span>
             {t("today.alerts.cut")}
+          </p>
+        ) : null}
+        {atMost && count ? (
+          <p role="status" className="mt-3 text-sm" data-testid="today-atmost">
+            <span aria-hidden="true">! </span>
+            {t("today.alerts.atMost")}
           </p>
         ) : null}
         {!cut && count === 0 && mode !== "example" && active !== undefined && active !== 0 ? (

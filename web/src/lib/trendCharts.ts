@@ -5,6 +5,7 @@ import { labels, t } from "@/i18n";
 import "@/i18n/shared";
 import { DEVICE_KIND_LABEL, LEVEL_CHART_TEXT } from "./day";
 import { discardOf, type DeviceType } from "./flow11";
+import { isWithdrawnIn, withdrawnOfFlow } from "./today";
 import { addDays, dailyAlerts, series } from "./trends";
 
 /**
@@ -274,11 +275,12 @@ export function flowGraph(doc: TodayFlow): FlowGraph {
   const node = (n: FlowNode) => nodes.get(n.id) ?? (nodes.set(n.id, n), n);
   const with11 = doc.cves.length > 0 && doc.cves.every((c) => discardOf(c) !== null);
   node({ id: "m:pass", label: t("flow.pass"), col: 1, tone: "pass" });
+  const w = withdrawnOfFlow(doc);
   for (const c of doc.cves) {
     const s = node({ id: `s:${c.source}`, label: c.source, col: 0, tone: "source" });
     // Una retirada (1.2.0) conserva nivel y motivo `alerted`, pero no es alerta: va a «retirada»,
-    // como en `dayFromFlow` (Inicio y Hoy) y `flowLevels` (En vivo).
-    const gone = c.withdrawn === true;
+    // con la misma puerta (`withdrawnOfFlow`) que `dayFromFlow` (Inicio y Hoy) y `flowLevels`.
+    const gone = isWithdrawnIn(w, c.id);
     const lv = gone ? "none" : c.level_final;
     if (with11) {
       const r = gone && discardOf(c) === "alerted" ? "rejected" : discardOf(c)!;

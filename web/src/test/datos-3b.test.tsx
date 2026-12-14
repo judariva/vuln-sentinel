@@ -68,24 +68,25 @@ describe("D3-4 · today-flow 1.2.0: el portal resta las retiradas con nivel", ()
     const w = withdrawnOfFlow(flow12([B_ID]))!;
     expect([...w.ids]).toEqual([B_ID]);
     expect(w.byLevel).toEqual({ A: 0, B: 1, C: 0 });
-    expect(flowLevels(flow12([B_ID]))).toEqual({ counts: { A: 1, B: 0, C: 0, none: 2 }, withdrawn: 1 });
+    expect(flowLevels(flow12([B_ID]))).toEqual({ counts: { A: 1, B: 0, C: 0, none: 2 }, withdrawn: 1, exact: true });
   });
 
   it("documento 1.1.0 (sin el campo): no se resta nada y no se inventa", () => {
     const d = flow11 as unknown as TodayFlow;
     expect(withdrawnOfFlow(d)).toBeNull();
-    expect(flowLevels(d)).toEqual({ counts: { A: 1, B: 1, C: 0, none: 1 }, withdrawn: null });
+    expect(flowLevels(d)).toEqual({ counts: { A: 1, B: 1, C: 0, none: 1 }, withdrawn: null, exact: true });
     const day = dayFromFlow(d);
     expect(day.byLevel).toEqual({ A: 1, B: 1, C: 0 });
     expect(day.alerted).toBe(2);
     expect(day.withdrawn).toBeNull();
   });
 
-  it("lista recortada antes de llegar a todas las CVE con nivel: no se sabe, no se resta", () => {
+  it("lista recortada antes de llegar a todas las CVE con nivel: no es exacto (VS-DATA-3C)", () => {
     const d = flow12([B_ID]);
     d.complete = false;
     d.counts.C += 1; // una C del día que no está en la lista
-    expect(withdrawnOfFlow(d)).toBeNull();
+    // Se resta la retirada que se ve; el resto es una cota superior (`datos-3c.test.tsx`).
+    expect(withdrawnOfFlow(d)).toMatchObject({ exact: false, total: 1 });
   });
 
   it("dayFromFlow (Inicio y Hoy): la retirada no es alerta y pasa al motivo «retirada»", () => {

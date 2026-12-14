@@ -476,7 +476,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
   const model = useMemo(() => buildModel(data.flow, data.head), [data.flow, data.head]);
   const plans = useMemo(() => plan(model.tracks), [model]);
   const planById = useMemo(() => new Map(plans.map((p) => [p.track.id, p])), [plans]);
-  const ranked = useMemo(() => topItems(model, data.summary, data.flowDoc?.cves), [model, data.summary, data.flowDoc]);
+  const ranked = useMemo(() => topItems(model, data.summary, data.flowDoc ?? undefined), [model, data.summary, data.flowDoc]);
   const reduced = useReducedMotion();
   const animated = model.tracks.length > 0;
 
@@ -890,17 +890,30 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
   const minimum = !model.counts && !data.alertsComplete;
   // Sin documento y con el feed completo leído a medias, cada nivel es un mínimo: un cero no se sabe.
   const cut = !model.counts && data.dayLevels?.complete === false;
-  const cell = (n: number) => (!cut ? String(n) : n ? `${tr("live.bay.atLeast")}${n}` : tr("live.count.noData"));
+  // Documento 1.2.0 con la lista recortada (VS-DATA-3C): A, B y C pueden incluir retiradas que no se
+  // ven; son un máximo. «Sin alerta» y las retiradas, un mínimo. Un máximo de 0 es 0.
+  const atMost = fromFlow !== null && !fromFlow.exact;
+  const cell = (n: number, l: "A" | "B" | "C" | "none") => {
+    if (atMost) return l === "none" ? (n ? `${tr("live.bay.atLeast")}${n}` : tr("live.count.noData")) : n ? `${tr("live.bay.atMost")}${n}` : "0";
+    return !cut ? String(n) : n ? `${tr("live.bay.atLeast")}${n}` : tr("live.count.noData");
+  };
+  const small = cut || atMost;
+  const chip = alerts === null ? undefined : tp(minimum ? "live.bay.dec.chip.min" : atMost && alerts ? "live.bay.dec.chip.max" : "live.bay.dec.chip", alerts);
   return (
-    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={alerts === null ? undefined : tp(minimum ? "live.bay.dec.chip.min" : "live.bay.dec.chip", alerts)}>
+    <Bay id="bay-dec" title={tr("live.bay.dec")} chip={chip}>
       {lv ? (
-        <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels" data-partial={cut ? "true" : undefined}>
+        <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels" data-partial={cut ? "true" : undefined} data-at-most={atMost ? "true" : undefined}>
           {(["A", "B", "C", "none"] as const).map((l) => (
             <div key={l} className="grid justify-items-center gap-1 rounded-lg bg-surface-2 px-1 py-2 text-center">
               <Lv lv={l} />
-              <b className={cn("leading-none tabular-nums", cut ? "text-sm" : "text-2xl")}>{cell(lv[l])}</b>
+              <b className={cn("leading-none tabular-nums", small ? "text-sm" : "text-2xl")}>{cell(lv[l], l)}</b>
               {l === "none" ? <span className="text-[11px] leading-tight text-muted-foreground">{tr("live.bay.dec.feedOnly")}</span> : null}
-              {l === "none" && withdrawn ? <span className="text-[11px] leading-tight text-muted-foreground">{tp("live.bay.dec.withdrawn", withdrawn)}</span> : null}
+              {l === "none" && withdrawn ? (
+                <span className="text-[11px] leading-tight text-muted-foreground">
+                  {atMost ? tr("live.bay.atLeast") : ""}
+                  {tp("live.bay.dec.withdrawn", withdrawn)}
+                </span>
+              ) : null}
             </div>
           ))}
         </div>
@@ -908,6 +921,7 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
         <p className="text-xs text-muted-foreground">{tr(noWithdrawn ? "live.bay.dec.noLatest" : "error.levels")}</p>
       )}
       {lv && cut ? <p role="status" className="text-xs text-muted-foreground" data-testid="bay-dec-cut">{tr("live.bay.dec.cut")}</p> : null}
+      {lv && atMost ? <p role="status" className="text-xs text-muted-foreground" data-testid="bay-dec-atmost">{tr("live.bay.dec.atMost")}</p> : null}
       <p className="text-xs text-muted-foreground" data-testid="bay-dec-note">{tr(model.counts ? "live.funnel.note" : "live.funnel.note.feed")}</p>
     </Bay>
   );

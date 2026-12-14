@@ -22,7 +22,8 @@ import { withdrawnOfFlow } from "@/lib/today";
  * Retiradas (1.2.0, D3-4): una CVE con `withdrawn: true` conserva su nivel y cuenta en `counts` y
  * en `discard_counts.alerted`, pero no es una alerta. Si el documento dice cuáles son
  * (`withdrawnOfFlow`), se restan de A, B, C y `alerted`, pasan al motivo `rejected` (el desglose
- * sigue sumando `total`) y no salen en `alerts`. Con 1.1.0, como hasta ahora.
+ * sigue sumando `total`) y no salen en `alerts`. Con 1.1.0, como hasta ahora. Con 1.2.0 y la lista
+ * recortada, se restan las que se ven y `atMost` dice que el resto es una cota superior.
  *
  * Los campos de 1.1.0 son opcionales aquí: un 1.0.0 no los trae. Un valor fuera de su contrato
  * (número fuera de rango, enumeración desconocida, recuentos que no suman) cuenta como ausente, y
@@ -105,6 +106,12 @@ export interface Day {
    * no dice cuáles están retiradas (1.1.0 o lista recortada) y no se ha restado nada.
    */
   withdrawn?: number | null;
+  /**
+   * VS-DATA-3C: documento 1.2.0 con la lista recortada (`withdrawnOfFlow` no exacto). `alerted` y
+   * `byLevel` son una cota superior: pueden incluir retiradas que no salen en la lista. Quien los
+   * pinta pone «como mucho n» y lo explica.
+   */
+  atMost?: boolean;
   /** Todas las CVE listadas (para las nubes y los ríos). */
   listed: FlowCve[];
   sources: DaySource[];
@@ -154,7 +161,8 @@ export function dayFromFlow(doc: TodayFlow): Day {
   const total = c.ingested;
   const raw = counts(doc.discard_counts, DISCARD_REASONS, total);
   const w = withdrawnOfFlow(doc);
-  const discards = raw && w ? { ...raw, alerted: raw.alerted - w.total, rejected: raw.rejected + w.total } : raw;
+  // Un `alerted` menor que las retiradas con nivel no cuadra: sin desglose (nunca un negativo).
+  const discards = raw && w ? (raw.alerted >= w.total ? { ...raw, alerted: raw.alerted - w.total, rejected: raw.rejected + w.total } : null) : raw;
   const byLevel = w ? { A: c.A - w.byLevel.A, B: c.B - w.byLevel.B, C: c.C - w.byLevel.C } : { A: c.A, B: c.B, C: c.C };
   const alerts = doc.cves
     .filter((x) => !w?.ids.has(x.id))
@@ -176,6 +184,7 @@ export function dayFromFlow(doc: TodayFlow): Day {
     devices: counts(doc.device_type_counts, FLOW_DEVICE_TYPES, total),
     alerts,
     withdrawn: w ? w.total : null,
+    atMost: w ? !w.exact : false,
     listed: doc.cves,
     sources: names.map((n) => {
       const st = status.get(n) ?? "unknown";
