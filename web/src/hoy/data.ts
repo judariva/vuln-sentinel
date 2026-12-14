@@ -130,8 +130,12 @@ export interface OpenRow {
   name: string;
   /** Días desde hoy (negativo: pasado). */
   pub: number;
-  /** Fecha del aviso que trae el arreglo; `unknown`: hay arreglo pero sin fecha; `null`: sin arreglo. */
-  fix: number | "unknown" | null;
+  /**
+   * Fecha del aviso que trae la versión corregida; `unknown`: la ficha dice que la hay, pero sin
+   * fecha; `norecord`: sin ficha leída, no se sabe si la hay (fail-closed); `null`: la ficha dice que
+   * no la hay.
+   */
+  fix: number | "unknown" | "norecord" | null;
   /** Plazo de CISA KEV, en días desde hoy. */
   due: number | null;
 }
@@ -140,30 +144,43 @@ const DAY_MS = 86_400_000;
 const days = (iso: string, now: number) => Math.round((Date.parse(iso) - now) / DAY_MS);
 const isDate = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
 
-export function openRows(alerts: readonly DayAlert[], recs: Map<string, VulnRecord | "error"> | null, now: number): { rows: OpenRow[]; withFixDate: number; withRecord: number } {
+/**
+ * Filas de H. `noPubDate`: alertas que no salen porque ni la ficha ni el documento dan su fecha de
+ * publicación; la página lo dice (nunca se omiten en silencio).
+ */
+export function openRows(
+  alerts: readonly DayAlert[],
+  recs: Map<string, VulnRecord | "error"> | null,
+  now: number,
+): { rows: OpenRow[]; withFixDate: number; withRecord: number; noPubDate: number } {
   const rows: OpenRow[] = [];
   let withFixDate = 0;
   let withRecord = 0;
+  let noPubDate = 0;
   for (const a of [...alerts].sort((x, y) => RANK[x.level] - RANK[y.level])) {
     const rec = recs?.get(a.id);
     const r = rec && rec !== "error" ? rec : null;
     const pubIso = r?.published ?? a.publishedAt;
-    if (!isDate(pubIso)) continue;
+    if (!isDate(pubIso)) {
+      noPubDate++;
+      continue;
+    }
     if (r) withRecord++;
     const s = r?.database_specific.vuln_sentinel.signals;
-    let fix: OpenRow["fix"] = null;
+    // Sin ficha no se sabe si hay versión corregida: ni «la hay» ni «no la hay».
+    let fix: OpenRow["fix"] = r ? null : "norecord";
     if (s?.fix.available) {
       if (isDate(s.fix.first_fixed_at)) {
         fix = days(s.fix.first_fixed_at, now);
         withFixDate++;
       } else fix = "unknown";
-    } else if (!r) fix = "unknown";
+    }
     // El plazo de KEV es un día: se cuentan días de calendario (UTC) desde hoy, no horas.
     const today = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T00:00:00Z`);
     const due = s?.kev.cisa && typeof s.kev.due_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.kev.due_date) ? days(`${s.kev.due_date}T00:00:00Z`, today) : null;
     rows.push({ id: a.id, level: a.level, name: alertName(a, 40), pub: Math.min(0, days(pubIso, now)), fix: typeof fix === "number" ? Math.min(0, fix) : fix, due });
   }
-  return { rows, withFixDate, withRecord };
+  return { rows, withFixDate, withRecord, noPubDate };
 }
 
 /** Las seis de la demo (nombres genéricos), para cuando no hay de dónde sacarlas. */

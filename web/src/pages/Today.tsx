@@ -105,7 +105,7 @@ function TodayFeedView({
   why,
   recsError,
 }: {
-  data: { day: string; generatedAt: string; alerts: DayAlert[]; active: number };
+  data: { day: string; generatedAt: string; alerts: DayAlert[]; active: number; complete: boolean };
   recs: Map<string, VulnRecord | "error"> | null;
   why: "absent" | "error";
   recsError?: () => void;
@@ -114,7 +114,7 @@ function TodayFeedView({
   // Memorizado: un `day` nuevo en cada pintado rehacía todos los cálculos de la vista (VS-PERF-HOY).
   const day = useMemo((): Day => {
     const sim = simulatedDay(new Date(data.generatedAt));
-    return { ...sim, day: data.day, generatedAt: data.generatedAt, alerts: data.alerts.map((a) => withRecord(a, r?.get(a.id))) };
+    return { ...sim, day: data.day, generatedAt: data.generatedAt, alerts: data.alerts.map((a) => withRecord(a, r?.get(a.id))), alertsComplete: data.complete };
   }, [data, r]);
   return <TodayView day={day} mode="feed" recs={r} why={why} recsError={recsError} active={data.active} />;
 }
@@ -187,7 +187,17 @@ function TodayView({
   // Ninguna del día no es «ninguna alerta»: con documento, se mira cuántas siguen activas (I5 / H9).
   const fetched = useActiveAlerts(mode === "real" && count === 0, "today", REFRESH_MS);
   const active: Active = mode === "feed" ? given : fetched;
-  const noneTitle = mode === "example" || active === 0 ? t("today.alerts.title.none") : typeof active === "number" ? t("today.alerts.title.active") : t("today.alerts.title.unknown");
+  // Sin documento y con el feed de alertas a medias, las del día son un mínimo: ni «ninguna» ni una
+  // cifra exacta (fail-closed).
+  const cut = mode === "feed" && day.alertsComplete === false;
+  const noneTitle = cut
+    ? t("today.alerts.title.cut")
+    : mode === "example" || active === 0
+      ? t("today.alerts.title.none")
+      : typeof active === "number"
+        ? t("today.alerts.title.active")
+        : t("today.alerts.title.unknown");
+  const countTitle = cut ? tp("today.alerts.title.min", count) : count === 1 ? t("today.alerts.title.one") : t("today.alerts.title.other", { n: count });
   const tabs = useMemo((): RadarTab[] => {
     const ft = fromDoc ? fTabs(day) : null;
     const sim = simulatedTabs();
@@ -209,7 +219,9 @@ function TodayView({
   const open = useMemo(() => {
     if (mode === "example") return { rows: exampleOpen(day.alerts), simulated: false };
     const r = openRows(day.alerts, recs, now);
-    return r.rows.length ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord } : { rows: simulatedOpen(), simulated: true };
+    return r.rows.length
+      ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord, noPubDate: r.noPubDate }
+      : { rows: simulatedOpen(), simulated: true, noPubDate: r.noPubDate };
   }, [day, recs, mode, now]);
   const tree = useMemo(() => {
     const bt = fromDoc ? blockTree(day) : null;
@@ -244,12 +256,18 @@ function TodayView({
       <section aria-labelledby="hoy-alertas" className="vs-section">
         <p className="vs-eyebrow">{t("today.alerts.eyebrow")}</p>
         <h2 id="hoy-alertas" className="vs-h2">
-          {count === 0 ? noneTitle : count === 1 ? t("today.alerts.title.one") : t("today.alerts.title.other", { n: count })}
+          {count === 0 ? noneTitle : countTitle}
         </h2>
         <p className="vs-lead">
           {mode === "feed" ? t("today.alerts.lead.feed") : mode === "example" ? t("today.alerts.lead.example") : t("today.alerts.lead.real")}
         </p>
-        {count === 0 && mode !== "example" && active !== undefined && active !== 0 ? (
+        {cut ? (
+          <p role="status" className="mt-3 text-sm" data-testid="today-cut">
+            <span aria-hidden="true">! </span>
+            {t("today.alerts.cut")}
+          </p>
+        ) : null}
+        {!cut && count === 0 && mode !== "example" && active !== undefined && active !== 0 ? (
           <p role="status" className="mt-3 text-sm" data-testid="today-active">
             {active === "error" ? (
               <>
@@ -332,9 +350,10 @@ function TodayView({
             ? t("today.age.foot.simulated")
             : mode === "example"
               ? t("today.age.foot.example")
-              : `${t("today.age.foot.real", { id: "{id}" })} ${"withFixDate" in open && open.withFixDate === 0 ? t("today.age.foot.noFixDate") : ""}`}
+              : `${t("today.age.foot.real", { id: "{id}" })} ${"withFixDate" in open && open.withFixDate === 0 && open.withRecord ? t("today.age.foot.noFixDate") : ""}`}
+          {"noPubDate" in open && open.noPubDate ? ` ${tp("today.age.foot.noPub", open.noPubDate)}` : ""}
         </p>
-        <OpenTable rows={open.rows} />
+        <OpenTable rows={open.rows} simulated={open.simulated} />
       </section>
 
       {/* L · Avisos por tipo de equipo (`today.blocks.title`) */}
@@ -374,6 +393,7 @@ function TodayView({
               </tr>
             </thead>
             <tbody>
+              {tree.simulated ? <TableSimulated cols={4} /> : null}
               {tree.tree.flatMap((tt) =>
                 tt.vendors.map((v) => (
                   <tr key={`${tt.type}-${v.name}`} className="border-t">
@@ -486,8 +506,24 @@ function exampleOpen(alerts: DayAlert[]): OpenRow[] {
   });
 }
 
-function OpenTable({ rows }: { rows: OpenRow[] }) {
+/**
+ * Marca «simulado» dentro de la tabla de datos (la alternativa accesible del gráfico): quien solo lee
+ * la tabla no ve el rótulo de la escena. Es la primera fila del cuerpo, visible y leída.
+ */
+function TableSimulated({ cols }: { cols: number }) {
+  return (
+    <tr data-testid="table-simulated">
+      <td colSpan={cols} className="py-1 font-sans font-semibold">
+        {t("today.table.simulated")}
+      </td>
+    </tr>
+  );
+}
+
+function OpenTable({ rows, simulated }: { rows: OpenRow[]; simulated: boolean }) {
   const d = (n: number) => (n === 0 ? t("today.open.today") : n < 0 ? t("today.open.ago", { d: String(-n) }) : t("today.open.in", { d: String(n) }));
+  const fix = (f: OpenRow["fix"]) =>
+    f === null ? t("today.open.noFix") : f === "unknown" ? t("today.open.fixUnknown") : f === "norecord" ? t("today.open.fixNoRecord") : d(f);
   return (
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>
@@ -503,12 +539,13 @@ function OpenTable({ rows }: { rows: OpenRow[] }) {
           </tr>
         </thead>
         <tbody>
+          {simulated ? <TableSimulated cols={5} /> : null}
           {rows.map((r) => (
             <tr key={r.id} className="border-t">
               <td>{r.name}</td>
               <td>{r.level}</td>
               <td>{d(r.pub)}</td>
-              <td>{r.fix === null ? t("today.open.noFix") : r.fix === "unknown" ? t("today.open.fixUnknown") : d(r.fix)}</td>
+              <td>{fix(r.fix)}</td>
               <td>{r.due === null ? "—" : d(r.due)}</td>
             </tr>
           ))}

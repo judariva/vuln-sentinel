@@ -97,6 +97,7 @@ export function feedDay(data: FeedAlerts, recs: Recs | null): Day {
     discards: { ...d, alerted: n, no_exploit_evidence: Math.max(0, room - n) },
     devices: base.devices ? { ...base.devices, server: base.devices.server + (total - base.total) } : null,
     alerts,
+    alertsComplete: data.complete,
   };
 }
 
@@ -112,7 +113,7 @@ function HomeFromFeed({ why }: { why: "absent" | "error" }) {
     // Sin feed no se sabe qué pide actuar: ni tarjetas ni «ninguna alerta», y las cifras de alertas
     // dicen «Sin datos», nunca 0 (fail-closed, I3). El resto del recuento sigue simulado y rotulado.
     const now = new Date().toISOString();
-    return <HomeView day={feedDay({ day: now.slice(0, 10), generatedAt: now, alerts: [], active: 0 }, null)} mode="feed" flow={null} why={why} feedError />;
+    return <HomeView day={feedDay({ day: now.slice(0, 10), generatedAt: now, alerts: [], active: 0, complete: false }, null)} mode="feed" flow={null} why={why} feedError />;
   }
   return <HomeView day={day} mode="feed" flow={null} why={why} recs={recMap} recsError={recs.status === "error"} active={data?.active} />;
 }
@@ -217,7 +218,8 @@ function HomeView({
             <p className="max-w-[62ch]">{t("home.prob.p3")}</p>
           </div>
           <Card title={t("home.prob.card")}>
-            {day ? <Funnel steps={feedError ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
+            {/* Sin feed de alertas, o leído a medias, las etapas de alertas no se saben (D3-5). */}
+            {day ? <Funnel steps={feedError || day.alertsComplete === false ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
             <p className="vs-sub">
               <Via mode={mode} what={t("home.via.counts")} />
             </p>
@@ -318,6 +320,8 @@ function withoutAlerts(steps: FunnelStep[]): FunnelStep[] {
 
 function cardsTitle(d: Day, mode: Mode, active: Active): string {
   const n = d.alerted;
+  // Feed de alertas a medias: las del día son un mínimo; sin ninguna leída, el título no afirma nada.
+  if (d.alertsComplete === false) return n ? tp("home.cards.title.min", n) : t("home.cards.title.unknown");
   if (!n) {
     if (mode === "example") return t("home.cards.title.none");
     // Hoy no hay ninguna del día, pero quedan vigentes: no es «Ninguna alerta» (I5 / H9). Sin saberlo
@@ -389,6 +393,7 @@ function DataTable({ caption, head, rows }: { caption: string; head: string[]; r
  * las tarjetas y su título (I5 / H9). Mientras se lee `latest.json`, no se afirma nada.
  */
 function emptyPlan(day: Day, mode: Mode, active: Active): string | null {
+  if (day.alertsComplete === false) return t("home.hero.cut");
   if (mode === "example" || day.alerted > 0 || active === 0) return t("home.hero.none");
   if (active === undefined) return null;
   return active === "error" ? t("home.hero.none.unknown") : tp("home.hero.none.active", active);
@@ -522,6 +527,8 @@ function River({ day, flow, mode, unknown }: { day: Day; flow: Extract<FlowInput
       <p className="mt-2 text-xs text-muted-foreground" data-testid="river-summary">
         {unknown
           ? t("home.river.summary.noAlerts", { total: fmtNum(day.total), d1: fmtNum(fates.d1) })
+          : day.alertsComplete === false
+          ? t("home.river.summary.cut", { total: fmtNum(day.total), d1: fmtNum(fates.d1) })
           : t("home.river.summary", { total: fmtNum(day.total), d1: fmtNum(fates.d1), d2: fmtNum(fates.d2), a: String(fates.A), b: String(fates.B), c: String(fates.C) })}{" "}
         <Via mode={mode} what={t("home.via.fates")} />
         {day.discards || sim ? "" : ` ${t("home.river.v10")}`}
@@ -548,15 +555,25 @@ function exampleSeries(day: Day): { cols: DayCol[]; ingested: number[] } {
 
 /**
  * Serie REAL de 30 días (decisión 5): los días anteriores con fila en `/v1/metrics/daily.json`
- * (alertas por nivel y avisos revisados) y hoy, del documento del día o del feed. Los días sin dato
+ * (alertas por nivel y CVE revisadas) y hoy, del documento del día o del feed. Los días sin dato
  * no se pintan ni se rellenan: la serie empieza en el primer día que hay.
+ *
+ * Revisadas de días anteriores: la suma de `ingested.by_device_type`, que cuenta las mismas CVE que
+ * `counts.ingested` del documento de ese día (`docs/feed/today-flow-1.x.md`, «Los números del día»).
+ * Nunca `funnel.ingested`, que cuenta otra cosa (solo las observadas por primera vez, sin carga
+ * inicial): mezclarlas en una línea compara cifras distintas (VS-DATA-3, D3-7).
  */
 export function realSeries(rows: MetricRow[], day: Day): { cols: DayCol[]; ingested: (number | null)[] } {
   const from = addDays(day.day, -29);
   const alerted = new Map(dailyAlerts(rows).map((d) => [d.day, d]));
   const ingested = new Map<string, number>();
-  for (const r of rows) if (r.metric === METRIC.ingested) ingested.set(r.day, (ingested.get(r.day) ?? 0) + r.value);
-  const days = [...new Set([...alerted.keys(), ...ingested.keys()])].filter((d) => d >= from && d < day.day).sort();
+  // Un día con `funnel.ingested` tiene métricas: sale en la serie, aunque sin cifra de revisadas.
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (r.metric === METRIC.ingested) seen.add(r.day);
+    if (r.metric === METRIC.ingestedByDevice) ingested.set(r.day, (ingested.get(r.day) ?? 0) + r.value);
+  }
+  const days = [...new Set([...alerted.keys(), ...ingested.keys(), ...seen])].filter((d) => d >= from && d < day.day).sort();
   const cols: DayCol[] = days.map((d) => {
     const a = alerted.get(d);
     return { day: d, A: a?.A ?? 0, B: a?.B ?? 0, C: a?.C ?? 0 };
@@ -583,24 +600,32 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
   // Sin el feed de alertas, la serie ya no trae hoy: todo lo que queda es real.
   const upto = sim && !unknown ? n - 1 : n;
   const inSeries = series.ingested.slice(0, upto).filter((v): v is number => v !== null);
-  const discSeries = series.ingested.slice(0, upto).flatMap((v, i) => (v === null ? [] : [v - days[i].A - days[i].B - days[i].C]));
+  // Descartados = revisadas − alertas con novedad hoy, que solo da el día de hoy. Los días anteriores
+  // solo tienen `funnel.alerted` (evaluaciones con alerta, otra cifra): restarlas de las revisadas
+  // mezclaría dos cuentas (D3-7), así que la línea de descartados es solo hoy.
+  const discSeries = example ? [] : series.ingested.slice(0, upto).flatMap((v, i) => (v === null || i < n - 1 ? [] : [v - days[i].A - days[i].B - days[i].C]));
   const sIn = inSeries.length ? inSeries : [day.total];
   const ok = day.sources.filter((s) => s.ok).length;
   const inDays = example ? t("home.kpi.in30") : tp("home.kpi.inDays", n);
   // Sin el feed de alertas, las cifras de alertas de hoy no se saben: «Sin datos», nunca 0 (I3).
   const levelNote = (k: "A" | "B" | "C") => (unknown && !n ? t("home.kpi.noFeed") : `${sum(k)} ${inDays}`);
+  // Con el feed de alertas a medias, cada nivel de hoy es un mínimo; un cero no se sabe.
+  const cut = sim && day.alertsComplete === false;
+  const levelValue = (k: "A" | "B" | "C"): number | string =>
+    unknown ? t("home.noData") : cut ? (day.byLevel[k] ? t("home.types.atLeast", { n: String(day.byLevel[k]) }) : t("home.noData")) : day.byLevel[k];
   const kpis: Kpi[] = [
     { label: t("home.kpi.reviewed"), value: day.total, note: t("home.kpi.at", { at: utcTime(day.generatedAt) }), series: sIn, color: "--line-strong" },
     {
       label: t("home.kpi.discarded"),
-      value: unknown ? t("home.noData") : day.total - day.alerted,
-      note: unknown ? t("home.kpi.noFeed") : t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
-      series: example ? sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)) : discSeries.length ? discSeries : unknown ? [] : [day.total - day.alerted],
+      // Con el feed a medias, `alerted` es un mínimo: total − mínimo no es una cifra de descartados.
+      value: unknown || cut ? t("home.noData") : day.total - day.alerted,
+      note: unknown ? t("home.kpi.noFeed") : cut ? t("home.kpi.cut") : t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
+      series: example ? sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)) : discSeries.length ? discSeries : unknown || cut ? [] : [day.total - day.alerted],
       color: "--muted-foreground",
     },
-    { label: t("home.kpi.level", { level: "A" }), value: unknown ? t("home.noData") : day.byLevel.A, level: "A", note: levelNote("A"), series: days.map((d) => d.A), color: "--lvl-a" },
-    { label: t("home.kpi.level", { level: "B" }), value: unknown ? t("home.noData") : day.byLevel.B, level: "B", note: levelNote("B"), series: days.map((d) => d.B), color: "--lvl-b" },
-    { label: t("home.kpi.level", { level: "C" }), value: unknown ? t("home.noData") : day.byLevel.C, level: "C", note: levelNote("C"), series: days.map((d) => d.C), color: "--lvl-c" },
+    { label: t("home.kpi.level", { level: "A" }), value: levelValue("A"), level: "A", note: levelNote("A"), series: days.map((d) => d.A), color: "--lvl-a" },
+    { label: t("home.kpi.level", { level: "B" }), value: levelValue("B"), level: "B", note: levelNote("B"), series: days.map((d) => d.B), color: "--lvl-b" },
+    { label: t("home.kpi.level", { level: "C" }), value: levelValue("C"), level: "C", note: levelNote("C"), series: days.map((d) => d.C), color: "--lvl-c" },
     {
       label: t("home.kpi.sources"),
       value: t("home.kpi.sources.value", { ok: String(ok), total: String(day.sources.length) }),
@@ -616,6 +641,7 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
       ? Array.from({ length: 30 }, (_, d) => (d === 29 ? today(s) : i === 1 && d === 17 ? "unknown" : i === 2 && (d === 9 || d === 22) ? "partial" : "ok"))
       : [today(s)];
   const avg = days.reduce((s, d) => s + d.A + d.B + d.C, 0) / Math.max(1, n);
+  const avgPast = days.slice(0, -1).reduce((s, d) => s + d.A + d.B + d.C, 0) / Math.max(1, n - 1);
   const starts = example || !n ? null : t("home.seriesStarts", { date: dayEs(days[0].day) });
   return (
     <section id="cifras" className="vs-section" aria-labelledby="h-kpi">
@@ -650,6 +676,11 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
                 t("home.days.sr.noData")
               : unknown
               ? t("home.days.sr.noFeed", { span: tp("home.days.withData", n), avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
+              : cut && n > 1
+              ? // Feed a medias: hoy es un mínimo; la media, solo de los días anteriores.
+                t("home.days.sr.cut", { span: tp("home.days.withData", n - 1), avg: fmtNum(avgPast, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
+              : cut
+              ? t("home.days.sr.noData.cut")
               : t("home.days.sr", {
                   span: example ? t("home.days.last30") : tp("home.days.withData", n),
                   avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),
@@ -750,6 +781,15 @@ function Cards({ day, mode, recs: given, recsError, active }: { day: Day; mode: 
     }
   }
   if (!top.length) {
+    // Feed de alertas a medias: ninguna leída no es ninguna del día.
+    if (day.alertsComplete === false) {
+      return (
+        <p role="status" className="mt-5 text-sm" data-testid="cards-empty">
+          <span aria-hidden="true">! </span>
+          {t("home.cards.cut")}
+        </p>
+      );
+    }
     // Hoy no hay ninguna del día, pero quedan vigentes en `latest.json`: no es «nada que actuar» (I5 / H9).
     if (typeof active === "number" && active > 0) {
       return (
