@@ -6,7 +6,7 @@ La aplicación es la de `create_app` (T6). El feed lo lee de lo que guardó el j
 (`feed_record`, `feed_change`, `feed_signature`, `job_state`): `DbFeed` lo carga entero y lo
 recarga cuando cambia, como mucho cada `VS_API_REFRESH` segundos (15). Las métricas salen de
 `metric_daily`. En Azure no hay clave (ADR-0026): las firmas son las de `feed_signature`. Los
-snapshots índice (VS-SNAPSHOT-2) no entran en esa carga: se leen de uno en uno, en cada petición.
+snapshots índice (VS-SNAPSHOT-2) no entran en esa carga: se leen bajo demanda y se guarda el último.
 
 Con `VS_WEB_DIST` sirve además el build del portal en el **mismo origen** (como la prueba de humo
 de T8a): cualquier ruta que no sea de la API devuelve el fichero o, si no existe, `index.html`.
@@ -31,6 +31,7 @@ from vs.api.app import ApiConfig, api_audience, create_app, error
 from vs.feed.config import FeedConfig
 from vs.feed.publish import Document, FeedPublisher, FeedStatus, snapshot_documents
 from vs.feed.sign import Signer
+from vs.feed.snapshot import is_live
 from vs.jobs.settings import Settings, SettingsError, log
 from vs.metrics.store import SqlMetricsReader
 from vs.model.schema import JobState
@@ -91,6 +92,8 @@ class DbFeed:
         self._checked = -1e18
         self._version: Any = None
         self._pub = self._empty()
+        self._snapshot_lock = threading.Lock()
+        self._snapshot: tuple[date, tuple[Document, Document]] | None = None
 
     def _empty(self) -> FeedPublisher:
         return FeedPublisher(self.audience, self.config, self.signer, self.lists)
@@ -131,16 +134,25 @@ class DbFeed:
                 session.rollback()
             return self._pub
 
-    def snapshot(self, day: date) -> tuple[Document, Document] | None:
-        """Snapshot índice de `day`, leído de la base de datos en cada petición (VS-SNAPSHOT-2).
+    def snapshot(self, day: date, now: datetime) -> tuple[Document, Document] | None:
+        """Snapshot índice de `day` (VS-SNAPSHOT-2); None si no existe o ha caducado en `now`.
 
-        Fuera de `_load`: puede pesar megas y no se queda en la memoria de la réplica. El zip lleva
-        `Cache-Control` inmutable: una caché delante puede servir las repeticiones.
+        Fuera de `_load`: puede pesar megas. La réplica guarda en memoria **uno**, el último leído
+        (casi siempre el que enlaza el 410), y no lo vuelve a leer ni a hashear en cada petición.
+        Las lecturas van de una en una (`_snapshot_lock`): como mucho hay dos zips en memoria, el
+        guardado y el que se lee. Es inmutable: publish no rehace el snapshot de un día que existe.
         """
-        with Session(self.engine) as session:
-            row = load_snapshot(session, day)
-            session.rollback()
-        return snapshot_documents(row)
+        if not is_live(day, now):
+            return None
+        with self._snapshot_lock:
+            if self._snapshot is not None and self._snapshot[0] == day:
+                return self._snapshot[1]
+            with Session(self.engine) as session:
+                found = snapshot_documents(load_snapshot(session, day))
+                session.rollback()
+            if found is not None:
+                self._snapshot = (day, found)
+            return found
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.current(), name)

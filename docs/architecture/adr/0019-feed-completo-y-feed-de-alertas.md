@@ -182,9 +182,14 @@ más de 30 días de retraso no tenía cómo resincronizar.
 3. Lo genera `job-publish` en su primera ejecución tras la medianoche UTC, con `feed_record` antes
    de publicar nada. Zip determinista; la firma (JWS detached, §6 y ADR-0008) va aparte, en
    `.zip.jws`. La API no la genera ni la firma (ADR-0026): sirve lo que guardó publish.
+   *VS-SNAPSHOT-3:* el índice de D lleva todo lo publicado por las ejecuciones que **empezaron**
+   antes del cierre, aunque su `modified` lo pase en microsegundos. La primera ejecución de publish
+   (sin registros) genera ya el de ayer, vacío.
 4. Se guarda en `feed_signature` con su cuerpo, sin migración ni infra nueva. La API lo lee bajo
-   demanda, fuera de lo que `DbFeed` carga en memoria. Retención: 7 días tras el cierre.
-5. El `410` enlaza el último snapshot que existe, no siempre el de ayer.
+   demanda, fuera de lo que `DbFeed` carga en memoria, y guarda solo el último leído. Retención:
+   7 días tras el cierre. *VS-SNAPSHOT-3:* la API aplica la caducidad por su cuenta; no depende de
+   que publish corra y lo borre.
+5. El `410` enlaza el último snapshot que existe y no ha caducado, no siempre el de ayer.
 6. **El zip completo por ecosistema (§5 original) sigue previsto con J-9**, en R2 o Blob. Este
    índice no lo sustituye: le quita la urgencia.
 
@@ -200,3 +205,6 @@ y deja sin salida al cliente atrasado.
   `feed_signature` crece unos 117 MB.
 - Un día en que el job no corrió no tiene snapshot: el índice de un día pasado no se puede
   reconstruir, porque `feed_record` solo guarda el último registro.
+- En un despliegue sobre un feed que ya publica, hasta la primera medianoche no hay ningún
+  snapshot y el `410` enlaza el de ayer, que da `404`. Pasa una vez: el cierre de ayer ya no se
+  puede reconstruir si hoy se publicó algo.

@@ -862,14 +862,22 @@ def load_snapshot(session: Session, day: date) -> StoredSignature | None:
     return found[0] if found else None
 
 
-def index_rows(session: Session, end: datetime) -> list[IndexRow]:
-    """Registros publicados con `modified` anterior a `end`, sin el cuerpo (snapshot índice)."""
-    stmt = (
-        select(FeedRecord.id, FeedRecord.modified, FeedRecord.level, FeedRecord.sha256)
-        .where(FeedRecord.modified < end)
-        .order_by(FeedRecord.id)
+def index_rows(session: Session) -> list[IndexRow]:
+    """Todo `feed_record` sin el cuerpo (snapshot índice).
+
+    Sin filtro por `modified`: publish lo llama antes de publicar nada y solo cuando todo lo que
+    hay lo publicaron ejecuciones que empezaron antes del cierre (`closing_day`). Una que empezó
+    justo antes de la medianoche puede haber dejado `modified` unos µs posteriores: son del día.
+    """
+    stmt = select(FeedRecord.id, FeedRecord.modified, FeedRecord.level, FeedRecord.sha256).order_by(
+        FeedRecord.id
     )
     return [IndexRow(i, m, Level.parse(lv), sha) for i, m, lv, sha in session.execute(stmt)]
+
+
+def last_record_modified(session: Session) -> datetime | None:
+    """`modified` más reciente de `feed_record`; None si no hay ningún registro publicado."""
+    return session.scalar(select(func.max(FeedRecord.modified)))
 
 
 def signature_hashes(session: Session) -> dict[str, str]:
@@ -914,6 +922,10 @@ def save_signatures(
             )
         )
         n += 1
+    # Borrado genérico, como antes de VS-SNAPSHOT-2: `expires_at` solo lo ponen las filas con
+    # retención (páginas selladas, resúmenes, documento del día y snapshots); las demás van con
+    # NULL y no caducan. Solo libera espacio: la API ya no sirve ni enlaza un snapshot caducado
+    # aunque publish no corra (`vs.feed.snapshot.is_live`).
     session.execute(delete(FeedSignature).where(FeedSignature.expires_at <= now))
     return n
 

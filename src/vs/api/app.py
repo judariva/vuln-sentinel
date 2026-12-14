@@ -409,7 +409,7 @@ def create_app(cfg: ApiConfig) -> FastAPI:
             day = _day(raw_day, "fecha")
         except BadRequestError as exc:
             return error(400, "bad_request", str(exc))
-        found = pub.snapshot(day)
+        found = pub.snapshot(day, cfg.clock())  # caducado, 404 aunque publish no lo haya borrado
         if found is None:
             return error(404, "not_found", f"no hay snapshot del {day.isoformat()}")
         return found

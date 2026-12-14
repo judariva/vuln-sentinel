@@ -61,13 +61,22 @@ def day_end(day: date) -> datetime:
 
 
 def expires_at(day: date) -> datetime:
-    """Cuándo se borra el snapshot de `day` (lo borra el mismo paso de publicación)."""
+    """Cuándo caduca el snapshot de `day`. Es el `expires_at` de su fila en `feed_signature`."""
     return day_end(day) + timedelta(days=RETENTION_DAYS)
+
+
+def is_live(day: date, now: datetime) -> bool:
+    """¿Se sirve y se enlaza el snapshot de `day` en `now`?
+
+    La API lo decide sola, con la misma regla con la que publish lo borra (`expires_at <= now`):
+    si publish se para, la API no sirve uno caducado; si lo borró, la API tampoco lo enlaza.
+    """
+    return now < expires_at(day)
 
 
 @dataclass(frozen=True)
 class IndexRow:
-    """Un registro vigente al cierre: lo que hay en `feed_record` sin el cuerpo."""
+    """Un registro publicado al cierre: lo que hay en `feed_record` sin el cuerpo."""
 
     id: str
     modified: datetime
@@ -92,13 +101,18 @@ class IndexRow:
 
 
 def build_manifest(day: date, rows: Iterable[IndexRow]) -> dict[str, Any]:
-    """Manifiesto del día: los registros con `modified` anterior al cierre, ordenados por `id`.
+    """Manifiesto del día con `rows` tal cual, ordenadas por `id`.
+
+    Qué entra lo decide quien congela (`vs.jobs.publish.closing_day`): todo lo publicado por las
+    ejecuciones que empezaron antes del cierre. No se recorta por `modified`: una ejecución que
+    empieza justo antes de la medianoche da a sus últimos registros un `modified` unos
+    microsegundos posterior (`modified` crece 1 µs por registro), y siguen siendo del día cerrado.
 
     `cursor` es la clave `(modified, id)` del registro más reciente del índice: lo que se pide al
     índice de cambios (`since`) para seguir desde el snapshot. None si el índice está vacío.
     """
     end = day_end(day)
-    kept = sorted((r for r in rows if r.modified < end), key=lambda r: r.id)
+    kept = sorted(rows, key=lambda r: r.id)
     ids = [r.id for r in kept]
     if len(ids) != len(set(ids)):
         raise ValueError("ids repetidos en el índice")
@@ -147,6 +161,7 @@ __all__ = [
     "build_manifest",
     "day_end",
     "expires_at",
+    "is_live",
     "pack",
     "path_day",
     "snapshot_path",

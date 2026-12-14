@@ -68,6 +68,7 @@ from vs.store import (
     get_state,
     index_rows,
     last_feed_modified,
+    last_record_modified,
     load_day,
     load_feed_entries,
     load_feed_records,
@@ -80,6 +81,7 @@ from vs.store import (
     save_signatures,
     set_state,
     signature_hashes,
+    snapshot_days,
     touched_since,
     unsigned_record_ids,
 )
@@ -138,21 +140,29 @@ def stores_body(path: str) -> bool:
     )
 
 
-def closing_day(state: dict, now: datetime) -> date | None:
-    """Día cerrado cuyo snapshot índice se genera en esta ejecución; None si no toca.
+def closing_day(state: dict, now: datetime, *, last_record: datetime | None = None) -> date | None:
+    """Día cerrado (ayer) cuyo snapshot índice se puede congelar en esta ejecución; None si no.
 
-    Toca en la primera ejecución tras la medianoche UTC, es decir, si la anterior terminó antes
-    de ella. Así `feed_record` tiene, todavía sin tocar, justo lo vigente al cierre del día. Sin
-    ejecución anterior no hay feed que congelar. Si la anterior ya fue de hoy, ese snapshot ya se
-    hizo (o el día no se puede reconstruir: nunca se genera uno que no sea el del cierre).
+    Se congela `feed_record` antes de publicar nada, así que solo vale si todo lo que tiene lo
+    publicaron ejecuciones que **empezaron** antes del cierre. Lo prueba una de dos cosas:
+
+    - la ejecución anterior (`state["modified"]`, su inicio) empezó antes del cierre: es la
+      primera tras la medianoche, o publish estuvo parado y nada ha cambiado desde entonces;
+    - ningún registro se publicó después del cierre (`last_record`, el `modified` más reciente de
+      `feed_record`; None si está vacío). Cubre la **primera ejecución** de publish: sin registros,
+      el cierre de ayer es un feed vacío y su índice vacío es cierto.
+
+    Si no, el cierre ya no se puede reconstruir: nunca se genera un índice que no sea el del cierre.
+    Quien llama comprueba además que el snapshot de ese día no exista ya.
     """
-    last = state.get("modified")
-    if not last:
-        return None
     day = now.date() - timedelta(days=1)
-    if datetime.fromisoformat(str(last).replace("Z", "+00:00")) >= day_end(day):
-        return None
-    return day
+    end = day_end(day)
+    last = state.get("modified")
+    if last and datetime.fromisoformat(str(last).replace("Z", "+00:00")) < end:
+        return day
+    if last_record is None or last_record < end:
+        return day
+    return None
 
 
 def doc_kinds_and_budget(settings: Settings) -> tuple[DocKinds, int, Decimal]:
@@ -373,9 +383,11 @@ def run(
         state = get_state(session, STATE)
         # VS-SNAPSHOT-2: el índice del día cerrado se congela ANTES de publicar nada en esta
         # ejecución, con lo que `feed_record` tenía al cierre (sin cuerpos: id, modified, nivel,
-        # sha256).
-        closing = closing_day(state, now)
-        frozen = index_rows(session, day_end(closing)) if closing is not None else None
+        # sha256). Solo si ese día aún no tiene snapshot: no se rehace.
+        closing = closing_day(state, now, last_record=last_record_modified(session))
+        if closing is not None and closing in snapshot_days(session):
+            closing = None
+        frozen = index_rows(session) if closing is not None else None
         max_run, max_hist = max_ids(session)
         touched = touched_since(
             session, int(state.get("run_id", 0)), max_run, int(state.get("history_id", 0))

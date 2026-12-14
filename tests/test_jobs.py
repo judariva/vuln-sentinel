@@ -755,15 +755,29 @@ def test_snapshot_index_through_the_database(fresh_db_url, tmp_path, monkeypatch
 
     s = settings(tmp_path, fresh_db_url)
     day = T1.date()  # 2026-11-26
+    first_day = day - timedelta(days=1)
     midnight = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
     assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
-    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0
-    assert rows(fresh_db_url, SNAPSHOT_SQL) == []  # el día aún no ha cerrado
+    # La primera publicación empieza 1 µs antes de la medianoche: `modified` crece 1 µs por
+    # registro, así que los últimos caen ya en el 27, pero son del 26.
+    assert publish.run(s, clock=lambda: midnight - timedelta(microseconds=1)) == 0
+    late = "SELECT count(*) FROM feed_record WHERE modified >= :m"
+    assert scalar(fresh_db_url, late, m=midnight) >= 1  # el caso existe
+    # Primera ejecución: sin registros previos, el cierre del 25 es un feed vacío y ya tiene
+    # snapshot; así el 410 no enlaza un 404 hasta la siguiente medianoche.
+    assert rows(fresh_db_url, SNAPSHOT_SQL) == [
+        (snapshot_path(first_day), midnight + timedelta(days=6))
+    ]
+    published_26 = dict(rows(fresh_db_url, "SELECT id, sha256 FROM feed_record"))
+    assert published_26
 
     # Tras la medianoche llega un cambio; la publicación congela ANTES de publicarlo.
     assert ingest.run(s, transport=transport(2), clock=lambda: midnight + timedelta(minutes=3)) == 0
     assert publish.run(s, clock=lambda: midnight + timedelta(minutes=5)) == 0
-    assert rows(fresh_db_url, SNAPSHOT_SQL) == [(snapshot_path(day), midnight + timedelta(days=7))]
+    assert sorted(rows(fresh_db_url, SNAPSHOT_SQL)) == [
+        (snapshot_path(first_day), midnight + timedelta(days=6)),
+        (snapshot_path(day), midnight + timedelta(days=7)),
+    ]
     # Una segunda ejecución del mismo día no lo rehace.
     signed_at = "SELECT signed_at FROM feed_signature WHERE path = :p"
     first = scalar(fresh_db_url, signed_at, p=snapshot_path(day))
@@ -792,11 +806,13 @@ def test_snapshot_index_through_the_database(fresh_db_url, tmp_path, monkeypatch
         keys = client.get("/.well-known/vuln-sentinel/keys.json").json()
         assert verify_detached(client.get(link + ".jws").text, zipped.content, keys)
         manifest = unpack(zipped.content)
-        # Lo de después de la medianoche no está en el índice del 26.
-        assert f"VS-{NEW_KEV_UNKNOWN}" not in {r["id"] for r in manifest["records"]}
+        # El índice del 26 es justo lo publicado el 26, también lo que cayó tras la medianoche
+        # por la ejecución que empezó antes; lo de la ejecución de después, no.
+        state = {r["id"]: r["sha256"] for r in manifest["records"]}
+        assert state == published_26
+        assert f"VS-{NEW_KEV_UNKNOWN}" not in state
 
         # El cliente atrasado: índice + cambios desde `cursor` = lo que sirve /v1/vulns.
-        state = {r["id"]: r["sha256"] for r in manifest["records"]}
         since = manifest["cursor"]
         while True:
             page = client.get(f"/v1/feed/all/changes?since={since}").json()
@@ -811,7 +827,20 @@ def test_snapshot_index_through_the_database(fresh_db_url, tmp_path, monkeypatch
             vuln = client.get(f"/v1/vulns/{ident}.json")
             assert vuln.status_code == 200, ident
             assert vuln.headers["etag"] == f'"{sha}"', ident
-        assert client.get(snapshot_path(day - timedelta(days=1))).status_code == 404
+        first = client.get(snapshot_path(first_day))
+        assert first.status_code == 200 and unpack(first.content)["count"] == 0
+        assert client.get(snapshot_path(first_day - timedelta(days=1))).status_code == 404
+
+    # Caducidad sin publish: el del 25 caduca el 3 de diciembre a las 00:00 y sigue en la BD
+    # (nadie ha corrido publish), pero la API ya no lo sirve. El del 26 sí, y el 410 lo enlaza.
+    stale_now = midnight + timedelta(days=6, minutes=1)
+    with TestClient(build_app(settings(tmp_path, fresh_db_url), clock=lambda: stale_now)) as client:
+        assert snapshot_path(first_day) in [p for p, _ in rows(fresh_db_url, SNAPSHOT_SQL)]
+        assert client.get(snapshot_path(first_day)).status_code == 404
+        assert client.get(snapshot_path(first_day) + ".jws").status_code == 404
+        assert client.get(snapshot_path(day)).status_code == 200
+        gone = client.get("/v1/feed/all/changes?since=2026-10-01T00:00:00Z,VS-CVE-2026-0001")
+        assert "/" + gone.json()["snapshot"].split("/", 3)[3] == snapshot_path(day)
     monkeypatch.undo()  # publish vuelve a tener su clave
 
     # Retención: a los 7 días del cierre el del 26 se borra en la misma ejecución que genera otro.
