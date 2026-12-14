@@ -37,9 +37,10 @@ if [[ "$event" == "pull_request" ]]; then
     while IFS= read -r f; do
       [[ -z "$f" ]] && continue
       # Imagen: lo que cambia sus bases o sus dependencias. Va aparte porque una ruta puede activar
-      # varios jobs (uv.lock activa también web y lighthouse).
+      # varios jobs (uv.lock activa también web y lighthouse). `schema/` entra en el build del portal
+      # de la imagen (`COPY schema /schema`, VS-DOCREF-1): un cambio solo de esquema la construye.
       case "$f" in
-        Dockerfile | infra/compose/* | uv.lock | pyproject.toml | web/package.json | web/package-lock.json) image=true ;;
+        Dockerfile | infra/compose/* | uv.lock | pyproject.toml | web/package.json | web/package-lock.json | schema/*) image=true ;;
       esac
       case "$f" in
         # La propia CI: cualquier cambio ejecuta todo.

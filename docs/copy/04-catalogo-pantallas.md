@@ -54,8 +54,9 @@ Reglas:
 | `purpose.trends` | Pregunta bajo el H1 de Tendencias | ¿Cómo evoluciona y dónde se concentra? | 80 | — |
 | `purpose.docs` | Pregunta bajo el H1 de Documentación | ¿Cómo me conecto al feed, lo consumo y compruebo su firma? | 80 | — |
 | `docs.lead` | Entradilla de Documentación | Para quien integra el feed en un escáner, un SIEM, un gestor de tickets o un script. | 120 | — |
-| `docs.status` | Aviso de Documentación mientras no hay contenido | En preparación. El tutorial de la primera llamada, las guías y la referencia de la API todavía no están publicados. | 140 | — |
+| `docs.status` | Aviso de Documentación mientras no hay contenido | En preparación. El tutorial de la primera llamada y las guías todavía no están publicados. | 140 | — |
 | `docs.now.title` | H2 de Documentación | Lo que ya hay | 30 | — |
+| `docs.now.reference` | Enlace a la referencia de la API (`/docs/referencia`) | Referencia de la API | 40 | — |
 | `docs.now.feed` | Enlace a Cómo funciona#usar-el-feed | Cómo leer el feed | 40 | — |
 | `docs.now.sign` | Enlace a Cómo funciona#firma | Cómo comprobar la firma | 40 | — |
 | `sources.example` | Sección Fuentes de En vivo con `?ejemplo` | Con datos de ejemplo no se consulta el estado de las fuentes. | 80 | — |

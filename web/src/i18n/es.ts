@@ -51,8 +51,9 @@ export default {
   "purpose.docs": "¿Cómo me conecto al feed, lo consumo y compruebo su firma?",
   // Documentación: página mínima hasta los briefs 5 y 6.
   "docs.lead": "Para quien integra el feed en un escáner, un SIEM, un gestor de tickets o un script.",
-  "docs.status": "En preparación. El tutorial de la primera llamada, las guías y la referencia de la API todavía no están publicados.",
+  "docs.status": "En preparación. El tutorial de la primera llamada y las guías todavía no están publicados.",
   "docs.now.title": "Lo que ya hay",
+  "docs.now.reference": "Referencia de la API",
   "docs.now.feed": "Cómo leer el feed",
   "docs.now.sign": "Cómo comprobar la firma",
 

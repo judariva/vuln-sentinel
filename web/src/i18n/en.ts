@@ -48,8 +48,9 @@ export default {
   "purpose.trends": "How is it evolving and where is it concentrated?",
   "purpose.docs": "How do I connect to the feed, consume it and check its signature?",
   "docs.lead": "For anyone wiring the feed into a scanner, a SIEM, a ticketing tool or a script.",
-  "docs.status": "In preparation. The first-call tutorial, the guides and the API reference are not published yet.",
+  "docs.status": "In preparation. The first-call tutorial and the guides are not published yet.",
   "docs.now.title": "Available now",
+  "docs.now.reference": "API reference",
   "docs.now.feed": "How to read the feed",
   "docs.now.sign": "How to check the signature",
 
