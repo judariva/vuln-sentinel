@@ -57,10 +57,10 @@ from vs.api.access import AccessConfig, AccessVerifier
 from vs.feed.devices import load_device_types
 from vs.feed.osv import product_names
 from vs.feed.publish import HEAD, FeedPublisher, FeedStatus
-from vs.feed.sign import SigningUnavailable
+from vs.feed.sign import UnavailableSigner
 from vs.feed.today import TODAY_PATH, CveOfDay, DayInputs, RunOfDay, build_today_flow, day_path
 from vs.instance import load_instance
-from vs.jobs.publish import presign
+from vs.jobs.publish import keys_row, presign, signable_documents
 from vs.metrics.daily import alert_breakdown, kev_coherence, kev_lead
 from vs.metrics.store import MemoryMetricsReader, MetricRow
 from vs.rules.engine import Evaluation, RuleEngine, day_evaluation
@@ -434,29 +434,45 @@ ALERT_VENDORS = (
 )
 
 
-class _NoKey:
-    """Firmante sin clave, como la API en Azure (ADR-0026): conserva la pública y no firma."""
+def as_in_azure(pub: FeedPublisher) -> FeedPublisher:
+    """La API en Azure (ADR-0026): sin clave, con lo que firmó y guardó publish en su última
+    ejecución (`vs.jobs.publish.run`: `signable_documents`, `presign` y `keys_row`).
 
-    def __init__(self, signer):
-        self.kid = signer.kid
-        self.public_jwk = signer.public_jwk
-
-    def sign(self, _data):
-        raise SigningUnavailable("sin clave")
-
-
-def drop_signatures(pub: FeedPublisher) -> FeedPublisher:
-    """Deja el publicador sin firmas guardadas ni clave: cada `.jws` responde 503."""
-    pub._stored = {path: replace(s, jws=None) for path, s in pub._stored.items()}
-    pub.signer = _NoKey(pub.signer)
+    Publish corrió por última vez cuando lo dice `modified` de la cabeza; desde entonces no ha
+    firmado nada. Así que solo faltan las firmas que Azure no puede dar: la cabeza del índice
+    (cambia en cada petición) y lo que se ha sellado después (`app.py:5-7`).
+    """
+    last_run = pub.status.modified if pub.status else NOW
+    docs = signable_documents(pub, pub.published_records(), last_run)
+    rows = [row for _doc, _jws, row, _exp in presign(pub, docs, {})]
+    keys = keys_row(pub, {})
+    if keys is not None:
+        rows.append(keys[1])
+    pub.load_signatures(rows)  # los documentos del día ya los guardó `day` (con `--flow`)
+    pub.signer = UnavailableSigner(pub.signer.kid)
     return pub
 
 
-def make_app(volume: int = 0, flow: bool = False, unsigned: bool = False):
+def without_signatures(pub: FeedPublisher) -> FeedPublisher:
+    """Un origen sin clave y sin ninguna firma guardada: cada `.jws` y el JWKS responden 503."""
+    pub._stored = {path: replace(s, jws=None) for path, s in pub._stored.items()}
+    pub.signer = UnavailableSigner(pub.signer.kid)
+    return pub
+
+
+def make_app(
+    volume: int = 0, flow: bool = False, unsigned: bool = False, no_signatures: bool = False
+):
     pub = publisher(volume, flow)
+    if unsigned and no_signatures:
+        raise ValueError("--unsigned y --no-signatures son excluyentes")
+    if unsigned:
+        pub = as_in_azure(pub)
+    elif no_signatures:
+        pub = without_signatures(pub)
     cfg = ApiConfig(
         instance=INSTANCE,
-        publisher=drop_signatures(pub) if unsigned else pub,
+        publisher=pub,
         metrics=MemoryMetricsReader(metric_rows()),
         access=AccessVerifier(AccessConfig()),  # sin Access configurado: /admin cierra (403)
         donations_enabled=False,
@@ -556,13 +572,20 @@ def main() -> None:
         action="store_true",
         help="sirve también /v1/today/flow.json firmado (esquema 1.1.0); sin él, 404 como en main",
     )
-    ap.add_argument(
+    signing = ap.add_mutually_exclusive_group()
+    signing.add_argument(
         "--unsigned",
         action="store_true",
-        help="sin clave ni firmas guardadas, como la API en Azure: los .jws dan 503",
+        help="como la API en Azure: sin clave, con las firmas y el JWKS que guardó publish; "
+        "503 solo en la cabeza del índice y en lo sellado después de la última publicación",
+    )
+    signing.add_argument(
+        "--no-signatures",
+        action="store_true",
+        help="sin clave y sin ninguna firma guardada: cada .jws y el JWKS dan 503",
     )
     args = ap.parse_args()
-    client = TestClient(make_app(args.volume, args.flow, args.unsigned))
+    client = TestClient(make_app(args.volume, args.flow, args.unsigned, args.no_signatures))
     server = ThreadingHTTPServer((args.host, args.port), handler(client, args.static))
     print(f"portal fixture en http://{args.host}:{args.port}", flush=True)
     server.serve_forever()

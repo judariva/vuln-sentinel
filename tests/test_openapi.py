@@ -397,6 +397,40 @@ def test_unsigned_head_is_503_as_described(spec):
     check_response(spec, url, resp)
 
 
+def test_keys_without_stored_jwks_nor_key_is_503_as_described(spec):
+    """VS-DOCREF-2: sin JWKS guardado por publish y sin clave (la API en Azure antes de la primera
+    publicación), `keys.json` da 503 (`app.py`, `keys`; `UnavailableSigner.public_jwk`)."""
+    from vs.feed.sign import UnavailableSigner
+
+    client, pub = make_app()
+    pub.signer = UnavailableSigner(pub.signer.kid)
+    url = "/.well-known/vuln-sentinel/keys.json"
+    resp = client.get(url)
+    assert resp.status_code == 503
+    assert json.loads(resp.content)["error"] == "signing_unavailable"
+    check_response(spec, url, resp)
+
+
+def described_keys(spec: dict[str, Any], schema: dict[str, Any]) -> set[str]:
+    return set(deref(spec, schema).get("properties", {}))
+
+
+def test_cost_with_donations_describes_every_field(spec):
+    """VS-DOCREF-2: con las donaciones activas, `cost.json` no saca ningún campo sin describir."""
+    client, _pub = make_app(donations=True)
+    url = "/v1/metrics/cost.json?from=2099-02&to=2099-03"
+    resp = client.get(url)
+    assert resp.status_code == 200
+    check_response(spec, url, resp)
+    cost = deref(spec, spec["components"]["schemas"]["Cost"])
+    month = cost["properties"]["months"]["items"]
+    body = json.loads(resp.content)
+    assert set(body) <= described_keys(spec, cost)
+    served = {k for m in body["months"] for k in m}
+    assert {"donations_sats", "donations_count", "donations_by_channel"} <= served
+    assert served <= described_keys(spec, month), served - described_keys(spec, month)
+
+
 # -- CA-3: fichero estático ------------------------------------------------------------------------
 
 
