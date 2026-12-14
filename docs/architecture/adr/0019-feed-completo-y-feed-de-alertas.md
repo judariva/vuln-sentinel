@@ -206,5 +206,6 @@ y deja sin salida al cliente atrasado.
 - Un día en que el job no corrió no tiene snapshot: el índice de un día pasado no se puede
   reconstruir, porque `feed_record` solo guarda el último registro.
 - En un despliegue sobre un feed que ya publica, hasta la primera medianoche no hay ningún
-  snapshot y el `410` enlaza el de ayer, que da `404`. Pasa una vez: el cierre de ayer ya no se
-  puede reconstruir si hoy se publicó algo.
+  snapshot y el `410` enlaza el de ayer, que da `404`: el cierre de ayer ya no se puede
+  reconstruir si hoy se publicó algo. Lo mismo pasa con publish parado más de 7 días: todos los
+  snapshots han caducado.

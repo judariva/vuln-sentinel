@@ -309,6 +309,7 @@ def test_a_run_started_before_midnight_is_whole_in_the_index():
     assert closing_day({"modified": ts(CLOSED_RUN)}, NOW) == CLOSED
     manifest = unpack(pub.snapshot_document(CLOSED, frozen).body)
     assert {r["id"] for r in manifest["records"]} == {alert_id(c) for c in cves}
+    assert decode_cursor(manifest["cursor"])[0] >= day_end(CLOSED)  # el cursor pasa el cierre
     # Y el feed de cambios desde `cursor` no vuelve a dar ninguno de ellos.
     client, _ = make_app(publisher=pub)
     page = client.get(f"/v1/feed/all/changes?since={manifest['cursor']}").json()
