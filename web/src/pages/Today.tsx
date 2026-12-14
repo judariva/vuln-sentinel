@@ -245,10 +245,17 @@ function TodayView({
     <>
       <Header day={day} mode={mode} why={why} />
       {note}
+      {/* VS-DATA-3C: encima del radar, para que cubra todas las cifras de alertas de la página. */}
+      {atMost && count ? (
+        <p role="status" className="mt-3 text-sm" data-testid="today-atmost">
+          <span aria-hidden="true">! </span>
+          {t("today.alerts.atMost")}
+        </p>
+      ) : null}
 
       {/* F · «N de M» */}
       <div data-chart="radar" data-status={fromDoc ? (mode === "example" ? "example" : "real") : "simulated"}>
-        <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : SIMULATED_LEVELS} tabs={tabs} simulated={!fromDoc} />
+        <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : SIMULATED_LEVELS} tabs={tabs} simulated={!fromDoc} atMost={atMost} />
         <p className="mt-2 text-xs text-muted-foreground">
           {fromDoc
             ? rt(mode === "example" ? "today.radar.foot.example" : "today.radar.foot.real", {
@@ -274,12 +281,6 @@ function TodayView({
           <p role="status" className="mt-3 text-sm" data-testid="today-cut">
             <span aria-hidden="true">! </span>
             {t("today.alerts.cut")}
-          </p>
-        ) : null}
-        {atMost && count ? (
-          <p role="status" className="mt-3 text-sm" data-testid="today-atmost">
-            <span aria-hidden="true">! </span>
-            {t("today.alerts.atMost")}
           </p>
         ) : null}
         {!cut && count === 0 && mode !== "example" && active !== undefined && active !== 0 ? (
@@ -330,7 +331,8 @@ function TodayView({
               </div>
             );
           })}
-          {mode !== "feed" && day.alerts.length < day.alerted ? (
+          {/* Con la lista recortada (1.2.0), `alerted` es un máximo: «n de las total» sería falso. */}
+          {mode !== "feed" && !atMost && day.alerts.length < day.alerted ? (
             <p className="text-sm text-muted-foreground">
               {rt(
                 "today.alerts.listed",

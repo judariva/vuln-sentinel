@@ -44,7 +44,7 @@ export default {
   "today.alerts.title.cut": "Alertas con novedad hoy",
   "today.alerts.title.max.one": "Como mucho {n} alerta con novedad hoy",
   "today.alerts.title.max.other": "Como mucho {n} alertas con novedad hoy, ordenadas por urgencia",
-  "today.alerts.atMost": "La lista del documento del día va recortada: la cifra es un máximo y puede incluir CVE retiradas.",
+  "today.alerts.atMost": "La lista del documento del día va recortada: las cifras de alertas con novedad hoy son un máximo y pueden incluir CVE retiradas; «Retirada» en el desglose por motivo, un mínimo.",
   "today.alerts.cut": "El feed de alertas no se ha leído entero: puede haber alertas con novedad hoy que no salen aquí.",
   "today.alerts.lead.feed": "Del feed de alertas (sin documento del día). Cada tarjeta enlaza a su ficha firmada, con la versión corregida si la fuente la da.",
   "today.alerts.lead.example": "Fabricantes y productos ficticios del documento de ejemplo.",

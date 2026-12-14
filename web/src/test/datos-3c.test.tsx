@@ -1,11 +1,12 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { buildModel } from "@/engine/adapter";
-import { isTodayFlow, type TodayFlow } from "@/engine/contract";
+import { isTodayFlow, withWithdrawn, type TodayFlow } from "@/engine/contract";
 import { dayFromFlow } from "@/lib/day";
 import { topItems } from "@/lib/live";
+import { clockFrom, funnelFromFlow } from "@/lib/liveCharts";
 import { pulseFromFlow } from "@/lib/pulse";
 import { flowLevels, withdrawnOfFlow } from "@/lib/today";
 import { flowGraph } from "@/lib/trendCharts";
@@ -99,7 +100,7 @@ describe("1 · 1.2.0 recortado: las cifras del documento son un máximo, nunca e
     stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
     renderAt("/hoy");
     expect(await screen.findByRole("heading", { name: "Como mucho 2 alertas con novedad hoy, ordenadas por urgencia" })).toBeInTheDocument();
-    expect(screen.getByTestId("today-atmost")).toHaveTextContent("la cifra es un máximo");
+    expect(screen.getByTestId("today-atmost")).toHaveTextContent("son un máximo y pueden incluir CVE retiradas");
   });
 
   it("mutante: Hoy con 1.2.0 entero, cifra exacta y sin aviso", async () => {
@@ -127,6 +128,89 @@ describe("1 · 1.2.0 recortado: las cifras del documento son un máximo, nunca e
     expect(levels).not.toHaveAttribute("data-at-most");
     expect([...levels.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["1", "0", "0", "2"]);
     expect(screen.queryByTestId("bay-dec-atmost")).toBeNull();
+  });
+});
+
+describe("1b · 1.2.0 recortado: el resto de cifras de alertas de Inicio, Hoy y En vivo (revisión)", () => {
+  it("Inicio: embudo sin cifras de alertas, río y firma con «como mucho», nota de descartadas", async () => {
+    stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
+    renderAt("/");
+    await waitFor(() => expect(screen.getByTestId("river-summary")).toHaveTextContent("A como mucho 1 · B 0 · C como mucho 1"));
+    const kpis = await screen.findByTestId("kpis");
+    expect(within(kpis).getByText("Descartados con motivo").closest(".vs-kpi")!.querySelector("em")).toHaveTextContent("un mínimo: la lista del documento del día va recortada");
+    expect(await screen.findByRole("link", { name: "Ver las alertas con novedad hoy (como mucho 2)" })).toBeInTheDocument();
+  });
+
+  it("mutante: Inicio con 1.2.0 entero, río con cifras exactas y enlace sin cota", async () => {
+    stub({ "/v1/today/flow.json": flow12([B_ID]) });
+    renderAt("/");
+    await waitFor(() => expect(screen.getByTestId("river-summary")).toHaveTextContent("A 1 · B 0 · C 0"));
+    expect(screen.getByTestId("river-summary")).not.toHaveTextContent("como mucho");
+  });
+
+  it("Hoy: el radar dice «como mucho» y no afirma «n de las total»", async () => {
+    stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
+    renderAt("/hoy");
+    const ratio = await screen.findByTestId("radar-ratio");
+    expect(ratio).toHaveAttribute("data-at-most", "true");
+    expect(ratio).toHaveTextContent("como mucho 2");
+    expect(screen.queryByText(/El documento lista/)).toBeNull();
+  });
+
+  it("mutante: Hoy con 1.2.0 entero, radar exacto", async () => {
+    stub({ "/v1/today/flow.json": flow12([B_ID]) });
+    renderAt("/hoy");
+    const ratio = await screen.findByTestId("radar-ratio");
+    expect(ratio).not.toHaveAttribute("data-at-most");
+    expect(ratio).not.toHaveTextContent("como mucho");
+  });
+
+  it("En vivo: embudo y pulso marcan la cota; con 1.2.0 entero, no (mutante)", () => {
+    expect(funnelFromFlow(truncated(flow12([B_ID]))).atMost).toBe(true);
+    expect(funnelFromFlow(flow12([B_ID])).atMost).toBeUndefined();
+    const d = truncated(flow12([B_ID]));
+    expect(clockFrom(pulseFromFlow(d), d).atMost).toBe(true);
+    expect(clockFrom(pulseFromFlow(flow12([B_ID])), flow12([B_ID])).atMost).toBe(false);
+  });
+
+  it("En vivo: la tabla del embudo dice «como mucho» salvo en la entrada", async () => {
+    stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
+    renderAt("/en-vivo");
+    expect(await screen.findByTestId("funnel-atmost")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: /Recuento por etapa del embudo del día/, hidden: true });
+    const details = table.closest("details")!;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    await waitFor(() => expect(table.querySelectorAll("tbody tr").length).toBeGreaterThan(1));
+    const rows = [...table.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "");
+    expect(rows[0]).not.toContain("como mucho");
+    expect(rows.slice(1).some((r) => r.includes("como mucho"))).toBe(true);
+  });
+});
+
+describe("puerta: casos límite (revisión de cobertura)", () => {
+  it("1.2.0 con una CVE con nivel sin el campo: no es exacto", () => {
+    const d = flow12();
+    delete d.cves[0].withdrawn;
+    expect(withdrawnOfFlow(d)!.exact).toBe(false);
+  });
+
+  it("un id repetido no cuenta dos veces", () => {
+    const d = flow12([B_ID]);
+    d.cves.push(structuredClone(d.cves.find((c) => c.id === B_ID)!));
+    expect(withdrawnOfFlow(d)!.byLevel.B).toBe(1);
+  });
+
+  it("`discard_counts.alerted` menor que las retiradas: sin desglose, nada negativo", () => {
+    const d = flow12([A_ID, B_ID]);
+    d.discard_counts!.alerted = 1;
+    d.discard_counts!.other = (d.discard_counts!.other ?? 0) + 1;
+    expect(dayFromFlow(d).discards).toBeNull();
+    expect(funnelFromFlow(d).stages.every((s) => s.n >= 0)).toBe(true);
+  });
+
+  it("`withWithdrawn` por versión", () => {
+    expect(["1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.10.0", "2.0.0"].map(withWithdrawn)).toEqual([false, false, true, true, true, false]);
   });
 });
 

@@ -51,10 +51,15 @@ obligatorio en cada CVE. El `1.1.0` se queda.
   persona lo baje, así que cuenta en `counts.A`/`B`/`C` y su `discard_reason` es `alerted` (el
   esquema obliga a `alerted` cuando hay nivel). Una retirada sin nivel es `rejected`, como en 1.1.0.
 - **Quien pinta resta.** El portal quita de A, B y C las CVE con `withdrawn: true` y nivel
-  (`web/src/lib/today.ts`, `withdrawnOfFlow`) y las cuenta como retiradas. Solo lo hace si la lista
-  trae **todas** las CVE con nivel del día (las con nivel van primero, así que solo falla con más de
-  2 000 o con el tope de bytes); si no, o con un documento 1.1.0 sin el campo, no resta nada y las
-  cifras quedan como en 1.1.0. Nunca inventa cuáles están retiradas.
+  (`web/src/lib/today.ts`, `withdrawnOfFlow`, la única puerta: pulso, listas y gráficos usan la
+  misma) y las cuenta como retiradas. Lo decide `schema_version`: con un documento 1.1.0 no resta
+  nada y las cifras quedan como en 1.1.0. Con 1.2.0 compara cada nivel con su `counts`: si la lista
+  trae **todas** las CVE de ese nivel, la resta es exacta. Si no (las con nivel van primero, así que
+  solo pasa con más de 2 000 o con el tope de bytes), resta las retiradas que ve y pinta A, B, C y
+  las alertas con novedad hoy como «como mucho n», con un aviso: las que faltan en la lista pueden
+  estar retiradas (VS-DATA-3C). Nunca resta más que `counts` de un nivel ni inventa cuáles están
+  retiradas. Un documento 1.2.0 con alguna CVE sin `withdrawn` booleano no es válido: el portal lo
+  trata como sin documento.
 - **`complete`.** También es `false` si `cves` supera `MAX_CVES_BYTES` (3 000 000 bytes canónicos,
   `src/vs/feed/today.py`), no solo con más de 2 000 CVE. La descripción del esquema 1.2.0 lo dice.
 - **Compatibilidad.** Un lector de 1.0.0 o de 1.1.0 que ignora lo que no conoce (campos nuevos y

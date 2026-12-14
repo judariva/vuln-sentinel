@@ -224,8 +224,10 @@ con `latest.json`.
 `cves[].withdrawn` (booleano, obligatorio). El `1.1.0` se queda. `counts` y `discard_reason` **no
 cambian**: el esquema sigue obligando a `alerted` cuando hay nivel, y cambiarlo rompería la regla
 `alerted` ⇔ nivel que ya comprueban el portal y `prodcheck`. El portal resta las retiradas con
-nivel usando el campo, solo si la lista trae todas las CVE con nivel del día; con un documento
-1.1.0, o con la lista recortada antes de llegar a todas, no resta nada y no inventa. De paso, la
+nivel usando el campo; con un documento 1.1.0 (lo decide `schema_version`) no resta nada y no
+inventa. Con la lista recortada antes de llegar a todas las CVE de un nivel, resta las retiradas
+que ve y pinta las cifras de alertas como cota («como mucho n»), nunca como exactas (VS-DATA-3C).
+Un 1.2.0 con alguna CVE sin `withdrawn` booleano no es válido para el portal. De paso, la
 descripción de `complete` dice también el tope de bytes (`MAX_CVES_BYTES`).
 
 **Alternativas descartadas.**

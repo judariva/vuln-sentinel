@@ -46,7 +46,7 @@ export default {
   "today.alerts.title.cut": "Alerts new or changed today",
   "today.alerts.title.max.one": "At most {n} alert new or changed today",
   "today.alerts.title.max.other": "At most {n} alerts new or changed today, by urgency",
-  "today.alerts.atMost": "The day document's list is truncated: the figure is a maximum and may include rejected CVEs.",
+  "today.alerts.atMost": "The day document's list is truncated: the figures of alerts new or changed today are a maximum and may include rejected CVEs; \"Rejected\" in the breakdown by reason, a minimum.",
   "today.alerts.cut": "The alerts feed wasn't read in full: there may be alerts new or changed today that don't show here.",
   "today.alerts.lead.feed": "From the alerts feed (no daily document). Each card links to its signed alert page, with the fixed version if the source gives it.",
   "today.alerts.lead.example": "Fictitious vendors and products from the example document.",

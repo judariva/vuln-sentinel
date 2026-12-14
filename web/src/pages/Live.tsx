@@ -229,8 +229,17 @@ function funnelOf(data: LiveData): FunnelKData {
   return funnelSimulated();
 }
 
-/** Una cifra real del embudo: con el feed a medias, «al menos n» y, si es cero, «Sin datos». */
-function funnelCount(k: FunnelKData, n: number, simulated = false): string {
+/** Cota superior (VS-DATA-3C): «como mucho n»; un máximo de 0 es 0. */
+function upTo(n: number, atMost = false): string {
+  return atMost && n ? `${tr("live.bay.atMost")}${formatCount(n)}` : formatCount(n);
+}
+
+/**
+ * Una cifra real del embudo: con el feed a medias, «al menos n» y, si es cero, «Sin datos». Con la
+ * lista del día recortada (`atMost`), todo menos la entrada (`entry`) es «como mucho n».
+ */
+function funnelCount(k: FunnelKData, n: number, simulated = false, entry = false): string {
+  if (k.atMost && !simulated && !entry) return upTo(n, true);
   if (!k.partial || simulated) return formatCount(n);
   return n ? `${tr("live.bay.atLeast")}${formatCount(n)}` : tr("live.count.noData");
 }
@@ -274,7 +283,7 @@ function FunnelSection({ data }: { data: LiveData }) {
           <ol className="flex h-full flex-col items-center justify-center gap-2 font-mono text-sm">
             {k.stages.map((s, i) => (s.hidden ? null : (
               <li key={s.label}>
-                <strong>{funnelCount(k, s.n, k.simulatedStages.includes(i))}</strong> <span className="text-muted-foreground">{s.label}</span>
+                <strong>{funnelCount(k, s.n, k.simulatedStages.includes(i), i === 0)}</strong> <span className="text-muted-foreground">{s.label}</span>
               </li>
             )))}
             <li className="pt-2">
@@ -293,13 +302,18 @@ function FunnelSection({ data }: { data: LiveData }) {
         caption={tr("live.funnel.table")}
         head={[tr("live.funnel.col.stage"), tr("live.funnel.col.n"), tr("live.funnel.col.data")]}
         rows={[
-          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, funnelCount(k, s.n, k.simulatedStages.includes(i)), dataTag(k.simulatedStages.includes(i))]])),
+          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, funnelCount(k, s.n, k.simulatedStages.includes(i), i === 0), dataTag(k.simulatedStages.includes(i))]])),
           ...(["A", "B", "C"] as const).map((l) => [tr("live.funnel.level", { level: l }), funnelCount(k, k.out[l]), dataTag(false)]),
         ]}
       />
       {k.partial ? (
         <p role="status" className="mt-2 text-xs text-muted-foreground" data-testid="funnel-partial">
           {tr("live.funnel.partial")}
+        </p>
+      ) : null}
+      {k.atMost ? (
+        <p role="status" className="mt-2 text-xs text-muted-foreground" data-testid="funnel-atmost">
+          {tr("live.funnel.atMost")}
         </p>
       ) : null}
     </ChartFrame>
@@ -366,7 +380,7 @@ function LiveCharts({ data }: { data: LiveData }) {
           <div className="space-y-2">
             <Clock24 data={clock} />
             <p className="text-xs text-muted-foreground" data-testid="pulse-summary">
-              {tr("live.pulse.summary", { n: formatCount(clock.total), a: formatCount(clock.levels.A + clock.levels.B + clock.levels.C), day: clock.day })}
+              {tr("live.pulse.summary", { n: formatCount(clock.total), a: upTo(clock.levels.A + clock.levels.B + clock.levels.C, clock.atMost), day: clock.day })}
               {clock.complete ? "" : ` ${tr("live.pulse.partial")}`}
             </p>
             <DataTable

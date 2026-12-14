@@ -224,8 +224,9 @@ function HomeView({
             <p className="max-w-[62ch]">{t("home.prob.p3")}</p>
           </div>
           <Card title={t("home.prob.card")}>
-            {/* Sin feed de alertas, o leído a medias, las etapas de alertas no se saben (D3-5). */}
-            {day ? <Funnel steps={feedError || day.alertsComplete === false ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
+            {/* Sin feed de alertas, o leído a medias, las etapas de alertas no se saben (D3-5). Con la
+                lista del día recortada (1.2.0), tampoco exactas: «Sin datos» (VS-DATA-3C). */}
+            {day ? <Funnel steps={feedError || day.alertsComplete === false || day.atMost ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
             <p className="vs-sub">
               <Via mode={mode} what={t("home.via.counts")} />
             </p>
@@ -317,6 +318,11 @@ function HomeView({
       <Signature day={day} mode={mode} bytes={flow && "bytes" in flow ? flow.bytes : undefined} />
     </article>
   );
+}
+
+/** Cota superior (VS-DATA-3C): «como mucho n»; un máximo de 0 es 0. */
+function atMostText(n: number): string {
+  return n ? t("home.types.atMost", { n: String(n) }) : "0";
 }
 
 /** Embudo sin el feed de alertas: las etapas de alertas no se saben (`null` = «Sin datos»), nunca 0. */
@@ -547,6 +553,9 @@ function River({ day, flow, mode, unknown }: { day: Day; flow: Extract<FlowInput
           ? t("home.river.summary.noAlerts", { total: fmtNum(day.total), d1: fmtNum(fates.d1) })
           : day.alertsComplete === false
           ? t("home.river.summary.cut", { total: fmtNum(day.total), d1: fmtNum(fates.d1) })
+          : day.atMost
+          ? // Lista del día recortada (VS-DATA-3C): A, B y C son un máximo; las descartadas, un mínimo.
+            t("home.river.summary.atMost", { total: fmtNum(day.total), a: atMostText(fates.A), b: atMostText(fates.B), c: atMostText(fates.C) })
           : t("home.river.summary", { total: fmtNum(day.total), d1: fmtNum(fates.d1), d2: fmtNum(fates.d2), a: String(fates.A), b: String(fates.B), c: String(fates.C) })}{" "}
         <Via mode={mode} what={t("home.via.fates")} />
         {day.discards || sim ? "" : ` ${t("home.river.v10")}`}
@@ -783,7 +792,7 @@ function Gravity({ day, mode }: { day: Day; mode: Mode }) {
           ? t("home.gravity.alertsSim")
           : mode === "feed"
             ? t("home.gravity.alertsFeed")
-            : t("home.gravity.alerts", { n: String(alerts.length), total: String(day.alerted) })}
+            : t("home.gravity.alerts", { n: String(alerts.length), total: day.atMost ? atMostText(day.alerted) : String(day.alerted) })}
       </p>
       <DataTable
         caption={t("home.gravity.table")}
@@ -930,7 +939,7 @@ function Signature({ day, mode, bytes }: { day: Day | null; mode: Mode; bytes?: 
             <dt>{t("home.sig.content")}</dt>
             <dd>
               {real
-                ? `${verdict?.sha256 ? `sha256:${verdict.sha256.slice(0, 4)}…${verdict.sha256.slice(-4)} ` : ""}${t("home.sig.content.v", { n: String(real.alerted), total: fmtNum(real.total) })}`
+                ? `${verdict?.sha256 ? `sha256:${verdict.sha256.slice(0, 4)}…${verdict.sha256.slice(-4)} ` : ""}${t("home.sig.content.v", { n: real.atMost ? atMostText(real.alerted) : String(real.alerted), total: fmtNum(real.total) })}`
                 : "—"}
             </dd>
             <dt>{t("home.sig.when")}</dt>
