@@ -1,49 +1,52 @@
 """Lo que alimenta la página de referencia del portal (VS-DOCREF-1).
 
 La página se genera en el build desde `schema/` (`web/scripts/api-reference.mjs`). Aquí se comprueba
-lo que necesita Python: que el lector de YAML del build da lo mismo que PyYAML, que los ejemplos son
+lo que necesita Python: que el build lee el OpenAPI igual que PyYAML, que los ejemplos son
 lo que responde la API de verdad, que hay uno por ruta y que las imágenes llevan `schema/` al build.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 from scripts.gen_api_examples import OUT, build
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "schema" / "openapi.yaml"
-READER = ROOT / "web" / "scripts" / "yaml-subset.mjs"
+BUILD = ROOT / "web" / "scripts" / "api-reference.mjs"
 DOCKERFILES = (ROOT / "Dockerfile", ROOT / "infra" / "compose" / "Dockerfile")
 
 
 def node(*args: str) -> subprocess.CompletedProcess[str]:
     exe = shutil.which("node")
-    assert exe, "hace falta node: el lector de YAML del build del portal se comprueba con él"
-    cmd = [exe, str(READER), *args]  # ejecutable resuelto y argumentos del propio test
+    assert exe, "hace falta node: lo que lee el build del portal se comprueba con él"
+    cmd = [exe, str(BUILD), *args]  # ejecutable resuelto y argumentos del propio test
     return subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
 
 
-def test_the_build_yaml_reader_reads_the_spec_like_pyyaml():
-    out = node(str(SPEC))
+#: La dependencia del build. Sin ella (el job `test` de la CI no instala el portal) no hay build
+#: que comparar: el job `web` lo ejecuta después de `npm ci` (`.github/workflows/ci.yml`).
+YAML_PKG = ROOT / "web" / "node_modules" / "yaml" / "package.json"
+
+
+@pytest.mark.skipif(
+    not YAML_PKG.exists() and not os.environ.get("VS_WEB_DEPS"),
+    reason="sin web/node_modules: lo ejecuta el job web (con VS_WEB_DEPS no se salta)",
+)
+def test_the_build_reads_the_spec_like_pyyaml():
+    """El build lee el OpenAPI con la dependencia `yaml` (VS-DOCREF-2): lo mismo que PyYAML."""
+    out = node("--spec")
     assert out.returncode == 0, out.stderr
     assert json.loads(out.stdout) == yaml.safe_load(SPEC.read_text(encoding="utf-8"))
-
-
-def test_the_build_yaml_reader_rejects_what_it_does_not_support(tmp_path):
-    for bad in ("a: &ancla 1\n", "a: *ancla\n", "a: >\n  x\n", "a: 1\na: 2\n", "a:\n\tb: 1\n"):
-        path = tmp_path / "bad.yaml"
-        path.write_text(bad, encoding="utf-8")
-        out = node(str(path))
-        assert out.returncode != 0, bad
-        assert "YAML línea" in out.stderr, bad
 
 
 def shape(example: dict[str, Any]) -> Any:

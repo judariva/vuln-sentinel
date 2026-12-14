@@ -71,20 +71,17 @@ const groupLabelClass = "text-xs font-medium text-muted-foreground";
 
 /**
  * Menú principal. Desde `md`, en su propia fila y siempre visible. En móvil, detrás del botón «Menú»
- * (`aria-expanded`, `aria-controls`): se cierra al cambiar de página y con Escape, que devuelve el
- * foco al botón. Cada bloque es un `role="group"` con su nombre visible; la página abierta lleva
- * `aria-current="page"` (NavLink).
+ * (`aria-expanded`, `aria-controls`): se cierra al cambiar de página y con Escape desde cualquier
+ * punto de la cabecera (botón incluido), que devuelve el foco al botón. Cada bloque es un
+ * `role="group"` con su nombre visible; la página abierta lleva `aria-current="page"` (NavLink).
  */
-function MainNav({ open, onClose }: { open: boolean; onClose: () => void }) {
+function MainNav({ open }: { open: boolean }) {
   return (
     <nav
       id="menu-principal"
       aria-label={t("nav.main")}
       data-testid="main-nav"
       className={cn("order-last basis-full md:block", open ? "block" : "hidden")}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) onClose();
-      }}
     >
       <div className="flex flex-col gap-3 py-1 md:flex-row md:flex-wrap md:items-center md:gap-x-6 md:gap-y-1 md:py-0">
         {groups().map((g) => (
@@ -223,7 +220,14 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Primera fila: marca, idioma, tema, «Menú» (solo móvil) y, desde `md`, el indicador de
           fuentes (en móvil, en su propia fila). Después, el menú en 3 bloques (en móvil, solo
           abierto). El orden del DOM es el visual y el del foco: el menú va detrás del botón. */}
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:py-4">
+      <header
+        className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:py-4"
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !menuOpen) return;
+          setMenuOpen(false);
+          menuButton.current?.focus();
+        }}
+      >
         <Link to={P.home} className="rounded-sm text-lg font-semibold tracking-tight" aria-label={t("nav.brand.label", { brand: config.brandName })}>
           {config.brandName}
         </Link>
@@ -233,13 +237,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <MenuButton open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} buttonRef={menuButton} />
         </div>
         <SourcesIndicator state={sources} example={example} />
-        <MainNav
-          open={menuOpen}
-          onClose={() => {
-            setMenuOpen(false);
-            menuButton.current?.focus();
-          }}
-        />
+        <MainNav open={menuOpen} />
       </header>
       <Separator />
       <SourcesBanner state={sources} />

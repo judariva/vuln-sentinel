@@ -65,6 +65,8 @@ export interface Route {
 
 export interface Reference {
   version: string;
+  /** ¿El `kid` de las claves del ejemplo es la huella RFC 7638, como en producción? */
+  exampleKidIsThumbprint: boolean | null;
   license: string;
   info: Text;
   tags: { name: string; desc: Text | null }[];

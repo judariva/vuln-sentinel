@@ -238,7 +238,7 @@ test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es
 /** El montaje con CVE_C retirada (`--withdrawn`): misma máquina que `baseURL`, otro puerto. */
 function withdrawnOrigin(baseURL: string | undefined) {
   const u = new URL(baseURL!);
-  u.port = String(Number(process.env.VS_DATA_WITHDRAWN_PORT ?? 8793));
+  u.port = String(Number(process.env.VS_DATA_WITHDRAWN_PORT ?? 8794));
   return u.origin;
 }
 

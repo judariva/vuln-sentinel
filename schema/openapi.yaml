@@ -40,7 +40,8 @@ info:
     la firma deja de valer.
 
     Las claves públicas están en `/.well-known/vuln-sentinel/keys.json` (JWKS, rotación por `kid`;
-    el `kid` es la huella RFC 7638 de la clave). Ese JWKS sale del mismo origen que el feed, así
+    el `kid` de la clave en uso es su huella RFC 7638, y detrás puede ir la misma clave con un
+    `kid` anterior, para lo ya firmado con él). Ese JWKS sale del mismo origen que el feed, así
     que no basta: fija las huellas publicadas fuera del origen (`docs/feed/keys.md` del repositorio
     y las notas de release), exige frescura y recuerda el último `modified` visto.
 
@@ -355,6 +356,16 @@ paths:
             application/json:
               schema: { $ref: "feed-1.1.0.json#/$defs/jwks" }
         "304": { $ref: "#/components/responses/NotModified" }
+        "503":
+          description: |
+            Este origen no tiene el JWKS que guarda el job de publicación ni la clave para generarlo
+            (`error` = `signing_unavailable`); por ejemplo, antes de la primera publicación.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlNoStore" }
+            X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   # -- métricas ------------------------------------------------------------------------------------
   /v1/metrics/daily.json:
@@ -435,7 +446,7 @@ components:
       name: feed
       in: path
       required: true
-      description: "`all` (todas las CVE con su nivel) o `alerts` (solo las de nivel A, B o C). Otro valor da `404`."
+      description: "`all` (todas las CVE con su nivel) o `alerts` (solo las CVE con alerta, y el cambio con el que una deja de tenerla). Otro valor da `404`."
       schema: { type: string, enum: [all, alerts] }
     Since:
       name: since
@@ -648,3 +659,15 @@ components:
               cost_by_provider:
                 type: object
                 additionalProperties: { type: number }
+              donations_sats:
+                type: integer
+                minimum: 0
+                description: Solo con las donaciones activas. Satoshis recibidos en el mes.
+              donations_count:
+                type: integer
+                minimum: 0
+                description: Solo con las donaciones activas. Donaciones recibidas en el mes.
+              donations_by_channel:
+                type: object
+                description: Solo con las donaciones activas. Satoshis del mes por canal de pago.
+                additionalProperties: { type: integer, minimum: 0, description: Satoshis de un canal. }

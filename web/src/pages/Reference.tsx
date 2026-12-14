@@ -115,6 +115,8 @@ const docName = (key: string) => tk(`reference.doc.${key}`);
 
 function RouteSection({ route }: { route: Route }) {
   const { example } = route;
+  // Un ejemplo con claves o con una firma lleva un `kid`.
+  const signed = example?.contentType === "application/jose" || route.id === "getKeys";
   return (
     <section id={route.id} className="grid scroll-mt-6 grid-cols-1 gap-3 border-t pt-6" aria-labelledby={`h-${route.id}`} data-route={route.path}>
       <h3 id={`h-${route.id}`} className="text-base font-semibold tracking-tight break-all">
@@ -164,7 +166,7 @@ function RouteSection({ route }: { route: Route }) {
           r.headers.length ? (
             <ul key="h" className="grid min-w-72 gap-1">
               {r.headers.map((h) => (
-                <li key={h.name}>
+                <li key={h.name} data-header={h.name} data-value={h.value ?? undefined} data-required={String(h.required)}>
                   {code(h.value ? `${h.name}: ${h.value}` : h.name)}
                   {/* Una cabecera opcional lleva su condición en la descripción: se ve siempre. */}
                   {h.value && h.required ? null : (
@@ -186,7 +188,8 @@ function RouteSection({ route }: { route: Route }) {
           <summary className="cursor-pointer text-sm font-semibold">{t("reference.example")}</summary>
           <div className="mt-2 grid grid-cols-1 gap-2 text-sm break-words">
             <p>
-              {t("reference.example.note")} {example.truncated ? t("reference.example.trimmed") : null}
+              {t("reference.example.note")} {signed && reference.exampleKidIsThumbprint === false ? `${t("reference.example.kid")} ` : null}
+              {example.truncated ? t("reference.example.trimmed") : null}
             </p>
             <p>{code(`GET ${example.request}`)}</p>
             <pre className="max-h-96 max-w-full overflow-auto rounded-md border p-3 text-xs" tabIndex={0} role="region" aria-label={`${t("reference.example")}: ${route.path}`}>

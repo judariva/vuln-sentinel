@@ -62,6 +62,10 @@ Reglas:
 | `sources.example` | Sección Fuentes de En vivo con `?ejemplo` | Con datos de ejemplo no se consulta el estado de las fuentes. | 80 | — |
 | `sources.example.link` | Enlace al estado real | Ver su estado real | 30 | — |
 
+Nota sobre `purpose.docs`: el texto cambia con el brief 5, que trae el tutorial. El mapa
+(`docs/producto/00-propuesta-portal.md` §5) propone «¿Cómo hago mi primera llamada y compruebo la
+firma?»; la página aún no tiene ese tutorial y por eso se mantiene el texto actual.
+
 ### Niveles
 
 | Clave | Contexto | es | Máx. | Antes |

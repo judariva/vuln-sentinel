@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import jsonschema
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.portal_fixture import (
@@ -302,3 +303,55 @@ def test_volume_flow_has_a_plausible_device_map():
         for c in doc["cves"]
         if c["id"] >= "VS-CVE-2099-2000" and c["level_final"] == "none"
     }
+
+
+# -- VS-DOCREF-2: `--unsigned` es la API en Azure; `--no-signatures`, un origen sin firmas --------
+
+#: Hora sellada después de la última ejecución de publish del montaje (T3 = 16:05; publish a las
+#: 16:06; la hora 16 se cierra a las 17:00, antes de «ahora», las 18:00): Azure no tiene su firma.
+LATE_HOUR = "/v1/feed/all/changes/2099-03-01T16.json"
+
+
+def signed_urls(client: TestClient) -> list[str]:
+    """Lo que publish firma y guarda: una hora sellada antes de su última ejecución, las alertas
+    vigentes, un registro, un resumen cerrado y los dos documentos del día."""
+    early = json.loads(client.get("/v1/feed/all/changes").content)["entries"][0]["modified"][:13]
+    return [
+        f"/v1/feed/all/changes/{early}.json",
+        "/v1/feed/alerts/latest.json",
+        f"/v1/vulns/{alert_id(CVE_EXPOSED)}.json",
+        "/v1/digest/2099-02-28.json",
+        "/v1/today/flow.json",
+        "/v1/days/2099-03-01/flow.json",
+    ]
+
+
+def test_unsigned_is_the_api_in_azure():
+    """Sin clave, pero con lo que guardó publish (ADR-0026): sirve sus firmas y su JWKS, y solo
+    faltan la cabeza del índice y lo sellado después de la última publicación (`app.py:5-7`)."""
+    client = TestClient(make_app(flow=True, unsigned=True))
+    keys = client.get("/.well-known/vuln-sentinel/keys.json")
+    assert keys.status_code == 200
+    for url in signed_urls(client):
+        body, jws = client.get(url), client.get(url + ".jws")
+        assert body.status_code == 200 and jws.status_code == 200, url
+        assert verify_detached(jws.text, body.content, keys.json()), url
+    assert client.get(LATE_HOUR).status_code == 200
+    for url in ("/v1/feed/all/changes.jws", "/v1/feed/alerts/changes.jws", LATE_HOUR + ".jws"):
+        resp = client.get(url)
+        assert resp.status_code == 503, url
+        assert resp.json()["error"] == "signing_unavailable"
+
+
+def test_unsigned_and_no_signatures_are_exclusive():
+    with pytest.raises(ValueError, match="excluyentes"):
+        make_app(unsigned=True, no_signatures=True)
+
+
+def test_no_signatures_is_an_origin_with_nothing_stored():
+    """Ni clave ni nada guardado: cada `.jws` y el JWKS dan 503."""
+    client = TestClient(make_app(flow=True, no_signatures=True))
+    assert client.get("/.well-known/vuln-sentinel/keys.json").status_code == 503
+    for url in [*signed_urls(client), "/v1/feed/all/changes"]:
+        assert client.get(url).status_code == 200, url
+        assert client.get(url + ".jws").status_code == 503, url

@@ -6,19 +6,26 @@
  * que pinta `src/pages/Reference.tsx`. Rutas, parámetros, códigos, cabeceras, tipos y obligatorios
  * salen de ahí: si el OpenAPI cambia, la página cambia sola.
  *
- * Dos cosas no se pueden generar y van en `reference/`:
- * - `catalog.json`: el inglés de los textos del OpenAPI (el español es el del propio fichero) y la
- *   descripción de cada campo en los dos idiomas. Cada traducción guarda el hash (`src`) del texto
- *   que traduce: si el original cambia, la página enseña el español y el test falla.
+ * La descripción de un campo es la de su esquema (`description`), que es la fuente (VS-DOCREF-2).
+ *
+ * Lo que no se puede generar va en `reference/`:
+ * - `catalog.json`: `text`, el inglés de los textos del OpenAPI y de las descripciones de los
+ *   esquemas (`field.<documento>/<campo>`; el español es el del propio fichero), y `fields`, la
+ *   descripción en los dos idiomas de los campos que el esquema no describe. Cada traducción de
+ *   `text` guarda el hash (`src`) del texto que traduce: si el original cambia, la página enseña el
+ *   español y el test falla. `override`: la descripción en los dos idiomas de un campo cuyo texto
+ *   del esquema rompe el glosario del portal, con el hash (`src`) de ese texto y el motivo (`why`);
+ *   si el esquema cambia, deja de aplicarse y vuelve el texto del esquema.
  * - `examples.json`: respuestas reales de la API (`scripts/gen_api_examples.py`).
  *
- * `node scripts/api-reference.mjs --stamp` actualiza los `src` tras revisar las traducciones.
+ * `node scripts/api-reference.mjs --stamp` actualiza los `src` tras revisar las traducciones, y
+ * `--spec` escribe el OpenAPI tal como lo lee el build (el test lo compara con PyYAML).
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { parse } from "yaml";
 import { isMain } from "./is-main.mjs";
-import { parseYaml } from "./yaml-subset.mjs";
 
 const WEB = path.resolve(import.meta.dirname, "..");
 const SCHEMA_DIR = path.resolve(WEB, "..", "schema");
@@ -31,7 +38,7 @@ export const hash = (s) => createHash("sha256").update(s).digest("hex").slice(0,
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
 export function readSpec() {
-  return parseYaml(readFileSync(path.join(SCHEMA_DIR, "openapi.yaml"), "utf8"));
+  return parse(readFileSync(path.join(SCHEMA_DIR, "openapi.yaml"), "utf8"));
 }
 
 /** Resuelve `#/…` y `fichero.json#/…` desde el documento `base`. */
@@ -89,7 +96,13 @@ function typeOf(deref, schema, base, depth = 0) {
     .join(" | ");
 }
 
-/** Campos de un documento: `a.b[].c`, con tipo y si es obligatorio en su objeto. */
+/** `description` de un esquema (la suya o la del `$ref` que sigue), o `null`. */
+function descriptionOf(deref, schema, base) {
+  const { node } = deref(schema, base);
+  return node && typeof node === "object" && typeof node.description === "string" ? node.description : null;
+}
+
+/** Campos de un documento: `a.b[].c`, con tipo, si es obligatorio en su objeto y su descripción. */
 function fieldsOf(deref, schema, base) {
   const out = new Map();
   const walk = (sch, from, prefix, depth) => {
@@ -100,18 +113,29 @@ function fieldsOf(deref, schema, base) {
     for (const [key, value] of Object.entries(node.properties ?? {})) {
       const field = prefix ? `${prefix}.${key}` : key;
       if (!out.has(field)) {
-        out.set(field, { path: field, type: typeOf(deref, value, b), required: (node.required ?? []).includes(key) });
+        out.set(field, { path: field, type: typeOf(deref, value, b), required: (node.required ?? []).includes(key), schemaDesc: descriptionOf(deref, value, b) });
       }
       walk(value, b, field, depth + 1);
     }
     if (node.additionalProperties && typeof node.additionalProperties === "object") {
       const field = `${prefix}.*`;
-      if (!out.has(field)) out.set(field, { path: field, type: typeOf(deref, node.additionalProperties, b), required: false });
+      if (!out.has(field)) {
+        out.set(field, { path: field, type: typeOf(deref, node.additionalProperties, b), required: false, schemaDesc: descriptionOf(deref, node.additionalProperties, b) });
+      }
       walk(node.additionalProperties, b, field, depth + 1);
     }
   };
   walk(schema, base, "", 0);
   return [...out.values()];
+}
+
+/** Huella RFC 7638 de una clave EC: SHA-256 de `{crv,kty,x,y}` (en ese orden), en base64url. */
+export const thumbprint = (k) => createHash("sha256").update(JSON.stringify({ crv: k.crv, kty: k.kty, x: k.x, y: k.y })).digest("base64url");
+
+/** ¿Cada `kid` del JWKS del ejemplo es la huella de su clave, como en producción? `null` sin ejemplo. */
+function kidIsThumbprint(jwks) {
+  const keys = jwks?.keys;
+  return Array.isArray(keys) && keys.length ? keys.every((k) => k.kid === thumbprint(k)) : null;
 }
 
 /**
@@ -140,8 +164,14 @@ export function buildModel({ spec = readSpec(), catalog = readJson(CATALOG), exa
     if (key === "detachedjws") return null;
     if (!documents[key]) {
       const { node, base } = deref(schema);
-      const fields = fieldsOf(deref, schema, "").map((f) => {
+      const fields = fieldsOf(deref, schema, "").map(({ schemaDesc, ...f }) => {
         const id = `${key}/${f.path}`;
+        // El esquema es la fuente; el catálogo, solo su inglés (caduca con su hash). Excepción:
+        // `override`, para un texto del esquema que rompe el glosario del portal y que no se puede
+        // corregir aquí. Va atado al hash del texto del esquema: si este cambia, deja de aplicarse.
+        const fix = catalog.override?.[id];
+        if (schemaDesc && fix && fix.src === hash(schemaDesc.trim())) return { ...f, desc: { es: fix.es, en: fix.en } };
+        if (schemaDesc) return { ...f, desc: tr(`field.${id}`, schemaDesc) };
         fieldKeys.push(id);
         const d = catalog.fields?.[id];
         return { ...f, desc: d ? { es: d[0], en: d[1] } : null };
@@ -205,6 +235,7 @@ export function buildModel({ spec = readSpec(), catalog = readJson(CATALOG), exa
 
   const model = {
     version: spec.info.version,
+    exampleKidIsThumbprint: kidIsThumbprint(examples.getKeys?.body),
     license: spec.info.license.name,
     info: tr("info.description", spec.info.description),
     tags: spec.tags.map((t) => ({ name: t.name, desc: tr(`tag.${t.name}`, t.description) })),
@@ -230,7 +261,9 @@ export function apiReference() {
   };
 }
 
-if (isMain(import.meta.url)) {
+if (isMain(import.meta.url) && process.argv.includes("--spec")) {
+  process.stdout.write(JSON.stringify(readSpec()));
+} else if (isMain(import.meta.url)) {
   const { sources, fieldKeys } = buildModel();
   if (process.argv.includes("--stamp")) {
     const catalog = readJson(CATALOG);
