@@ -115,6 +115,17 @@ describe("2 · serie de 30 días: la columna de hoy con `atMost` se marca y no e
     );
   });
 
+  it("sin días anteriores: no hay media y hoy sale como máximo (revisión)", async () => {
+    stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
+    renderAt("/");
+    await screen.findByTestId("series-start");
+    const chart = document.querySelector('[data-chart="dias"]')!;
+    expect(chart.parentElement).toHaveTextContent(
+      "Sin datos de días anteriores. Hoy, alertas con novedad hoy: como mucho 2: como mucho 1 A, 0 B y como mucho 1 C.",
+    );
+    expect(chart.parentElement).not.toHaveTextContent("media de");
+  });
+
   it("mutante: Inicio con 1.2.0 entero, media con hoy y sin marca", async () => {
     stub({ "/v1/today/flow.json": flow12([B_ID]), "/v1/metrics/daily.json": metrics });
     renderAt("/");
@@ -148,6 +159,14 @@ describe("3 y 4 · ids repetidos: no cuentan dos veces ni tapan una que falta", 
     const d = flow12();
     const dup = structuredClone(d.cves.find((c) => c.id === B_ID)!);
     dup.withdrawn = true;
+    d.cves.push(dup);
+    expect(withdrawnOfFlow(d)!.exact).toBe(false);
+  });
+
+  it("una fila repetida con otro nivel: no es exacto (revisión)", () => {
+    const d = flow12();
+    const dup = structuredClone(d.cves.find((c) => c.id === B_ID)!);
+    dup.level_final = "C";
     d.cves.push(dup);
     expect(withdrawnOfFlow(d)!.exact).toBe(false);
   });
@@ -192,6 +211,9 @@ describe("6 · En vivo, «CVE hoy»: con documento, `counts.ingested` es del dí
   it("mutante: completo, la cifra tal cual (también 0)", () => {
     expect(ingestedText(5, true)).toBe("5");
     expect(ingestedText(0, true)).toBe("0");
+    // Con separador de miles, como el embudo de la misma pantalla (revisión).
+    expect(ingestedText(12345, true)).toBe("12.345");
+    expect(ingestedText(12345, false)).toBe("al menos 12.345");
   });
 });
 
@@ -210,6 +232,9 @@ describe("7 · Hoy, pestaña «motivo»: «Retirada» es un mínimo y «Alerta»
     const panel = await screen.findByRole("tabpanel");
     await waitFor(() => expect(panel.querySelector('[data-bound="min"]')).toHaveTextContent(/^Retirada\s*al menos 25,0 %/));
     expect(panel.querySelector('[data-bound="max"]')).toHaveTextContent(/^Alerta\s*como mucho 50,0 %/);
+    // El recuento del lector de pantalla lleva la misma cota (revisión).
+    expect(panel.querySelector('[data-bound="min"] .sr-only')).toHaveTextContent("(al menos 1 CVE)");
+    expect(panel.querySelector('[data-bound="max"] .sr-only')).toHaveTextContent("(como mucho 2 CVE)");
   });
 
   it("el aviso sale aunque el máximo de alertas sea 0", async () => {
@@ -264,6 +289,14 @@ describe("8 · río sin `discard_counts`: «no llegan a C» es un mínimo", () =
 
   it("mutante: con 1.2.0 entero, sin cotas", () => {
     expect(riverBounds(dayFromFlow(flow12([B_ID])))).toEqual({});
+  });
+
+  it("embudo de Inicio sin desglose: «elegibles» y «candidatas» salen de `counts`, exactas (revisión)", async () => {
+    stub({ "/v1/today/flow.json": noDiscards() });
+    renderAt("/");
+    const funnel = await screen.findByTestId("funnel-steps");
+    // Antes: «elegibles» = total (4) y «candidatas» = alerted («como mucho 2»).
+    await waitFor(() => expect(texts(funnel, "b")).toEqual(["4", "3", "2", "Sin datos", "Sin datos"]));
   });
 });
 

@@ -364,7 +364,7 @@ export default {
   "home.cards.title.max.one": "At most {n} alert new or changed today, by urgency",
   "home.cards.title.max.other": "At most {n} alerts new or changed today, by urgency",
   "home.types.atMost": "at most {n}",
-  "home.atMost": "The day document's list is truncated: the figures of alerts new or changed today and the funnel stages after the entry are a maximum and may include rejected CVEs; \"Dropped with a reason\", a minimum.",
+  "home.atMost": "The day document's list is truncated: the figures of alerts new or changed today and the funnel stages marked \"at most\" are a maximum and may include rejected CVEs; \"Dropped with a reason\", a minimum.",
   "home.sig.eyebrow": "Trust",
   "home.sig.title": "How to know the alert is ours",
   "home.sig.p1": "Every publication is signed with a key only {brand} holds. The public key is out in the open. With it, anyone can check two things: that we published the alert and that nobody has changed a single comma since.",

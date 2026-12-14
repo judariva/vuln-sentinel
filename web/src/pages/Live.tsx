@@ -852,8 +852,9 @@ function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; c
  */
 export function ingestedText(total: number | null, complete: boolean): string {
   if (total === null) return "—";
-  if (complete) return String(total);
-  return total ? `${tr("live.bay.atLeast")}${total}` : tr("live.count.noData");
+  // Con separador de miles, como el embudo de la misma pantalla (`funnelCount`).
+  if (complete) return formatCount(total);
+  return total ? `${tr("live.bay.atLeast")}${formatCount(total)}` : tr("live.count.noData");
 }
 
 function InputBay({ model, data }: { model: Model; data: LiveData }) {

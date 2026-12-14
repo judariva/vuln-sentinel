@@ -226,7 +226,9 @@ function HomeView({
           <Card title={t("home.prob.card")}>
             {/* Sin feed de alertas, o leído a medias, las etapas de alertas no se saben (D3-5). Con la
                 lista del día recortada (1.2.0), tampoco exactas: «Sin datos» (VS-DATA-3C). */}
-            {day ? <Funnel steps={feedError || day.alertsComplete === false || day.atMost ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
+            {/* Con la lista recortada sí hay documento: sin desglose, «elegibles» y «candidatas» salen de
+                sus `counts` (exactas), nunca de `d.total` (VS-DATA-3D). */}
+            {day ? <Funnel steps={feedError || day.alertsComplete === false ? withoutAlerts(funnelSteps(day, null)) : day.atMost ? withoutAlerts(funnelSteps(day, flow ? flow.doc.counts : null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
             <p className="vs-sub">
               <Via mode={mode} what={t("home.via.counts")} />
             </p>

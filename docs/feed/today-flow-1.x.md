@@ -34,7 +34,8 @@ opcionales nuevas). Decisión: enmiendas 1.1.0 y 1.2.0 de
 ## Versión
 
 `schema_version` del documento pasa a `"1.1.0"` y, desde VS-DATA-3B, a `"1.2.0"` (abajo). El
-portal en `main` acepta cualquier `1.x` y no mira campos que no conoce
+portal en `main` acepta cualquier `1.<menor>.<parche>` (no «1.2» ni «1.2.0-rc», VS-DATA-3D) y no
+mira campos que no conoce
 (`web/src/engine/contract.ts`), así que el documento nuevo no le rompe. La cabecera `X-VS-Schema`
 es la del registro del feed (`1.1.0` desde ADR-0038).
 

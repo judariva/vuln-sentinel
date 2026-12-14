@@ -138,6 +138,13 @@ function barText(b: Bar, of: number): string {
   return pct(b.n, of);
 }
 
+/** El recuento de la barra para el lector de pantalla, con la misma cota que el porcentaje. */
+function barCount(b: Bar): string {
+  if (b.bound === "max" && b.n) return t("home.types.atMost", { n: fmt(b.n) });
+  if (b.bound === "min") return b.n ? t("home.types.atLeast", { n: fmt(b.n) }) : t("home.noData");
+  return fmt(b.n);
+}
+
 /** `atMost` (VS-DATA-3C): `alerted` es una cota superior (1.2.0 con la lista recortada). */
 export function Radar({ total, alerted, levels, tabs, simulated, atMost }: { total: number; alerted: number; levels: AlertLevel[]; tabs: RadarTab[]; simulated: boolean; atMost?: boolean }) {
   const k = total > MAX_DOTS ? Math.ceil(total / MAX_DOTS) : 1;
@@ -214,7 +221,7 @@ export function Radar({ total, alerted, levels, tabs, simulated, atMost }: { tot
               <div key={b.label} className="vs-bar" data-bound={b.bound}>
                 <span>{b.label}</span>
                 <b>
-                  {barText(b, cur.of)} <span className="sr-only">{t("today.radar.bar", { n: b.n })}</span>
+                  {barText(b, cur.of)} <span className="sr-only">{t("today.radar.bar", { n: barCount(b) })}</span>
                 </b>
                 <div className="vs-t" aria-hidden="true">
                   <span className={`vs-tone-${b.tone}`} style={{ width: grown ? `${Math.max(0.6, (b.n / Math.max(1, cur.of)) * 100)}%` : 0 }} />
