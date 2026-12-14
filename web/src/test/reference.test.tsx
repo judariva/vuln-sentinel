@@ -18,7 +18,7 @@ const spec = readSpec();
 const catalog = JSON.parse(readFileSync(resolve(process.cwd(), "reference/catalog.json"), "utf8")) as {
   text: Record<string, { src: string; en: string }>;
   fields: Record<string, [string, string]>;
-  override: Record<string, { src: string; why: string; es: string; en: string }>;
+  override?: Record<string, { src: string; why: string; es: string; en: string }>;
 };
 const { sources, fieldKeys } = buildModel();
 
@@ -119,20 +119,36 @@ describe("descripciones de campo (VS-DOCREF-2)", () => {
 
   it("una sustitución del catálogo se aplica solo mientras el texto del esquema es el mismo", () => {
     const id = "today-flow/device_type_counts";
-    const fix = catalog.override[id];
-    expect(fix?.why).toBeTruthy();
-    expect(field(buildModel().model, "today-flow", "device_type_counts")?.desc).toEqual({ es: fix.es, en: fix.en });
-    const stale = { ...catalog, override: { ...catalog.override, [id]: { ...fix, src: hash("otro texto") } } };
-    expect(field(buildModel({ catalog: stale }).model, "today-flow", "device_type_counts")?.desc?.es).not.toBe(fix.es);
+    const schemaText = sources[`field.${id}`];
+    const fix = { src: hash(schemaText), why: "prueba", es: "Texto sustituto", en: "Replacement text" };
+    const applied = { ...catalog, override: { [id]: fix } };
+    expect(field(buildModel({ catalog: applied }).model, "today-flow", "device_type_counts")?.desc).toEqual({ es: fix.es, en: fix.en });
+    const stale = { ...catalog, override: { [id]: { ...fix, src: hash("otro texto") } } };
+    expect(field(buildModel({ catalog: stale }).model, "today-flow", "device_type_counts")?.desc?.es).toBe(schemaText);
   });
 
-  it("ninguna sustitución sobra: cada una casa con el texto actual de su esquema", () => {
-    const { model } = buildModel();
-    const applied = Object.entries(catalog.override).filter(([id, o]) => {
-      const [doc, ...rest] = id.split("/");
-      return field(model, doc, rest.join("/"))?.desc?.es === o.es;
-    });
-    expect(applied.map(([id]) => id).sort()).toEqual(Object.keys(catalog.override).sort());
+  it("ninguna sustitución sobra: cada una se aplica de verdad, porque su hash es el del texto actual del esquema", () => {
+    // Con la sustitución puesta, el texto del esquema no pasa por `sources`: se lee sin ellas.
+    const { sources: schemaTexts } = buildModel({ catalog: { ...catalog, override: {} } });
+    const overrides = catalog.override ?? {};
+    const notApplied = Object.entries(overrides)
+      .filter(([id, o]) => o.src !== hash(schemaTexts[`field.${id}`] ?? ""))
+      .map(([id]) => id);
+    expect(notApplied).toEqual([]);
+  });
+
+  it("los cuatro textos que se tapaban ya salen del esquema, sin sustitución", () => {
+    const ids = [
+      "feed/database_specific.vuln_sentinel.signals.fix.first_fixed_at",
+      "feed/database_specific.vuln_sentinel.signals.kev.due_date",
+      "alerts-latest/alerts[].kev_due_date",
+      "today-flow/device_type_counts",
+    ];
+    for (const id of ids) {
+      expect(catalog.override?.[id], id).toBeUndefined();
+      expect(catalog.text[`field.${id}`]?.en, id).toBeTruthy();
+      expect(sources[`field.${id}`], id).toBeTruthy();
+    }
   });
 });
 
