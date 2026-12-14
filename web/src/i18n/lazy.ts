@@ -6,7 +6,7 @@ import { ready } from "@/i18n";
  * sus textos al evaluarse y el inglés llega aparte con `import()`: sin esperar, el componente se
  * pinta antes de tenerlo (en los tests, `t()` lanza; en el portal, sale en español). Aquí se espera
  * a `ready()` antes de entregar el componente. Un `lazy()` directo con textos propios lo rechaza
- * `test/i18n.test.tsx`.
+ * `test/lazy-ns.test.tsx`.
  */
 export function lazyNs<M, P = object>(load: () => Promise<M>, pick: (m: M) => ComponentType<P>) {
   return lazy<ComponentType<P>>(() =>
