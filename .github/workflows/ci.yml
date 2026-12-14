@@ -238,6 +238,13 @@ jobs:
         run: uv sync --locked
       - name: Instalar dependencias
         run: npm ci
+      # VS-DOCREF-2: el build lee el OpenAPI con `yaml` igual que PyYAML. Necesita node_modules,
+      # que el job `test` no tiene (allí se salta con motivo).
+      - name: Lector del OpenAPI del build frente a PyYAML
+        working-directory: .
+        env:
+          VS_WEB_DEPS: "1"
+        run: uv run pytest -rs tests/test_api_reference.py::test_the_build_reads_the_spec_like_pyyaml
       - name: Lint
         run: npm run lint
       - name: Build

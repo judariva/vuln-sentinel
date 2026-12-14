@@ -8,12 +8,14 @@ lo que responde la API de verdad, que hay uno por ruta y que las imágenes lleva
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 from scripts.gen_api_examples import OUT, build
@@ -31,6 +33,15 @@ def node(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
 
 
+#: La dependencia del build. Sin ella (el job `test` de la CI no instala el portal) no hay build
+#: que comparar: el job `web` lo ejecuta después de `npm ci` (`.github/workflows/ci.yml`).
+YAML_PKG = ROOT / "web" / "node_modules" / "yaml" / "package.json"
+
+
+@pytest.mark.skipif(
+    not YAML_PKG.exists() and not os.environ.get("VS_WEB_DEPS"),
+    reason="sin web/node_modules: lo ejecuta el job web (con VS_WEB_DEPS no se salta)",
+)
 def test_the_build_reads_the_spec_like_pyyaml():
     """El build lee el OpenAPI con la dependencia `yaml` (VS-DOCREF-2): lo mismo que PyYAML."""
     out = node("--spec")
