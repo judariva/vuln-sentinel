@@ -245,8 +245,9 @@ function TodayView({
     <>
       <Header day={day} mode={mode} why={why} />
       {note}
-      {/* VS-DATA-3C: encima del radar, para que cubra todas las cifras de alertas de la página. */}
-      {atMost && count ? (
+      {/* VS-DATA-3C: encima del radar, para que cubra todas las cifras de alertas de la página. También
+          con 0 alertas (VS-DATA-3D): «Retirada» en el desglose sigue siendo un mínimo. */}
+      {atMost ? (
         <p role="status" className="mt-3 text-sm" data-testid="today-atmost">
           <span aria-hidden="true">! </span>
           {t("today.alerts.atMost")}

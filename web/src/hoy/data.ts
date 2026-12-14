@@ -25,6 +25,8 @@ export interface Bar {
   n: number;
   /** `alert`: rojo de A (piden actuar); `unknown`: gris; `signal`: azul. */
   tone: "alert" | "unknown" | "signal";
+  /** Cota (VS-DATA-3D): `max` = «como mucho», `min` = «al menos»; sin ella, exacta. */
+  bound?: "max" | "min";
 }
 
 export const DISCARD_LABEL: Record<DiscardReason, string> = labels({
@@ -46,11 +48,18 @@ export interface FTabs {
 }
 
 export function fTabs(d: Day): FTabs {
+  // Lista del día recortada (`atMost`, VS-DATA-3D): las retiradas que faltan siguen en `alerted` y no
+  // en `rejected`. «Con alerta» es un máximo y «Retirada», un mínimo; los demás motivos, exactos.
+  const bound = (r: DiscardReason): Bar["bound"] => (!d.atMost ? undefined : r === "alerted" ? "max" : r === "rejected" ? "min" : undefined);
+  const bar = (r: DiscardReason, tone: Bar["tone"]): Bar => {
+    const b = bound(r);
+    return b ? { label: DISCARD_LABEL[r], n: d.discards![r], tone, bound: b } : { label: DISCARD_LABEL[r], n: d.discards![r], tone };
+  };
   const motivo: Bar[] | null = d.discards
     ? DISCARD_REASONS.filter((r) => r !== "alerted" && d.discards![r] > 0)
-        .map((r): Bar => ({ label: DISCARD_LABEL[r], n: d.discards![r], tone: "unknown" }))
+        .map((r): Bar => bar(r, "unknown"))
         .sort((a, b) => b.n - a.n)
-        .concat([{ label: DISCARD_LABEL.alerted, n: d.discards.alerted, tone: "alert" }])
+        .concat([bar("alerted", "alert")])
     : null;
   const vendors = new Map<string, number>();
   for (const c of d.listed) if (typeof c.vendor === "string" && c.vendor) vendors.set(c.vendor, (vendors.get(c.vendor) ?? 0) + 1);

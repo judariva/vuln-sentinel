@@ -26,7 +26,14 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
       {steps.map((s) => (
         <div key={s.label} className="vs-frow">
           {/* `null`: la etapa no se sabe (p. ej., sin el feed de alertas). Se dice, nunca 0. */}
-          {s.n === null ? <b className="font-normal text-muted-foreground">{t("home.noData")}</b> : <b data-value={s.n}>{fmt(s.n)}</b>}
+          {/* `atMost` (VS-DATA-3D): cota superior, «como mucho n»; un máximo de 0 es 0. */}
+          {s.n === null ? (
+            <b className="font-normal text-muted-foreground">{t("home.noData")}</b>
+          ) : (
+            <b data-value={s.n} data-at-most={s.atMost && s.n ? "true" : undefined}>
+              {s.atMost && s.n ? t("home.types.atMost", { n: fmt(s.n) }) : fmt(s.n)}
+            </b>
+          )}
           <small>{s.label}</small>
           <div className="vs-fbar" aria-hidden="true">
             {s.n === null ? null : <span style={{ ["--w" as string]: `${Math.max(1.2, (s.n / top) * 100)}%` }} />}

@@ -174,12 +174,19 @@ function isAgent(a: unknown): a is FlowAgent {
 }
 
 /**
+ * Versión de today-flow que entiende el portal: `1.<menor>.<parche>`, nada más (VS-DATA-3D). «1.2»,
+ * «1.foo» o «1.2.0-rc» no son versiones del contrato: con `startsWith("1.")` acababan leídas como
+ * 1.1.0 (sin `withdrawn`). Un documento así no vale.
+ */
+const FLOW_VERSION_RE = /^1\.(\d+)\.\d+$/;
+
+/**
  * `withdrawn` (1.2.0): obligatorio y booleano en un documento 1.2.0 o posterior, como en
  * `schema/today-flow-1.2.0.json` y `prodcheck.py`; sin él, el portal no sabría qué restar. En uno
  * anterior, ausente es lo correcto.
  */
 export const withWithdrawn = (version: string): boolean => {
-  const m = /^1\.(\d+)\./.exec(version);
+  const m = FLOW_VERSION_RE.exec(version);
   return m !== null && Number(m[1]) >= 2;
 };
 
@@ -195,7 +202,7 @@ function isCve(c: unknown, needsWithdrawn: boolean): c is FlowCve {
 }
 
 export function isTodayFlow(d: unknown): d is TodayFlow {
-  if (!isObj(d) || d.kind !== "today-flow" || !isStr(d.schema_version) || !d.schema_version.startsWith("1.")) return false;
+  if (!isObj(d) || d.kind !== "today-flow" || !isStr(d.schema_version) || !FLOW_VERSION_RE.test(d.schema_version)) return false;
   if (!isStr(d.day) || !isTime(d.generated_at) || typeof d.complete !== "boolean") return false;
   const c = d.counts;
   if (!isObj(c) || !countsAddUp(c)) return false;

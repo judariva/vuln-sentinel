@@ -23,7 +23,7 @@ import {
 } from "three";
 // `t` puede ser tiempo en las escenas: el texto va con `tr`.
 import { fmtDate, fmtNum, t as tr } from "@/i18n";
-import { DEVICE_KINDS, DEVICE_KIND_LABEL, alertName, type AlertLevel } from "@/lib/day";
+import { DEVICE_KINDS, DEVICE_KIND_LABEL, alertName, seriesAvg, type AlertLevel } from "@/lib/day";
 import { levelColor } from "@/three/colors";
 import { edges, lineMat, segs } from "@/three/lines";
 import { deviceObject } from "@/three/objects";
@@ -579,6 +579,8 @@ export interface DayCol {
   A: number;
   B: number;
   C: number;
+  /** VS-DATA-3D: cota superior (hoy, con la lista del día recortada). No entra en la media. */
+  atMost?: boolean;
 }
 
 const fmtDay = (d: string) => fmtDate(new Date(`${d}T12:00:00Z`), { weekday: "short", day: "numeric", month: "short" });
@@ -615,7 +617,8 @@ export function Days3D({ days }: { days: DayCol[] }) {
       for (const k of ["C", "B", "A"] as const) {
         const h = d[k] * H;
         if (!h) continue;
-        const lm = lineMat(levelColor(C, k), i === n - 1 ? 1 : 0.85);
+        // Una columna que es un máximo (`atMost`) se pinta más tenue: no es una cifra exacta.
+        const lm = lineMat(levelColor(C, k), d.atMost ? 0.5 : i === n - 1 ? 1 : 0.85);
         const fm = new MeshBasicMaterial({ color: levelColor(C, k).clone(), transparent: true, opacity: 0.14, depthWrite: false });
         for (const o of [new Mesh(box, fm), new LineSegments(boxE, lm)]) {
           o.scale.y = h;
@@ -633,11 +636,16 @@ export function Days3D({ days }: { days: DayCol[] }) {
       g.scale.y = s.still ? 1 : 0.001;
       return { g, parts, hit, d };
     });
-    const avg = days.reduce((a, d) => a + d.A + d.B + d.C, 0) / Math.max(1, n);
+    // Una columna con `atMost` (hoy, lista del día recortada) es un máximo: no entra en la media. Sin
+    // ninguna otra, no hay media que pintar (VS-DATA-3D).
+    const mean = seriesAvg(days);
+    const avg = mean?.avg ?? 0;
     const am = new LineDashedMaterial({ color: C.signal.clone(), dashSize: 0.12, gapSize: 0.1, transparent: true, opacity: 0.85 });
-    const al = new Line(new BufferGeometry().setFromPoints([new Vector3(x0 - SP / 2, avg * H, 0), new Vector3(xEnd, avg * H, 0)]), am);
-    al.computeLineDistances();
-    R.add(al);
+    if (mean) {
+      const al = new Line(new BufferGeometry().setFromPoints([new Vector3(x0 - SP / 2, avg * H, 0), new Vector3(xEnd, avg * H, 0)]), am);
+      al.computeLineDistances();
+      R.add(al);
+    }
     const rm = lineMat(C.signal);
     const ring = segs(edges("dring", () => new RingGeometry(0.42, 0.46, 32)), rm, [x0 + (n - 1) * SP, 0.01, 0], [-Math.PI / 2, 0, 0]);
     R.add(ring);
@@ -645,7 +653,7 @@ export function Days3D({ days }: { days: DayCol[] }) {
     const ov = s.overlay;
     const ax0 = ov ? addLabel(ov, tr("home.days3d.ago30"), { className: "vs-axl" }) : null;
     const ax1 = ov ? addLabel(ov, tr("home.days3d.today"), { className: "vs-axl" }) : null;
-    const axa = ov ? addLabel(ov, tr("home.days3d.avg", { avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) }), { className: "vs-axl" }) : null;
+    const axa = ov && mean ? addLabel(ov, tr(days.some((d) => d.atMost) ? "home.days3d.avgPast" : "home.days3d.avg", { avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) }), { className: "vs-axl" }) : null;
     if (ax0) ax0.style.transform = "translate(-8px,8px)";
     if (axa) {
       axa.style.transform = "translate(-100%,-140%)";
@@ -681,8 +689,10 @@ export function Days3D({ days }: { days: DayCol[] }) {
       const c = cols[i];
       const b = document.createElement("b");
       b.textContent = i === n - 1 ? "Hoy" : fmtDay(c.d.day);
-      // La columna de hoy no son evaluaciones: son las alertas con novedad hoy (VS-VOCAB-1B).
-      tip.replaceChildren(b, ` · ${tr(i === n - 1 ? "home.days3d.todayAlerts" : "home.days3d.alerts", { n: String(c.d.A + c.d.B + c.d.C) })}`, document.createElement("br"), `A ${c.d.A} · B ${c.d.B} · C ${c.d.C}`);
+      // La columna de hoy no son evaluaciones: son las alertas con novedad hoy (VS-VOCAB-1B). Con
+      // `atMost`, cada cifra es un máximo (un máximo de 0 es 0).
+      const v = (x: number) => (c.d.atMost && x ? tr("home.types.atMost", { n: String(x) }) : String(x));
+      tip.replaceChildren(b, ` · ${tr(i === n - 1 ? "home.days3d.todayAlerts" : "home.days3d.alerts", { n: v(c.d.A + c.d.B + c.d.C) })}`, document.createElement("br"), `A ${v(c.d.A)} · B ${v(c.d.B)} · C ${v(c.d.C)}`);
       tip.style.left = `${x}px`;
       tip.style.top = `${y}px`;
       tip.hidden = false;

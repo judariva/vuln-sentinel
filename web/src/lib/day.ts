@@ -198,29 +198,48 @@ export interface FunnelStep {
   /** `null`: la etapa no se sabe (sin el feed de alertas). Se pinta «Sin datos», nunca 0. */
   n: number | null;
   label: string;
+  /**
+   * VS-DATA-3D: cota superior («como mucho n»). Con la lista del día recortada (`d.atMost`), las
+   * retiradas que faltan siguen en `alerted` y no en `rejected`: «limpias» y «expuestas» salen de
+   * restar un mínimo y son un máximo, como en el embudo de En vivo (`funnelFromFlow`).
+   */
+  atMost?: boolean;
 }
 
 export function funnelSteps(d: Day, fromCounts: { eligible: number; candidates: number } | null): FunnelStep[] {
+  const max = d.atMost === true;
+  const bound = (s: FunnelStep): FunnelStep => (max ? { ...s, atMost: true } : s);
   if (d.discards) {
     const x = d.discards;
     const clean = d.total - x.rejected - x.not_eligible_baseline - x.not_eligible_old - x.no_product;
     const exposed = clean - x.not_exposed - x.no_impact;
     return [
       { n: d.total, label: t("day.funnel.total") },
-      { n: clean, label: t("day.funnel.clean") },
-      { n: exposed, label: t("day.funnel.exposed") },
-      { n: d.alerted, label: t("day.funnel.alerted") },
-      { n: d.byLevel.A, label: t("day.funnel.exploited") },
+      bound({ n: clean, label: t("day.funnel.clean") }),
+      bound({ n: exposed, label: t("day.funnel.exposed") }),
+      bound({ n: d.alerted, label: t("day.funnel.alerted") }),
+      bound({ n: d.byLevel.A, label: t("day.funnel.exploited") }),
     ];
   }
+  // Sin desglose, «elegibles» y «candidatas» salen de `counts` (día entero): exactas.
   const e = fromCounts ?? { eligible: d.total, candidates: d.alerted };
   return [
     { n: d.total, label: t("day.funnel.total") },
     { n: e.eligible, label: t("day.funnel.eligible") },
-    { n: e.candidates, label: t("day.funnel.candidates") },
-    { n: d.alerted, label: t("day.funnel.alerted") },
-    { n: d.byLevel.A, label: t("day.funnel.exploited") },
+    fromCounts ? { n: e.candidates, label: t("day.funnel.candidates") } : bound({ n: e.candidates, label: t("day.funnel.candidates") }),
+    bound({ n: d.alerted, label: t("day.funnel.alerted") }),
+    bound({ n: d.byLevel.A, label: t("day.funnel.exploited") }),
   ];
+}
+
+/**
+ * Media de alertas al día de una serie (VS-DATA-3D). Las columnas con `atMost` (hoy, con la lista
+ * del día recortada) no entran: una cota superior no es una cifra. `null` si no queda ninguna.
+ */
+export function seriesAvg(cols: readonly { A: number; B: number; C: number; atMost?: boolean }[]): { avg: number; n: number } | null {
+  const ok = cols.filter((c) => !c.atMost);
+  if (!ok.length) return null;
+  return { avg: ok.reduce((s, c) => s + c.A + c.B + c.C, 0) / ok.length, n: ok.length };
 }
 
 /** Destinos del río: descartados en la limpieza, los que no llegan a C, y A, B o C. */
@@ -235,6 +254,20 @@ export function riverFates(d: Day, fromCounts: { eligible: number }): Record<Fat
   }
   const d1 = Math.max(0, d.total - fromCounts.eligible);
   return { d1, d2: Math.max(0, d.total - d1 - d.alerted), A, B, C };
+}
+
+/** Cota de cada destino del río: `max` = «como mucho n», `min` = «al menos n»; sin clave, exacto. */
+export type Bound = "max" | "min";
+
+/**
+ * Qué destinos del río son una cota con la lista del día recortada (`d.atMost`, VS-DATA-3D). A, B y C
+ * son un máximo. Con desglose, las retiradas que faltan siguen en `alerted` y no en `rejected`: `d1`
+ * es un mínimo y `d2` no cambia. Sin desglose, `d1` sale de `counts.eligible` (exacto) y `d2` es
+ * `total − d1 − alerted`, con `alerted` un máximo: un mínimo.
+ */
+export function riverBounds(d: Day): Partial<Record<Fate, Bound>> {
+  if (!d.atMost) return {};
+  return d.discards ? { A: "max", B: "max", C: "max", d1: "min" } : { A: "max", B: "max", C: "max", d2: "min" };
 }
 
 /** Alertas por tipo de equipo. Sin tipo (`null`) cuenta como `unknown`: la suma da el total. */

@@ -30,6 +30,9 @@ function geometry(w: number, h: number) {
   const R = Math.min(w, h) * 0.4;
   return { cx, cy, R, r0: R * 0.5 };
 }
+/** Cifra de un nivel: con `atMost`, «como mucho n»; un máximo de 0 es 0. */
+const lvText = (n: number, atMost?: boolean) => (atMost && n ? `${tr("live.bay.atMost")}${fmtNum(n)}` : String(n));
+
 const slotAngle = (i: number) => (i / 24) * TAU + Math.PI / 24;
 const alertXY = (g: ReturnType<typeof geometry>, pos: number, k: number) => {
   const a = -Math.PI / 2 + (pos / 24) * TAU;
@@ -183,9 +186,10 @@ export function Clock24({ data }: { data: ClockData }) {
           <b>{fmt(data.total)}</b>
           <span>{tr("live.clock.total")}</span>
           <span data-at-most={data.atMost ? "true" : undefined}>
-            {/* VS-DATA-3C: con la lista del día recortada, cada nivel es un máximo. */}
-            {data.atMost ? tr("live.bay.atMost") : ""}
-            <b className="vs-dot-a">{data.levels.A} A</b> · <b className="vs-dot-b">{data.levels.B} B</b> · <b className="vs-dot-c">{data.levels.C} C</b>
+            {/* VS-DATA-3C/3D: con la lista del día recortada, cada nivel es un máximo y lo dice cada
+                uno (un solo «como mucho» delante de los tres era ambiguo). Un máximo de 0 es 0. */}
+            <b className="vs-dot-a">{lvText(data.levels.A, data.atMost)} A</b> · <b className="vs-dot-b">{lvText(data.levels.B, data.atMost)} B</b> ·{" "}
+            <b className="vs-dot-c">{lvText(data.levels.C, data.atMost)} C</b>
           </span>
         </div>
       </div>

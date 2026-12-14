@@ -19,7 +19,7 @@ import { useActiveAlerts, type Active } from "@/hooks/useActiveAlerts";
 import { useApi } from "@/hooks/useApi";
 import { fmtDate, fmtDay as dayEs, fmtNum, t, tp, type PlainKey } from "@/i18n";
 import { rt } from "@/i18n/rich";
-import { DEVICE_KIND_LABEL, alertName, dayFromFlow, funnelSteps, riverFates, type Day, type FunnelStep } from "@/lib/day";
+import { DEVICE_KIND_LABEL, alertName, dayFromFlow, funnelSteps, riverBounds, riverFates, seriesAvg, type Day, type FunnelStep } from "@/lib/day";
 import { detailOf, loadFeedAlerts, withRecord, type FeedAlerts } from "@/lib/feedAlerts";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
 import { utcTime } from "@/lib/format";
@@ -226,7 +226,9 @@ function HomeView({
           <Card title={t("home.prob.card")}>
             {/* Sin feed de alertas, o leído a medias, las etapas de alertas no se saben (D3-5). Con la
                 lista del día recortada (1.2.0), tampoco exactas: «Sin datos» (VS-DATA-3C). */}
-            {day ? <Funnel steps={feedError || day.alertsComplete === false || day.atMost ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
+            {/* Con la lista recortada sí hay documento: sin desglose, «elegibles» y «candidatas» salen de
+                sus `counts` (exactas), nunca de `d.total` (VS-DATA-3D). */}
+            {day ? <Funnel steps={feedError || day.alertsComplete === false ? withoutAlerts(funnelSteps(day, null)) : day.atMost ? withoutAlerts(funnelSteps(day, flow ? flow.doc.counts : null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
             <p className="vs-sub">
               <Via mode={mode} what={t("home.via.counts")} />
             </p>
@@ -540,10 +542,10 @@ function River({ day, flow, mode, unknown }: { day: Day; flow: Extract<FlowInput
   const fates = riverFates(day, { eligible: flow ? flow.doc.counts.eligible : day.total });
   const data: RiverInput = useMemo(() => {
     const rows = [...day.sources].sort((a, b) => b.listed - a.listed).slice(0, 4);
-    return { sources: rows.map((s) => ({ name: s.ok ? s.name : `${s.name} · ${t("home.unknown")}`, weight: s.listed || 1 })), fates, atMost: day.atMost === true };
+    return { sources: rows.map((s) => ({ name: s.ok ? s.name : `${s.name} · ${t("home.unknown")}`, weight: s.listed || 1 })), fates, bounds: riverBounds(day) };
     // `fates` es un objeto nuevo en cada pintado: se compara por sus cifras.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day.sources, day.atMost, fates.d1, fates.d2, fates.A, fates.B, fates.C]);
+  }, [day.sources, day.atMost, day.discards, fates.d1, fates.d2, fates.A, fates.B, fates.C]);
   const sim = mode === "feed";
   return (
     <div data-chart="rio" data-status={sim ? "simulated" : mode === "example" ? "example" : "real"}>
@@ -605,7 +607,8 @@ export function realSeries(rows: MetricRow[], day: Day): { cols: DayCol[]; inges
     const a = alerted.get(d);
     return { day: d, A: a?.A ?? 0, B: a?.B ?? 0, C: a?.C ?? 0 };
   });
-  cols.push({ day: day.day, ...day.byLevel });
+  // Lista del día recortada (VS-DATA-3D): la columna de hoy es una cota superior y va marcada.
+  cols.push(day.atMost ? { day: day.day, ...day.byLevel, atMost: true } : { day: day.day, ...day.byLevel });
   return { cols, ingested: [...days.map((d) => ingested.get(d) ?? null), day.total] };
 }
 
@@ -684,6 +687,9 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
       : [today(s)];
   const avg = days.reduce((s, d) => s + d.A + d.B + d.C, 0) / Math.max(1, n);
   const avgPast = days.slice(0, -1).reduce((s, d) => s + d.A + d.B + d.C, 0) / Math.max(1, n - 1);
+  // Columna de hoy marcada como máximo (VS-DATA-3D): la media no la cuenta, como `seriesAvg` en Days3D.
+  const todayMax = days.at(-1)?.atMost === true;
+  const past = todayMax ? seriesAvg(days) : null;
   const starts = example || !n ? null : t("home.seriesStarts", { date: dayEs(days[0].day) });
   return (
     <section id="cifras" className="vs-section" aria-labelledby="h-kpi">
@@ -703,7 +709,7 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
       ) : null}
       <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card title={t("home.days.title")} sub={t("home.days.sub")}>
-          <div className="relative min-w-0" data-chart="dias" data-status={example ? "example" : "real"} data-days={n}>
+          <div className="relative min-w-0" data-chart="dias" data-status={example ? "example" : "real"} data-days={n} data-today-at-most={todayMax ? "true" : undefined}>
             {scenes ? (
               <Suspense fallback={<div className="vs-days-stage" />}>
                 <Days3D days={days} />
@@ -723,6 +729,11 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
                 t("home.days.sr.cut", { span: tp("home.days.withData", n - 1), avg: fmtNum(avgPast, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) })
               : cut
               ? t("home.days.sr.noData.cut")
+              : todayMax
+              ? // Lista del día recortada (VS-DATA-3D): hoy es un máximo; la media, solo de los días anteriores.
+                past
+                ? t("home.days.sr.atMost", { span: tp("home.days.withData", past.n), avg: fmtNum(past.avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }), n: String(most(day.alerted)), a: String(most(day.byLevel.A)), b: String(most(day.byLevel.B)), c: String(most(day.byLevel.C)) })
+                : t("home.days.sr.noData.atMost", { n: String(most(day.alerted)), a: String(most(day.byLevel.A)), b: String(most(day.byLevel.B)), c: String(most(day.byLevel.C)) })
               : t("home.days.sr", {
                   span: example ? t("home.days.last30") : tp("home.days.withData", n),
                   avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),

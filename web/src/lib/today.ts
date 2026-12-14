@@ -35,15 +35,26 @@ export function withdrawnOfFlow(doc: TodayFlow): FlowWithdrawn | null {
   // Lo decide `schema_version`, no la presencia del campo: un 1.1.0 sin ninguna CVE con nivel no
   // dice «0 retiradas».
   if (!withWithdrawn(doc.schema_version)) return null;
+  // `listed` cuenta CVE distintas, no filas (VS-DATA-3D): dos filas de la misma A no tapan una A que
+  // falta en la lista. Una fila repetida que no coincide con la primera (nivel o `withdrawn`) no deja
+  // saber cuál vale: no es exacto.
   const listed: Record<AlertLevel, number> = { A: 0, B: 0, C: 0 };
   const byLevel: Record<AlertLevel, number> = { A: 0, B: 0, C: 0 };
   const ids = new Set<string>();
+  const seen = new Map<string, string>();
   let unknown = false;
   for (const c of doc.cves) {
+    const sig = `${c.level_final}:${String(c.withdrawn)}`;
+    const first = seen.get(c.id);
+    if (first !== undefined) {
+      if (first !== sig) unknown = true;
+      continue;
+    }
+    seen.set(c.id, sig);
     if (!isAlertLevel(c.level_final)) continue;
     listed[c.level_final]++;
     if (typeof c.withdrawn !== "boolean") unknown = true;
-    if (c.withdrawn !== true || ids.has(c.id)) continue;
+    if (c.withdrawn !== true) continue;
     ids.add(c.id);
     byLevel[c.level_final]++;
   }
