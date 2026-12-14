@@ -812,6 +812,7 @@ def test_snapshot_index_through_the_database(fresh_db_url, tmp_path, monkeypatch
             assert vuln.status_code == 200, ident
             assert vuln.headers["etag"] == f'"{sha}"', ident
         assert client.get(snapshot_path(day - timedelta(days=1))).status_code == 404
+    monkeypatch.undo()  # publish vuelve a tener su clave
 
     # Retención: a los 7 días del cierre el del 26 se borra en la misma ejecución que genera otro.
     later = midnight + timedelta(days=7, minutes=5)
