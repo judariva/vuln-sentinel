@@ -53,7 +53,7 @@ from vs.feed.osv import (
     sha256_hex,
     ts,
 )
-from vs.feed.sign import KidAlias, Signer, jwks, sign_detached
+from vs.feed.sign import KidAlias, Signer, jwks, retained_keys, sign_detached
 from vs.rules.engine import AudienceLike, LevelChange, RuleEngine, assess
 from vs.rules.levels import Level
 from vs.rules.lists import EMPTY_LISTS, RuleLists
@@ -273,6 +273,8 @@ class FeedPublisher:
         self._records: dict[str, _Published] = {}
         self._alerting: set[str] = set()
         self._stored: dict[str, StoredSignature] = {}
+        # VS-KEYROT-1: JWKS guardado y `kid` con los que está firmado lo que se sigue sirviendo.
+        self._key_history: tuple[bytes | None, frozenset[str]] = (None, frozenset())
         self._last: datetime | None = None
         self.status: FeedStatus | None = None
 
@@ -486,6 +488,23 @@ class FeedPublisher:
         """Firmas y documentos que dejó el job de publicación (lo que sirve la API, ADR-0026)."""
         for s in stored:
             self._stored[s.path] = s
+        keys = self._stored.get(KEYS_PATH)
+        self.load_key_history(
+            keys.body if keys else None, {s.kid for s in self._stored.values() if s.jws}
+        )
+
+    def load_key_history(self, stored_jwks: bytes | None, kids_in_use: Iterable[str]) -> None:
+        """El JWKS guardado y los `kid` con que está firmado lo guardado (VS-KEYROT-1).
+
+        Con eso `keys()` conserva las claves anteriores que aún hacen falta. El job de publicación
+        lo lee con `vs.store.key_history`; la API, de las firmas que carga (`load_signatures`).
+        """
+        self._key_history = (stored_jwks, frozenset(kids_in_use))
+
+    @property
+    def kids_in_use(self) -> frozenset[str]:
+        """`kid` con que está firmado lo guardado que se sigue sirviendo (`load_key_history`)."""
+        return self._key_history[1]
 
     def stored_document(self, path: str, cache: str | None = HEAD) -> Document | None:
         """Documento guardado tal cual lo publicó el job (`alerts/latest.json`, `keys.json`)."""
@@ -615,9 +634,16 @@ class FeedPublisher:
 
         La activa va la primera. Detrás, la misma clave con cada `kid` anterior de la marca
         (`legacy_key_ids`, VS-BRAND-1): lo firmado con ellos conserva sus bytes y sigue verificando.
+        Después, `previous` (claves configuradas a mano; hoy solo pruebas y desarrollo) y, al
+        final, las claves del JWKS guardado cuyo `kid` aún firma algo guardado (`retained_keys`,
+        VS-KEYROT-1). Es la única función que compone el JWKS: el job lo guarda y la API lo sirve.
         """
         aliases = [KidAlias(self.signer, k) for k in self.config.legacy_key_ids]
-        return self._json(KEYS_PATH, jwks([self.signer, *aliases, *previous]), HEAD)
+        current = [self.signer, *aliases, *previous]
+        body, kids_in_use = self._key_history
+        stored = json.loads(body) if body else None
+        kept = retained_keys(stored, kids_in_use, current)
+        return self._json(KEYS_PATH, jwks([*current, *kept]), HEAD)
 
 
 __all__ = [

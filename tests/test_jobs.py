@@ -14,6 +14,7 @@ Escenario:
 """
 
 import copy
+import hashlib
 import json
 import os
 import uuid
@@ -32,6 +33,7 @@ from tests.fakes import FakeTransport, fixture_bytes, ok
 from tests.test_feed import CONFIG, LISTS, kev, make, vuln
 from vs.api.serve import DbFeed
 from vs.feed.osv import alert_id
+from vs.feed.publish import StoredSignature
 from vs.feed.rights import PUBLIC
 from vs.feed.sign import LocalDevSigner, UnavailableSigner, jwks, verify_detached
 from vs.heartbeat import FakeHeartbeatClient
@@ -44,7 +46,14 @@ from vs.rules.levels import Level
 from vs.sources import cisa_kev, cvelistv5
 from vs.sources.base import LicenseClass
 from vs.sources.run import RunStatus, SourceRunResult
-from vs.store import Ingestor, IngestStats, ensure_sources, save_feed
+from vs.store import (
+    Ingestor,
+    IngestStats,
+    ensure_sources,
+    key_history,
+    save_feed,
+    save_signatures,
+)
 
 URL = os.environ.get("VS_TEST_DATABASE_URL")
 
@@ -601,6 +610,78 @@ def test_failed_static_write_is_retried_by_the_next_publish(fresh_db_url, tmp_pa
     for cve in ("CVE-2026-131916", KNOWN_IN_KEV):
         assert (feed / f"v1/vulns/VS-{cve}.json").is_file()
         assert (feed / f"v1/vulns/VS-{cve}.json.jws").is_file()
+
+
+@pytest.mark.db
+def test_key_rotation_keeps_what_was_signed_verifiable(fresh_db_url, tmp_path):
+    """VS-KEYROT-1: tras rotar, el JWKS que guarda publish (y sirve la API) lleva la clave
+    anterior mientras algo guardado siga firmado con ella."""
+    keys_path = "/.well-known/vuln-sentinel/keys.json"
+    brand = tmp_path / "brand.yaml"
+    example = (ROOT / "config" / "brand.example.yaml").read_text(encoding="utf-8")
+    brand.write_text(example.replace("  key_id: example-2026-01\n", ""), encoding="utf-8")
+    s = replace(settings(tmp_path, fresh_db_url), brand_path=brand)
+    old, new = LocalDevSigner.generate(), LocalDevSigner.generate()  # kid = huella
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert publish.run(s, signer=old, clock=lambda: T1 + timedelta(minutes=1)) == 0
+    record = f"/v1/vulns/VS-{KNOWN_IN_KEV}.json"
+    assert scalar(fresh_db_url, "SELECT kid FROM feed_signature WHERE path = :p", p=record) == (
+        old.kid
+    )
+
+    # Rotación: la misma base de datos, otra clave. El registro no cambia y conserva su firma.
+    assert publish.run(s, signer=new, clock=lambda: T1 + timedelta(minutes=2)) == 0
+    assert scalar(fresh_db_url, "SELECT kid FROM feed_signature WHERE path = :p", p=record) == (
+        old.kid
+    )
+    keys_body = scalar(fresh_db_url, "SELECT body FROM feed_signature WHERE path = :p", p=keys_path)
+    stored = json.loads(bytes(keys_body))
+    assert [k["kid"] for k in stored["keys"]] == [new.kid, old.kid]
+    static = json.loads((tmp_path / "feed/.well-known/vuln-sentinel/keys.json").read_bytes())
+    assert static == stored  # el estático y la BD, la misma función
+
+    # La API sirve ese JWKS y lo firmado antes verifica con él.
+    from vs.api.serve import build_app
+
+    with TestClient(build_app(s)) as client:
+        served = client.get("/.well-known/vuln-sentinel/keys.json").json()
+        assert served == stored
+        body = client.get(record).content
+        assert verify_detached(client.get(record + ".jws").text, body, served) == old.kid
+
+    # Cuando nada guardado usa ya la clave anterior, sale del JWKS en la siguiente ejecución.
+    execute(fresh_db_url, "UPDATE feed_signature SET kid = :k WHERE kid = :o", k=new.kid, o=old.kid)
+    assert publish.run(s, signer=new, clock=lambda: T1 + timedelta(minutes=3)) == 0
+    keys_json = (tmp_path / "feed/.well-known/vuln-sentinel/keys.json").read_bytes()
+    assert [k["kid"] for k in json.loads(keys_json)["keys"]] == [new.kid]
+
+
+@pytest.mark.db
+def test_key_history_counts_only_live_signatures(fresh_db_url):
+    """VS-KEYROT-1: `key_history` no cuenta la fila de `keys.json` (sin `jws`) ni lo caducado."""
+    keys_path = "/.well-known/vuln-sentinel/keys.json"
+    body = b'{"keys":[]}'
+    sha = hashlib.sha256(body).hexdigest()
+    now = T1
+    rows_ = [
+        (StoredSignature(keys_path, sha, None, "example-jwks", body), None),
+        (StoredSignature("/v1/vulns/VS-CVE-2099-1.json", "0" * 64, "j", "example-live"), None),
+        (
+            StoredSignature("/v1/digest/2099-01-01.json", "1" * 64, "j", "example-later"),
+            now + timedelta(days=1),
+        ),
+        (StoredSignature("/v1/digest/2099-01-02.json", "2" * 64, "j", "example-expired"), now),
+    ]
+    engine = create_engine(normalize_url(fresh_db_url))
+    try:
+        with Session(engine) as session, session.begin():
+            save_signatures(session, rows_, now - timedelta(days=1))
+        with Session(engine) as session:
+            stored, kids = key_history(session, now)
+    finally:
+        engine.dispose()
+    assert stored == body
+    assert kids == {"example-live", "example-later"}
 
 
 @pytest.mark.db

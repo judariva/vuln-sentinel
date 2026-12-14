@@ -75,6 +75,38 @@ caducan con la retención (30 días), pero un registro no se vuelve a firmar si 
 así que el alias no se retira hasta que ninguna firma guardada lo use. Retirarlo es una decisión que
 entra en esta tabla.
 
+## Rotación: qué claves lleva `keys.json` (VS-KEYROT-1)
+
+Lo firmado no se vuelve a firmar si sus bytes no cambian: un registro conserva su `.jws` y su
+`kid` aunque la clave rote. Por eso el JWKS no puede llevar solo la clave activa.
+
+`keys.json` lo compone una sola función (`FeedPublisher.keys`). El job de publicación lo guarda en
+`feed_signature` y lo escribe en el estático, y la API sirve esos mismos bytes. Solo si la API
+tiene claves anteriores configuradas (`previous_signers`) o no hay JWKS guardado, lo compone ella,
+con la misma función y el historial de las firmas que carga. Lleva, en este orden:
+
+| Orden | Clave | De dónde sale |
+|---|---|---|
+| 1 | La activa | El firmante (Key Vault en producción) |
+| 2 | La activa con cada `kid` anterior de la misma clave | `feed.legacy_key_ids` de la marca |
+| 3 | Claves anteriores configuradas a mano | `previous_signers` de la API (hoy, solo pruebas y desarrollo) |
+| 4 | Cada clave del JWKS guardado cuyo `kid` aún firma algo guardado | `feed_signature`: firmas no caducadas |
+
+**Cuánto sigue una clave anterior en el JWKS**: mientras haya en `feed_signature` una firma vigente
+con su `kid`. Las horas selladas y los resúmenes caducan con la retención (30 días). Los registros
+no caducan, así que una clave con la que se firmó algún registro sigue en el JWKS hasta que ese
+registro cambie y se vuelva a firmar. Cuando ninguna firma guardada la usa, la siguiente ejecución
+de publish la quita del JWKS. Su fila de esta tabla se queda, con la fecha de retirada.
+
+Antes de rotar:
+
+- La clave nueva entra en la tabla de arriba (regla de siempre).
+- Quita `feed.legacy_key_ids` y `feed.key_id` de la marca. Un alias de la clave nueva con el `kid`
+  de la anterior haría que lo firmado antes no verificase. Si queda, publish **para** con un error
+  que nombra el `kid` (fail-closed) y no publica un JWKS que rompa firmas.
+- Si una firma guardada usa un `kid` que no está ni en el JWKS guardado ni en la configuración,
+  publish lo registra (`keys_missing`): esas firmas no verifican y no hay de dónde sacar la clave.
+
 ## Clave de ejemplo
 
 `examples/verify/jwks.example.json` tiene una clave de ejemplo que **no es del servicio** y cuya

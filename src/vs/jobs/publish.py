@@ -22,6 +22,7 @@ las páginas selladas y el sha256 de cada registro.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -64,6 +65,7 @@ from vs.store import (
     alerting_ids,
     connect,
     get_state,
+    key_history,
     last_feed_modified,
     load_day,
     load_feed_entries,
@@ -296,8 +298,16 @@ def presign(
 def keys_row(
     pub: FeedPublisher, already: dict[str, str]
 ) -> tuple[Document, StoredSignature] | None:
-    """El JWKS público, guardado entero (la API no tiene la clave para generarlo)."""
+    """El JWKS público, guardado entero (la API no tiene la clave para generarlo).
+
+    Lleva las claves anteriores que aún firman algo guardado: antes, `pub.load_key_history`
+    (VS-KEYROT-1). Un `kid` en uso que no está en el JWKS se registra: lo firmado con él ya no
+    verifica y no hay de dónde sacar su clave.
+    """
     doc = pub.keys()
+    missing = sorted(pub.kids_in_use - {k["kid"] for k in json.loads(doc.body)["keys"]})
+    if missing:
+        log("keys_missing", kids=missing)
     if already.get(doc.path) == doc.sha256:
         return None
     return doc, StoredSignature(doc.path, doc.sha256, None, pub.signer.kid, doc.body)
@@ -391,6 +401,8 @@ def run(
         # ADR-0026: las firmas entran en la misma transacción que el feed y que el cambio de
         # `job_state` con el que la API recarga, así que la API nunca ve bytes sin su firma.
         already = signature_hashes(session)
+        # VS-KEYROT-1: el JWKS conserva las claves anteriores con que está firmado lo guardado.
+        pub.load_key_history(*key_history(session, now))
         signed = presign(pub, signable_documents(pub, changed | set(backfill), now), already)
         keys = keys_row(pub, already)
         rows = [(row, expires) for _doc, _jws, row, expires in signed]
