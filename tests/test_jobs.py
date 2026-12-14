@@ -739,6 +739,87 @@ def test_change_types_through_the_database(fresh_db_url, tmp_path, monkeypatch):
         assert "types" not in by_id[0] and by_id[-1]["types"] == last
 
 
+SNAPSHOT_SQL = "SELECT path, expires_at FROM feed_signature WHERE path LIKE '%/snapshot/%'"
+
+
+@pytest.mark.db
+def test_snapshot_index_through_the_database(fresh_db_url, tmp_path, monkeypatch):
+    """VS-SNAPSHOT-2: la primera publicación tras la medianoche congela el índice del día cerrado,
+    lo firma y lo guarda en `feed_signature`; la API lo lee bajo demanda (no con el feed) y lo sirve
+    desde el enlace del 410. Con el índice y el feed de cambios desde su `cursor`, un cliente
+    atrasado queda igual que `/v1/vulns`. Los de más de 7 días se borran en el mismo paso.
+    """
+    from vs.api.serve import build_app
+    from vs.feed.snapshot import snapshot_path, unpack
+    from vs.store import load_signatures
+
+    s = settings(tmp_path, fresh_db_url)
+    day = T1.date()  # 2026-11-26
+    midnight = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0
+    assert rows(fresh_db_url, SNAPSHOT_SQL) == []  # el día aún no ha cerrado
+
+    # Tras la medianoche llega un cambio; la publicación congela ANTES de publicarlo.
+    assert ingest.run(s, transport=transport(2), clock=lambda: midnight + timedelta(minutes=3)) == 0
+    assert publish.run(s, clock=lambda: midnight + timedelta(minutes=5)) == 0
+    assert rows(fresh_db_url, SNAPSHOT_SQL) == [(snapshot_path(day), midnight + timedelta(days=7))]
+    # Una segunda ejecución del mismo día no lo rehace.
+    signed_at = "SELECT signed_at FROM feed_signature WHERE path = :p"
+    first = scalar(fresh_db_url, signed_at, p=snapshot_path(day))
+    assert publish.run(s, clock=lambda: midnight + timedelta(minutes=10)) == 0
+    assert scalar(fresh_db_url, signed_at, p=snapshot_path(day)) == first
+    # Lo que `DbFeed` carga en memoria no lleva el snapshot.
+    engine = create_engine(normalize_url(fresh_db_url))
+    try:
+        with Session(engine) as session:
+            assert all("/snapshot/" not in r.path for r in load_signatures(session))
+    finally:
+        engine.dispose()
+
+    monkeypatch.setattr(
+        Settings, "signer", lambda self, feed, required=True: UnavailableSigner(feed.key_id)
+    )
+    api_now = midnight + timedelta(hours=10)
+    with TestClient(build_app(settings(tmp_path, fresh_db_url), clock=lambda: api_now)) as client:
+        gone = client.get("/v1/feed/all/changes?since=2026-10-01T00:00:00Z,VS-CVE-2026-0001")
+        assert gone.status_code == 410
+        link = "/" + gone.json()["snapshot"].split("/", 3)[3]
+        assert link == snapshot_path(day)
+        zipped = client.get(link)
+        assert zipped.status_code == 200
+        assert zipped.headers["cache-control"] == "public, max-age=31536000, immutable"
+        keys = client.get("/.well-known/vuln-sentinel/keys.json").json()
+        assert verify_detached(client.get(link + ".jws").text, zipped.content, keys)
+        manifest = unpack(zipped.content)
+        # Lo de después de la medianoche no está en el índice del 26.
+        assert f"VS-{NEW_KEV_UNKNOWN}" not in {r["id"] for r in manifest["records"]}
+
+        # El cliente atrasado: índice + cambios desde `cursor` = lo que sirve /v1/vulns.
+        state = {r["id"]: r["sha256"] for r in manifest["records"]}
+        since = manifest["cursor"]
+        while True:
+            page = client.get(f"/v1/feed/all/changes?since={since}").json()
+            for e in page["entries"]:
+                state[e["id"]] = e["sha256"]
+            if not page["has_more"]:
+                break
+            since = page["next"]
+        current = {i for (i,) in rows(fresh_db_url, "SELECT id FROM feed_record")}
+        assert set(state) == current
+        for ident, sha in state.items():
+            vuln = client.get(f"/v1/vulns/{ident}.json")
+            assert vuln.status_code == 200, ident
+            assert vuln.headers["etag"] == f'"{sha}"', ident
+        assert client.get(snapshot_path(day - timedelta(days=1))).status_code == 404
+
+    # Retención: a los 7 días del cierre el del 26 se borra en la misma ejecución que genera otro.
+    later = midnight + timedelta(days=7, minutes=5)
+    assert publish.run(s, clock=lambda: later) == 0
+    paths = [p for p, _ in rows(fresh_db_url, SNAPSHOT_SQL)]
+    assert paths == [snapshot_path(later.date() - timedelta(days=1))]
+
+
 def test_jobs_fail_without_database(tmp_path, monkeypatch):
     """Sin VS_DATABASE_URL cada job sale con 2 (configuración), nunca con 0."""
     monkeypatch.delenv("VS_DATABASE_URL", raising=False)

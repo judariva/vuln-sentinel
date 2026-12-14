@@ -24,6 +24,8 @@ from fastapi.testclient import TestClient
 from tests import portal_fixture as fx
 from vs.api import ApiConfig, create_app
 from vs.api.access import AccessConfig, AccessVerifier
+from vs.feed.snapshot import unpack
+from vs.jobs.publish import presign
 from vs.metrics.store import MemoryMetricsReader
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +36,9 @@ CVE = "VS-CVE-2099-1001"
 def clients() -> tuple[TestClient, TestClient, str]:
     """(hoy, mañana, hora sellada). El resumen de un día solo existe cerrado: se pide «mañana»."""
     pub = fx.publisher(flow=True)
+    # Snapshot índice del día del montaje, como lo deja publish al cerrarlo (VS-SNAPSHOT-2).
+    snapshot = pub.snapshot_document(fx.NOW.date(), pub.index_rows())
+    pub.load_signatures([row for _d, _j, row, _e in presign(pub, [(snapshot, None)], {})])
 
     def client(now):
         cfg = ApiConfig(
@@ -75,6 +80,9 @@ def urls(hour: str) -> dict[str, tuple[str, str]]:
             continue
         out[f"{op}Signature"] = (day, f"{url}.jws")
     out["getDigestSignature"] = ("tomorrow", f"/v1/digest/{today}.json.jws")
+    # El snapshot índice, como el resumen, solo existe con el día cerrado.
+    out["getSnapshot"] = ("tomorrow", f"/v1/feed/all/snapshot/{today}.zip")
+    out["getSnapshotSignature"] = ("tomorrow", f"/v1/feed/all/snapshot/{today}.zip.jws")
     # La cabeza del índice se firma con `changes.jws`, no con `changes.json.jws`.
     out["getChangesSignature"] = (day, "/v1/feed/all/changes.jws")
     return out
@@ -105,6 +113,9 @@ def build() -> dict[str, Any]:
         item: dict[str, Any] = {"request": url, "contentType": media}
         if media == "application/json":
             item["body"], item["truncated"] = trim(json.loads(resp.content))
+        elif media == "application/zip":
+            # El zip no se enseña: su `manifest.json` (el OpenAPI lo dice en la descripción).
+            item["body"], item["truncated"] = trim(unpack(resp.content))
         else:
             item["body"], item["truncated"] = resp.text, False
         out[op] = item

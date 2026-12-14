@@ -126,7 +126,10 @@ def format_backfill(state: dict, alerting: Iterable[str], device_table: str = ""
 
 
 def stores_body(path: str) -> bool:
-    """¿La API sirve este documento tal cual lo guardó publish? (ADR-0026, ADR-0029, VS-SNAPSHOT-2)."""
+    """¿La API sirve este documento tal cual lo guardó publish?
+
+    ADR-0026, ADR-0029 y el snapshot índice (VS-SNAPSHOT-2).
+    """
     return (
         path in STORED_BODIES
         or path == TODAY_PATH

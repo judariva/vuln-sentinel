@@ -56,7 +56,8 @@ info:
     ## Contratos
 
     Esquemas en `schema/` y contratos en `docs/feed/` del repositorio: `changes-1.x.md`,
-    `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md` y `keys.md`.
+    `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md`,
+    `snapshot-1.x.md` y `keys.md`.
 servers:
   - url: /
     description: El mismo origen que sirve este fichero.

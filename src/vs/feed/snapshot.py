@@ -40,7 +40,7 @@ ZIP = "application/zip"
 MANIFEST = "manifest.json"
 # Siete días: el enlace del 410 apunta al último que existe, así que basta con uno; los otros seis
 # cubren un publicador parado unos días sin que el enlace deje de llevar a algo. Cada uno ocupa
-# ~45 bytes por registro comprimido (medido en `docs/feed/snapshot-1.x.md`).
+# ~56 bytes por registro comprimido (medido en `docs/feed/snapshot-1.x.md`).
 RETENTION_DAYS = 7
 _SHA_RE = re.compile(r"[0-9a-f]{64}")
 

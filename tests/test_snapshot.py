@@ -64,7 +64,7 @@ def local(url: str) -> str:
     return urlsplit(url).path
 
 
-# -- Hecho: del 410 al índice firmado y a cada registro ---------------------------------------------
+# -- Hecho: del 410 al índice firmado y a cada registro -------------------------------------------
 
 
 def test_the_410_link_leads_to_a_signed_index_of_what_vulns_serves():

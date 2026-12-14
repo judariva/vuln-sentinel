@@ -54,6 +54,7 @@ Un registro OSV ocupa entre 2,6 y 61,6 KB; la mediana estimada es de ~5 KB (~1,6
 5. **Snapshot diario completo** (zip por ecosistema, como el `all.zip` de OSV) en **Cloudflare R2**
    (CMP-016). R2 no cobra la salida de datos y su plan gratuito incluye 10 GB. Las páginas selladas
    también se escriben en R2. La API solo sirve la página «head» y los registros individuales.
+   *Hasta J-9, un snapshot «índice»: ver la enmienda VS-SNAPSHOT-2 al final.*
 6. Cada documento lleva su firma JWS detached, como en ADR-0008. En el snapshot se firma el
    manifiesto con los hashes, no cada fichero.
 
@@ -162,3 +163,39 @@ la ficha de cada CVE de la ventana. Y V6 (`kev_lead.p50_minutes`) no decía cuá
 - `changes.by_type` sigue contando cada entrada por su tipo principal (`type`), sin cambios.
 - El despliegue necesita la migración `0005` antes que la API y los jobs nuevos. No hace falta
   desplegarlos a la vez: una API anterior ignora la columna.
+
+## Enmienda: §5, snapshot «índice» mientras no haya almacenamiento (2026-12-14, VS-SNAPSHOT-2)
+
+**Contexto.** El `410` de un cursor fuera de la retención enlaza
+`/v1/feed/all/snapshot/{fecha}.zip`, y nada lo generaba ni lo servía. El zip completo de §5 necesita
+almacenamiento nuevo: R2 está bloqueado (P-18) y su rediseño es J-9. Hasta entonces, un cliente con
+más de 30 días de retraso no tenía cómo resincronizar.
+
+**Decisión** (Juan, 2026-12-14, opción 4 de VS-SNAPSHOT-1).
+
+1. El snapshot del día D es un zip con un solo fichero, `manifest.json`: `id`, `modified`, `level`
+   y `sha256` de cada registro del feed `all` vigente al cierre de D, **sin los registros**. Esquema
+   `schema/snapshot-index-1.0.0.json`; contrato `docs/feed/snapshot-1.x.md`.
+2. **Cómo resincroniza un cliente atrasado:** baja el índice, pide cada `/v1/vulns/{id}.json` que
+   le falte o haya cambiado y repite el índice de cambios desde el `cursor` del manifiesto.
+3. Lo genera `job-publish` en su primera ejecución tras la medianoche UTC, con `feed_record` antes
+   de publicar nada. Zip determinista; la firma (JWS detached, §6 y ADR-0008) va aparte, en
+   `.zip.jws`. La API no la genera ni la firma (ADR-0026): sirve lo que guardó publish.
+4. Se guarda en `feed_signature` con su cuerpo, sin migración ni infra nueva. La API lo lee bajo
+   demanda, fuera de lo que `DbFeed` carga en memoria. Retención: 7 días tras el cierre.
+5. El `410` enlaza el último snapshot que existe, no siempre el de ayer.
+6. **El zip completo por ecosistema (§5 original) sigue previsto con J-9**, en R2 o Blob. Este
+   índice no lo sustituye: le quita la urgencia.
+
+**Alternativas descartadas.** Las opciones 1 y 2 de VS-SNAPSHOT-1 (R2 o Blob) exigen infra nueva y
+el gate de plataforma: quedan para J-9. La 3 (zip completo en una tabla de PostgreSQL) mete cientos
+de MB por día en la BD y en sus copias. La 5 (quitar el enlace) es un cambio incompatible del error
+y deja sin salida al cliente atrasado.
+
+**Consecuencias.**
+
+- El cliente atrasado hace una petición a `/v1/vulns` por registro que le falte o haya cambiado.
+- Tamaño medido: ~56 B por registro en el zip; 16,7 MB con 300.000 registros. Con 7 días,
+  `feed_signature` crece unos 117 MB.
+- Un día en que el job no corrió no tiene snapshot: el índice de un día pasado no se puede
+  reconstruir, porque `feed_record` solo guarda el último registro.

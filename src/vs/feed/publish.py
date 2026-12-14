@@ -179,7 +179,11 @@ def snapshot_documents(row: StoredSignature | None) -> tuple[Document, Document]
     if row is None or row.body is None or not row.jws:
         return None
     doc = Document(row.path, row.body, snapshot_headers(row.body))
-    jws_headers = {"Content-Type": JWS, "X-VS-Schema": FEED_SCHEMA_VERSION, "Cache-Control": IMMUTABLE}
+    jws_headers = {
+        "Content-Type": JWS,
+        "X-VS-Schema": FEED_SCHEMA_VERSION,
+        "Cache-Control": IMMUTABLE,
+    }
     return doc, Document(row.path + ".jws", row.jws.encode("ascii"), jws_headers)
 
 

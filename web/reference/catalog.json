@@ -1,8 +1,8 @@
 {
  "text": {
   "info.description": {
-   "src": "b9b06360ca8c",
-   "en": "Read-only API of the vuln-sentinel feed: extended OSV records, a change index with a cursor, current alerts, the day document, the daily digest, metrics and public keys.\n\n`info.version` is the version of the feed contract, the same as the `X-VS-Schema` header. Within `1.x`, changes only add fields: nothing is removed or renamed.\n\n## Common rules\n\n- **`GET` only.** Any other method gets `405` with `Allow: GET`.\n- **No authentication.** Everything here is public.\n- Every response carries `X-VS-Schema` and `X-Content-Type-Options: nosniff`.\n- Errors carry `Cache-Control: no-store` and an `Error` body.\n- A JSON `200` carries an `ETag` (SHA-256 of the bytes served). With a matching `If-None-Match`, the response is `304` with no body. Signatures (`.jws`) carry no `ETag`.\n- Hosts depend on the deployment: `servers` is relative to the origin that serves this file.\n\n## Signature and verification\n\nEach JSON document that can be verified has its signature at the same path with `.jws`. It is a compact **detached** ES256 JWS (RFC 7797, `b64: false`) over the **exact bytes** of the document: `<header>..<signature>`. Keep the document exactly as you receive it; if you reformat it, the signature no longer matches.\n\nThe public keys are at `/.well-known/vuln-sentinel/keys.json` (JWKS, rotation by `kid`; the `kid` of the key in use is its RFC 7638 thumbprint, and it may be followed by the same key with an earlier `kid`, for what was already signed with it). That JWKS comes from the same origin as the feed, so it is not enough: pin the thumbprints published outside the origin (`docs/feed/keys.md` in the repository and the release notes), require freshness and remember the last `modified` you saw.\n\nHow to do it, with Python or with `openssl`: `examples/verify/` in the repository (`examples/verify/README.md`, `verify.py`, `verify.sh`).\n\nThe API does not hold the signing key: it serves the signatures stored by the publishing job. A signature is only served if it matches the bytes being served; if there is none, `503 signing_unavailable`. That is the normal case for the head of the index (`/v1/feed/{feed}/changes.jws`): what can be verified are the sealed hours.\n\n## Contracts\n\nSchemas in `schema/` and contracts in `docs/feed/` in the repository: `changes-1.x.md`, `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md` and `keys.md`."
+   "src": "d45719af63fd",
+   "en": "Read-only API of the vuln-sentinel feed: extended OSV records, a change index with a cursor, current alerts, the day document, the daily digest, metrics and public keys.\n\n`info.version` is the version of the feed contract, the same as the `X-VS-Schema` header. Within `1.x`, changes only add fields: nothing is removed or renamed.\n\n## Common rules\n\n- **`GET` only.** Any other method gets `405` with `Allow: GET`.\n- **No authentication.** Everything here is public.\n- Every response carries `X-VS-Schema` and `X-Content-Type-Options: nosniff`.\n- Errors carry `Cache-Control: no-store` and an `Error` body.\n- A JSON `200` carries an `ETag` (SHA-256 of the bytes served). With a matching `If-None-Match`, the response is `304` with no body. Signatures (`.jws`) carry no `ETag`.\n- Hosts depend on the deployment: `servers` is relative to the origin that serves this file.\n\n## Signature and verification\n\nEach JSON document that can be verified has its signature at the same path with `.jws`. It is a compact **detached** ES256 JWS (RFC 7797, `b64: false`) over the **exact bytes** of the document: `<header>..<signature>`. Keep the document exactly as you receive it; if you reformat it, the signature no longer matches.\n\nThe public keys are at `/.well-known/vuln-sentinel/keys.json` (JWKS, rotation by `kid`; the `kid` of the key in use is its RFC 7638 thumbprint, and it may be followed by the same key with an earlier `kid`, for what was already signed with it). That JWKS comes from the same origin as the feed, so it is not enough: pin the thumbprints published outside the origin (`docs/feed/keys.md` in the repository and the release notes), require freshness and remember the last `modified` you saw.\n\nHow to do it, with Python or with `openssl`: `examples/verify/` in the repository (`examples/verify/README.md`, `verify.py`, `verify.sh`).\n\nThe API does not hold the signing key: it serves the signatures stored by the publishing job. A signature is only served if it matches the bytes being served; if there is none, `503 signing_unavailable`. That is the normal case for the head of the index (`/v1/feed/{feed}/changes.jws`): what can be verified are the sealed hours.\n\n## Contracts\n\nSchemas in `schema/` and contracts in `docs/feed/` in the repository: `changes-1.x.md`, `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md`, `snapshot-1.x.md` and `keys.md`."
   },
   "tag.feed": {
    "src": "54a6c3d6d301",
@@ -144,6 +144,10 @@
    "src": "01a589b60fc6",
    "en": "Digest of the day."
   },
+  "response.getSnapshot.200": {
+   "src": "8f2a141c74c0",
+   "en": "Zip with `manifest.json`. The `ETag` is the SHA-256 of the zip."
+  },
   "response.getTodayFlow.200": {
    "src": "447b8d281bb8",
    "en": "Day document."
@@ -227,6 +231,22 @@
   "op.getDigestSignature.summary": {
    "src": "65121259163a",
    "en": "Signature of a day digest"
+  },
+  "op.getSnapshot.summary": {
+   "src": "6424ad481f97",
+   "en": "Index snapshot of a closed UTC day (immutable)"
+  },
+  "op.getSnapshot.description": {
+   "src": "364d16d14d16",
+   "en": "This is the link in every `410`. A zip with a single file, `manifest.json` (`schema/snapshot-index-1.0.0.json`): `id`, `modified`, `level` and `sha256` of every record of the `all` feed in force at the end of the day, without the records. To catch up: fetch each `/v1/vulns/{id}.json` you are missing or whose `sha256` you do not have, and follow the change index with `since` = the manifest `cursor`. The publishing job generates it on its first run after midnight UTC and keeps it for 7 days. A day without a snapshot gives `404`. The example shows the content of the zip. Contract: `docs/feed/snapshot-1.x.md`."
+  },
+  "op.getSnapshotSignature.summary": {
+   "src": "85c84f512bd6",
+   "en": "Signature of a day index snapshot"
+  },
+  "op.getSnapshotSignature.description": {
+   "src": "f3f7b0bfdd77",
+   "en": "Detached JWS over the exact bytes of the zip, the one stored by the publishing job. The signature sits outside the zip so that the zip always has the same bytes."
   },
   "op.getTodayFlow.summary": {
    "src": "45c775d2ac8e",
