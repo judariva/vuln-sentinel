@@ -40,7 +40,7 @@ from vs.prodcheck import (
 from vs.sources.http import Response
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOW_FIXTURE = ROOT / "tests" / "fixtures" / "today-flow" / "today-flow-1.1.0.json"
+FLOW_FIXTURE = ROOT / "tests" / "fixtures" / "today-flow" / "today-flow-1.2.0.json"
 BASE = "https://feed.example.invalid"
 FIXTURE_NOW = datetime(2099, 3, 1, 18, 0, tzinfo=UTC)  # el reloj de la API del fixture
 FIXTURE_SOURCES = 6  # la API del fixture publica 6 fuentes; producción, 8
@@ -321,7 +321,23 @@ def test_wrong_schema_and_missing_fields(flow_doc):
     flow_doc["schema_version"] = "1.0.0"
     del flow_doc["cves"][0]["device_type"]
     names = [c.name for c in check_flow(flow_doc, _fresh(flow_doc), FLOW_OPTS) if c.status == FAIL]
-    assert {"flow.json es 1.1.0", "cada CVE trae los campos 1.1.0"} <= set(names)
+    assert {"flow.json es 1.1.0 o 1.2.0", "cada CVE trae los campos de su versión"} <= set(names)
+
+
+def test_flow_1_1_without_withdrawn_still_passes(flow_doc):
+    """Entre la fusión y el despliegue de 1.2.0, producción sigue en 1.1.0: no es un fallo."""
+    flow_doc["schema_version"] = "1.1.0"
+    for c in flow_doc["cves"]:
+        del c["withdrawn"]
+    assert failed(check_flow(flow_doc, _fresh(flow_doc), FLOW_OPTS)) == []
+
+
+def test_flow_1_2_requires_withdrawn_as_boolean(flow_doc):
+    assert flow_doc["schema_version"] == "1.2.0"
+    del flow_doc["cves"][0]["withdrawn"]
+    flow_doc["cves"][1]["withdrawn"] = "no"
+    names = [c.name for c in check_flow(flow_doc, _fresh(flow_doc), FLOW_OPTS) if c.status == FAIL]
+    assert {"cada CVE trae los campos de su versión", "withdrawn es booleano"} <= set(names)
 
 
 def test_alerted_iff_level(flow_doc):
@@ -350,6 +366,7 @@ def _cve(ident: str, level: str, rules: str, device: str = "server") -> dict:
         "epss": 0.1,
         "vendor": "Example",
         "product": "exampled",
+        "withdrawn": False,
     }
 
 

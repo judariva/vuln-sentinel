@@ -8,6 +8,7 @@ import {
   type TodayFlow,
 } from "@/engine/contract";
 import { labels, t } from "@/i18n";
+import { withdrawnOfFlow } from "@/lib/today";
 
 /**
  * El número del día (D-6 de VS-FRONT-5). Portada, Hoy y En vivo sacan sus totales SOLO de
@@ -17,6 +18,11 @@ import { labels, t } from "@/i18n";
  * - «piden actuar» = `discard_counts.alerted` (o `A + B + C` en un 1.0.0), nunca la longitud de
  *   `cves[]`, que puede ir recortado (`complete: false`);
  * - las alertas son las `cves[]` con `level_final` distinto de `none`.
+ *
+ * Retiradas (1.2.0, D3-4): una CVE con `withdrawn: true` conserva su nivel y cuenta en `counts` y
+ * en `discard_counts.alerted`, pero no es una alerta. Si el documento dice cuáles son
+ * (`withdrawnOfFlow`), se restan de A, B, C y `alerted`, pasan al motivo `rejected` (el desglose
+ * sigue sumando `total`) y no salen en `alerts`. Con 1.1.0, como hasta ahora.
  *
  * Los campos de 1.1.0 son opcionales aquí: un 1.0.0 no los trae. Un valor fuera de su contrato
  * (número fuera de rango, enumeración desconocida, recuentos que no suman) cuenta como ausente, y
@@ -94,6 +100,11 @@ export interface Day {
   devices: Record<FlowDeviceType, number> | null;
   /** Las alertas listadas, por urgencia (A → C) y, dentro de cada nivel, la más reciente primero. */
   alerts: DayAlert[];
+  /**
+   * Retiradas con nivel ya restadas de `alerted` y `byLevel` (documento 1.2.0). `null`: el documento
+   * no dice cuáles están retiradas (1.1.0 o lista recortada) y no se ha restado nada.
+   */
+  withdrawn?: number | null;
   /** Todas las CVE listadas (para las nubes y los ríos). */
   listed: FlowCve[];
   sources: DaySource[];
@@ -141,8 +152,12 @@ export function dayAlert(c: FlowCve): DayAlert | null {
 export function dayFromFlow(doc: TodayFlow): Day {
   const c = doc.counts;
   const total = c.ingested;
-  const discards = counts(doc.discard_counts, DISCARD_REASONS, total);
+  const raw = counts(doc.discard_counts, DISCARD_REASONS, total);
+  const w = withdrawnOfFlow(doc);
+  const discards = raw && w ? { ...raw, alerted: raw.alerted - w.total, rejected: raw.rejected + w.total } : raw;
+  const byLevel = w ? { A: c.A - w.byLevel.A, B: c.B - w.byLevel.B, C: c.C - w.byLevel.C } : { A: c.A, B: c.B, C: c.C };
   const alerts = doc.cves
+    .filter((x) => !w?.ids.has(x.id))
     .map(dayAlert)
     .filter((a): a is DayAlert => a !== null)
     .sort((a, b) => RANK[a.level] - RANK[b.level] || (b.observedAt ?? "").localeCompare(a.observedAt ?? "") || a.id.localeCompare(b.id));
@@ -155,11 +170,12 @@ export function dayFromFlow(doc: TodayFlow): Day {
     generatedAt: doc.generated_at,
     complete: doc.complete,
     total,
-    alerted: discards ? discards.alerted : c.A + c.B + c.C,
-    byLevel: { A: c.A, B: c.B, C: c.C },
+    alerted: discards ? discards.alerted : byLevel.A + byLevel.B + byLevel.C,
+    byLevel,
     discards,
     devices: counts(doc.device_type_counts, FLOW_DEVICE_TYPES, total),
     alerts,
+    withdrawn: w ? w.total : null,
     listed: doc.cves,
     sources: names.map((n) => {
       const st = status.get(n) ?? "unknown";

@@ -27,11 +27,12 @@ export interface TopItem {
  * Con documento del día: sus CVE. Sin él: las alertas del día del feed firmado. Todas, ordenadas;
  * `visibleTop` recorta a las que ya han pasado por las reglas en el instante de la repetición.
  */
-export function topItems(model: Model, summary: TodaySummary | null, flowCves?: { id: string; level_final: string; observed_at: string | null; rules: { reason: string[]; level?: string } }[]): TopItem[] {
+export function topItems(model: Model, summary: TodaySummary | null, flowCves?: { id: string; level_final: string; observed_at: string | null; rules: { reason: string[]; level?: string }; withdrawn?: boolean }[]): TopItem[] {
   let items: TopItem[];
   if (model.flow === "ok" && flowCves) {
     items = flowCves
-      .filter((c) => c.level_final !== "none")
+      // Una retirada (1.2.0) conserva su nivel, pero no es «lo que importa hoy».
+      .filter((c) => c.level_final !== "none" && c.withdrawn !== true)
       .map((c) => ({ id: c.id, level: c.level_final as TopItem["level"], at: c.observed_at, reason: c.rules.level === "none" ? [INHERITED] : c.rules.reason, outcome: model.tracks.find((t) => t.id === c.id)?.outcome ?? null }));
   } else if (summary) {
     items = ALERT_LEVELS.flatMap((lv) => summary.byLevel[lv].map((a) => ({ id: a.id, level: lv, at: a.lastChange, reason: [], outcome: null })));

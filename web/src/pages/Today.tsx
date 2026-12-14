@@ -218,11 +218,11 @@ function TodayView({
   const now = Date.parse(day.generatedAt);
   const open = useMemo(() => {
     if (mode === "example") return { rows: exampleOpen(day.alerts), simulated: false };
-    const r = openRows(day.alerts, recs, now);
+    const r = openRows(day.alerts, recs, now, !!recsError);
     return r.rows.length
       ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord, noPubDate: r.noPubDate }
       : { rows: simulatedOpen(), simulated: true, noPubDate: r.noPubDate };
-  }, [day, recs, mode, now]);
+  }, [day, recs, mode, now, recsError]);
   const tree = useMemo(() => {
     const bt = fromDoc ? blockTree(day) : null;
     return bt ? { tree: bt.tree, of: bt.of, simulated: false } : { tree: simulatedTree(), of: 1180, simulated: true };
@@ -523,7 +523,7 @@ function TableSimulated({ cols }: { cols: number }) {
 function OpenTable({ rows, simulated }: { rows: OpenRow[]; simulated: boolean }) {
   const d = (n: number) => (n === 0 ? t("today.open.today") : n < 0 ? t("today.open.ago", { d: String(-n) }) : t("today.open.in", { d: String(n) }));
   const fix = (f: OpenRow["fix"]) =>
-    f === null ? t("today.open.noFix") : f === "unknown" ? t("today.open.fixUnknown") : f === "norecord" ? t("today.open.fixNoRecord") : d(f);
+    f === null ? t("today.open.noFix") : f === "unknown" ? t("today.open.fixUnknown") : f === "norecord" ? t("today.open.fixNoRecord") : f === "loading" ? t("today.open.fixLoading") : d(f);
   return (
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>

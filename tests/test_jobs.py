@@ -440,9 +440,10 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     }
     flow = json.loads((feed / "v1/today/flow.json").read_bytes())
     jsonschema.Draft202012Validator(
-        json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text(encoding="utf-8"))
+        json.loads((ROOT / "schema" / "today-flow-1.2.0.json").read_text(encoding="utf-8"))
     ).validate(flow)
-    assert flow["day"] == "2026-11-26" and flow["schema_version"] == "1.1.0"
+    assert flow["day"] == "2026-11-26" and flow["schema_version"] == "1.2.0"
+    assert all(isinstance(c["withdrawn"], bool) for c in flow["cves"])  # 1.2.0 desde PostgreSQL
     levels = {c["id"]: c["level_final"] for c in flow["cves"]}
     assert levels[f"VS-{NEW_KEV_KNOWN}"] == "A" and levels[f"VS-{NEW_KEV_UNKNOWN}"] == "A"
     # 1.1.0 de punta a punta desde PostgreSQL: motivo, CVSS desde el vector guardado.

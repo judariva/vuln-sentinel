@@ -132,10 +132,10 @@ export interface OpenRow {
   pub: number;
   /**
    * Fecha del aviso que trae la versión corregida; `unknown`: la ficha dice que la hay, pero sin
-   * fecha; `norecord`: sin ficha leída, no se sabe si la hay (fail-closed); `null`: la ficha dice que
-   * no la hay.
+   * fecha; `norecord`: la ficha no se pudo leer, no se sabe si la hay (fail-closed); `loading`: las
+   * fichas aún se están leyendo; `null`: la ficha dice que no la hay.
    */
-  fix: number | "unknown" | "norecord" | null;
+  fix: number | "unknown" | "norecord" | "loading" | null;
   /** Plazo de CISA KEV, en días desde hoy. */
   due: number | null;
 }
@@ -147,11 +147,16 @@ const isDate = (v: unknown): v is string => typeof v === "string" && !Number.isN
 /**
  * Filas de H. `noPubDate`: alertas que no salen porque ni la ficha ni el documento dan su fecha de
  * publicación; la página lo dice (nunca se omiten en silencio).
+ *
+ * `recs` es `null` mientras se leen las fichas (`loading`) o si falló la lectura entera
+ * (`recsFailed`, entonces `norecord`). Una ficha concreta que no se pudo leer (`"error"`) o que no
+ * está en el mapa es `norecord`.
  */
 export function openRows(
   alerts: readonly DayAlert[],
   recs: Map<string, VulnRecord | "error"> | null,
   now: number,
+  recsFailed = false,
 ): { rows: OpenRow[]; withFixDate: number; withRecord: number; noPubDate: number } {
   const rows: OpenRow[] = [];
   let withFixDate = 0;
@@ -167,8 +172,9 @@ export function openRows(
     }
     if (r) withRecord++;
     const s = r?.database_specific.vuln_sentinel.signals;
-    // Sin ficha no se sabe si hay versión corregida: ni «la hay» ni «no la hay».
-    let fix: OpenRow["fix"] = r ? null : "norecord";
+    // Sin ficha no se sabe si hay versión corregida: ni «la hay» ni «no la hay». Mientras se leen,
+    // tampoco se dice «sin ficha»: todavía no se sabe si se podrá leer.
+    let fix: OpenRow["fix"] = r ? null : recs === null && !recsFailed ? "loading" : "norecord";
     if (s?.fix.available) {
       if (isDate(s.fix.first_fixed_at)) {
         fix = days(s.fix.first_fixed_at, now);

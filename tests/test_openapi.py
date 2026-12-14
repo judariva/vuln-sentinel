@@ -224,7 +224,7 @@ def test_bodies_reference_every_versioned_document_schema(spec):
         "feed-1.0.0.json",  # horas selladas anteriores a 1.1.0
         "feed-1.1.0.json",
         "alerts-latest-1.1.0.json",
-        "today-flow-1.1.0.json",
+        "today-flow-1.2.0.json",
     }
     assert targets == expected
 

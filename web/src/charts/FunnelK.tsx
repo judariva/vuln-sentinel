@@ -50,6 +50,9 @@ const OUT: Record<Lv, number> = { A: -1.6, B: 0, C: 1.6 };
 const OY = -3.3;
 const N = 1600;
 const fmt = (n: number) => fmtNum(n);
+/** Cifra real con el feed a medias (`partial`): «al menos n» o, si es cero, «Sin datos». */
+const cnt = (d: FunnelData, n: number, simulated = false) =>
+  !d.partial || simulated ? fmt(n) : n ? `${tr("live.bay.atLeast")}${fmt(n)}` : tr("live.count.noData");
 
 /** Colores de la demo, sacados de los tokens (en claro salen sus equivalentes). */
 function derived(c: StageColors) {
@@ -262,7 +265,7 @@ function makeBuild(data: FunnelData): Build {
       el.className = "vs-lb";
       el.style.transform = "translateY(-50%)";
       const b = document.createElement("b");
-      b.textContent = fmt(s.n);
+      b.textContent = cnt(data, s.n, data.simulatedStages.includes(i));
       // En móvil solo la cifra: el texto entero no cabe a la derecha de los anillos.
       const t = document.createElement("span");
       t.className = "hidden sm:inline";
@@ -280,7 +283,7 @@ function makeBuild(data: FunnelData): Build {
       const b = document.createElement("b");
       b.className = `vs-dot-${k.toLowerCase()}`;
       b.textContent = k;
-      el.append(b, document.createTextNode(` ${fmt(data.out[k])}`));
+      el.append(b, document.createTextNode(` ${cnt(data, data.out[k])}`));
       ov?.append(el);
       return el;
     });
@@ -337,7 +340,7 @@ function makeBuild(data: FunnelData): Build {
 }
 
 export function FunnelK({ data }: { data: FunnelData }) {
-  const key = `${data.via}:${data.stages.map((s) => s.n).join(",")}:${LV.map((k) => data.out[k]).join(",")}`;
+  const key = `${data.via}:${data.partial ? "min" : ""}:${data.stages.map((s) => s.n).join(",")}:${LV.map((k) => data.out[k]).join(",")}`;
   return (
     <Stage3D
       build={makeBuild(data)}

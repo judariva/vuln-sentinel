@@ -58,6 +58,9 @@ export interface FlowCve {
   vendor?: string | null;
   product?: string | null;
   device_type?: FlowDeviceType;
+  // -- 1.2.0 (D3-4, VS-DATA-3B). Retirada (REJECTED): conserva su nivel y cuenta en `counts`; quien
+  // pinta las alertas la resta (`lib/today.ts`, `withdrawnOfFlow`). Un 1.1.0 no lo trae.
+  withdrawn?: boolean;
 }
 
 /** Motivos de descarte de flow 1.1.0, en el orden en que los comprueban las reglas. */

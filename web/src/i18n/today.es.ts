@@ -85,6 +85,7 @@ export default {
   "today.open.tail.noFix": " · sin versión corregida",
   "today.open.tail.unknown": " · versión corregida: fecha desconocida",
   "today.open.tail.noRecord": " · sin ficha: no se sabe si hay versión corregida",
+  "today.open.tail.loading": " · leyendo la ficha",
   "today.open.due.past": "fecha límite de KEV: vencida hace {d} d",
   "today.open.due": "fecha límite de KEV: {d} d",
   "today.open.legend": "●  publicada      ◆  sale el aviso con versión corregida      ┄  sin versión corregida, o no se sabe      ━  versión corregida disponible",
@@ -97,6 +98,7 @@ export default {
   "today.open.noFix": "sin versión corregida",
   "today.open.fixUnknown": "hay versión corregida; fecha desconocida",
   "today.open.fixNoRecord": "sin ficha: no se sabe si hay versión corregida",
+  "today.open.fixLoading": "leyendo la ficha",
 
   // -- L · bloques por tipo de equipo -----------------------------------------------------------------
   "today.blocks.h2": "Las CVE de hoy por tipo de equipo y fabricante",

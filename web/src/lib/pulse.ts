@@ -1,6 +1,7 @@
 import type { ChangeEntry } from "@/api/types";
 import type { TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
+import { flowLevels } from "./today";
 
 /**
  * Datos de B (pulso de 24 h) y J (latido de las fuentes) en En vivo (VS-FRONT-4, tramo 4). Cada uno
@@ -80,9 +81,11 @@ export function pulseFromFlow(doc: TodayFlow): Pulse {
     if (!c.observed_at?.startsWith(doc.day)) continue;
     const h = Number(c.observed_at.slice(11, 13));
     hours[h].n += 1;
-    if (isLv(c.level_final)) hours[h].alerts.push({ id: c.id, level: c.level_final });
+    // Una retirada (1.2.0) conserva su nivel, pero no es una alerta: no se pinta como tal.
+    if (isLv(c.level_final) && c.withdrawn !== true) hours[h].alerts.push({ id: c.id, level: c.level_final });
   }
-  return { via: "flow", source: "/v1/today/flow.json", day: doc.day, hours, total: doc.cves.length, levels: { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C }, nowHour: nowHourOf(doc.generated_at, doc.day), complete: doc.complete };
+  const { A, B, C } = flowLevels(doc).counts;
+  return { via: "flow", source: "/v1/today/flow.json", day: doc.day, hours, total: doc.cves.length, levels: { A, B, C }, nowHour: nowHourOf(doc.generated_at, doc.day), complete: doc.complete };
 }
 
 // -- latido de las fuentes -------------------------------------------------------------------------------

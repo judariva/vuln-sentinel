@@ -355,7 +355,7 @@ function Placeholder({ className, note }: { className: string; note?: string }) 
 }
 
 /** «Ver los datos»: la tabla que repite lo que dice cada escena (ESTILO §3, D-5). */
-function DataTable({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
+function DataTable({ caption, head, rows, simulated }: { caption: string; head: string[]; rows: (string | number)[][]; simulated?: boolean }) {
   return (
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>
@@ -371,6 +371,14 @@ function DataTable({ caption, head, rows }: { caption: string; head: string[]; r
           </tr>
         </thead>
         <tbody>
+          {/* Quien solo lee la tabla no ve el rótulo de la escena: la marca va dentro (como D3-3 en Hoy). */}
+          {simulated ? (
+            <tr data-testid="table-simulated">
+              <td colSpan={head.length} className="py-1 font-sans font-semibold">
+                {t("home.table.simulated")}
+              </td>
+            </tr>
+          ) : null}
           {rows.map((r, i) => (
             <tr key={i} className="border-t">
               {r.map((c, j) => (
@@ -410,7 +418,8 @@ function Hero({ day, mode, scenes, unknown, active }: { day: Day; mode: Mode; sc
   const summary = unknown
     ? t("home.hero.noData")
     : shown.length
-      ? tp("home.hero.shown", shown.length)
+      ? // Con el feed de alertas a medias, los equipos pintados son un mínimo.
+        tp(day.alertsComplete === false && !simulated ? "home.hero.shown.min" : "home.hero.shown", shown.length)
       : !simulated && plan.hidden
         ? t("home.hero.noType")
         : emptyPlan(day, mode, active);
@@ -439,6 +448,7 @@ function Hero({ day, mode, scenes, unknown, active }: { day: Day; mode: Mode; sc
           a.vendor ?? t("home.unknown"),
           `${a.level} · ${alertName(a, 60)}`,
         ])}
+        simulated={simulated}
       />
     </div>
   );
@@ -603,14 +613,18 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
   // Descartados = revisadas − alertas con novedad hoy, que solo da el día de hoy. Los días anteriores
   // solo tienen `funnel.alerted` (evaluaciones con alerta, otra cifra): restarlas de las revisadas
   // mezclaría dos cuentas (D3-7), así que la línea de descartados es solo hoy.
-  const discSeries = example ? [] : series.ingested.slice(0, upto).flatMap((v, i) => (v === null || i < n - 1 ? [] : [v - days[i].A - days[i].B - days[i].C]));
+  // Sin el feed de alertas (`unknown`), la serie ya no trae hoy: su último punto es un día anterior,
+  // cuyas A, B y C son `funnel.alerted`. Restarlas de las revisadas mezclaría las dos cuentas: nada.
+  const discSeries = example || unknown ? [] : series.ingested.slice(0, upto).flatMap((v, i) => (v === null || i < n - 1 ? [] : [v - days[i].A - days[i].B - days[i].C]));
   const sIn = inSeries.length ? inSeries : [day.total];
   const ok = day.sources.filter((s) => s.ok).length;
   const inDays = example ? t("home.kpi.in30") : tp("home.kpi.inDays", n);
   // Sin el feed de alertas, las cifras de alertas de hoy no se saben: «Sin datos», nunca 0 (I3).
-  const levelNote = (k: "A" | "B" | "C") => (unknown && !n ? t("home.kpi.noFeed") : `${sum(k)} ${inDays}`);
   // Con el feed de alertas a medias, cada nivel de hoy es un mínimo; un cero no se sabe.
   const cut = sim && day.alertsComplete === false;
+  // La suma lleva la columna de hoy: con el feed a medias, también es un mínimo.
+  const levelNote = (k: "A" | "B" | "C") =>
+    unknown && !n ? t("home.kpi.noFeed") : `${cut ? t("home.types.atLeast", { n: String(sum(k)) }) : sum(k)} ${inDays}`;
   const levelValue = (k: "A" | "B" | "C"): number | string =>
     unknown ? t("home.noData") : cut ? (day.byLevel[k] ? t("home.types.atLeast", { n: String(day.byLevel[k]) }) : t("home.noData")) : day.byLevel[k];
   const kpis: Kpi[] = [
@@ -826,7 +840,7 @@ function Cards({ day, mode, recs: given, recsError, active }: { day: Day; mode: 
       {day.alerted > top.length ? (
         <p className="mt-3 text-sm">
           <Link className="underline underline-offset-4" to={paths().today}>
-            {t("home.cards.all", { n: day.alerted })}
+            {t(day.alertsComplete === false ? "home.cards.all.min" : "home.cards.all", { n: day.alerted })}
           </Link>
         </p>
       ) : null}

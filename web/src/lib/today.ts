@@ -1,5 +1,55 @@
 import type { ChangeEntry, LatestAlert } from "@/api/types";
+import type { TodayFlow } from "@/engine/contract";
 import { ALERT_LEVELS, asLevel, type Level } from "@/theme/tokens";
+
+type AlertLevel = "A" | "B" | "C";
+
+/** Retiradas con nivel del documento del día (1.2.0): cuáles son y cuántas hay de cada nivel. */
+export interface FlowWithdrawn {
+  ids: ReadonlySet<string>;
+  byLevel: Record<AlertLevel, number>;
+  total: number;
+}
+
+const isAlertLevel = (v: unknown): v is AlertLevel => v === "A" || v === "B" || v === "C";
+
+/**
+ * Retiradas con nivel según `cves[].withdrawn` (D3-4, today-flow 1.2.0). Conservan su nivel y
+ * cuentan en `counts` y en `discard_counts.alerted`; quien pinta las alertas con novedad hoy las
+ * resta con esto.
+ *
+ * `null` (no se sabe; no se resta nada, como con 1.1.0) si alguna CVE con nivel no trae el campo
+ * (documento 1.1.0) o si la lista no trae todas las CVE con nivel del día (`complete: false` con el
+ * recorte antes de llegar a ellas). Nunca se inventa cuáles están retiradas.
+ */
+export function withdrawnOfFlow(doc: TodayFlow): FlowWithdrawn | null {
+  const leveled = doc.cves.filter((c) => isAlertLevel(c.level_final));
+  if (leveled.some((c) => typeof c.withdrawn !== "boolean")) return null;
+  if (leveled.length !== doc.counts.A + doc.counts.B + doc.counts.C) return null;
+  const byLevel: Record<AlertLevel, number> = { A: 0, B: 0, C: 0 };
+  const ids = new Set<string>();
+  for (const c of leveled) {
+    if (c.withdrawn !== true || !isAlertLevel(c.level_final)) continue;
+    ids.add(c.id);
+    byLevel[c.level_final]++;
+  }
+  return { ids, byLevel, total: ids.size };
+}
+
+/**
+ * A, B y C del documento del día sin las retiradas (que pasan a «sin nivel»), y cuántas retiradas
+ * con nivel hay. `withdrawn: null` si el documento no lo dice (`withdrawnOfFlow`): entonces los
+ * recuentos son los de `counts`, como con 1.1.0.
+ */
+export function flowLevels(doc: TodayFlow): { counts: Record<AlertLevel | "none", number>; withdrawn: number | null } {
+  const c = doc.counts;
+  const w = withdrawnOfFlow(doc);
+  if (!w) return { counts: { A: c.A, B: c.B, C: c.C, none: c.none }, withdrawn: null };
+  return {
+    counts: { A: c.A - w.byLevel.A, B: c.B - w.byLevel.B, C: c.C - w.byLevel.C, none: c.none + w.total },
+    withdrawn: w.total,
+  };
+}
 
 export interface TodayAlert {
   id: string;

@@ -232,3 +232,56 @@ test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es
   await expect(steps.nth(4)).toHaveText("Sin datos");
   await expect(page.locator("#cifras")).toContainText(`media de ${avg} evaluaciones con alerta al día. Hoy: sin datos`);
 });
+
+// -- VS-DATA-3B ------------------------------------------------------------------------------------
+
+/** El montaje con CVE_C retirada (`--withdrawn`): misma máquina que `baseURL`, otro puerto. */
+function withdrawnOrigin(baseURL: string | undefined) {
+  const u = new URL(baseURL!);
+  u.port = String(Number(process.env.VS_DATA_WITHDRAWN_PORT ?? 8793));
+  return u.origin;
+}
+
+type FlowCve = { id: string; level_final: string; withdrawn?: boolean };
+type Flow = { schema_version: string; complete: boolean; counts: Record<string, number>; cves: FlowCve[] };
+
+test("Retirada con documento 1.2.0: Inicio y En vivo la restan de su nivel y lo dicen (D3-4)", async ({ page, request, baseURL }) => {
+  const origin = withdrawnOrigin(baseURL);
+  const flow = await api<Flow>(request, `${origin}/v1/today/flow.json`);
+  expect(flow.schema_version).toBe("1.2.0");
+  expect(flow.complete).toBe(true);
+  const gone = flow.cves.filter((c) => c.withdrawn === true && c.level_final !== "none");
+  expect(gone.length).toBeGreaterThan(0);
+  // `counts` es del día entero: la retirada sigue en su nivel (el portal es quien la resta).
+  const minus = (lv: string) => flow.counts[lv] - gone.filter((c) => c.level_final === lv).length;
+  expect(minus("C")).toBeLessThan(flow.counts.C);
+  await page.goto(`${origin}/`);
+  const kpis = page.getByTestId("kpis");
+  for (const lv of ["A", "B", "C"]) {
+    await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("[data-value]")).toHaveAttribute("data-value", String(minus(lv)));
+  }
+  await page.goto(`${origin}/en-vivo`);
+  const bay = page.locator("#bay-dec").locator("..");
+  await expect(bay.getByTestId("bay-levels")).toContainText(`${gone.length} retirada`);
+});
+
+test("Retirada con documento 1.1.0 (sin withdrawn): los niveles, los de counts tal cual (mutante de D3-4)", async ({ page, request, baseURL }) => {
+  const origin = withdrawnOrigin(baseURL);
+  const flow = await api<Flow>(request, `${origin}/v1/today/flow.json`);
+  const old = { ...flow, schema_version: "1.1.0", cves: flow.cves.map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== "withdrawn"))) };
+  await page.route("**/v1/today/flow.json", (r) => r.fulfill({ json: old }));
+  await page.goto(`${origin}/`);
+  const kpis = page.getByTestId("kpis");
+  await expect(kpis.locator(".vs-kpi", { hasText: "Nivel C hoy" }).locator("[data-value]")).toHaveAttribute("data-value", String(flow.counts.C));
+});
+
+test("En vivo sin documento y con el feed completo cortado: «Decisiones» da mínimos, nunca cifra exacta (VS-DATA-3B)", async ({ page, request }) => {
+  const head = await api<Json>(request, "/v1/feed/all/changes");
+  await page.route("**/v1/today/flow.json", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
+  await page.route(/\/v1\/feed\/all\/changes/, (r) => r.fulfill({ json: { ...head, has_more: true, next: "2000-01-01T00:00:00Z,VS-CVE-2000-0001" } }));
+  await page.goto("/en-vivo");
+  const bay = page.locator("#bay-dec").locator("..");
+  await expect(bay.getByTestId("bay-levels")).toHaveAttribute("data-partial", "true");
+  await expect(bay.getByTestId("bay-dec-cut")).toContainText("cada nivel es un mínimo");
+  for (const b of await bay.getByTestId("bay-levels").locator("b").allTextContents()) expect(b).toMatch(/^(al menos \d+|Sin datos)$/);
+});

@@ -245,8 +245,8 @@
    "en": "Document of one day (today and yesterday only)"
   },
   "op.getDayFlow.description": {
-   "src": "10313daac5de",
-   "en": "Only the current UTC day and the previous one are kept: any other day gives `404`, the same as a day with no published document."
+   "src": "d25dd4be1ed2",
+   "en": "Only the current UTC day and the previous one are kept: any other day gives `404`, the same as a day with no published document. A document is served exactly as it was signed: the one for the day before 1.2.0 was deployed stays at `schema_version` `1.1.0` (no `cves[].withdrawn`)."
   },
   "op.getDayFlowSignature.summary": {
    "src": "d5486265047c",
@@ -1325,6 +1325,10 @@
   "today-flow/cves[].device_type": [
    "Tipo de equipo.",
    "Device type."
+  ],
+  "today-flow/cves[].withdrawn": [
+   "Retirada (REJECTED o withdrawn en la fuente). Desde 1.2.0; conserva su nivel y su motivo.",
+   "Withdrawn (REJECTED or withdrawn at the source). Since 1.2.0; keeps its level and its reason."
   ],
   "today-flow/in_progress": [
    "CVE en cola o en investigación. El agente todavía no está activo.",

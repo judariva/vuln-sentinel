@@ -21,7 +21,7 @@ import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
 import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
-import { summarizeToday, withdrawnIds, type TodaySummary } from "@/lib/today";
+import { flowLevels, summarizeToday, withdrawnIds, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { paths } from "@/routes";
 import { PagePurpose } from "@/components/PagePurpose";
@@ -224,8 +224,15 @@ function useAfterLoad(): boolean {
 function funnelOf(data: LiveData): FunnelKData {
   if (data.flowDoc) return funnelFromFlow(data.flowDoc);
   // Sin saber cuáles están retiradas, los niveles del feed no son fiables: la demo, rotulada.
-  if (data.dayLevels && data.dayLevels.withdrawn !== null) return funnelFromFeed(data.dayLevels.total, data.dayLevels.counts);
+  // Con el feed leído a medias, las cifras son un mínimo (`partial`) y se pintan así.
+  if (data.dayLevels && data.dayLevels.withdrawn !== null) return funnelFromFeed(data.dayLevels.total, data.dayLevels.counts, data.dayLevels.complete);
   return funnelSimulated();
+}
+
+/** Una cifra real del embudo: con el feed a medias, «al menos n» y, si es cero, «Sin datos». */
+function funnelCount(k: FunnelKData, n: number, simulated = false): string {
+  if (!k.partial || simulated) return formatCount(n);
+  return n ? `${tr("live.bay.atLeast")}${formatCount(n)}` : tr("live.count.noData");
 }
 
 const FRAME_BARE = "border-0 bg-transparent p-0";
@@ -265,15 +272,15 @@ function FunnelSection({ data }: { data: LiveData }) {
           {/* Sin GPU (WebGL por software o ninguno), la misma política que la portada (ADR-0024):
               no se carga three; las cifras de cada etapa, quietas, y la tabla debajo. */}
           <ol className="flex h-full flex-col items-center justify-center gap-2 font-mono text-sm">
-            {k.stages.filter((s) => !s.hidden).map((s) => (
+            {k.stages.map((s, i) => (s.hidden ? null : (
               <li key={s.label}>
-                <strong>{formatCount(s.n)}</strong> <span className="text-muted-foreground">{s.label}</span>
+                <strong>{funnelCount(k, s.n, k.simulatedStages.includes(i))}</strong> <span className="text-muted-foreground">{s.label}</span>
               </li>
-            ))}
+            )))}
             <li className="pt-2">
               {(["A", "B", "C"] as const).map((l) => (
                 <span key={l} className="mx-2">
-                  {l} <strong>{formatCount(k.out[l])}</strong>
+                  {l} <strong>{funnelCount(k, k.out[l])}</strong>
                 </span>
               ))}
             </li>
@@ -286,10 +293,15 @@ function FunnelSection({ data }: { data: LiveData }) {
         caption={tr("live.funnel.table")}
         head={[tr("live.funnel.col.stage"), tr("live.funnel.col.n"), tr("live.funnel.col.data")]}
         rows={[
-          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, formatCount(s.n), dataTag(k.simulatedStages.includes(i))]])),
-          ...(["A", "B", "C"] as const).map((l) => [tr("live.funnel.level", { level: l }), formatCount(k.out[l]), dataTag(false)]),
+          ...k.stages.flatMap((s, i) => (s.hidden ? [] : [[s.label, funnelCount(k, s.n, k.simulatedStages.includes(i)), dataTag(k.simulatedStages.includes(i))]])),
+          ...(["A", "B", "C"] as const).map((l) => [tr("live.funnel.level", { level: l }), funnelCount(k, k.out[l]), dataTag(false)]),
         ]}
       />
+      {k.partial ? (
+        <p role="status" className="mt-2 text-xs text-muted-foreground" data-testid="funnel-partial">
+          {tr("live.funnel.partial")}
+        </p>
+      ) : null}
     </ChartFrame>
   );
 }
@@ -651,6 +663,9 @@ function TopList({ model, items, planById, t, follow, onPick, solutionOf, summar
     return <p className="text-xs text-muted-foreground">{anyToday ? tr("live.top.replayEmpty") : tr("live.top.empty")}</p>;
   }
   return (
+    <>
+    {/* Con el feed de alertas a medias, la lista no es «todo lo que importa hoy»: lo dice. */}
+    {cut ? <p role="status" className="text-xs text-muted-foreground" data-testid="top-cut">{tr("live.top.cutMore")}</p> : null}
     <ol className="grid content-start gap-2" data-testid="top-list">
       {items.map((it) => {
         const [lt, tone] = liveText(model, planById.get(it.id), t, it);
@@ -679,6 +694,7 @@ function TopList({ model, items, planById, t, follow, onPick, solutionOf, summar
         );
       })}
     </ol>
+    </>
   );
 }
 
@@ -863,21 +879,26 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
 function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
   // Sin documento ni `latest.json`, el feed completo no dice cuáles están retiradas: sin reparto.
   const noWithdrawn = !model.counts && data.dayLevels !== null && data.dayLevels.withdrawn === null;
-  const lv = model.counts ?? (noWithdrawn ? null : data.dayLevels?.counts ?? null);
-  const withdrawn = model.counts ? 0 : data.dayLevels?.withdrawn ?? 0;
+  // Con documento 1.2.0, sus retiradas con nivel pasan a «sin nivel» (D3-4); con 1.1.0, `counts` tal cual.
+  const fromFlow = model.counts && data.flowDoc ? flowLevels(data.flowDoc) : null;
+  const lv = fromFlow?.counts ?? model.counts ?? (noWithdrawn ? null : data.dayLevels?.counts ?? null);
+  const withdrawn = model.counts ? fromFlow?.withdrawn ?? 0 : data.dayLevels?.withdrawn ?? 0;
   // Con documento, sus A, B y C son alertas (nivel final guardado). Sin él, los niveles salen de
   // `all`, que no son alertas (ADR-0038): el chip cuenta las del feed de alertas, o no sale. Si ese
   // feed no se leyó entero, la cifra es un mínimo y lo dice.
-  const alerts = model.counts ? model.counts.A + model.counts.B + model.counts.C : data.summary ? alertsOfDay(data.summary) : null;
+  const alerts = lv && model.counts ? lv.A + lv.B + lv.C : data.summary ? alertsOfDay(data.summary) : null;
   const minimum = !model.counts && !data.alertsComplete;
+  // Sin documento y con el feed completo leído a medias, cada nivel es un mínimo: un cero no se sabe.
+  const cut = !model.counts && data.dayLevels?.complete === false;
+  const cell = (n: number) => (!cut ? String(n) : n ? `${tr("live.bay.atLeast")}${n}` : tr("live.count.noData"));
   return (
     <Bay id="bay-dec" title={tr("live.bay.dec")} chip={alerts === null ? undefined : tp(minimum ? "live.bay.dec.chip.min" : "live.bay.dec.chip", alerts)}>
       {lv ? (
-        <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels">
+        <div className="grid grid-cols-4 gap-1.5" data-testid="bay-levels" data-partial={cut ? "true" : undefined}>
           {(["A", "B", "C", "none"] as const).map((l) => (
             <div key={l} className="grid justify-items-center gap-1 rounded-lg bg-surface-2 px-1 py-2 text-center">
               <Lv lv={l} />
-              <b className="text-2xl leading-none tabular-nums">{lv[l]}</b>
+              <b className={cn("leading-none tabular-nums", cut ? "text-sm" : "text-2xl")}>{cell(lv[l])}</b>
               {l === "none" ? <span className="text-[11px] leading-tight text-muted-foreground">{tr("live.bay.dec.feedOnly")}</span> : null}
               {l === "none" && withdrawn ? <span className="text-[11px] leading-tight text-muted-foreground">{tp("live.bay.dec.withdrawn", withdrawn)}</span> : null}
             </div>
@@ -886,6 +907,7 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
       ) : (
         <p className="text-xs text-muted-foreground">{tr(noWithdrawn ? "live.bay.dec.noLatest" : "error.levels")}</p>
       )}
+      {lv && cut ? <p role="status" className="text-xs text-muted-foreground" data-testid="bay-dec-cut">{tr("live.bay.dec.cut")}</p> : null}
       <p className="text-xs text-muted-foreground" data-testid="bay-dec-note">{tr(model.counts ? "live.funnel.note" : "live.funnel.note.feed")}</p>
     </Bay>
   );

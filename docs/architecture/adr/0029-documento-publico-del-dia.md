@@ -212,3 +212,38 @@ Contrato para el portal: `docs/feed/today-flow-1.x.md`.
 **Evidencia.** `tests/test_today_flow.py` (proyección exacta a 1.0.0 contra el fixture del portal y
 «1.1.0 solo añade»), `tests/test_cvss.py`, `tests/test_devices.py`, `tests/test_osv_dates.py`,
 `tests/test_alert_breakdown.py` y el e2e con PostgreSQL de `tests/test_jobs.py`.
+
+## Enmienda 1.2.0 (2026-12-14, VS-DATA-3B, decisión D3-4 de Juan)
+
+**Contexto.** Una CVE retirada (REJECTED) conserva su nivel hasta que una persona lo baje. En el
+documento 1.1.0 cuenta en `counts.A`/`B`/`C` y es `alerted`, y el portal no tiene cómo saber que
+está retirada: con documento, la pintaba como alerta con novedad hoy. Sin documento ya la restaba,
+con `latest.json`.
+
+**Decisión.** `schema_version` `1.2.0`, esquema `schema/today-flow-1.2.0.json` = 1.1.0 más
+`cves[].withdrawn` (booleano, obligatorio). El `1.1.0` se queda. `counts` y `discard_reason` **no
+cambian**: el esquema sigue obligando a `alerted` cuando hay nivel, y cambiarlo rompería la regla
+`alerted` ⇔ nivel que ya comprueban el portal y `prodcheck`. El portal resta las retiradas con
+nivel usando el campo, solo si la lista trae todas las CVE con nivel del día; con un documento
+1.1.0, o con la lista recortada antes de llegar a todas, no resta nada y no inventa. De paso, la
+descripción de `complete` dice también el tope de bytes (`MAX_CVES_BYTES`).
+
+**Alternativas descartadas.**
+
+- *Contar las retiradas fuera de `counts` o con `discard_reason: rejected` aunque tengan nivel:*
+  cambia el significado de cifras ya publicadas y la regla `alerted` ⇔ nivel.
+- *Que el portal cruce el documento con `latest.json`:* dos documentos de momentos distintos; una
+  petición más y un fallo más en cada pantalla con documento.
+
+**Consecuencias.**
+
+- Sin migraciones: `withdrawn` sale de `vulnerability.withdrawn_at`, que ya se guarda.
+- `prodcheck` acepta 1.1.0 y 1.2.0 (el cron diario corre contra producción también entre la fusión
+  y el despliegue) y en 1.2.0 exige `withdrawn` booleano.
+- El documento del día anterior al despliegue sigue en 1.1.0 (`/v1/days/{día}` lo sirve tal cual).
+
+**Evidencia.** `tests/test_today_flow.py` (`test_1_2_only_adds_withdrawn_to_1_1`,
+`test_older_readers_still_validate_1_2_documents`,
+`test_withdrawn_is_emitted_and_keeps_level_counts_and_reason`), `tests/test_prodcheck.py`,
+`tests/test_portal_fixture.py::test_withdrawn_flow_marks_the_rejected_cve_and_keeps_its_level`, el
+e2e con PostgreSQL de `tests/test_jobs.py` y el e2e de datos del portal (`web/e2e/datos.spec.ts`).

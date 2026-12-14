@@ -32,9 +32,15 @@ export interface FunnelStep {
   value: number;
 }
 
+/**
+ * Embudo del periodo. La primera etapa es `funnel.ingested`: CVE **vistas por primera vez** ese día,
+ * sin la carga inicial (`docs/metrics/queries.sql`, `funnel_daily`). No son las «revisadas» del
+ * glosario (`counts.ingested` del documento del día, que incluye la carga inicial y las CVE de otros
+ * días con un hecho nuevo): lo fija `tests/test_db.py::test_flow_and_funnel_differ_by_baseline_and_yesterday_level`.
+ */
 export function funnel(rows: MetricRow[]): FunnelStep[] {
   return [
-    { step: "Revisadas", value: sum(rows, METRIC.ingested) },
+    { step: "Vistas por primera vez", value: sum(rows, METRIC.ingested) },
     { step: "Elegibles", value: sum(rows, METRIC.eligible) },
     { step: "Candidatas", value: sum(rows, METRIC.candidate) },
     { step: "A, B o C", value: sum(rows, METRIC.alerted) },

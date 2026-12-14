@@ -87,6 +87,7 @@ export default {
   "today.open.tail.noFix": " · no fixed version",
   "today.open.tail.unknown": " · fixed version: date unknown",
   "today.open.tail.noRecord": " · alert page unavailable: fixed version unknown",
+  "today.open.tail.loading": " · reading the alert page",
   "today.open.due.past": "KEV due date: passed {d} d ago",
   "today.open.due": "KEV due date: {d} d",
   "today.open.legend": "●  published      ◆  advisory with fixed version      ┄  no fixed version, or unknown      ━  fixed version available",
@@ -99,6 +100,7 @@ export default {
   "today.open.noFix": "no fixed version",
   "today.open.fixUnknown": "fixed version available; date unknown",
   "today.open.fixNoRecord": "alert page unavailable: unknown whether there is a fixed version",
+  "today.open.fixLoading": "reading the alert page",
 
   // -- L · blocks by device type ------------------------------------------------------------------------
   "today.blocks.h2": "Today's CVEs by device type and vendor",

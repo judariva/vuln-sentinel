@@ -11,10 +11,10 @@ export default {
 
   // -- periodo (en Tendencias) -------------------------------------------------------------------------
   "transparency.funnel.title": "Embudo del periodo",
-  "metrics.funnel.caption": "CVE revisadas, candidatas y evaluaciones con alerta (A, B o C) en todo el periodo.",
+  "metrics.funnel.caption": "CVE vistas por primera vez (sin la carga inicial), candidatas y evaluaciones con alerta (A, B o C) en todo el periodo.",
   "transparency.funnel.chart": "Gráfica del embudo",
   "transparency.funnel.table": "Embudo en cifras",
-  "transparency.step.reviewed": "Revisadas",
+  "transparency.step.firstSeen": "Vistas por primera vez",
   "transparency.step.eligible": "Elegibles",
   "transparency.step.candidates": "Candidatas",
   "transparency.step.alerted": "A, B o C",

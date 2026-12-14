@@ -3,11 +3,11 @@
 Sustituye al guion de validación que se ejecutaba a mano en el navegador. Recibe la URL base del
 origen y comprueba, solo con GET:
 
-- **Documento del día** (`/v1/today/flow.json`): esquema 1.1.0, día real (no de ejemplo), frescura,
-  `discard_counts` y `device_type_counts` suman `counts.ingested`, los niveles de `counts` también,
-  cada CVE trae los campos 1.1.0, `alerted` ⇔ nivel A/B/C, y el nivel publicado nunca está por
-  debajo del de las reglas («la IA nunca baja un nivel»), y fuentes: que estén las esperadas (8 por
-  defecto) y en `ok` (si no, aviso).
+- **Documento del día** (`/v1/today/flow.json`): esquema 1.1.0 o 1.2.0, día real (no de ejemplo),
+  frescura, `discard_counts` y `device_type_counts` suman `counts.ingested`, los niveles de `counts`
+  también, cada CVE trae los campos de su versión (1.2.0: también `withdrawn`), `alerted` ⇔ nivel
+  A/B/C, y el nivel publicado nunca está por debajo del de las reglas («la IA nunca baja un
+  nivel»), y fuentes: que estén las esperadas (8 por defecto) y en `ok` (si no, aviso).
 - **Alertas** (`alerts/latest.json`): contrato 1.1.0 (cabecera, los 13 campos y sus valores),
   alertas con tipo `unknown` contadas contra un umbral (aviso) y `vendor_null`, las alertas sin
   fabricante: aviso si pasa de 0, o fallo con `--vendor-null fail`.
@@ -61,8 +61,13 @@ METRICS_PATH = "/v1/metrics/daily.json"
 HEAD_PATHS = ("/v1/feed/all/changes", "/v1/feed/alerts/changes")
 PORTAL_PATHS = ("/alertas",)  # páginas de la SPA servidas por el mismo origen (VS-FRONT-IA-2)
 PORTAL_MARK = b'id="root"'  # el índice de la SPA; la página de login de Access no lo lleva
-SCHEMA = "1.1.0"
+# El que emite publish (`vs.feed.today.SCHEMA_VERSION`). 1.1.0 se sigue aceptando: el cron diario
+# corre contra producción también entre la fusión y el despliegue de 1.2.0.
+FLOW_SCHEMA = "1.2.0"
+FLOW_SCHEMAS = ("1.1.0", FLOW_SCHEMA)
+SCHEMA = "1.1.0"  # alerts/latest.json
 CVE_FIELDS = ("discard_reason", "cvss_score", "epss", "vendor", "product", "device_type")
+CVE_FIELDS_1_2 = ("withdrawn",)  # D3-4: obligatorio en 1.2.0
 NEW_METRICS = ("alerts.by_vendor", "alerts.by_device_type", "ingested.by_device_type")
 # V10 (docs/feed/alerts-latest-1.x.md): los recuentos salen siempre, también a 0.
 KEV_COUNTS = (
@@ -168,8 +173,8 @@ def check_flow(doc: Any, now: datetime, opts: Options = Options()) -> list[Check
     if not isinstance(doc, Mapping) or doc.get("kind") != "today-flow":
         return [Check("flow.json es el documento del día", FAIL, "kind != today-flow")]
     out: list[Check] = []
-    out.append(_ok("flow.json es 1.1.0", doc.get("schema_version") == SCHEMA,
-                   doc.get("schema_version")))  # fmt: skip
+    version = doc.get("schema_version")
+    out.append(_ok("flow.json es 1.1.0 o 1.2.0", version in FLOW_SCHEMAS, version))
 
     day = doc.get("day")
     example = isinstance(day, str) and day.startswith(EXAMPLE_YEAR)
@@ -220,7 +225,7 @@ def check_flow(doc: Any, now: datetime, opts: Options = Options()) -> list[Check
                        {"pct": _pct(unknown, ingested)}, otherwise=WARN))  # fmt: skip
 
     out += check_sources(doc.get("sources"), opts)
-    out += check_cves(doc.get("cves"), ingested, opts)
+    out += check_cves(doc.get("cves"), ingested, opts, version)
     return out
 
 
@@ -245,14 +250,23 @@ def check_sources(sources: Any, opts: Options = Options()) -> list[Check]:  # no
     return out
 
 
-def check_cves(cves: Any, ingested: int | None, opts: Options = Options()) -> list[Check]:  # noqa: B008
+def check_cves(
+    cves: Any,
+    ingested: int | None,
+    opts: Options = Options(),  # noqa: B008
+    version: Any = FLOW_SCHEMA,
+) -> list[Check]:
     if not isinstance(cves, list) or not all(isinstance(c, Mapping) for c in cves):
         return [Check("cves es una lista de objetos", FAIL)]
     out: list[Check] = []
     out.append(_ok("hay CVE si se ingirió algo", bool(cves) or not ingested,
                    {"cves": len(cves), "ingested": ingested}))  # fmt: skip
-    missing = [c.get("id") for c in cves if any(k not in c for k in CVE_FIELDS)]
-    out.append(_ok("cada CVE trae los campos 1.1.0", not missing, {"faltan_en": missing[:10]}))
+    fields = CVE_FIELDS + (CVE_FIELDS_1_2 if version == FLOW_SCHEMA else ())
+    missing = [c.get("id") for c in cves if any(k not in c for k in fields)]
+    out.append(_ok("cada CVE trae los campos de su versión", not missing,
+                   {"version": version, "faltan_en": missing[:10]}))  # fmt: skip
+    bad = [c.get("id") for c in cves if "withdrawn" in c and not isinstance(c["withdrawn"], bool)]
+    out.append(_ok("withdrawn es booleano", not bad, {"ids": bad[:10]}))
     zero = [c.get("id") for c in cves if c.get("cvss_score") == 0 and not c.get("cvss_vector")]
     out.append(_ok("cvss_score nunca 0 por defecto", not zero, {"ids": zero[:10]}))
 
