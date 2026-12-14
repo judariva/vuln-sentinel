@@ -13,7 +13,8 @@ import type { OpenRow } from "./data";
  * desde que lo hay (tiempo disponible sin aplicar); el plazo de KEV en las de nivel A; «hoy» en azul.
  *
  * Correcciones del brief: cada punto lleva su letra de nivel en el rótulo (nunca solo color) y lo
- * desconocido (hay arreglo, pero la API no da su fecha) va en gris discontinuo, nunca vacío.
+ * desconocido va en gris discontinuo, nunca vacío: hay versión corregida, pero la ficha no da la
+ * fecha (`unknown`), o no hay ficha y no se sabe si la hay (`norecord`).
  */
 
 const MONO = '11px "Geist Mono Variable", "Geist Mono", monospace';
@@ -75,7 +76,8 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
       ctx.fillText(name, 12, y - 8);
       ctx.font = MONO;
       ctx.fillStyle = pal.muted;
-      const tail = o.fix === null ? tr("today.open.tail.noFix") : o.fix === "unknown" ? tr("today.open.tail.unknown") : "";
+      const tail =
+        o.fix === null ? tr("today.open.tail.noFix") : o.fix === "unknown" ? tr("today.open.tail.unknown") : o.fix === "norecord" ? tr("today.open.tail.noRecord") : "";
       ctx.fillText(`${tr("today.open.row", { level: o.level, d: String(-o.pub) })}${tail}`, 12, y + 9);
       ctx.lineCap = "round";
       ctx.strokeStyle = pal.hair;
@@ -84,7 +86,7 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
       ctx.moveTo(x0, y);
       ctx.lineTo(nowX, y);
       ctx.stroke();
-      if (o.fix === "unknown") {
+      if (o.fix === "unknown" || o.fix === "norecord") {
         // Desconocido: gris y discontinuo hasta donde haya llegado la entrada.
         ctx.strokeStyle = pal.unknown;
         ctx.lineWidth = 2;

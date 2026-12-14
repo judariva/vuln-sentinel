@@ -10,6 +10,8 @@ import { ALERT_LEVELS } from "@/theme/tokens";
 
 export const METRIC = {
   ingested: "funnel.ingested",
+  /** Mismas CVE que `counts.ingested` del documento del día; `funnel.ingested` cuenta otra cosa. */
+  ingestedByDevice: "ingested.by_device_type", // dimension = tipo de equipo
   eligible: "funnel.eligible",
   candidate: "funnel.candidate",
   alerted: "funnel.alerted", // dimension = nivel

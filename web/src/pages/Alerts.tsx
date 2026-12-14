@@ -17,6 +17,7 @@ import { fmtDay, t, tp } from "@/i18n";
 import "@/i18n/alerts";
 import { rt } from "@/i18n/rich";
 import { paths } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 
 /**
  * Alertas (VS-FRONT-IA-2, punto 12): ¿qué está en alerta ahora, y dónde está esta CVE? La lista de
@@ -43,6 +44,7 @@ export function AlertsPage() {
         <h1 id="alertas-titulo" className="vs-h1">
           {t("alerts.title")}
         </h1>
+        <PagePurpose k="purpose.alerts" />
         <p className="vs-lead max-w-[62ch]">{t("alerts.lead")}</p>
       </header>
       {state.status === "loading" ? <Loading label={t("alerts.loading")} /> : null}

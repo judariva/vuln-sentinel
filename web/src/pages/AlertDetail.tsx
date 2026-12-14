@@ -21,6 +21,7 @@ import { labels, t } from "@/i18n";
 import "@/i18n/alerts";
 import { rt } from "@/i18n/rich";
 import { cveOf, paths, screenName } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 import { levelClass, asLevel } from "@/theme/tokens";
 
 /** `impact_class` de la API → texto del glosario. Un valor sin traducción sale tal cual. */
@@ -149,6 +150,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
           {record.withdrawn ? <Badge variant="destructive">{t("alert.withdrawn")}</Badge> : null}
           {ext.disputed ? <Badge variant="outline" data-testid="disputed">{t("alert.disputed")}</Badge> : null}
         </div>
+        <PagePurpose k="purpose.detail" />
         <p className="text-sm" data-testid="alert-device">
           {t("alert.device")}{" "}
           {who.type ? (

@@ -236,7 +236,9 @@ const ROUTES: Record<Lang, Record<string, string>> = {
     "Cómo funciona": "/como-funciona",
     Referencia: "/docs/referencia",
     "En vivo": "/en-vivo",
+    // Redirige a la sección Fuentes de En vivo (VS-NAV-1).
     Fuentes: "/fuentes",
+    Documentación: "/docs",
     Hoy: "/hoy",
     Alertas: "/alertas",
     Ficha: "/alertas/VS-CVE-2099-1001",
@@ -251,6 +253,7 @@ const ROUTES: Record<Lang, Record<string, string>> = {
     Reference: "/en/docs/reference",
     Live: "/en/live",
     Sources: "/en/sources",
+    Documentation: "/en/docs",
     Today: "/en/today",
     Alerts: "/en/alerts",
     Record: "/en/alerts/VS-CVE-2099-1001",

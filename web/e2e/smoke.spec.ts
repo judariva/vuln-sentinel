@@ -45,8 +45,10 @@ const SCREENS = [
     ready: (p: Page) => expect(p.getByTestId("alert-not-found")).toBeVisible(),
   },
   { name: "Página no encontrada", path: "/no-existe", ready: (p: Page) => expect(p.getByTestId("not-found")).toBeVisible() },
-  { name: "Fuentes", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
-  { name: "Administración", path: "/gestion", ready: (p: Page) => expect(p.getByTestId("access-notice")).toBeVisible() },
+  // `/fuentes` redirige a la sección Fuentes de En vivo (VS-NAV-1). Gestión ya no está en el build
+  // público: su 404 lo comprueba `navegacion.spec.ts`.
+  { name: "Fuentes", h1: "Hoy en vivo", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
+  { name: "Documentación", path: "/docs", ready: (p: Page) => expect(p.getByTestId("docs-status")).toBeVisible() },
   { name: "En vivo", h1: "Hoy en vivo", path: "/en-vivo", ready: (p: Page) => expect(p.getByTestId("flow-notice")).toBeVisible() },
   {
     name: "En vivo (ejemplo)",
@@ -63,7 +65,8 @@ const SCREENS = [
   { name: "Trends (en)", h1: "Trends", path: "/en/trends", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Transparency (en)", h1: "Transparency", path: "/en/transparency", ready: firstChart },
   { name: "How it works (en)", h1: "How it works", path: "/en/how-it-works", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
-  { name: "Sources (en)", h1: "Sources", path: "/en/sources", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
+  { name: "Sources (en)", h1: "Today, live", path: "/en/sources", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
+  { name: "Documentation (en)", h1: "Documentation", path: "/en/docs", ready: (p: Page) => expect(p.getByTestId("docs-status")).toBeVisible() },
 ];
 
 const GRAVE = new Set(["serious", "critical"]);
@@ -282,7 +285,7 @@ test("Inicio sin documento del día: alertas reales del feed, ninguna simulada; 
 
 test("título único por ruta (VS-FRONT-IA-1, cambio 1)", async ({ page }) => {
   const titles = new Map<string, string>();
-  for (const path of ["/", "/hoy", "/alertas", "/en-vivo", "/tendencias", "/transparencia", "/como-funciona", "/alertas/VS-CVE-2099-1001", "/no-existe"]) {
+  for (const path of ["/", "/hoy", "/alertas", "/en-vivo", "/tendencias", "/transparencia", "/como-funciona", "/docs", "/alertas/VS-CVE-2099-1001", "/no-existe"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page).not.toHaveTitle("Portal");
@@ -428,7 +431,8 @@ test("indicador de fuentes: con todas, «● Fuentes N/N»; con una caída, «�
     await expect(page.getByTestId("sources-banner")).toContainText(`${head.sources[0].name} no da datos desde el `);
   }
   await page.getByTestId("sources-indicator").click();
-  await expect(page).toHaveURL(/\/fuentes$/);
+  // Fuentes es una sección de En vivo (VS-NAV-1).
+  await expect(page).toHaveURL(/\/en-vivo#fuentes$/);
   await expect(page.getByTestId("sources-table").locator('[data-status="unknown"]')).toContainText("Sin datos");
   expect(await graveViolations(page)).toEqual([]);
 });
@@ -726,7 +730,8 @@ test("idiomas: en inglés, el menú y los enlaces se quedan en /en/ (VS-I18N-1)"
   await page.goto("/en/today");
   await expect(page.getByTestId("level-A")).toBeVisible();
   const hrefs = await page.getByRole("navigation", { name: "Main" }).getByRole("link").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual(["/en/today", "/en/alerts", "/en/trends", "/en/live"]);
+  // Menú en 3 bloques (VS-NAV-1): Producto · Panel ejecutivo · Para equipos técnicos.
+  expect(hrefs).toEqual(["/en/how-it-works", "/en/live", "/en/transparency", "/en/today", "/en/alerts", "/en/trends", "/en/docs"]);
   await page.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" }).first().click();
   await expect(page).toHaveURL(/\/en\/alerts\/VS-CVE-2099-1001$/);
   await expect(page.getByRole("heading", { level: 2, name: "What to do" })).toBeVisible();

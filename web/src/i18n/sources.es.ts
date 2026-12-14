@@ -11,7 +11,10 @@ export default {
   "sources.table.title": "Estado y última lectura",
   "sources.table.desc.runs": "Estado de cada fuente, desde cuándo lo tiene y su última lectura correcta de hoy.",
   "sources.table.desc.noRuns": "Estado de cada fuente y desde cuándo lo tiene. La última lectura correcta sale del documento del día, que la API todavía no publica.",
-  "sources.table.caption": "Estado de cada fuente",
+  // Distinto del latido de En vivo («Estado de cada fuente»): dos tablas en la misma página (VS-NAV-1).
+  "sources.table.caption": "Estado y última lectura de cada fuente",
+  "sources.example": "Con datos de ejemplo no se consulta el estado de las fuentes.",
+  "sources.example.link": "Ver su estado real",
   "sources.col.source": "Fuente",
   "sources.col.state": "Estado",
   "sources.col.since": "Desde (UTC)",

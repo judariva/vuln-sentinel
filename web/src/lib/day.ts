@@ -78,6 +78,11 @@ export interface Day {
   generatedAt: string;
   /** Falso: `cves[]` va recortado; los recuentos siguen siendo del día entero. */
   complete: boolean;
+  /**
+   * Solo sin documento del día: `false` si el feed de cambios de alertas quedó a medias. Entonces
+   * `alerts`, `alerted` y `byLevel` son un mínimo y cero no es «ninguna».
+   */
+  alertsComplete?: boolean;
   /** Avisos de hoy (`counts.ingested`). */
   total: number;
   /** Piden actuar (`discard_counts.alerted`, o `A + B + C`). */

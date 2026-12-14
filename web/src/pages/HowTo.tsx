@@ -5,6 +5,7 @@ import { t, type PlainKey } from "@/i18n";
 import "@/i18n/howto";
 import { rt } from "@/i18n/rich";
 import { paths } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 
 /**
  * Cómo funciona (VS-FRONT-IA-1, cambio 7): solo texto. Niveles y plazos, quién decide, qué no hace,
@@ -91,6 +92,7 @@ export function HowToPage() {
         <h1 id="como-titulo" className="vs-h1">
           {t("nav.howto")}
         </h1>
+        <PagePurpose k="purpose.howto" />
         <p className="vs-lead max-w-[72ch]">{t("howto.lead", { brand })}</p>
         <nav aria-label={t("howto.toc")}>
           <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">

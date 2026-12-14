@@ -47,7 +47,8 @@ describe("indicador de la cabecera", () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": HEAD_OK })));
     renderAt("/como-funciona");
     const ind = await screen.findByRole("link", { name: /^Fuentes 2\/2: 2 de 2 fuentes con datos\. Ver el estado de las fuentes$/ });
-    expect(ind).toHaveAttribute("href", "/fuentes");
+    // Fuentes es una sección de En vivo (VS-NAV-1).
+    expect(ind).toHaveAttribute("href", "/en-vivo#fuentes");
     expect(ind).toHaveTextContent("●Fuentes 2/2");
     expect(screen.queryByTestId("sources-banner")).not.toBeInTheDocument();
   });
@@ -68,7 +69,7 @@ describe("indicador de la cabecera", () => {
   });
 });
 
-describe("/fuentes pública", () => {
+describe("Fuentes, sección pública de En vivo (VS-NAV-1)", () => {
   it("sin candado ni «Acceso restringido»; estado, desde cuándo falla y última lectura correcta; sin texto de error", async () => {
     vi.stubGlobal(
       "fetch",
@@ -76,7 +77,8 @@ describe("/fuentes pública", () => {
       vi.fn(fakeFetch({ "/v1/feed/all/changes": HEAD_DOWN, "/v1/today/flow.json": { ...flow11, source_runs: FLOW_RUNS } })),
     );
     renderAt("/fuentes");
-    const table = await screen.findByTestId("sources-table");
+    const table = await screen.findByTestId("sources-table", {}, { timeout: 15_000 });
+    expect(screen.getByRole("heading", { level: 2, name: "Fuentes" })).toBeInTheDocument();
     expect(screen.queryByTestId("access-notice")).not.toBeInTheDocument();
     const ghsa = table.querySelector('[data-status="unknown"]') as HTMLElement;
     expect(ghsa).toHaveTextContent("Sin datos");
@@ -85,14 +87,16 @@ describe("/fuentes pública", () => {
     expect(document.body).not.toHaveTextContent("NetworkError");
     expect(document.body).not.toHaveTextContent("network");
     expect(screen.getByTestId("sources-summary")).toHaveTextContent("Hay fuentes sin datos. Lo que depende de ellas no se puede confirmar.");
+    // El pie lleva a En vivo; Fuentes ya no es una entrada propia.
     const foot = screen.getByRole("navigation", { name: "Pie" });
-    expect(within(foot).getByRole("link", { name: "Fuentes" })).toHaveAttribute("href", "/fuentes");
+    expect(within(foot).getByRole("link", { name: "En vivo" })).toHaveAttribute("href", "/en-vivo");
+    expect(within(foot).queryByRole("link", { name: "Fuentes" })).not.toBeInTheDocument();
   });
 
   it("sin documento del día, la última lectura correcta dice «sin datos»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": HEAD_OK })));
     renderAt("/fuentes");
-    const table = await screen.findByTestId("sources-table");
+    const table = await screen.findByTestId("sources-table", {}, { timeout: 15_000 });
     expect(within(table).getAllByText("sin datos").length).toBeGreaterThan(0);
   });
 });

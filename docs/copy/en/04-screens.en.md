@@ -20,6 +20,28 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `nav.restricted` | (restricted access) |
 | `nav.theme.light` | Switch to light theme |
 | `nav.theme.dark` | Switch to dark theme |
+| `nav.group.product` | Product |
+| `nav.group.panel` | Executive dashboard |
+| `nav.group.tech` | For technical teams |
+| `nav.docs` | Documentation |
+| `nav.menu` | Menu |
+| `foot.more` | More |
+| `purpose.home` | What is it and what does it solve for me? |
+| `purpose.howto` | What criteria does it use, and what does it not do? |
+| `purpose.live` | What is it doing right now, and with what controls? |
+| `purpose.transparency` | Does the monitor work, what does it miss and what does it cost? |
+| `purpose.today` | What needs attention today? |
+| `purpose.alerts` | Which alerts are current? Search for one. |
+| `purpose.detail` | What is this CVE, what should I do and by when? |
+| `purpose.trends` | How is it evolving and where is it concentrated? |
+| `purpose.docs` | How do I connect to the feed, consume it and check its signature? |
+| `docs.lead` | For anyone wiring the feed into a scanner, a SIEM, a ticketing tool or a script. |
+| `docs.status` | In preparation. The first-call tutorial, the guides and the API reference are not published yet. |
+| `docs.now.title` | Available now |
+| `docs.now.feed` | How to read the feed |
+| `docs.now.sign` | How to check the signature |
+| `sources.example` | With example data, source status is not queried. |
+| `sources.example.link` | View their real status |
 | `level.A.name` | A · Exploited |
 | `level.B.name` | B · Public exploit |
 | `level.C.name` | C · Takeover, no known exploit |
@@ -150,6 +172,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.top.title` | What matters today |
 | `live.top.caption` | A to C, newest first. |
 | `live.top.empty` | No current alerts new or changed today. |
+| `live.top.cut` | The alerts feed wasn't read in full: we don't know whether there are alerts new or changed today. |
 | `live.top.replayEmpty` | Nothing with a level yet at this point in the replay. |
 | `live.fix.loading` | Looking up the fixed version in its record… |
 | `live.fix.error` | Couldn't read its record: open the record page. |

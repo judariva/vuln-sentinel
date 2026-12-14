@@ -9,6 +9,9 @@ import "@/i18n/shared";
 import "@/i18n/sources";
 import { utc } from "@/lib/format";
 import { loadSourcesPage, type SourceRow } from "@/lib/sourcesHealth";
+import { paths, SOURCES_ANCHOR } from "@/routes";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router";
 
 /**
  * Fuentes (VS-FRONT-IA-2, punto 10): pública y con datos reales. ¿Qué fuentes responden y desde
@@ -26,20 +29,51 @@ const STATE: Record<string, { mark: string; label: PlainKey }> = {
 const stateOf = (s: string) => STATE[s] ?? STATE.unknown;
 const beamStatus = (s: string): RunStatus => (s === "ok" || s === "partial" ? s : "unknown");
 
-export function SourcesPage() {
-  const state = useApi("sources-page", loadSourcesPage, REFRESH_MS);
+/**
+ * Fuentes como sección de En vivo (VS-NAV-1, decisión 2 de VS-PAGES-1). Es la antigua página
+ * `/fuentes`, sin cambiar sus datos ni su diseño: solo baja un nivel de título (H2 y H3). `/fuentes`
+ * redirige a `#fuentes`; al llegar con esa ancla, la sección se trae a la vista cuando ya tiene datos.
+ * Con `?ejemplo`, En vivo no llama a la API: la sección lo dice y enlaza al estado real.
+ */
+export function SourcesSection() {
+  const { search } = useLocation();
+  const example = new URLSearchParams(search).has("ejemplo");
   return (
-    <section aria-labelledby="fuentes-titulo" className="space-y-6">
+    <section id={SOURCES_ANCHOR} aria-labelledby="fuentes-titulo" className="scroll-mt-4 space-y-6" data-testid="sources-section">
       <header className="space-y-2">
-        <h1 id="fuentes-titulo" className="text-2xl font-semibold tracking-tight">
+        <h2 id="fuentes-titulo" className="text-xl font-semibold tracking-tight">
           {t("sources.title")}
-        </h1>
+        </h2>
         <p className="max-w-[62ch] text-muted-foreground">{t("sources.lead")}</p>
       </header>
+      {example ? (
+        <p data-testid="sources-example">
+          {t("sources.example")}{" "}
+          <Link className="underline underline-offset-4" to={`${paths().live}#${SOURCES_ANCHOR}`}>
+            {t("sources.example.link")}
+          </Link>
+        </p>
+      ) : (
+        <SourcesLive />
+      )}
+    </section>
+  );
+}
+
+function SourcesLive() {
+  const state = useApi("sources-page", loadSourcesPage, REFRESH_MS);
+  const { hash } = useLocation();
+  const loaded = state.status !== "loading";
+  useEffect(() => {
+    // `?.()`: jsdom no tiene scrollIntoView; un salto que falla no puede tumbar la pantalla.
+    if (loaded && hash === `#${SOURCES_ANCHOR}`) document.getElementById(SOURCES_ANCHOR)?.scrollIntoView?.();
+  }, [loaded, hash]);
+  return (
+    <>
       {state.status === "loading" ? <Loading label={t("sources.loading")} /> : null}
       {state.status === "error" ? <LoadError error={state.error} onRetry={state.retry} /> : null}
       {state.status === "ok" ? <SourcesView rows={state.data.rows} withRuns={state.data.withRuns} runsCut={state.data.runsCut} modified={state.data.modified} /> : null}
-    </section>
+    </>
   );
 }
 
@@ -66,7 +100,7 @@ function SourcesView({ rows, withRuns, runsCut, modified }: { rows: SourceRow[];
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>{t("sources.table.title")}</h2>
+            <h3>{t("sources.table.title")}</h3>
           </CardTitle>
           <CardDescription>{withRuns ? t("sources.table.desc.runs") : t("sources.table.desc.noRuns")}</CardDescription>
         </CardHeader>
@@ -126,7 +160,7 @@ function SourcesView({ rows, withRuns, runsCut, modified }: { rows: SourceRow[];
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>{t("sources.flow.title")}</h2>
+            <h3>{t("sources.flow.title")}</h3>
           </CardTitle>
           <CardDescription>{t("sources.flow.desc")}</CardDescription>
         </CardHeader>

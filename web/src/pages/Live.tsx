@@ -24,6 +24,7 @@ import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText,
 import { summarizeToday, withdrawnIds, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { paths } from "@/routes";
+import { PagePurpose } from "@/components/PagePurpose";
 import { levelClass } from "@/theme/tokens";
 import { ChartFrame } from "@/charts/ChartFrame";
 import { Clock24 } from "@/charts/Clock24";
@@ -65,8 +66,12 @@ interface LiveData {
   flowDoc: TodayFlow | null;
   head: HeadInput;
   summary: TodaySummary | null;
-  /** Nivel actual de cada CVE con cambios hoy en el feed completo (para los recuentos sin documento). */
-  dayLevels: { counts: Record<"A" | "B" | "C" | "none", number>; total: number; complete: boolean } | null;
+  /**
+   * Nivel actual de cada CVE con cambios hoy en el feed completo (para los recuentos sin documento).
+   * `withdrawn`: cuántas de `none` son retiradas con nivel; `null` si no se pudo leer `latest.json` y
+   * no se sabe cuáles lo están: entonces el reparto por nivel no es fiable y no se pinta (fail-closed).
+   */
+  dayLevels: { counts: Record<"A" | "B" | "C" | "none", number>; withdrawn: number | null; total: number; complete: boolean } | null;
   example: Record<string, ExampleSolution> | null;
   /** B · pulso de 24 h: del feed completo (la misma petición que `dayLevels`) o, en el ejemplo, del documento. */
   pulse: Pulse | null;
@@ -84,29 +89,43 @@ function alertsOfDay(summary: TodaySummary): number {
   return summary.byLevel.A.length + summary.byLevel.B.length + summary.byLevel.C.length;
 }
 
-/** Una CVE retirada cuenta en el total del día, pero sin nivel (como `summarizeToday`). */
-function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean, withdrawn: ReadonlySet<string>): LiveData["dayLevels"] {
+/**
+ * Una CVE retirada cuenta en el total del día, pero sin nivel (como `summarizeToday`). Sin el conjunto
+ * de retiradas (`null`), los niveles no se saben: `withdrawn: null`.
+ */
+function dayLevels(generatedAt: string, entries: ChangeEntry[], complete: boolean, withdrawn: ReadonlySet<string> | null): LiveData["dayLevels"] {
   const day = generatedAt.slice(0, 10);
   const last = new Map<string, ChangeEntry>();
   for (const e of entries) if (e.modified.startsWith(day) && (last.get(e.id)?.modified ?? "") <= e.modified) last.set(e.id, e);
   const counts = { A: 0, B: 0, C: 0, none: 0 };
-  for (const e of last.values()) counts[!withdrawn.has(e.id) && (e.level === "A" || e.level === "B" || e.level === "C") ? e.level : "none"]++;
-  return { counts, total: last.size, complete };
+  let out = 0;
+  for (const e of last.values()) {
+    const leveled = e.level === "A" || e.level === "B" || e.level === "C";
+    const gone = withdrawn?.has(e.id) ?? false;
+    if (leveled && gone) out++;
+    counts[leveled && !gone ? e.level : "none"]++;
+  }
+  return { counts, withdrawn: withdrawn ? out : null, total: last.size, complete };
 }
 
 async function loadReal(signal: AbortSignal): Promise<LiveData> {
-  const [flow, head, alerts, all] = await Promise.all([
+  // `latest.json` va aparte de los cambios de alertas: si fallan solo los cambios, sigue diciendo qué
+  // CVE están retiradas.
+  const [flow, head, alertChanges, latest, all] = await Promise.all([
     getTodayFlow(signal),
     getChangesHead(signal).then((h): HeadInput => ({ status: "ok", ...h })).catch((): HeadInput => ({ status: "error" })),
-    Promise.all([getAllChanges("alerts", signal), getAlertsLatest(signal)])
-      .then(([c, l]) => ({ summary: summarizeToday(c.generatedAt || l.generated_at, c.entries, l.alerts), entries: c.entries, complete: c.complete, withdrawn: withdrawnIds(l.alerts) }))
-      .catch(() => null),
+    getAllChanges("alerts", signal).catch(() => null),
+    getAlertsLatest(signal).catch(() => null),
     getAllChanges("all", signal).catch(() => null),
   ]);
   if (signal.aborted) throw new DOMException("abortado", "AbortError");
+  const alerts =
+    alertChanges && latest
+      ? { summary: summarizeToday(alertChanges.generatedAt || latest.generated_at, alertChanges.entries, latest.alerts), entries: alertChanges.entries, complete: alertChanges.complete, withdrawn: withdrawnIds(latest.alerts) }
+      : null;
   // Solo sin documento del día: con él, los totales son los suyos y las retiradas no se restan aquí.
-  // Sin el feed de alertas no se sabe cuáles son: los niveles son los del feed completo.
-  const withdrawn = (flow.status === "ok" ? undefined : alerts?.withdrawn) ?? new Set<string>();
+  // Sin `latest.json` no se sabe cuáles están retiradas: `null`, y el reparto por nivel no se pinta.
+  const withdrawn = flow.status === "ok" ? new Set<string>() : latest ? withdrawnIds(latest.alerts) : null;
   return {
     flow,
     flowDoc: flow.status === "ok" ? flow.doc : null,
@@ -114,7 +133,8 @@ async function loadReal(signal: AbortSignal): Promise<LiveData> {
     summary: alerts?.summary ?? null,
     dayLevels: all ? dayLevels(all.generatedAt, all.entries, all.complete, withdrawn) : null,
     example: null,
-    pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries, withdrawn) : null,
+    // Con `alerts` hay `latest.json`: `withdrawn` solo es `null` sin él.
+    pulse: all && alerts ? pulseFromFeed(all.generatedAt, all.entries, all.complete && alerts.complete, alerts.entries, withdrawn ?? new Set<string>()) : null,
     pulseMissing: !all ? "all" : !alerts ? "alerts" : null,
     alertsComplete: alerts?.complete ?? false,
   };
@@ -150,9 +170,19 @@ export function LivePage() {
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
       {state.status === "ok" && <LiveView data={state.data} tourAsk={tourAsk} />}
       {state.status === "ok" && <LiveCharts data={state.data} />}
+      {/* Fuentes, como sección (VS-NAV-1). Bloque aparte: no suma al presupuesto de En vivo. Se
+          monta cuando En vivo ya tiene su contenido: antes, la escena llegaba después y empujaba la
+          sección dentro de la vista (CLS 0,52 en Lighthouse escritorio). */}
+      {state.status !== "loading" && (
+        <Suspense fallback={null}>
+          <SourcesSection />
+        </Suspense>
+      )}
     </section>
   );
 }
+
+const SourcesSection = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesSection })));
 
 function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void }) {
   return (
@@ -161,6 +191,7 @@ function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void 
         <h1 id="vivo-titulo" className="text-2xl font-semibold tracking-tight">
           {tr("live.title")}
         </h1>
+        <PagePurpose k="purpose.live" />
         <p className="max-w-[70ch] text-muted-foreground">{tr("live.lead")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -192,7 +223,8 @@ function useAfterLoad(): boolean {
 /** Mismo número del día que el resto de la pantalla (D-6): `flow.json` y, sin él, el feed completo. */
 function funnelOf(data: LiveData): FunnelKData {
   if (data.flowDoc) return funnelFromFlow(data.flowDoc);
-  if (data.dayLevels) return funnelFromFeed(data.dayLevels.total, data.dayLevels.counts);
+  // Sin saber cuáles están retiradas, los niveles del feed no son fiables: la demo, rotulada.
+  if (data.dayLevels && data.dayLevels.withdrawn !== null) return funnelFromFeed(data.dayLevels.total, data.dayLevels.counts);
   return funnelSimulated();
 }
 
@@ -550,6 +582,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
             {tr("live.top.title")} <span className="text-xs font-normal text-muted-foreground">{tr("live.top.caption")}</span>
           </h2>
           <TopList model={model} items={top} planById={planById} t={t} follow={follow} summaryOk={data.flow.status === "ok" || data.summary !== null} anyToday={ranked.length > 0}
+            cut={data.flow.status !== "ok" && !data.alertsComplete}
             solutionOf={solutionOf}
             onPick={(id) => { setFollow((f) => (f === id ? null : id)); setSelected(null); setTour(-1); }} />
           <div className="grid gap-2 border-t pt-2.5 text-[13px]" aria-live="polite" data-testid="detail">
@@ -604,14 +637,17 @@ function Legend() {
   );
 }
 
-function TopList({ model, items, planById, t, follow, onPick, solutionOf, summaryOk, anyToday }: {
+function TopList({ model, items, planById, t, follow, onPick, solutionOf, summaryOk, anyToday, cut }: {
   model: Model; items: TopItem[]; planById: Map<string, Plan>; t: number; follow: string | null; onPick: (id: string) => void;
   solutionOf: (id: string) => Solution | "error" | undefined; summaryOk: boolean; anyToday: boolean;
+  /** Sin documento, el feed de alertas se leyó a medias: una lista vacía no es «ninguna». */
+  cut: boolean;
 }) {
   const { pathname, search } = useLocation();
   const from = `${pathname}${search}`;
   if (!summaryOk) return <p className="text-xs text-muted-foreground">{tr("error.feedAlerts")}</p>;
   if (!items.length) {
+    if (cut && !anyToday) return <p role="status" className="text-xs text-muted-foreground">{tr("live.top.cut")}</p>;
     return <p className="text-xs text-muted-foreground">{anyToday ? tr("live.top.replayEmpty") : tr("live.top.empty")}</p>;
   }
   return (
@@ -825,7 +861,10 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
 }
 
 function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
-  const lv = model.counts ?? data.dayLevels?.counts ?? null;
+  // Sin documento ni `latest.json`, el feed completo no dice cuáles están retiradas: sin reparto.
+  const noWithdrawn = !model.counts && data.dayLevels !== null && data.dayLevels.withdrawn === null;
+  const lv = model.counts ?? (noWithdrawn ? null : data.dayLevels?.counts ?? null);
+  const withdrawn = model.counts ? 0 : data.dayLevels?.withdrawn ?? 0;
   // Con documento, sus A, B y C son alertas (nivel final guardado). Sin él, los niveles salen de
   // `all`, que no son alertas (ADR-0038): el chip cuenta las del feed de alertas, o no sale. Si ese
   // feed no se leyó entero, la cifra es un mínimo y lo dice.
@@ -840,11 +879,12 @@ function DecisionsBay({ model, data }: { model: Model; data: LiveData }) {
               <Lv lv={l} />
               <b className="text-2xl leading-none tabular-nums">{lv[l]}</b>
               {l === "none" ? <span className="text-[11px] leading-tight text-muted-foreground">{tr("live.bay.dec.feedOnly")}</span> : null}
+              {l === "none" && withdrawn ? <span className="text-[11px] leading-tight text-muted-foreground">{tp("live.bay.dec.withdrawn", withdrawn)}</span> : null}
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">{tr("error.levels")}</p>
+        <p className="text-xs text-muted-foreground">{tr(noWithdrawn ? "live.bay.dec.noLatest" : "error.levels")}</p>
       )}
       <p className="text-xs text-muted-foreground" data-testid="bay-dec-note">{tr(model.counts ? "live.funnel.note" : "live.funnel.note.feed")}</p>
     </Bay>
