@@ -220,7 +220,8 @@ describe("rótulos de los gráficos con la lista recortada (revisión de cobertu
     const d = truncated(flow12([B_ID]));
     const { container, unmount } = render(<Clock24 data={clockFrom(pulseFromFlow(d), d)} />);
     const span = container.querySelector("[data-at-most]");
-    expect(span).toHaveTextContent(/^como mucho 1 A · 0 B · 1 C$/);
+    // VS-DATA-3D: la cota va en cada nivel con cifra; antes, un solo «como mucho» delante de los tres.
+    expect(span).toHaveTextContent(/^como mucho 1 A · 0 B · como mucho 1 C$/);
     unmount();
     const e = flow12([B_ID]);
     const exact = render(<Clock24 data={clockFrom(pulseFromFlow(e), e)} />);
@@ -266,9 +267,13 @@ describe("puerta: casos límite (revisión de cobertura)", () => {
   });
 
   it("un id repetido no cuenta dos veces", () => {
+    // VS-DATA-3D: con `counts.B` 2, el tope de `Math.min` ya no tapa una doble cuenta.
     const d = flow12([B_ID]);
+    d.counts.B = 2;
     d.cves.push(structuredClone(d.cves.find((c) => c.id === B_ID)!));
-    expect(withdrawnOfFlow(d)!.byLevel.B).toBe(1);
+    const w = withdrawnOfFlow(d)!;
+    expect(w.byLevel.B).toBe(1);
+    expect(w.total).toBe(1);
   });
 
   it("`discard_counts.alerted` menor que las retiradas: sin desglose, nada negativo", () => {

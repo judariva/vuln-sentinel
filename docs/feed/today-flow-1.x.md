@@ -58,8 +58,10 @@ obligatorio en cada CVE. El `1.1.0` se queda.
   solo pasa con más de 2 000 o con el tope de bytes), resta las retiradas que ve y pinta A, B, C y
   las alertas con novedad hoy como «como mucho n», con un aviso: las que faltan en la lista pueden
   estar retiradas (VS-DATA-3C). Nunca resta más que `counts` de un nivel ni inventa cuáles están
-  retiradas. Un documento 1.2.0 con alguna CVE sin `withdrawn` booleano no es válido: el portal lo
-  trata como sin documento.
+  retiradas. Cuenta CVE distintas, no filas: un id repetido no cuenta dos veces ni tapa una CVE que
+  falta, y si sus filas no coinciden (nivel o `withdrawn`), no es exacto (VS-DATA-3D). Un documento
+  1.2.0 con alguna CVE sin `withdrawn` booleano no es válido: el portal lo trata como sin documento.
+  Tampoco uno cuya `schema_version` no sea `1.<menor>.<parche>` («1.2», «1.2.0-rc»).
 - **`complete`.** También es `false` si `cves` supera `MAX_CVES_BYTES` (3 000 000 bytes canónicos,
   `src/vs/feed/today.py`), no solo con más de 2 000 CVE. La descripción del esquema 1.2.0 lo dice.
 - **Compatibilidad.** Un lector de 1.0.0 o de 1.1.0 que ignora lo que no conoce (campos nuevos y

@@ -128,6 +128,16 @@ function Dots({ dots, cols, lit }: { dots: number; cols: number; lit: Map<number
 const fmt = (n: number) => fmtNum(n);
 const pct = (n: number, of: number) => `${fmtNum((n / Math.max(1, of)) * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} %`;
 
+/**
+ * Porcentaje de una barra con su cota (VS-DATA-3D): «como mucho» o «al menos» delante. Un máximo de 0
+ * es 0; un mínimo de 0 no se sabe: «Sin datos».
+ */
+function barText(b: Bar, of: number): string {
+  if (b.bound === "max" && b.n) return t("home.types.atMost", { n: pct(b.n, of) });
+  if (b.bound === "min") return b.n ? t("home.types.atLeast", { n: pct(b.n, of) }) : t("home.noData");
+  return pct(b.n, of);
+}
+
 /** `atMost` (VS-DATA-3C): `alerted` es una cota superior (1.2.0 con la lista recortada). */
 export function Radar({ total, alerted, levels, tabs, simulated, atMost }: { total: number; alerted: number; levels: AlertLevel[]; tabs: RadarTab[]; simulated: boolean; atMost?: boolean }) {
   const k = total > MAX_DOTS ? Math.ceil(total / MAX_DOTS) : 1;
@@ -170,7 +180,9 @@ export function Radar({ total, alerted, levels, tabs, simulated, atMost }: { tot
           <span>{t("today.radar.of", { total })}</span>
         </div>
         <p className="vs-sub">
-          {k > 1 ? t("today.radar.cellGroup", { k }) : t("today.radar.cellOne")} {alerted === 1 ? t("today.radar.litOne") : t("today.radar.litOther", { n: alerted })}
+          {k > 1 ? t("today.radar.cellGroup", { k }) : t("today.radar.cellOne")}{" "}
+          {/* VS-DATA-3D: con `atMost`, la cifra es un máximo, también aquí (ni «la que», que afirma una). */}
+          {atMost && alerted ? t("today.radar.litAtMost", { n: fmt(alerted) }) : alerted === 1 ? t("today.radar.litOne") : t("today.radar.litOther", { n: alerted })}
         </p>
         <Dots dots={dots} cols={cols} lit={lit} />
         {simulated ? <Simulated missing={t("today.missing.flow")}>{t("today.radar.simulated")}</Simulated> : null}
@@ -199,10 +211,10 @@ export function Radar({ total, alerted, levels, tabs, simulated, atMost }: { tot
         {cur ? (
           <div className="vs-bars" role="tabpanel" id="f-panel" aria-labelledby={`f-tab-${cur.key}`} data-tab={cur.key} data-status={cur.simulated ? "simulated" : "real"}>
             {cur.bars.map((b) => (
-              <div key={b.label} className="vs-bar">
+              <div key={b.label} className="vs-bar" data-bound={b.bound}>
                 <span>{b.label}</span>
                 <b>
-                  {pct(b.n, cur.of)} <span className="sr-only">{t("today.radar.bar", { n: b.n })}</span>
+                  {barText(b, cur.of)} <span className="sr-only">{t("today.radar.bar", { n: b.n })}</span>
                 </b>
                 <div className="vs-t" aria-hidden="true">
                   <span className={`vs-tone-${b.tone}`} style={{ width: grown ? `${Math.max(0.6, (b.n / Math.max(1, cur.of)) * 100)}%` : 0 }} />

@@ -15,6 +15,7 @@ export default {
   "today.radar.cellGroup": "Cada cuadro es un grupo de {k} CVE revisadas hoy.",
   "today.radar.litOne": "En color, la que tiene alerta (A, B o C).",
   "today.radar.litOther": "En color, las {n} que tienen alerta (A, B o C).",
+  "today.radar.litAtMost": "En color, las que tienen alerta (A, B o C): como mucho {n}.",
   "today.radar.simulated": "cifras de un día normal",
   "today.radar.tabs": "Detalle",
   "today.radar.bar": "({n} CVE)",

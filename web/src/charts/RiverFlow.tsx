@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 // `t` es el tiempo del lienzo: el texto va con `tr`.
 import { fmtNum, t as tr } from "@/i18n";
-import type { Fate } from "@/lib/day";
+import type { Bound, Fate } from "@/lib/day";
 import { LiveCanvas } from "./LiveCanvas";
 import type { Frame } from "./useLiveCanvas";
 import { glowDot, seeded } from "./fx";
@@ -38,10 +38,17 @@ export interface RiverInput {
   sources: { name: string; weight: number }[];
   fates: Record<Fate, number>;
   /**
-   * VS-DATA-3C: lista del día recortada (1.2.0). A, B y C son un máximo y `d1` un mínimo (pueden
-   * faltar retiradas); `d2` no cambia (lo que sale de A, B y C entra en `d1`).
+   * VS-DATA-3C/3D: lista del día recortada (1.2.0). Qué destinos son una cota (`riverBounds`): A, B
+   * y C, un máximo; con desglose, `d1` un mínimo; sin él, `d2`.
    */
-  atMost?: boolean;
+  bounds?: Partial<Record<Fate, Bound>>;
+}
+
+/** Cifra de un destino con su cota. Un máximo de 0 es 0; un mínimo de 0 no se sabe: «Sin datos». */
+function fateText(n: number, bound: Bound | undefined): string {
+  if (bound === "max" && n) return tr("home.types.atMost", { n: fmtNum(n) });
+  if (bound === "min") return n ? tr("home.types.atLeast", { n: fmtNum(n) }) : tr("home.noData");
+  return fmtNum(n);
 }
 
 /** Baraja con los destinos del día en su proporción exacta (o escalada a `DECK_MAX`). */
@@ -233,14 +240,14 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
         </span>
         {(["A", "B", "C"] as const).map((k, i) => (
           <span key={k} className="vs-lb" style={{ right: "calc(5% + 14px)", top: `calc(${[22, 42, 62][i]}% - 9px)`, textAlign: "right" }}>
-            <b className={`vs-dot-${k.toLowerCase()}`}>{k}</b> <span data-cnt={k}>{data.atMost && data.fates[k] ? tr("home.types.atMost", { n: fmt(data.fates[k]) }) : fmt(data.fates[k])}</span>
+            <b className={`vs-dot-${k.toLowerCase()}`}>{k}</b> <span data-cnt={k}>{fateText(data.fates[k], data.bounds?.[k])}</span>
           </span>
         ))}
         <span className="vs-lb" style={{ left: "calc(50% - 40px)", bottom: 10 }}>
-          {tr("home.river.d1")} <b data-cnt="d1">{data.atMost && data.fates.d1 ? tr("home.types.atLeast", { n: fmt(data.fates.d1) }) : fmt(data.fates.d1)}</b>
+          {tr("home.river.d1")} <b data-cnt="d1">{fateText(data.fates.d1, data.bounds?.d1)}</b>
         </span>
         <span className="vs-lb" style={{ left: "calc(78% - 30px)", bottom: 10 }}>
-          {tr("home.river.d2")} <b data-cnt="d2">{fmt(data.fates.d2)}</b>
+          {tr("home.river.d2")} <b data-cnt="d2">{fateText(data.fates.d2, data.bounds?.d2)}</b>
         </span>
         <span className="vs-lb" style={{ left: 12, bottom: 10 }}>
           {simulated ? tr("home.river.simPrefix") : ""}

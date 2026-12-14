@@ -1,6 +1,6 @@
 import type { TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
-import { t } from "@/i18n";
+import { fmtNum, t } from "@/i18n";
 import "@/i18n/live";
 import { discardCounts, sourceRuns } from "./flow11";
 import { flowLevels, withdrawnOfFlow } from "./today";
@@ -48,6 +48,19 @@ export interface FunnelK {
    * mucho n».
    */
   atMost?: boolean;
+}
+
+/**
+ * La cifra real de una etapa o salida del embudo, con su cota. La usan la escena (`FunnelK`) y la
+ * lista y la tabla de En vivo: una sola regla (VS-DATA-3D). Con la lista del día recortada
+ * (`atMost`), todo menos la entrada (`entry`) es «como mucho n» (un máximo de 0 es 0). Con el feed a
+ * medias (`partial`), «al menos n» y, si es cero, «Sin datos». Lo simulado, tal cual.
+ */
+export function funnelCount(k: Pick<FunnelK, "atMost" | "partial">, n: number, simulated = false, entry = false): string {
+  const f = fmtNum(n, { maximumFractionDigits: 0 });
+  if (k.atMost && !simulated && !entry) return n ? `${t("live.bay.atMost")}${f}` : f;
+  if (!k.partial || simulated) return f;
+  return n ? `${t("live.bay.atLeast")}${f}` : t("live.count.noData");
 }
 
 /** Los de la demo aprobada: 1.180 → 412 → 38 → 6, y 2 · 2 · 2. */

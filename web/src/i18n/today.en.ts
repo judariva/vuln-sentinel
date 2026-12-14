@@ -17,6 +17,7 @@ export default {
   "today.radar.cellGroup": "Each square is a group of {k} CVEs reviewed today.",
   "today.radar.litOne": "In color, the one with an alert (A, B or C).",
   "today.radar.litOther": "In color, the {n} with an alert (A, B or C).",
+  "today.radar.litAtMost": "In color, the ones with an alert (A, B or C): at most {n}.",
   "today.radar.simulated": "figures from a typical day",
   "today.radar.tabs": "Breakdown",
   "today.radar.bar": "({n} CVEs)",

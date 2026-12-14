@@ -32,7 +32,7 @@ import { DataTable } from "@/charts/DataTable";
 import { STAGE_WIDE } from "@/charts/fx";
 import { SourceBeat } from "@/charts/SourceBeat";
 import { formatCount } from "@/components/magicui/number-ticker";
-import { beatsFromFlow, beatsFromHead, clockFrom, funnelFromFeed, funnelFromFlow, funnelSimulated, type FunnelK as FunnelKData } from "@/lib/liveCharts";
+import { beatsFromFlow, beatsFromHead, clockFrom, funnelCount, funnelFromFeed, funnelFromFlow, funnelSimulated, type FunnelK as FunnelKData } from "@/lib/liveCharts";
 import { pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
 
 /**
@@ -232,16 +232,6 @@ function funnelOf(data: LiveData): FunnelKData {
 /** Cota superior (VS-DATA-3C): «como mucho n»; un máximo de 0 es 0. */
 function upTo(n: number, atMost = false): string {
   return atMost && n ? `${tr("live.bay.atMost")}${formatCount(n)}` : formatCount(n);
-}
-
-/**
- * Una cifra real del embudo: con el feed a medias, «al menos n» y, si es cero, «Sin datos». Con la
- * lista del día recortada (`atMost`), todo menos la entrada (`entry`) es «como mucho n».
- */
-function funnelCount(k: FunnelKData, n: number, simulated = false, entry = false): string {
-  if (k.atMost && !simulated && !entry) return upTo(n, true);
-  if (!k.partial || simulated) return formatCount(n);
-  return n ? `${tr("live.bay.atLeast")}${formatCount(n)}` : tr("live.count.noData");
 }
 
 const FRAME_BARE = "border-0 bg-transparent p-0";
@@ -856,15 +846,27 @@ function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; c
   );
 }
 
+/**
+ * «CVE hoy» (VS-DATA-3D). `complete: false` solo sin documento, con el feed leído a medias: la cifra
+ * es un mínimo, «al menos n», y un mínimo de 0 no se sabe: «Sin datos». `null`: no hay cifra.
+ */
+export function ingestedText(total: number | null, complete: boolean): string {
+  if (total === null) return "—";
+  if (complete) return String(total);
+  return total ? `${tr("live.bay.atLeast")}${total}` : tr("live.count.noData");
+}
+
 function InputBay({ model, data }: { model: Model; data: LiveData }) {
   const total = model.counts ? model.counts.ingested : data.dayLevels?.total ?? null;
-  const complete = model.counts ? model.countsComplete : data.dayLevels?.complete ?? false;
+  // Con documento, `counts.ingested` es del día entero aunque `cves` vaya recortado (`complete:
+  // false`, contrato today-flow-1.x): exacto. Sin él, lo dice el feed.
+  const complete = model.counts ? true : data.dayLevels?.complete ?? false;
   const per = data.flowDoc ? model.sources.map((s) => data.flowDoc!.cves.filter((c) => c.source === s.name).length) : null;
   const mx = per ? Math.max(1, ...per) : 1;
   return (
     <Bay id="bay-in" title={tr("live.bay.in")} chip={model.asOf ? `${hhmm(model.asOf)} UTC` : undefined}>
       <div className="text-[34px] leading-none font-semibold tabular-nums" data-testid="bay-ingested">
-        {total === null ? "—" : `${complete ? "" : tr("live.bay.atLeast")}${total}`}
+        {ingestedText(total, complete)}
         <small className="ml-1 text-sm font-normal text-muted-foreground">{tr("live.bay.cveToday")}</small>
       </div>
       {model.sources.length ? (

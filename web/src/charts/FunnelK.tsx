@@ -20,9 +20,9 @@ import {
 } from "three";
 import { Simulated } from "@/components/Simulated";
 // `t` es un nodo de texto en este fichero: el texto traducido va con `tr`.
-import { fmtNum, t as tr } from "@/i18n";
+import { t as tr } from "@/i18n";
 import "@/i18n/live";
-import type { FunnelK as FunnelData } from "@/lib/liveCharts";
+import { funnelCount, type FunnelK as FunnelData } from "@/lib/liveCharts";
 import { Stage3D, type Build } from "@/three/Stage3D";
 import type { StageColors } from "@/three/colors";
 import { seeded, ease } from "./fx";
@@ -49,15 +49,8 @@ const RINGS = [
 const OUT: Record<Lv, number> = { A: -1.6, B: 0, C: 1.6 };
 const OY = -3.3;
 const N = 1600;
-const fmt = (n: number) => fmtNum(n);
-/**
- * Cifra real con el feed a medias (`partial`): «al menos n» o, si es cero, «Sin datos». Con la lista
- * del día recortada (`atMost`, VS-DATA-3C), todo menos la entrada (`entry`): «como mucho n».
- */
-export const cnt = (d: FunnelData, n: number, simulated = false, entry = false) =>
-  d.atMost && !simulated && !entry
-    ? n ? `${tr("live.bay.atMost")}${fmt(n)}` : fmt(n)
-    : !d.partial || simulated ? fmt(n) : n ? `${tr("live.bay.atLeast")}${fmt(n)}` : tr("live.count.noData");
+/** Cifra real con su cota: la misma regla que la lista y la tabla de En vivo (`funnelCount`). */
+export const cnt = funnelCount;
 
 /** Colores de la demo, sacados de los tokens (en claro salen sus equivalentes). */
 function derived(c: StageColors) {
@@ -346,7 +339,7 @@ function makeBuild(data: FunnelData): Build {
 
 /** Clave de la escena: cambia con cualquier cosa que cambie un rótulo (también `atMost`, VS-DATA-3C). */
 export function funnelKey(data: FunnelData): string {
-  return `${data.via}:${data.partial ? "min" : ""}:${data.atMost ? "max" : ""}:${data.stages.map((s) => s.n).join(",")}:${LV.map((k) => data.out[k]).join(",")}`;
+  return `${data.via}:${data.partial ? "min" : ""}:${data.atMost ? "max" : ""}:${data.simulatedStages.join(",")}:${data.stages.map((s) => s.n).join(",")}:${LV.map((k) => data.out[k]).join(",")}`;
 }
 
 export function FunnelK({ data }: { data: FunnelData }) {
