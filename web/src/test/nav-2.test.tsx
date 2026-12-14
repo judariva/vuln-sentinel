@@ -62,11 +62,17 @@ describe("selector de idioma desde la 404 de Gestión", () => {
     expect(altPath("/gestion", "en", true)).toBe("/gestion");
   });
 
-  it("el selector usa el entorno del build", () => {
+  it("el selector y los hreflang usan el entorno del build", () => {
     vi.stubEnv("DEV", false);
     stubApi();
     renderAt("/gestion");
     expect(screen.getByTestId("lang-switch")).toHaveAttribute("href", "/en");
+    const alternates = [...document.head.querySelectorAll('link[rel="alternate"][hreflang]')];
+    expect(alternates.map((l) => [l.getAttribute("hreflang"), new URL(l.getAttribute("href")!).pathname])).toEqual([
+      ["es", "/"],
+      ["en", "/en"],
+      ["x-default", "/"],
+    ]);
   });
 });
 

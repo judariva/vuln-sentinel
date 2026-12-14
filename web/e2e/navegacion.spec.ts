@@ -210,7 +210,8 @@ test("En vivo a 1350×940 (escritorio de Lighthouse): la sección Fuentes no pro
   await expect(page.getByTestId("sources-section").getByTestId("sources-table")).toBeAttached({ timeout: 30_000 });
   // Nada cargando, fuentes tipográficas puestas y 1 s sin desplazamientos (lo que cierra una ventana
   // de sesión del CLS).
-  await expect(page.locator('main [data-status="loading"]')).toHaveCount(0, { timeout: 30_000 });
+  // Los dos marcadores de carga de En vivo: `<Loading/>` y el embudo mientras llega su bloque.
+  await expect(page.locator('main [role="status"][aria-live="polite"], [data-testid="funnel-k-loading"]')).toHaveCount(0, { timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(
     (since) => {
