@@ -116,6 +116,41 @@ def test_the_410_points_to_the_last_snapshot_that_exists():
     assert client.get(link).status_code == 200
 
 
+def test_the_410_ignores_a_snapshot_of_today_or_later():
+    # Un día sin cerrar no puede tener snapshot; si apareciera, el enlace no lo usa.
+    older = CLOSED - timedelta(days=2)
+    client, _ = closed_api(snapshot_days=(older, CLOSED + timedelta(days=1)))
+    gone = client.get(f"/v1/feed/all/changes?since={OLD_CURSOR}").json()
+    assert local(gone["snapshot"]) == snapshot_path(older)
+
+
+def test_the_410_body_follows_its_schema():
+    client, _ = closed_api()
+    feed = json.loads((ROOT / "schema" / "feed-1.1.0.json").read_text(encoding="utf-8"))
+    gone = client.get(f"/v1/feed/all/changes?since={OLD_CURSOR}").json()
+    validator = Draft202012Validator({"$defs": feed["$defs"], "$ref": "#/$defs/gone"})
+    assert not list(validator.iter_errors(gone))
+
+
+def test_the_signature_is_immutable_jws():
+    client, _ = closed_api()
+    jws = client.get(snapshot_path(CLOSED) + ".jws")
+    assert jws.status_code == 200
+    assert jws.headers["content-type"].startswith("application/jose")
+    assert jws.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert jws.headers["x-vs-schema"] == "1.1.0"
+
+
+def test_a_snapshot_without_its_body_is_not_served():
+    client, pub = closed_api(snapshot_days=())
+    doc = pub.snapshot_document(CLOSED, pub.index_rows())
+    from vs.feed.publish import StoredSignature
+
+    pub.load_signatures([StoredSignature(doc.path, doc.sha256, "e30..sig", CONFIG.key_id, None)])
+    assert client.get(doc.path).status_code == 404
+    assert client.get(doc.path + ".jws").status_code == 404
+
+
 def test_without_any_snapshot_the_410_keeps_yesterday():
     client, _ = closed_api(snapshot_days=())
     link = local(client.get(f"/v1/feed/all/changes?since={OLD_CURSOR}").json()["snapshot"])

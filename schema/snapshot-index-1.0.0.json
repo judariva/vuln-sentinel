@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vuln-sentinel:schema:snapshot-index:1.0.0",
   "title": "vuln-sentinel snapshot índice 1.0.0",
-  "description": "manifest.json del zip /v1/feed/all/snapshot/{AAAA-MM-DD}.zip (enmienda de ADR-0019 §5, VS-SNAPSHOT-2): los registros del feed all vigentes al cierre del día UTC, sin los registros. La firma es la del zip entero, en .zip.jws. Contrato: docs/feed/snapshot-1.x.md.",
+  "description": "manifest.json del zip /v1/feed/all/snapshot/{AAAA-MM-DD}.zip (enmienda de ADR-0019 §5, VS-SNAPSHOT-2): los registros publicados en el feed all al cierre del día UTC, sin los registros. La firma es la del zip entero, en .zip.jws. Contrato: docs/feed/snapshot-1.x.md.",
   "type": "object",
   "required": ["schema_version", "kind", "feed", "day", "closed_at", "cursor", "count", "records"],
   "properties": {

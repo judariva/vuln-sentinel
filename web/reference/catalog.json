@@ -237,8 +237,8 @@
    "en": "Index snapshot of a closed UTC day (immutable)"
   },
   "op.getSnapshot.description": {
-   "src": "364d16d14d16",
-   "en": "This is the link in every `410`. A zip with a single file, `manifest.json` (`schema/snapshot-index-1.0.0.json`): `id`, `modified`, `level` and `sha256` of every record of the `all` feed in force at the end of the day, without the records. To catch up: fetch each `/v1/vulns/{id}.json` you are missing or whose `sha256` you do not have, and follow the change index with `since` = the manifest `cursor`. The publishing job generates it on its first run after midnight UTC and keeps it for 7 days. A day without a snapshot gives `404`. The example shows the content of the zip. Contract: `docs/feed/snapshot-1.x.md`."
+   "src": "757134f5e408",
+   "en": "This is the link in every `410`. A zip with a single file, `manifest.json` (`schema/snapshot-index-1.0.0.json`): `id`, `modified`, `level` and `sha256` of every record published in the `all` feed at the end of the day, without the records. To catch up: fetch each `/v1/vulns/{id}.json` you are missing or whose `sha256` you do not have, and follow the change index with `since` = the manifest `cursor`. The publishing job generates it on its first run after midnight UTC and keeps it for 7 days. A day without a snapshot gives `404`. The example shows the content of the zip. Contract: `docs/feed/snapshot-1.x.md`."
   },
   "op.getSnapshotSignature.summary": {
    "src": "85c84f512bd6",

@@ -3,7 +3,7 @@
     /v1/feed/all/snapshot/{AAAA-MM-DD}.zip      (+ `.jws`)
 
 El snapshot del día D es un zip con **un solo fichero**, `manifest.json`: la lista de los registros
-vigentes al cierre de D (`id`, `modified`, `level` y el `sha256` de sus bytes), sin los registros.
+publicados al cierre de D (`id`, `modified`, `level` y el `sha256` de sus bytes), sin los registros.
 Un cliente atrasado baja el índice, pide cada `/v1/vulns/{id}.json` que le falte o haya cambiado y
 repite el índice de cambios desde `cursor`. El zip completo (los registros) sigue previsto con J-9.
 

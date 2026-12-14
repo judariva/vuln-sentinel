@@ -174,7 +174,7 @@ paths:
       description: |
         Es el enlace de cada `410`. Un zip con un solo fichero, `manifest.json`
         (`schema/snapshot-index-1.0.0.json`): `id`, `modified`, `level` y `sha256` de cada registro
-        del feed `all` vigente al cierre del día, sin los registros. Para ponerte al día: baja cada
+        publicado en el feed `all` al cierre del día, sin los registros. Para ponerte al día: baja cada
         `/v1/vulns/{id}.json` que te falte o cuyo `sha256` no tengas, y sigue el índice de cambios
         con `since` = `cursor` del manifiesto. Lo genera el job de publicación en su primera
         ejecución tras la medianoche UTC y se guarda 7 días. Un día sin snapshot da `404`. El

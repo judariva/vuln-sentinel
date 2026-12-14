@@ -9,7 +9,8 @@ Esquema: [`schema/snapshot-index-1.0.0.json`](../../schema/snapshot-index-1.0.0.
 ## Qué es
 
 El snapshot del día D es un zip con **un solo fichero**, `manifest.json`: los registros del feed
-`all` vigentes al cierre de D (la medianoche UTC siguiente), **sin los registros**. El zip completo,
+`all` publicados al cierre de D (la medianoche UTC siguiente), con cualquier nivel, también
+`none`, y **sin los registros**. El zip completo,
 con los registros, sigue previsto con J-9.
 
 | Campo | Tipo | Qué lleva |
@@ -33,7 +34,7 @@ mientras el registro no cambie.
 2. Baja el zip y su `.jws`. Verifica la firma sobre los **bytes del zip** con el JWKS
    (`/.well-known/vuln-sentinel/keys.json`), como el resto del feed (ADR-0008).
 3. Para cada `records[]` que no tengas o cuyo `sha256` no coincida con el tuyo, pide
-   `/v1/vulns/{id}.json` (o `If-None-Match` con tu `sha256`).
+   `/v1/vulns/{id}.json` (o `If-None-Match` con tu `sha256` entre comillas, como el `ETag`).
 4. Sigue el índice de cambios con `since` = `cursor`. Lo que cambió después del cierre llega ahí,
    con su `sha256`.
 5. Si `cursor` es `null`, o si `since=cursor` vuelve a dar `410` (nada publicado en 30 días), pide
@@ -49,8 +50,8 @@ Coste para el cliente: una petición por registro que le falte o haya cambiado. 
 |---|---|---|
 | Del 410 a algo que existe | El enlace lleva al último snapshot que existe; sin ninguno, al de ayer (`404`). | `test_the_410_link_leads_to_a_signed_index_of_what_vulns_serves`, `test_the_410_points_to_the_last_snapshot_that_exists`, `test_without_any_snapshot_the_410_keeps_yesterday` |
 | Coincide con `/v1/vulns` | Cada `sha256` del índice es el hash de lo que sirve `/v1/vulns/{id}.json`. | `test_the_410_link_leads_to_a_signed_index_of_what_vulns_serves` |
-| Índice + cambios = estado actual | Con el índice y el feed de cambios desde `cursor`, el cliente queda igual que `/v1/vulns`, también con cambios después del cierre. | `test_snapshot_index_through_the_database` (PostgreSQL) |
-| Solo lo vigente al cierre | Entra lo que tenía `modified` anterior a `closed_at`. | `test_only_what_was_in_force_at_the_close` |
+| Índice + cambios = estado actual | Con un snapshot que exista, más el feed de cambios desde su `cursor`, el cliente queda igual que `/v1/vulns`, también con cambios después del cierre. | `test_snapshot_index_through_the_database` (PostgreSQL) |
+| Solo lo publicado al cierre | Entra lo que tenía `modified` anterior a `closed_at`. | `test_only_what_was_in_force_at_the_close` |
 | Determinista | Mismo contenido, mismos bytes: orden por `id`, JSON canónico, fecha del zip fija al día, atributos fijos. | `test_two_generations_give_the_same_bytes`, `test_the_zip_has_only_the_manifest_with_fixed_metadata` |
 | Firma fuera del zip | ES256 no es determinista: la firma va en `.zip.jws` y el zip no cambia. | `test_the_410_link_leads_to_a_signed_index_of_what_vulns_serves` |
 | Sin firma, no se sirve | Un snapshot guardado sin firma da `404`. | `test_a_snapshot_without_its_signature_is_not_served` |
@@ -61,13 +62,13 @@ Coste para el cliente: una petición por registro que le falte o haya cambiado. 
 
 | Qué | Cómo |
 |---|---|
-| Cuándo | En la **primera ejecución de `job-publish` tras la medianoche UTC** (si la anterior terminó antes). No hay job nuevo. |
+| Cuándo | En la **primera ejecución de `job-publish` tras la medianoche UTC** (si la anterior empezó antes de esa medianoche). No hay job nuevo. |
 | Qué congela | `feed_record` **antes** de publicar nada en esa ejecución: `id`, `modified`, `level` y `sha256`, sin el cuerpo. |
 | Firma | La del job (ADR-0026: la API no tiene clave), en la misma transacción que el feed. |
 | Dónde | Una fila en `feed_signature` con su cuerpo (`path` = la ruta del zip). Sin migración: la tabla ya tiene `body` y `expires_at`. |
 | Retención | 7 días tras el cierre (`expires_at`). El mismo paso de publicación borra los caducados. |
 | Lectura en la API | Bajo demanda, una fila por petición. No entra en lo que `DbFeed` carga en memoria; de los snapshots solo carga qué días existen. |
-| Publicación parada | Si el job no corre unos días, la primera ejecución genera solo el snapshot de ayer, con lo vigente (que no cambió). Los días intermedios no tienen snapshot: no se pueden reconstruir. |
+| Publicación parada | Si el job no corre unos días, la primera ejecución genera solo el snapshot de ayer, con lo publicado (que no cambió). Los días intermedios no tienen snapshot: no se pueden reconstruir. |
 
 Por qué 7 días: el `410` enlaza el último que existe, así que basta uno; los otros seis cubren un
 publicador parado unos días sin que el enlace deje de llevar a algo.

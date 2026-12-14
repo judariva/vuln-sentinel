@@ -56,7 +56,8 @@ Un registro OSV ocupa entre 2,6 y 61,6 KB; la mediana estimada es de ~5 KB (~1,6
    también se escriben en R2. La API solo sirve la página «head» y los registros individuales.
    *Hasta J-9, un snapshot «índice»: ver la enmienda VS-SNAPSHOT-2 al final.*
 6. Cada documento lleva su firma JWS detached, como en ADR-0008. En el snapshot se firma el
-   manifiesto con los hashes, no cada fichero.
+   manifiesto con los hashes, no cada fichero. *En el snapshot índice se firman los bytes del zip
+   (enmienda VS-SNAPSHOT-2).*
 
 ## Alternativas descartadas
 
@@ -174,7 +175,7 @@ más de 30 días de retraso no tenía cómo resincronizar.
 **Decisión** (Juan, 2026-12-14, opción 4 de VS-SNAPSHOT-1).
 
 1. El snapshot del día D es un zip con un solo fichero, `manifest.json`: `id`, `modified`, `level`
-   y `sha256` de cada registro del feed `all` vigente al cierre de D, **sin los registros**. Esquema
+   y `sha256` de cada registro publicado en el feed `all` al cierre de D, **sin los registros**. Esquema
    `schema/snapshot-index-1.0.0.json`; contrato `docs/feed/snapshot-1.x.md`.
 2. **Cómo resincroniza un cliente atrasado:** baja el índice, pide cada `/v1/vulns/{id}.json` que
    le falte o haya cambiado y repite el índice de cambios desde el `cursor` del manifiesto.
