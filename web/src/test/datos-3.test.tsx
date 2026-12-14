@@ -61,8 +61,9 @@ describe("D3-1 · sin ficha, no se sabe si hay versión corregida", () => {
     expect(rows[0].fix).toBe("norecord");
   });
 
-  it("fichas aún sin leer (`null`): igual", () => {
-    expect(openRows([alert()], null, now).rows[0].fix).toBe("norecord");
+  it("lectura de fichas fallida (`null` y `recsFailed`): igual", () => {
+    // VS-DATA-3B: `null` sin más es «cargando» (`loading`), no «sin ficha» (datos-3b.test.tsx).
+    expect(openRows([alert()], null, now, true).rows[0].fix).toBe("norecord");
   });
 
   it("mutante: con ficha que dice arreglo sin fecha, sí es «hay versión corregida; fecha desconocida»", () => {

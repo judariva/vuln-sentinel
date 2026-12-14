@@ -13,10 +13,10 @@ export default {
 
   // -- period (in Trends) --------------------------------------------------------------------------------
   "transparency.funnel.title": "Funnel for the period",
-  "metrics.funnel.caption": "Reviewed CVEs, candidates and alerting evaluations (A, B or C) over the period.",
+  "metrics.funnel.caption": "CVEs first seen (without the baseline), candidates and alerting evaluations (A, B or C) over the period.",
   "transparency.funnel.chart": "Funnel chart",
   "transparency.funnel.table": "Funnel in figures",
-  "transparency.step.reviewed": "Reviewed",
+  "transparency.step.firstSeen": "First seen",
   "transparency.step.eligible": "Eligible",
   "transparency.step.candidates": "Candidates",
   "transparency.step.alerted": "A, B or C",

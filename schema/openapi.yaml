@@ -286,7 +286,7 @@ paths:
             X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
           content:
             application/json:
-              schema: { $ref: "today-flow-1.1.0.json" }
+              schema: { $ref: "today-flow-1.2.0.json" }
         "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
   /v1/today/flow.json.jws:
@@ -305,7 +305,8 @@ paths:
       summary: Documento de un día (solo hoy y ayer)
       description: |
         Solo se guardan el día UTC en curso y el anterior: cualquier otro día da `404`, igual que un
-        día sin documento publicado.
+        día sin documento publicado. Un documento se sirve tal cual se firmó: el del día anterior al
+        despliegue de 1.2.0 sigue en `schema_version` `1.1.0` (sin `cves[].withdrawn`).
       parameters:
         - $ref: "#/components/parameters/Day"
       responses:
@@ -317,7 +318,7 @@ paths:
             X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
           content:
             application/json:
-              schema: { $ref: "today-flow-1.1.0.json" }
+              schema: { $ref: "today-flow-1.2.0.json" }
         "304": { $ref: "#/components/responses/NotModified" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }

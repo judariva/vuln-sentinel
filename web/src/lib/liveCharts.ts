@@ -3,6 +3,7 @@ import { isSourceOk } from "@/engine/contract";
 import { t } from "@/i18n";
 import "@/i18n/live";
 import { discardCounts, sourceRuns } from "./flow11";
+import { flowLevels, withdrawnOfFlow } from "./today";
 import { SOURCE_RUNS_MAX } from "./sourcesHealth";
 import type { Pulse } from "./pulse";
 
@@ -36,6 +37,17 @@ export interface FunnelK {
   drop: [number, number, number];
   /** Reparto de los que llegan abajo entre A, B y C. */
   split: Record<Lv, number>;
+  /**
+   * Las cifras reales son un mínimo: el feed completo no se leyó entero (`complete: false`). Quien
+   * pinta pone «al menos» y, en un cero, «Sin datos».
+   */
+  partial?: boolean;
+  /**
+   * VS-DATA-3C: documento 1.2.0 con la lista recortada. Todo menos la primera etapa (las que entran)
+   * es una cota superior: puede incluir retiradas que no salen en la lista. Quien pinta pone «como
+   * mucho n».
+   */
+  atMost?: boolean;
 }
 
 /** Los de la demo aprobada: 1.180 → 412 → 38 → 6, y 2 · 2 · 2. */
@@ -70,16 +82,22 @@ function finish(via: FunnelK["via"], n: number[], labels: string[], out: Record<
  */
 export function funnelFromFlow(doc: TodayFlow): FunnelK {
   const c = doc.counts;
-  const out = { A: c.A, B: c.B, C: c.C };
-  const d = discardCounts(doc);
+  // Retiradas con nivel (1.2.0): fuera de A, B y C y de «piden actuar»; se quedan como «retirada»
+  // (`rejected`). Con 1.1.0, `w` es null y todo sale como hasta ahora.
+  const w = withdrawnOfFlow(doc);
+  const out = w ? { A: c.A - w.byLevel.A, B: c.B - w.byLevel.B, C: c.C - w.byLevel.C } : { A: c.A, B: c.B, C: c.C };
+  const d0 = discardCounts(doc);
+  // Un `alerted` menor que las retiradas con nivel no cuadra: sin desglose (nunca un negativo).
+  const d = d0 && w ? (d0.alerted >= w.total ? { ...d0, alerted: d0.alerted - w.total, rejected: d0.rejected + w.total } : null) : d0;
+  const bound = (k: FunnelK): FunnelK => (w && !w.exact ? { ...k, atMost: true } : k);
   if (d) {
     const ingested = doc.counts.ingested;
     const withProduct = Math.max(0, ingested - d.rejected - d.not_eligible_baseline - d.not_eligible_old - d.no_product);
     const exposed = Math.max(0, withProduct - d.not_exposed);
-    return finish("flow", [ingested, withProduct, exposed, d.alerted], stageLabels(), out, []);
+    return bound(finish("flow", [ingested, withProduct, exposed, d.alerted], stageLabels(), out, []));
   }
-  const alerted = c.A + c.B + c.C;
-  return finish("flow", [c.ingested, c.eligible, c.eligible, alerted], [t("live.funnel.in"), t("live.funnel.eligible"), "", t("live.funnel.act")], out, [], [2]);
+  const alerted = out.A + out.B + out.C;
+  return bound(finish("flow", [c.ingested, c.eligible, c.eligible, alerted], [t("live.funnel.in"), t("live.funnel.eligible"), "", t("live.funnel.act")], out, [], [2]));
 }
 
 /**
@@ -90,13 +108,14 @@ export function funnelFromFlow(doc: TodayFlow): FunnelK {
  * carga inicial tiene nivel y no alerta. Por eso se rotula «con nivel A, B o C» y no «piden actuar»,
  * y sigue cuadrando con el reparto por nivel de abajo, que sale del mismo feed.
  */
-export function funnelFromFeed(total: number, levels: Record<Lv, number>): FunnelK {
+export function funnelFromFeed(total: number, levels: Record<Lv, number>, complete = true): FunnelK {
   const leveled = levels.A + levels.B + levels.C;
   const mid1 = Math.max(leveled, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
   const mid2 = Math.max(leveled, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
   const labels = stageLabels();
   labels[3] = t("live.funnel.leveled");
-  return finish("feed", [total, mid1, mid2, leveled], labels, levels, [1, 2]);
+  const out = finish("feed", [total, mid1, mid2, leveled], labels, levels, [1, 2]);
+  return complete ? out : { ...out, partial: true };
 }
 
 /** Sin ningún dato: la demo entera, rotulada «simulado». */
@@ -235,9 +254,12 @@ export interface ClockData {
   total: number;
   levels: Record<Lv, number>;
   complete: boolean;
+  /** VS-DATA-3C: documento 1.2.0 con la lista recortada; `levels` es una cota superior. */
+  atMost?: boolean;
 }
 
 export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
+  const fl = doc ? flowLevels(doc) : null;
   const alerts = pulse.hours.flatMap((h, i) => h.alerts.map((a, k) => ({ ...a, h: i + (k + 0.5) / h.alerts.length })));
   // Hora en curso: la del documento; si el día ya acabó, la última del día.
   const cur = Math.min(23, pulse.nowHour);
@@ -257,7 +279,9 @@ export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
     windowAlerts,
     nowHour: pulse.nowHour,
     total: doc ? doc.counts.ingested : pulse.total,
-    levels: doc ? { A: doc.counts.A, B: doc.counts.B, C: doc.counts.C } : pulse.levels,
+    // Sin las retiradas con nivel si el documento (1.2.0) dice cuáles son.
+    levels: fl ? { A: fl.counts.A, B: fl.counts.B, C: fl.counts.C } : pulse.levels,
     complete: doc ? doc.complete : pulse.complete,
+    atMost: fl ? !fl.exact : false,
   };
 }

@@ -58,6 +58,9 @@ export interface FlowCve {
   vendor?: string | null;
   product?: string | null;
   device_type?: FlowDeviceType;
+  // -- 1.2.0 (D3-4, VS-DATA-3B). Retirada (REJECTED): conserva su nivel y cuenta en `counts`; quien
+  // pinta las alertas la resta (`lib/today.ts`, `withdrawnOfFlow`). Un 1.1.0 no lo trae.
+  withdrawn?: boolean;
 }
 
 /** Motivos de descarte de flow 1.1.0, en el orden en que los comprueban las reglas. */
@@ -170,13 +173,24 @@ function isAgent(a: unknown): a is FlowAgent {
   );
 }
 
-function isCve(c: unknown): c is FlowCve {
+/**
+ * `withdrawn` (1.2.0): obligatorio y booleano en un documento 1.2.0 o posterior, como en
+ * `schema/today-flow-1.2.0.json` y `prodcheck.py`; sin él, el portal no sabría qué restar. En uno
+ * anterior, ausente es lo correcto.
+ */
+export const withWithdrawn = (version: string): boolean => {
+  const m = /^1\.(\d+)\./.exec(version);
+  return m !== null && Number(m[1]) >= 2;
+};
+
+function isCve(c: unknown, needsWithdrawn: boolean): c is FlowCve {
   if (!isObj(c) || !isObj(c.rules)) return false;
   return (
     isStr(c.id) && ID_RE.test(c.id) && isStr(c.source) && isTimeOrNull(c.observed_at) &&
     LEVELS.has(c.rules.level as string) && isReasonList(c.rules.reason) && isTime(c.rules.evaluated_at) &&
     (c.agent === null || isAgent(c.agent)) && LEVELS.has(c.level_final as string) &&
-    (c.published_at === null || isTime(c.published_at))
+    (c.published_at === null || isTime(c.published_at)) &&
+    (!needsWithdrawn || typeof c.withdrawn === "boolean")
   );
 }
 
@@ -186,7 +200,8 @@ export function isTodayFlow(d: unknown): d is TodayFlow {
   const c = d.counts;
   if (!isObj(c) || !countsAddUp(c)) return false;
   if (!Array.isArray(d.sources) || !d.sources.every((s) => isObj(s) && isStr(s.name) && isStr(s.status) && isTimeOrNull(s.since))) return false;
-  if (!Array.isArray(d.cves) || !d.cves.every(isCve)) return false;
+  const needsWithdrawn = withWithdrawn(d.schema_version);
+  if (!Array.isArray(d.cves) || !d.cves.every((x) => isCve(x, needsWithdrawn))) return false;
   if (!Array.isArray(d.in_progress) || !Array.isArray(d.publish_runs)) return false;
   if (!d.publish_runs.every((r) => isObj(r) && isTime(r.at) && isNum(r.documents))) return false;
   const a = d.agent_day;

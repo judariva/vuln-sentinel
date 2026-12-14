@@ -202,7 +202,7 @@ def test_volume_zero_is_the_base_fixture():
 # -- VS-API-2: lo que publica publish.py, también en el fixture ---------------------------------
 
 FEED_SCHEMA = json.loads((ROOT / "schema" / "feed-1.0.0.json").read_text("utf-8"))
-FLOW_SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text("utf-8"))
+FLOW_SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.2.0.json").read_text("utf-8"))
 CHANGES_SCHEMA = json.loads((ROOT / "schema" / "changes-1.1.0.json").read_text("utf-8"))
 
 
@@ -246,7 +246,8 @@ def test_with_flow_the_day_document_is_signed_and_matches_the_feed():
     assert client.get("/v1/days/2099-03-01/flow.json").content == body.content
     doc = body.json()
     jsonschema.Draft202012Validator(FLOW_SCHEMA).validate(doc)
-    assert doc["schema_version"] == "1.1.0" and doc["day"] == "2099-03-01"
+    assert doc["schema_version"] == "1.2.0" and doc["day"] == "2099-03-01"
+    assert not any(c["withdrawn"] for c in doc["cves"])  # sin --withdrawn, ninguna retirada
 
     latest = json.loads(client.get("/v1/feed/alerts/latest.json").content)
     alerts = {a["id"]: a["level"] for a in latest["alerts"]}
@@ -266,6 +267,25 @@ def test_with_flow_the_day_document_is_signed_and_matches_the_feed():
     assert [r["error_class"] for r in ghsa] == [None, "network", None]
     assert b"ghsa.invalid" not in body.content and b"NetworkError" not in body.content
     assert not any(r["source"] == "synthetic-restricted" for r in doc["source_runs"])
+
+
+def test_withdrawn_flow_marks_the_rejected_cve_and_keeps_its_level():
+    """`--withdrawn` (VS-DATA-3B): CVE_C retirada con nivel, en latest.json y en el documento 1.2.0.
+
+    Es lo que mira el e2e de «retiradas con documento»: el portal resta las retiradas con nivel.
+    """
+    client = TestClient(make_app(VOLUME_SHOTS, flow=True, withdrawn=True))
+    doc = client.get("/v1/today/flow.json").json()
+    jsonschema.Draft202012Validator(FLOW_SCHEMA).validate(doc)
+    by_id = {c["id"]: c for c in doc["cves"]}
+    gone = by_id[alert_id(CVE_C)]
+    assert gone["withdrawn"] is True and gone["level_final"] == "C"
+    assert gone["discard_reason"] == "alerted"  # 1.2.0 no cambia el motivo ni los recuentos
+    assert [c["id"] for c in doc["cves"] if c["withdrawn"]] == [alert_id(CVE_C)]
+    latest = client.get("/v1/feed/alerts/latest.json").json()
+    marked = {a["id"]: a.get("withdrawn") for a in latest["alerts"]}
+    assert marked[alert_id(CVE_C)] is True
+    assert not [k for k, v in marked.items() if v and k != alert_id(CVE_C)]
 
 
 def test_volume_flow_has_a_plausible_device_map():

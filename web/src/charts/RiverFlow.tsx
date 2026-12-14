@@ -37,6 +37,11 @@ export interface RiverInput {
   /** Nombres de las fuentes (como mucho cuatro filas) y su peso. */
   sources: { name: string; weight: number }[];
   fates: Record<Fate, number>;
+  /**
+   * VS-DATA-3C: lista del día recortada (1.2.0). A, B y C son un máximo y `d1` un mínimo (pueden
+   * faltar retiradas); `d2` no cambia (lo que sale de A, B y C entra en `d1`).
+   */
+  atMost?: boolean;
 }
 
 /** Baraja con los destinos del día en su proporción exacta (o escalada a `DECK_MAX`). */
@@ -228,11 +233,11 @@ export function RiverFlow({ data, simulated }: { data: RiverInput; simulated: bo
         </span>
         {(["A", "B", "C"] as const).map((k, i) => (
           <span key={k} className="vs-lb" style={{ right: "calc(5% + 14px)", top: `calc(${[22, 42, 62][i]}% - 9px)`, textAlign: "right" }}>
-            <b className={`vs-dot-${k.toLowerCase()}`}>{k}</b> <span data-cnt={k}>{fmt(data.fates[k])}</span>
+            <b className={`vs-dot-${k.toLowerCase()}`}>{k}</b> <span data-cnt={k}>{data.atMost && data.fates[k] ? tr("home.types.atMost", { n: fmt(data.fates[k]) }) : fmt(data.fates[k])}</span>
           </span>
         ))}
         <span className="vs-lb" style={{ left: "calc(50% - 40px)", bottom: 10 }}>
-          {tr("home.river.d1")} <b data-cnt="d1">{fmt(data.fates.d1)}</b>
+          {tr("home.river.d1")} <b data-cnt="d1">{data.atMost && data.fates.d1 ? tr("home.types.atLeast", { n: fmt(data.fates.d1) }) : fmt(data.fates.d1)}</b>
         </span>
         <span className="vs-lb" style={{ left: "calc(78% - 30px)", bottom: 10 }}>
           {tr("home.river.d2")} <b data-cnt="d2">{fmt(data.fates.d2)}</b>

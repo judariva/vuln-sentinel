@@ -30,5 +30,7 @@ export default defineConfig({
     server(Number(process.env.VS_REF_NODOC_PORT ?? 8791), ""),
     server(Number(process.env.VS_REF_NOKEY_PORT ?? 8792), "--flow --unsigned"),
     server(Number(process.env.VS_REF_NOSIG_PORT ?? 8793), "--flow --no-signatures"),
+    // VS-DATA-3B: una CVE con nivel retirada y el documento del día 1.2.0 que la marca.
+    server(Number(process.env.VS_DATA_WITHDRAWN_PORT ?? 8794), "--volume 240 --flow --withdrawn"),
   ],
 });

@@ -197,7 +197,16 @@ function TodayView({
       : typeof active === "number"
         ? t("today.alerts.title.active")
         : t("today.alerts.title.unknown");
-  const countTitle = cut ? tp("today.alerts.title.min", count) : count === 1 ? t("today.alerts.title.one") : t("today.alerts.title.other", { n: count });
+  // Documento 1.2.0 con la lista recortada (VS-DATA-3C): la cifra del documento es un máximo (puede
+  // incluir retiradas que no salen en la lista). Un máximo de 0 es 0.
+  const atMost = fromDoc && day.atMost === true;
+  const countTitle = cut
+    ? tp("today.alerts.title.min", count)
+    : atMost
+      ? tp("today.alerts.title.max", count)
+      : count === 1
+        ? t("today.alerts.title.one")
+        : t("today.alerts.title.other", { n: count });
   const tabs = useMemo((): RadarTab[] => {
     const ft = fromDoc ? fTabs(day) : null;
     const sim = simulatedTabs();
@@ -218,11 +227,11 @@ function TodayView({
   const now = Date.parse(day.generatedAt);
   const open = useMemo(() => {
     if (mode === "example") return { rows: exampleOpen(day.alerts), simulated: false };
-    const r = openRows(day.alerts, recs, now);
+    const r = openRows(day.alerts, recs, now, !!recsError);
     return r.rows.length
       ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord, noPubDate: r.noPubDate }
       : { rows: simulatedOpen(), simulated: true, noPubDate: r.noPubDate };
-  }, [day, recs, mode, now]);
+  }, [day, recs, mode, now, recsError]);
   const tree = useMemo(() => {
     const bt = fromDoc ? blockTree(day) : null;
     return bt ? { tree: bt.tree, of: bt.of, simulated: false } : { tree: simulatedTree(), of: 1180, simulated: true };
@@ -236,10 +245,17 @@ function TodayView({
     <>
       <Header day={day} mode={mode} why={why} />
       {note}
+      {/* VS-DATA-3C: encima del radar, para que cubra todas las cifras de alertas de la página. */}
+      {atMost && count ? (
+        <p role="status" className="mt-3 text-sm" data-testid="today-atmost">
+          <span aria-hidden="true">! </span>
+          {t("today.alerts.atMost")}
+        </p>
+      ) : null}
 
       {/* F · «N de M» */}
       <div data-chart="radar" data-status={fromDoc ? (mode === "example" ? "example" : "real") : "simulated"}>
-        <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : SIMULATED_LEVELS} tabs={tabs} simulated={!fromDoc} />
+        <Radar total={fromDoc ? day.total : 1180} alerted={fromDoc ? day.alerted : 6} levels={fromDoc ? levels : SIMULATED_LEVELS} tabs={tabs} simulated={!fromDoc} atMost={atMost} />
         <p className="mt-2 text-xs text-muted-foreground">
           {fromDoc
             ? rt(mode === "example" ? "today.radar.foot.example" : "today.radar.foot.real", {
@@ -315,7 +331,8 @@ function TodayView({
               </div>
             );
           })}
-          {mode !== "feed" && day.alerts.length < day.alerted ? (
+          {/* Con la lista recortada (1.2.0), `alerted` es un máximo: «n de las total» sería falso. */}
+          {mode !== "feed" && !atMost && day.alerts.length < day.alerted ? (
             <p className="text-sm text-muted-foreground">
               {rt(
                 "today.alerts.listed",
@@ -523,7 +540,7 @@ function TableSimulated({ cols }: { cols: number }) {
 function OpenTable({ rows, simulated }: { rows: OpenRow[]; simulated: boolean }) {
   const d = (n: number) => (n === 0 ? t("today.open.today") : n < 0 ? t("today.open.ago", { d: String(-n) }) : t("today.open.in", { d: String(n) }));
   const fix = (f: OpenRow["fix"]) =>
-    f === null ? t("today.open.noFix") : f === "unknown" ? t("today.open.fixUnknown") : f === "norecord" ? t("today.open.fixNoRecord") : d(f);
+    f === null ? t("today.open.noFix") : f === "unknown" ? t("today.open.fixUnknown") : f === "norecord" ? t("today.open.fixNoRecord") : f === "loading" ? t("today.open.fixLoading") : d(f);
   return (
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>

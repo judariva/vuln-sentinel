@@ -44,6 +44,9 @@ export default {
   "today.alerts.title.min.one": "At least {n} alert new or changed today",
   "today.alerts.title.min.other": "At least {n} alerts new or changed today, by urgency",
   "today.alerts.title.cut": "Alerts new or changed today",
+  "today.alerts.title.max.one": "At most {n} alert new or changed today",
+  "today.alerts.title.max.other": "At most {n} alerts new or changed today, by urgency",
+  "today.alerts.atMost": "The day document's list is truncated: the figures of alerts new or changed today are a maximum and may include rejected CVEs; \"Rejected\" in the breakdown by reason, a minimum.",
   "today.alerts.cut": "The alerts feed wasn't read in full: there may be alerts new or changed today that don't show here.",
   "today.alerts.lead.feed": "From the alerts feed (no daily document). Each card links to its signed alert page, with the fixed version if the source gives it.",
   "today.alerts.lead.example": "Fictitious vendors and products from the example document.",
@@ -87,6 +90,7 @@ export default {
   "today.open.tail.noFix": " · no fixed version",
   "today.open.tail.unknown": " · fixed version: date unknown",
   "today.open.tail.noRecord": " · alert page unavailable: fixed version unknown",
+  "today.open.tail.loading": " · reading the alert page",
   "today.open.due.past": "KEV due date: passed {d} d ago",
   "today.open.due": "KEV due date: {d} d",
   "today.open.legend": "●  published      ◆  advisory with fixed version      ┄  no fixed version, or unknown      ━  fixed version available",
@@ -99,6 +103,7 @@ export default {
   "today.open.noFix": "no fixed version",
   "today.open.fixUnknown": "fixed version available; date unknown",
   "today.open.fixNoRecord": "alert page unavailable: unknown whether there is a fixed version",
+  "today.open.fixLoading": "reading the alert page",
 
   // -- L · blocks by device type ------------------------------------------------------------------------
   "today.blocks.h2": "Today's CVEs by device type and vendor",

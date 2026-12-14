@@ -245,8 +245,8 @@
    "en": "Document of one day (today and yesterday only)"
   },
   "op.getDayFlow.description": {
-   "src": "10313daac5de",
-   "en": "Only the current UTC day and the previous one are kept: any other day gives `404`, the same as a day with no published document."
+   "src": "d25dd4be1ed2",
+   "en": "Only the current UTC day and the previous one are kept: any other day gives `404`, the same as a day with no published document. A document is served exactly as it was signed: the one for the day before 1.2.0 was deployed stays at `schema_version` `1.1.0` (no `cves[].withdrawn`)."
   },
   "op.getDayFlowSignature.summary": {
    "src": "d5486265047c",
@@ -349,8 +349,8 @@
    "en": "Main type of each change of the day, without repeats and in the order they arrived."
   },
   "field.today-flow/complete": {
-   "src": "2f3d6cad619e",
-   "en": "false if there are more than 2000 CVEs in the day: cves is truncated (highest levels first) and counts is still the real total."
+   "src": "91064b3a16ba",
+   "en": "false if cves is truncated: more than 2000 CVEs in the day or more than 3 000 000 canonical bytes in cves (MAX_CVES and MAX_CVES_BYTES of vs.feed.today). The lowest levels are cut first; counts, discard_counts and device_type_counts are still for the whole day."
   },
   "field.today-flow/discard_counts": {
    "src": "f3b8abe23c53",
@@ -403,6 +403,10 @@
   "field.today-flow/cves[].device_type": {
    "src": "cfa84e3d6575",
    "en": "1.1.0. Device type (vs.feed.devices, config/device-types.yaml). Closed taxonomy."
+  },
+  "field.today-flow/cves[].withdrawn": {
+   "src": "5e8be91a5ecd",
+   "en": "1.2.0. true if the CVE is withdrawn (REJECTED in the CVE Program). A withdrawn CVE keeps its level_final and its discard_reason (alerted if it has a level) until a person lowers it; it is not a current alert. counts and discard_counts do not change: whoever wants the current ones subtracts the withdrawn CVEs with a level."
   },
   "response.getKeys.503": {
    "src": "41689bede800",

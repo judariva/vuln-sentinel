@@ -152,7 +152,7 @@ def test_table_is_validated(bad):
 def test_table_taxonomy_is_the_closed_one():
     doc = yaml.safe_load(TABLE_PATH.read_text("utf-8"))
     assert tuple(doc["device_types"]) == DEVICE_TYPES
-    for name in ("today-flow-1.1.0.json", "feed-1.0.0.json"):
+    for name in ("today-flow-1.1.0.json", "today-flow-1.2.0.json", "feed-1.0.0.json"):
         text = (ROOT / "schema" / name).read_text("utf-8")
         assert json.dumps(list(DEVICE_TYPES)).replace(" ", "") in text.replace(" ", ""), name
 

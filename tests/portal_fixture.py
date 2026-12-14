@@ -13,9 +13,13 @@ de humo siguen con el montaje base (`--volume 0`, por defecto).
 
 Como `job-publish` (VS-API-2): la cabeza del índice lleva `modified` y `sources` (salud de cada
 fuente, de sus lecturas del día). Con `--flow` sirve además el documento del día
-(`/v1/today/flow.json` y `/v1/days/{día}/flow.json`, esquema 1.1.0) firmado, construido con el mismo
+(`/v1/today/flow.json` y `/v1/days/{día}/flow.json`, esquema 1.2.0) firmado, construido con el mismo
 generador (`vs.feed.today`) a partir del motor de reglas en memoria. Sin `--flow` la ruta da 404,
 como hoy, porque la prueba de humo del portal en `main` comprueba ese caso; VS-FRONT-5 la activa.
+
+Con `--withdrawn` (VS-DATA-3B), CVE_C (nivel C) se retira a T3: conserva su nivel, `latest.json` la
+marca retirada y el documento del día lleva `withdrawn: true`. Es el caso de «retiradas con
+documento» de las pruebas de datos.
 
 Sin dependencias nuevas: servidor HTTP de la biblioteca estándar que reenvía `/v1/`, `/.well-known/`
 y `/admin` al `TestClient` de la aplicación, en proceso. Solo para pruebas locales y CI.
@@ -166,13 +170,14 @@ def volume_batches(volume: int) -> dict[datetime, list]:
     return batches
 
 
-def publisher(volume: int = 0, flow: bool = False) -> FeedPublisher:
+def publisher(volume: int = 0, flow: bool = False, withdrawn: bool = False) -> FeedPublisher:
     """Feed del día: el de `run_day` (tests/test_feed.py) más CVE_C (C) y CVE_B (C → B).
 
     Con `volume`, además esas CVE sintéticas (ver `volume_batches`), publicadas en orden de tiempo
-    junto con las del montaje base. Con `flow`, también el documento del día firmado.
+    junto con las del montaje base. Con `flow`, también el documento del día firmado. Con
+    `withdrawn`, CVE_C se retira a T3 (conserva su nivel).
     """
-    pub, _doc = day(volume, flow)
+    pub, _doc = day(volume, flow, withdrawn)
     return pub
 
 
@@ -260,7 +265,9 @@ def _cve_of_day(
     )
 
 
-def day(volume: int = 0, flow: bool = False) -> tuple[FeedPublisher, dict | None]:
+def day(
+    volume: int = 0, flow: bool = False, withdrawn: bool = False
+) -> tuple[FeedPublisher, dict | None]:
     """(publicador, documento del día o None). Ver `publisher`."""
     engine, pub = make(devices=DEVICES)
     batch1 = [
@@ -284,8 +291,9 @@ def day(volume: int = 0, flow: bool = False) -> tuple[FeedPublisher, dict | None
     for at, recs in (
         (T1, batch1),
         (T2, [msf(CVE_EXPOSED, T2), msf(CVE_B, T2)]),
-        (T3, [kev_with_due(CVE_EXPOSED, T3)]),
-    ):
+        (T3, [kev_with_due(CVE_EXPOSED, T3)]
+             + ([vuln(CVE_C, observed=T3, withdrawn=T3)] if withdrawn else [])),
+    ):  # fmt: skip
         batches.setdefault(at, []).extend(recs)
     evals: dict[str, list[Evaluation]] = {}
     publish_runs: list[tuple[datetime, int]] = []
@@ -461,9 +469,13 @@ def without_signatures(pub: FeedPublisher) -> FeedPublisher:
 
 
 def make_app(
-    volume: int = 0, flow: bool = False, unsigned: bool = False, no_signatures: bool = False
+    volume: int = 0,
+    flow: bool = False,
+    unsigned: bool = False,
+    no_signatures: bool = False,
+    withdrawn: bool = False,
 ):
-    pub = publisher(volume, flow)
+    pub = publisher(volume, flow, withdrawn)
     if unsigned and no_signatures:
         raise ValueError("--unsigned y --no-signatures son excluyentes")
     if unsigned:
@@ -570,7 +582,12 @@ def main() -> None:
     ap.add_argument(
         "--flow",
         action="store_true",
-        help="sirve también /v1/today/flow.json firmado (esquema 1.1.0); sin él, 404 como en main",
+        help="sirve también /v1/today/flow.json firmado (esquema 1.2.0); sin él, 404 como en main",
+    )
+    ap.add_argument(
+        "--withdrawn",
+        action="store_true",
+        help="retira CVE_C (nivel C) a T3: retiradas con documento (VS-DATA-3B)",
     )
     signing = ap.add_mutually_exclusive_group()
     signing.add_argument(
@@ -585,7 +602,9 @@ def main() -> None:
         help="sin clave y sin ninguna firma guardada: cada .jws y el JWKS dan 503",
     )
     args = ap.parse_args()
-    client = TestClient(make_app(args.volume, args.flow, args.unsigned, args.no_signatures))
+    client = TestClient(
+        make_app(args.volume, args.flow, args.unsigned, args.no_signatures, args.withdrawn)
+    )
     server = ThreadingHTTPServer((args.host, args.port), handler(client, args.static))
     print(f"portal fixture en http://{args.host}:{args.port}", flush=True)
     server.serve_forever()

@@ -88,6 +88,7 @@ Etiqueta de la web: **Por qué no alerta** / **Why no alert**. El término inter
 | Firma | **firma** · **firma válida** · **firma no válida** | **signature** · **valid signature** · **invalid signature** | Prueba de que el documento es nuestro y no ha cambiado (ES256). | `*.jws` | sello, certificado, verificado (a secas) |
 | Clave pública | **clave pública** | **public key** | La que permite comprobar la firma. | `/.well-known/vuln-sentinel/keys.json` | certificado |
 | Revisadas | **revisadas** | **reviewed** | CVE nuevas o cambiadas que han pasado hoy por las reglas. | `counts.ingested` | analizadas, procesadas, escaneadas, «avisos» como cifra de CVE (un aviso es el del fabricante o el oficial) |
+| Vistas por primera vez | **vistas por primera vez** | **first seen** | CVE observadas por primera vez ese día, sin la carga inicial. Primera etapa del embudo de métricas. No son las revisadas y no tienen por qué cuadrar con ellas (`docs/feed/today-flow-1.x.md`, «Los números del día»). | `/v1/metrics/daily.json` → `funnel.ingested` | — |
 
 ## Cifras de alertas
 

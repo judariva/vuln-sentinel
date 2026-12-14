@@ -25,16 +25,49 @@ Reglas de todo lo de aquí:
   texto del error, texto del modelo ni de terceros.
 - **`null` es «no hay dato».** Nunca un 0 ni una cadena vacía por defecto.
 
-Esquemas: [`schema/today-flow-1.1.0.json`](../../schema/today-flow-1.1.0.json) (el
-[`1.0.0`](../../schema/today-flow-1.0.0.json) se queda como estaba) y
-[`schema/feed-1.0.0.json`](../../schema/feed-1.0.0.json) (propiedades opcionales nuevas).
-Decisión: enmienda 1.1.0 de [ADR-0029](../architecture/adr/0029-documento-publico-del-dia.md).
+Esquemas: [`schema/today-flow-1.2.0.json`](../../schema/today-flow-1.2.0.json) (el
+[`1.1.0`](../../schema/today-flow-1.1.0.json) y el [`1.0.0`](../../schema/today-flow-1.0.0.json)
+se quedan como estaban) y [`schema/feed-1.0.0.json`](../../schema/feed-1.0.0.json) (propiedades
+opcionales nuevas). Decisión: enmiendas 1.1.0 y 1.2.0 de
+[ADR-0029](../architecture/adr/0029-documento-publico-del-dia.md).
 
 ## Versión
 
-`schema_version` del documento pasa a `"1.1.0"`. El portal en `main` acepta cualquier `1.x` y no
-mira campos que no conoce (`web/src/engine/contract.ts`), así que el documento nuevo no le rompe.
-La cabecera `X-VS-Schema` es la del registro del feed (`1.1.0` desde ADR-0038).
+`schema_version` del documento pasa a `"1.1.0"` y, desde VS-DATA-3B, a `"1.2.0"` (abajo). El
+portal en `main` acepta cualquier `1.x` y no mira campos que no conoce
+(`web/src/engine/contract.ts`), así que el documento nuevo no le rompe. La cabecera `X-VS-Schema`
+es la del registro del feed (`1.1.0` desde ADR-0038).
+
+### 1.2.0: `cves[].withdrawn` (D3-4)
+
+Esquema [`schema/today-flow-1.2.0.json`](../../schema/today-flow-1.2.0.json) = 1.1.0 más un campo
+obligatorio en cada CVE. El `1.1.0` se queda.
+
+| Campo | Tipo | De dónde sale | Para |
+|---|---|---|---|
+| `withdrawn` | booleano | `vulnerability.withdrawn_at` guardado (`CveOfDay.withdrawn`): la CVE está retirada (REJECTED en el CVE Program) | restar las retiradas con nivel de las cifras de alertas con novedad hoy |
+
+- **No cambian `counts` ni `discard_reason`.** Una retirada conserva su `level_final` hasta que una
+  persona lo baje, así que cuenta en `counts.A`/`B`/`C` y su `discard_reason` es `alerted` (el
+  esquema obliga a `alerted` cuando hay nivel). Una retirada sin nivel es `rejected`, como en 1.1.0.
+- **Quien pinta resta.** El portal quita de A, B y C las CVE con `withdrawn: true` y nivel
+  (`web/src/lib/today.ts`, `withdrawnOfFlow`, la única puerta: pulso, listas y gráficos usan la
+  misma) y las cuenta como retiradas. Lo decide `schema_version`: con un documento 1.1.0 no resta
+  nada y las cifras quedan como en 1.1.0. Con 1.2.0 compara cada nivel con su `counts`: si la lista
+  trae **todas** las CVE de ese nivel, la resta es exacta. Si no (las con nivel van primero, así que
+  solo pasa con más de 2 000 o con el tope de bytes), resta las retiradas que ve y pinta A, B, C y
+  las alertas con novedad hoy como «como mucho n», con un aviso: las que faltan en la lista pueden
+  estar retiradas (VS-DATA-3C). Nunca resta más que `counts` de un nivel ni inventa cuáles están
+  retiradas. Un documento 1.2.0 con alguna CVE sin `withdrawn` booleano no es válido: el portal lo
+  trata como sin documento.
+- **`complete`.** También es `false` si `cves` supera `MAX_CVES_BYTES` (3 000 000 bytes canónicos,
+  `src/vs/feed/today.py`), no solo con más de 2 000 CVE. La descripción del esquema 1.2.0 lo dice.
+- **Compatibilidad.** Un lector de 1.0.0 o de 1.1.0 que ignora lo que no conoce (campos nuevos y
+  `schema_version`, como el portal) valida un documento 1.2.0. Con el esquema estricto no: su
+  `const` de versión y sus objetos cerrados lo rechazan
+  (`tests/test_today_flow.py::test_older_readers_still_validate_1_2_documents`), y 1.2.0 solo añade
+  `withdrawn` (`test_1_2_only_adds_withdrawn_to_1_1`). El portal sigue leyendo documentos 1.1.0
+  (el de ayer, el día del despliegue).
 
 ## `/v1/today/flow.json` 1.1.0: campos nuevos
 
@@ -159,7 +192,8 @@ nunca sale** (puede llevar URL internas).
 ### Ejemplo (recortado)
 
 El documento completo de ejemplo, generado por el test, está en
-[`tests/fixtures/today-flow/today-flow-1.1.0.json`](../../tests/fixtures/today-flow/today-flow-1.1.0.json).
+[`tests/fixtures/today-flow/today-flow-1.2.0.json`](../../tests/fixtures/today-flow/today-flow-1.2.0.json)
+(1.2.0: el de 1.1.0 más `withdrawn` en cada CVE).
 
 ```json
 {

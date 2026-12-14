@@ -182,7 +182,9 @@ export function Clock24({ data }: { data: ClockData }) {
         <div className="vs-big" style={{ left: "50%", top: "50%" }}>
           <b>{fmt(data.total)}</b>
           <span>{tr("live.clock.total")}</span>
-          <span>
+          <span data-at-most={data.atMost ? "true" : undefined}>
+            {/* VS-DATA-3C: con la lista del día recortada, cada nivel es un máximo. */}
+            {data.atMost ? tr("live.bay.atMost") : ""}
             <b className="vs-dot-a">{data.levels.A} A</b> · <b className="vs-dot-b">{data.levels.B} B</b> · <b className="vs-dot-c">{data.levels.C} C</b>
           </span>
         </div>

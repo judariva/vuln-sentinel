@@ -57,12 +57,15 @@ from vs.sources.health import SourceHealth
 from vs.sources.run import RunStatus
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.2.0.json").read_text(encoding="utf-8"))
+SCHEMA_1_1 = json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text(encoding="utf-8"))
 SCHEMA_1_0 = json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(encoding="utf-8"))
 # El fixture del front es 1.0.0 y lo lleva VS-FRONT-5 (esta rama no toca `web/`): se compara con
-# la proyección a 1.0.0 del documento. El 1.1.0 completo va en `tests/fixtures/today-flow/`.
+# la proyección a 1.0.0 del documento. El 1.2.0 completo va en `tests/fixtures/today-flow/`.
 WEB_FIXTURE = ROOT / "web" / "src" / "test" / "fixtures" / "today-flow.json"
-FLOW_FIXTURE = ROOT / "tests" / "fixtures" / "today-flow" / "today-flow-1.1.0.json"
+FLOW_FIXTURE = ROOT / "tests" / "fixtures" / "today-flow" / "today-flow-1.2.0.json"
+# Lo que añade 1.2.0 (D3-4, segunda enmienda de ADR-0029). Quitarlo da un documento 1.1.0 válido.
+ADDED_1_2_CVE = ("withdrawn",)
 # Lo que añade 1.1.0 (enmienda de ADR-0029). Quitarlo da un documento 1.0.0 válido.
 ADDED_1_1_TOP = ("discard_counts", "device_type_counts", "source_runs")
 ADDED_1_1_CVE = (
@@ -85,14 +88,23 @@ KINDS = DocKinds(
 )
 DEVICES = load_device_types(ROOT / "config" / "device-types.yaml")
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
+VALIDATOR_1_1 = jsonschema.Draft202012Validator(SCHEMA_1_1)
 VALIDATOR_1_0 = jsonschema.Draft202012Validator(SCHEMA_1_0)
 
 
+def as_1_1(doc: dict) -> dict:
+    """Lo que ve un lector de 1.1.0: el documento sin los campos de 1.2.0."""
+    out = dict(doc)
+    out["schema_version"] = "1.1.0"
+    out["cves"] = [{k: v for k, v in c.items() if k not in ADDED_1_2_CVE} for c in doc["cves"]]
+    return out
+
+
 def as_1_0(doc: dict) -> dict:
-    """Lo que ve un lector de 1.0.0: el documento sin los campos de 1.1.0."""
-    out = {k: v for k, v in doc.items() if k not in ADDED_1_1_TOP}
+    """Lo que ve un lector de 1.0.0: el documento sin los campos de 1.1.0 ni de 1.2.0."""
+    out = {k: v for k, v in as_1_1(doc).items() if k not in ADDED_1_1_TOP}
     out["schema_version"] = "1.0.0"
-    out["cves"] = [{k: v for k, v in c.items() if k not in ADDED_1_1_CVE} for c in doc["cves"]]
+    out["cves"] = [{k: v for k, v in c.items() if k not in ADDED_1_1_CVE} for c in out["cves"]]
     return out
 
 
@@ -965,8 +977,8 @@ def test_web_fixture_is_the_generated_document_seen_as_1_0(config, policy):
     )
 
 
-def test_flow_fixture_1_1_is_the_generated_document(config, policy):
-    """Fixture 1.1.0 para el front (VS-FRONT-5): el documento completo, con los campos nuevos."""
+def test_flow_fixture_1_2_is_the_generated_document(config, policy):
+    """Fixture 1.2.0 (VS-DATA-3B): el documento completo, tal cual lo genera publish."""
     doc = sample_document(config, policy)
     VALIDATOR.validate(doc)
     text = _fixture_text(doc)
@@ -974,28 +986,67 @@ def test_flow_fixture_1_1_is_the_generated_document(config, policy):
         FLOW_FIXTURE.parent.mkdir(parents=True, exist_ok=True)
         FLOW_FIXTURE.write_text(text, encoding="utf-8")
     assert FLOW_FIXTURE.read_text(encoding="utf-8") == text, (
-        "fixture 1.1.0 desactualizada: VS_UPDATE_FIXTURES=1 uv run pytest tests/test_today_flow.py"
+        "fixture 1.2.0 desactualizada: VS_UPDATE_FIXTURES=1 uv run pytest tests/test_today_flow.py"
     )
 
 
-def test_1_1_only_adds_fields_to_1_0():
-    """Cada objeto de 1.0.0 sigue igual en 1.1.0: mismas propiedades, más las nuevas."""
-    added = {
-        "#": set(ADDED_1_1_TOP),
-        "#/$defs/cve": set(ADDED_1_1_CVE),
-    }
-    old_defs, new_defs = SCHEMA_1_0["$defs"], SCHEMA["$defs"]
+def _only_adds(old_schema: dict, new_schema: dict, added: dict[str, set[str]],
+               changed_doc: frozenset[str] = frozenset()) -> None:  # fmt: skip
+    """Cada objeto de `old_schema` sigue igual en `new_schema`: mismas propiedades, más `added`.
+
+    `changed_doc`: propiedades de primer nivel cuya única diferencia permitida es `description`.
+    """
+    old_defs, new_defs = old_schema["$defs"], new_schema["$defs"]
     for name, old in old_defs.items():
         new = new_defs[name]
         extra = set(new.get("properties", {})) - set(old.get("properties", {}))
         assert extra == added.get(f"#/$defs/{name}", set()), name
         for key, value in old.get("properties", {}).items():
             assert new["properties"][key] == value, f"{name}.{key}"
-    extra = set(SCHEMA["properties"]) - set(SCHEMA_1_0["properties"])
-    assert extra == added["#"]
-    for key, value in SCHEMA_1_0["properties"].items():
-        if key != "schema_version":
-            assert SCHEMA["properties"][key] == value, key
+    extra = set(new_schema["properties"]) - set(old_schema["properties"])
+    assert extra == added.get("#", set())
+    for key, value in old_schema["properties"].items():
+        if key == "schema_version":
+            continue
+        new = new_schema["properties"][key]
+        if key in changed_doc:
+            new, value = dict(new), dict(value)
+            new.pop("description", None)
+            value.pop("description", None)
+        assert new == value, key
+
+
+def _required_adds(old_schema: dict, new_schema: dict, top: set[str], cve_: set[str]) -> None:
+    pairs = [("#", old_schema, new_schema, top)]
+    pairs += [
+        (name, old, new_schema["$defs"][name], cve_ if name == "cve" else set())
+        for name, old in old_schema["$defs"].items()
+    ]
+    for name, old, new, added in pairs:
+        old_req, new_req = set(old.get("required", [])), set(new.get("required", []))
+        assert old_req <= new_req, name  # nada deja de ser obligatorio
+        assert new_req - old_req == added, name  # solo lo nuevo se añade, y todo lo nuevo
+
+
+def test_1_1_only_adds_fields_to_1_0():
+    """Cada objeto de 1.0.0 sigue igual en 1.1.0: mismas propiedades, más las nuevas."""
+    added = {"#": set(ADDED_1_1_TOP), "#/$defs/cve": set(ADDED_1_1_CVE)}
+    _only_adds(SCHEMA_1_0, SCHEMA_1_1, added)
+
+
+def test_1_2_only_adds_withdrawn_to_1_1():
+    """D3-4: 1.2.0 es 1.1.0 más `cves[].withdrawn`. `counts` y `discard_reason` no cambian.
+
+    Lo único que cambia además es la descripción de `complete` (también es `false` por el tope de
+    bytes, no solo por el de número): el tipo es el mismo.
+    """
+    _only_adds(SCHEMA_1_1, SCHEMA, {"#/$defs/cve": set(ADDED_1_2_CVE)}, frozenset({"complete"}))
+    assert SCHEMA["$defs"]["cve"]["properties"]["withdrawn"]["type"] == "boolean"
+    # La regla `alerted` ⇔ nivel sigue igual: una retirada con nivel es `alerted`.
+    for key in ("if", "then", "else"):
+        assert SCHEMA["$defs"]["cve"][key] == SCHEMA_1_1["$defs"]["cve"][key]
+    assert SCHEMA["properties"]["schema_version"] == {"const": "1.2.0"}
+    assert "MAX_CVES_BYTES" in SCHEMA["properties"]["complete"]["description"]
 
 
 def test_1_1_required_is_1_0_required_plus_the_new_fields():
@@ -1004,25 +1055,21 @@ def test_1_1_required_is_1_0_required_plus_the_new_fields():
     Un documento 1.1.0 siempre lleva los campos nuevos (los genera `build_today_flow`). Lo que
     importa para la compatibilidad es que un lector de 1.0.0 siga validando: ver el test de abajo.
     """
-    pairs = [("#", SCHEMA_1_0, SCHEMA, set(ADDED_1_1_TOP))]
-    pairs += [
-        (name, old, SCHEMA["$defs"][name], set(ADDED_1_1_CVE) if name == "cve" else set())
-        for name, old in SCHEMA_1_0["$defs"].items()
-    ]
-    for name, old, new, added in pairs:
-        old_req, new_req = set(old.get("required", [])), set(new.get("required", []))
-        assert old_req <= new_req, name  # nada deja de ser obligatorio
-        assert new_req - old_req == added, name  # solo lo nuevo se añade, y todo lo nuevo
+    _required_adds(SCHEMA_1_0, SCHEMA_1_1, set(ADDED_1_1_TOP), set(ADDED_1_1_CVE))
 
 
-def _tolerant_1_0_reader() -> dict:
-    """El esquema 1.0.0 como lo lee un lector de 1.0.0 real: acepta `1.x` e ignora lo que no conoce.
+def test_1_2_required_is_1_1_required_plus_withdrawn():
+    _required_adds(SCHEMA_1_1, SCHEMA, set(), set(ADDED_1_2_CVE))
+
+
+def _tolerant_reader(base: dict) -> dict:
+    """Un esquema 1.x como lo lee un lector real: acepta `1.x` e ignora lo que no conoce.
 
     Es lo que hace el portal en `main` (`web/src/engine/contract.ts`: `schema_version` empieza por
-    `1.` y no mira campos desconocidos). Todo lo demás de 1.0.0 (obligatorios, tipos, patrones,
+    `1.` y no mira campos desconocidos). Todo lo demás (obligatorios, tipos, patrones,
     enumeraciones) se mantiene.
     """
-    reader = copy.deepcopy(SCHEMA_1_0)
+    reader = copy.deepcopy(base)
     reader["properties"]["schema_version"] = {"type": "string", "pattern": r"^1\.\d+\.\d+$"}
 
     def relax(node):
@@ -1039,19 +1086,51 @@ def _tolerant_1_0_reader() -> dict:
     return reader
 
 
-def test_1_0_readers_still_validate_1_1_documents(config, policy):
-    """Un documento 1.1.0 completo, tal cual, lo valida un lector de 1.0.0 (cambio compatible)."""
-    reader = jsonschema.Draft202012Validator(_tolerant_1_0_reader())
+@pytest.mark.parametrize("base", ["1.0.0", "1.1.0"])
+def test_older_readers_still_validate_1_2_documents(config, policy, base):
+    """Un documento 1.2.0 completo, tal cual, lo valida un lector de 1.0.0 o 1.1.0 (compatible)."""
+    reader = jsonschema.Draft202012Validator(
+        _tolerant_reader(SCHEMA_1_0 if base == "1.0.0" else SCHEMA_1_1)
+    )
     doc = sample_document(config, policy)
-    assert doc["schema_version"] == "1.1.0" and doc["cves"]
+    assert doc["schema_version"] == "1.2.0" and doc["cves"]
     reader.validate(doc)
     reader.validate(json.loads(FLOW_FIXTURE.read_text(encoding="utf-8")))
-    # Control: el lector sigue exigiendo lo de 1.0.0. Sin un campo obligatorio de 1.0.0, falla.
+    # Control: el lector sigue exigiendo lo suyo. Sin un campo obligatorio, falla.
     broken = copy.deepcopy(doc)
     del broken["cves"][0]["level_final"]
     assert not reader.is_valid(broken)
-    # Y el 1.0.0 estricto sigue validando la proyección (lo que mira el fixture del front).
+    # Y el estricto de cada versión valida la proyección.
     VALIDATOR_1_0.validate(as_1_0(doc))
+    VALIDATOR_1_1.validate(as_1_1(doc))
+
+
+def test_withdrawn_is_emitted_and_keeps_level_counts_and_reason():
+    """D3-4: el productor emite `withdrawn` (1.2.0) y no toca nivel, `counts` ni `discard_reason`.
+
+    Una retirada con nivel sigue contando en su nivel y como `alerted`: restarla es cosa de quien
+    pinta las vigentes (el portal).
+    """
+    doc = build_today_flow(
+        inputs(cves=(cve(1, "B", withdrawn=True), cve(2, "C"), cve(3, withdrawn=True)))
+    )
+    VALIDATOR.validate(doc)
+    assert doc["schema_version"] == "1.2.0"
+    rows = {c["id"]: c for c in doc["cves"]}
+    assert rows["VS-CVE-2099-0001"]["withdrawn"] is True
+    assert rows["VS-CVE-2099-0001"]["level_final"] == "B"
+    assert rows["VS-CVE-2099-0001"]["discard_reason"] == "alerted"
+    assert rows["VS-CVE-2099-0002"]["withdrawn"] is False
+    assert rows["VS-CVE-2099-0003"]["withdrawn"] is True
+    assert rows["VS-CVE-2099-0003"]["discard_reason"] == "rejected"
+    assert doc["counts"]["B"] == 1 and doc["counts"]["C"] == 1
+    assert doc["discard_counts"]["alerted"] == 2 and doc["discard_counts"]["rejected"] == 1
+    # Sin el campo, el documento no es 1.2.0.
+    bad = copy.deepcopy(doc)
+    del bad["cves"][0]["withdrawn"]
+    assert not VALIDATOR.is_valid(bad)
+    bad["cves"][0]["withdrawn"] = "yes"
+    assert not VALIDATOR.is_valid(bad)
 
 
 def test_level_parse_matches_schema_levels():

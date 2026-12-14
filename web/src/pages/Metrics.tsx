@@ -92,7 +92,7 @@ function ChartCard({ title, description, children }: { title: string; descriptio
 
 /** Nombre de cada etapa del embudo del periodo (`api/metrics` las da en español, como id). */
 const STEP_KEY: Record<string, PlainKey> = {
-  Revisadas: "transparency.step.reviewed",
+  "Vistas por primera vez": "transparency.step.firstSeen",
   Elegibles: "transparency.step.eligible",
   Candidatas: "transparency.step.candidates",
   "A, B o C": "transparency.step.alerted",

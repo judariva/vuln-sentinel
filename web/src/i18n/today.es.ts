@@ -42,6 +42,9 @@ export default {
   "today.alerts.title.min.one": "Al menos {n} alerta con novedad hoy",
   "today.alerts.title.min.other": "Al menos {n} alertas con novedad hoy, ordenadas por urgencia",
   "today.alerts.title.cut": "Alertas con novedad hoy",
+  "today.alerts.title.max.one": "Como mucho {n} alerta con novedad hoy",
+  "today.alerts.title.max.other": "Como mucho {n} alertas con novedad hoy, ordenadas por urgencia",
+  "today.alerts.atMost": "La lista del documento del día va recortada: las cifras de alertas con novedad hoy son un máximo y pueden incluir CVE retiradas; «Retirada» en el desglose por motivo, un mínimo.",
   "today.alerts.cut": "El feed de alertas no se ha leído entero: puede haber alertas con novedad hoy que no salen aquí.",
   "today.alerts.lead.feed": "Del feed de alertas (sin documento del día). Cada tarjeta enlaza a su ficha firmada, con la versión corregida si la fuente la da.",
   "today.alerts.lead.example": "Fabricantes y productos ficticios del documento de ejemplo.",
@@ -85,6 +88,7 @@ export default {
   "today.open.tail.noFix": " · sin versión corregida",
   "today.open.tail.unknown": " · versión corregida: fecha desconocida",
   "today.open.tail.noRecord": " · sin ficha: no se sabe si hay versión corregida",
+  "today.open.tail.loading": " · leyendo la ficha",
   "today.open.due.past": "fecha límite de KEV: vencida hace {d} d",
   "today.open.due": "fecha límite de KEV: {d} d",
   "today.open.legend": "●  publicada      ◆  sale el aviso con versión corregida      ┄  sin versión corregida, o no se sabe      ━  versión corregida disponible",
@@ -97,6 +101,7 @@ export default {
   "today.open.noFix": "sin versión corregida",
   "today.open.fixUnknown": "hay versión corregida; fecha desconocida",
   "today.open.fixNoRecord": "sin ficha: no se sabe si hay versión corregida",
+  "today.open.fixLoading": "leyendo la ficha",
 
   // -- L · bloques por tipo de equipo -----------------------------------------------------------------
   "today.blocks.h2": "Las CVE de hoy por tipo de equipo y fabricante",

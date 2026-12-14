@@ -1,6 +1,7 @@
 import type { MetricRow } from "@/api/types";
 import { METRIC } from "@/api/metrics";
 import type { TodayFlow } from "@/engine/contract";
+import { isWithdrawnIn, withdrawnOfFlow } from "@/lib/today";
 
 /**
  * Datos de Tendencias (VS-FRONT-4, tramo 5). E y N salen de `metric_daily`
@@ -116,14 +117,18 @@ export function sankeyFromFlow(doc: TodayFlow): SankeyData {
   const src = new Map<string, number>();
   const mid = { eligible: 0, discarded: 0 };
   const lv = { A: 0, B: 0, C: 0, none: 0 };
+  const w = withdrawnOfFlow(doc);
   for (const c of doc.cves) {
     const m = c.rules.eligible ? "eligible" : "discarded";
     src.set(c.source, (src.get(c.source) ?? 0) + 1);
     mid[m] += 1;
     add(`s:${c.source}`, `m:${m}`);
     if (m === "eligible") {
-      lv[c.level_final] += 1;
-      add(`m:${m}`, `l:${c.level_final}`);
+      // Una retirada (1.2.0) conserva su nivel, pero no es alerta: «sin nivel», con la misma puerta
+      // que `flowLevels` (`withdrawnOfFlow`).
+      const level = isWithdrawnIn(w, c.id) ? "none" : c.level_final;
+      lv[level] += 1;
+      add(`m:${m}`, `l:${level}`);
     }
   }
   return {

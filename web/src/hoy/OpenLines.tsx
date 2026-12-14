@@ -77,7 +77,7 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
       ctx.font = MONO;
       ctx.fillStyle = pal.muted;
       const tail =
-        o.fix === null ? tr("today.open.tail.noFix") : o.fix === "unknown" ? tr("today.open.tail.unknown") : o.fix === "norecord" ? tr("today.open.tail.noRecord") : "";
+        o.fix === null ? tr("today.open.tail.noFix") : o.fix === "unknown" ? tr("today.open.tail.unknown") : o.fix === "norecord" ? tr("today.open.tail.noRecord") : o.fix === "loading" ? tr("today.open.tail.loading") : "";
       ctx.fillText(`${tr("today.open.row", { level: o.level, d: String(-o.pub) })}${tail}`, 12, y + 9);
       ctx.lineCap = "round";
       ctx.strokeStyle = pal.hair;
@@ -86,7 +86,7 @@ export function OpenLines({ rows }: { rows: OpenRow[] }) {
       ctx.moveTo(x0, y);
       ctx.lineTo(nowX, y);
       ctx.stroke();
-      if (o.fix === "unknown" || o.fix === "norecord") {
+      if (o.fix === "unknown" || o.fix === "norecord" || o.fix === "loading") {
         // Desconocido: gris y discontinuo hasta donde haya llegado la entrada.
         ctx.strokeStyle = pal.unknown;
         ctx.lineWidth = 2;

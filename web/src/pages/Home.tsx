@@ -185,6 +185,12 @@ function HomeView({
             {why === "error" ? t("home.flow.error") : t("home.flow.absent")} {t("home.flow.fromFeed")}
           </p>
         ) : null}
+        {/* VS-DATA-3C: 1.2.0 con la lista recortada; las cifras de alertas de hoy son un máximo. */}
+        {day?.atMost ? (
+          <p role="status" data-testid="home-atmost" className="mt-4 max-w-[62ch] text-sm text-muted-foreground">
+            {t("home.atMost")}
+          </p>
+        ) : null}
         <div className="mt-[22px] flex flex-wrap gap-2.5">
           <Link className="vs-btn vs-btn-primary" to={P.today}>
             {t("home.cta.today")}
@@ -218,8 +224,9 @@ function HomeView({
             <p className="max-w-[62ch]">{t("home.prob.p3")}</p>
           </div>
           <Card title={t("home.prob.card")}>
-            {/* Sin feed de alertas, o leído a medias, las etapas de alertas no se saben (D3-5). */}
-            {day ? <Funnel steps={feedError || day.alertsComplete === false ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
+            {/* Sin feed de alertas, o leído a medias, las etapas de alertas no se saben (D3-5). Con la
+                lista del día recortada (1.2.0), tampoco exactas: «Sin datos» (VS-DATA-3C). */}
+            {day ? <Funnel steps={feedError || day.alertsComplete === false || day.atMost ? withoutAlerts(funnelSteps(day, null)) : funnelSteps(day, flow ? flow.doc.counts : null)} /> : null}
             <p className="vs-sub">
               <Via mode={mode} what={t("home.via.counts")} />
             </p>
@@ -313,6 +320,11 @@ function HomeView({
   );
 }
 
+/** Cota superior (VS-DATA-3C): «como mucho n»; un máximo de 0 es 0. */
+function atMostText(n: number): string {
+  return n ? t("home.types.atMost", { n: String(n) }) : "0";
+}
+
 /** Embudo sin el feed de alertas: las etapas de alertas no se saben (`null` = «Sin datos»), nunca 0. */
 function withoutAlerts(steps: FunnelStep[]): FunnelStep[] {
   return steps.map((s, i) => (i >= steps.length - 2 ? { ...s, n: null } : s));
@@ -322,6 +334,8 @@ function cardsTitle(d: Day, mode: Mode, active: Active): string {
   const n = d.alerted;
   // Feed de alertas a medias: las del día son un mínimo; sin ninguna leída, el título no afirma nada.
   if (d.alertsComplete === false) return n ? tp("home.cards.title.min", n) : t("home.cards.title.unknown");
+  // Lista del día recortada (1.2.0): pueden ir retiradas dentro; un máximo, nunca una cifra exacta.
+  if (d.atMost && n) return tp("home.cards.title.max", n);
   if (!n) {
     if (mode === "example") return t("home.cards.title.none");
     // Hoy no hay ninguna del día, pero quedan vigentes: no es «Ninguna alerta» (I5 / H9). Sin saberlo
@@ -355,7 +369,7 @@ function Placeholder({ className, note }: { className: string; note?: string }) 
 }
 
 /** «Ver los datos»: la tabla que repite lo que dice cada escena (ESTILO §3, D-5). */
-function DataTable({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
+function DataTable({ caption, head, rows, simulated }: { caption: string; head: string[]; rows: (string | number)[][]; simulated?: boolean }) {
   return (
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>
@@ -371,6 +385,14 @@ function DataTable({ caption, head, rows }: { caption: string; head: string[]; r
           </tr>
         </thead>
         <tbody>
+          {/* Quien solo lee la tabla no ve el rótulo de la escena: la marca va dentro (como D3-3 en Hoy). */}
+          {simulated ? (
+            <tr data-testid="table-simulated">
+              <td colSpan={head.length} className="py-1 font-sans font-semibold">
+                {t("home.table.simulated")}
+              </td>
+            </tr>
+          ) : null}
           {rows.map((r, i) => (
             <tr key={i} className="border-t">
               {r.map((c, j) => (
@@ -410,7 +432,8 @@ function Hero({ day, mode, scenes, unknown, active }: { day: Day; mode: Mode; sc
   const summary = unknown
     ? t("home.hero.noData")
     : shown.length
-      ? tp("home.hero.shown", shown.length)
+      ? // Con el feed de alertas a medias, los equipos pintados son un mínimo.
+        tp(day.alertsComplete === false && !simulated ? "home.hero.shown.min" : "home.hero.shown", shown.length)
       : !simulated && plan.hidden
         ? t("home.hero.noType")
         : emptyPlan(day, mode, active);
@@ -439,6 +462,7 @@ function Hero({ day, mode, scenes, unknown, active }: { day: Day; mode: Mode; sc
           a.vendor ?? t("home.unknown"),
           `${a.level} · ${alertName(a, 60)}`,
         ])}
+        simulated={simulated}
       />
     </div>
   );
@@ -516,10 +540,10 @@ function River({ day, flow, mode, unknown }: { day: Day; flow: Extract<FlowInput
   const fates = riverFates(day, { eligible: flow ? flow.doc.counts.eligible : day.total });
   const data: RiverInput = useMemo(() => {
     const rows = [...day.sources].sort((a, b) => b.listed - a.listed).slice(0, 4);
-    return { sources: rows.map((s) => ({ name: s.ok ? s.name : `${s.name} · ${t("home.unknown")}`, weight: s.listed || 1 })), fates };
+    return { sources: rows.map((s) => ({ name: s.ok ? s.name : `${s.name} · ${t("home.unknown")}`, weight: s.listed || 1 })), fates, atMost: day.atMost === true };
     // `fates` es un objeto nuevo en cada pintado: se compara por sus cifras.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day.sources, fates.d1, fates.d2, fates.A, fates.B, fates.C]);
+  }, [day.sources, day.atMost, fates.d1, fates.d2, fates.A, fates.B, fates.C]);
   const sim = mode === "feed";
   return (
     <div data-chart="rio" data-status={sim ? "simulated" : mode === "example" ? "example" : "real"}>
@@ -529,6 +553,9 @@ function River({ day, flow, mode, unknown }: { day: Day; flow: Extract<FlowInput
           ? t("home.river.summary.noAlerts", { total: fmtNum(day.total), d1: fmtNum(fates.d1) })
           : day.alertsComplete === false
           ? t("home.river.summary.cut", { total: fmtNum(day.total), d1: fmtNum(fates.d1) })
+          : day.atMost
+          ? // Lista del día recortada (VS-DATA-3C): A, B y C son un máximo; las descartadas, un mínimo.
+            t("home.river.summary.atMost", { total: fmtNum(day.total), a: atMostText(fates.A), b: atMostText(fates.B), c: atMostText(fates.C) })
           : t("home.river.summary", { total: fmtNum(day.total), d1: fmtNum(fates.d1), d2: fmtNum(fates.d2), a: String(fates.A), b: String(fates.B), c: String(fates.C) })}{" "}
         <Via mode={mode} what={t("home.via.fates")} />
         {day.discards || sim ? "" : ` ${t("home.river.v10")}`}
@@ -603,23 +630,38 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
   // Descartados = revisadas − alertas con novedad hoy, que solo da el día de hoy. Los días anteriores
   // solo tienen `funnel.alerted` (evaluaciones con alerta, otra cifra): restarlas de las revisadas
   // mezclaría dos cuentas (D3-7), así que la línea de descartados es solo hoy.
-  const discSeries = example ? [] : series.ingested.slice(0, upto).flatMap((v, i) => (v === null || i < n - 1 ? [] : [v - days[i].A - days[i].B - days[i].C]));
+  // Sin el feed de alertas (`unknown`), la serie ya no trae hoy: su último punto es un día anterior,
+  // cuyas A, B y C son `funnel.alerted`. Restarlas de las revisadas mezclaría las dos cuentas: nada.
+  const discSeries = example || unknown ? [] : series.ingested.slice(0, upto).flatMap((v, i) => (v === null || i < n - 1 ? [] : [v - days[i].A - days[i].B - days[i].C]));
   const sIn = inSeries.length ? inSeries : [day.total];
   const ok = day.sources.filter((s) => s.ok).length;
   const inDays = example ? t("home.kpi.in30") : tp("home.kpi.inDays", n);
   // Sin el feed de alertas, las cifras de alertas de hoy no se saben: «Sin datos», nunca 0 (I3).
-  const levelNote = (k: "A" | "B" | "C") => (unknown && !n ? t("home.kpi.noFeed") : `${sum(k)} ${inDays}`);
   // Con el feed de alertas a medias, cada nivel de hoy es un mínimo; un cero no se sabe.
   const cut = sim && day.alertsComplete === false;
+  // Documento 1.2.0 con la lista recortada (VS-DATA-3C): hoy, A, B y C son un máximo (pueden ir
+  // retiradas dentro). Un máximo de 0 es 0.
+  const atMost = !sim && day.atMost === true;
+  const most = (v: number): number | string => (atMost && v ? t("home.types.atMost", { n: String(v) }) : v);
+  // La suma lleva la columna de hoy: con el feed a medias, también es un mínimo; con la lista del día
+  // recortada, un máximo. Un mínimo de 0 no se sabe: «Sin datos», nunca «al menos 0».
+  const levelNote = (k: "A" | "B" | "C") =>
+    unknown && !n ? t("home.kpi.noFeed") : cut && !sum(k) ? t("home.noData") : `${cut ? t("home.types.atLeast", { n: String(sum(k)) }) : most(sum(k))} ${inDays}`;
   const levelValue = (k: "A" | "B" | "C"): number | string =>
-    unknown ? t("home.noData") : cut ? (day.byLevel[k] ? t("home.types.atLeast", { n: String(day.byLevel[k]) }) : t("home.noData")) : day.byLevel[k];
+    unknown ? t("home.noData") : cut ? (day.byLevel[k] ? t("home.types.atLeast", { n: String(day.byLevel[k]) }) : t("home.noData")) : most(day.byLevel[k]);
   const kpis: Kpi[] = [
     { label: t("home.kpi.reviewed"), value: day.total, note: t("home.kpi.at", { at: utcTime(day.generatedAt) }), series: sIn, color: "--line-strong" },
     {
       label: t("home.kpi.discarded"),
       // Con el feed a medias, `alerted` es un mínimo: total − mínimo no es una cifra de descartados.
-      value: unknown || cut ? t("home.noData") : day.total - day.alerted,
-      note: unknown ? t("home.kpi.noFeed") : cut ? t("home.kpi.cut") : t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
+      // Con la lista del día recortada, `alerted` es un máximo: total − máximo es un mínimo.
+      value:
+        unknown || cut || (atMost && day.total === day.alerted)
+          ? t("home.noData")
+          : atMost
+            ? t("home.types.atLeast", { n: String(day.total - day.alerted) })
+            : day.total - day.alerted,
+      note: unknown ? t("home.kpi.noFeed") : cut ? t("home.kpi.cut") : atMost ? t("home.kpi.atMost") : t("home.kpi.pct", { pct: fmtNum(((day.total - day.alerted) / Math.max(1, day.total)) * 100, { maximumFractionDigits: 1 }) }),
       series: example ? sIn.map((v, i) => (i === 29 ? day.total - day.alerted : v - 5)) : discSeries.length ? discSeries : unknown || cut ? [] : [day.total - day.alerted],
       color: "--muted-foreground",
     },
@@ -684,10 +726,10 @@ function Figures({ day, mode, scenes, unknown }: { day: Day; mode: Mode; scenes:
               : t("home.days.sr", {
                   span: example ? t("home.days.last30") : tp("home.days.withData", n),
                   avg: fmtNum(avg, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }),
-                  n: String(day.alerted),
-                  a: String(day.byLevel.A),
-                  b: String(day.byLevel.B),
-                  c: String(day.byLevel.C),
+                  n: String(most(day.alerted)),
+                  a: String(most(day.byLevel.A)),
+                  b: String(most(day.byLevel.B)),
+                  c: String(most(day.byLevel.C)),
                 })}
           </p>
         </Card>
@@ -750,7 +792,7 @@ function Gravity({ day, mode }: { day: Day; mode: Mode }) {
           ? t("home.gravity.alertsSim")
           : mode === "feed"
             ? t("home.gravity.alertsFeed")
-            : t("home.gravity.alerts", { n: String(alerts.length), total: String(day.alerted) })}
+            : t("home.gravity.alerts", { n: String(alerts.length), total: day.atMost ? atMostText(day.alerted) : String(day.alerted) })}
       </p>
       <DataTable
         caption={t("home.gravity.table")}
@@ -826,7 +868,7 @@ function Cards({ day, mode, recs: given, recsError, active }: { day: Day; mode: 
       {day.alerted > top.length ? (
         <p className="mt-3 text-sm">
           <Link className="underline underline-offset-4" to={paths().today}>
-            {t("home.cards.all", { n: day.alerted })}
+            {t(day.alertsComplete === false ? "home.cards.all.min" : day.atMost ? "home.cards.all.max" : "home.cards.all", { n: day.alerted })}
           </Link>
         </p>
       ) : null}
@@ -897,7 +939,7 @@ function Signature({ day, mode, bytes }: { day: Day | null; mode: Mode; bytes?: 
             <dt>{t("home.sig.content")}</dt>
             <dd>
               {real
-                ? `${verdict?.sha256 ? `sha256:${verdict.sha256.slice(0, 4)}…${verdict.sha256.slice(-4)} ` : ""}${t("home.sig.content.v", { n: String(real.alerted), total: fmtNum(real.total) })}`
+                ? `${verdict?.sha256 ? `sha256:${verdict.sha256.slice(0, 4)}…${verdict.sha256.slice(-4)} ` : ""}${t("home.sig.content.v", { n: real.atMost ? atMostText(real.alerted) : String(real.alerted), total: fmtNum(real.total) })}`
                 : "—"}
             </dd>
             <dt>{t("home.sig.when")}</dt>

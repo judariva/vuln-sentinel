@@ -30,6 +30,11 @@ cambia ni contradice el nivel:
   `device_type_counts`.
 - `source_runs`: cada lectura de fuente del día con hora, volumen y `error_class`; nunca el texto
   del error (puede llevar URL internas).
+
+Esquema 1.2.0 (segunda enmienda, D3-4 de VS-DATA-3B): solo añade `cves[].withdrawn`, la marca de
+CVE retirada que ya se guarda (`CveOfDay.withdrawn`). `counts` y `discard_reason` no cambian: una
+retirada con nivel sigue contando en su nivel y como `alerted` (el esquema lo exige). El portal
+resta las retiradas con nivel con este campo.
 """
 
 from __future__ import annotations
@@ -48,7 +53,7 @@ from vs.feed.osv import ID_RE, alert_id, canonical_bytes, ts
 from vs.sources.base import is_cve_id
 from vs.sources.health import SourceHealth
 
-SCHEMA_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.2.0"
 KIND = "today-flow"
 TODAY_PATH = "/v1/today/flow.json"
 DAY_PATH_RE = re.compile(r"/v1/days/(\d{4}-\d{2}-\d{2})/flow\.json")
@@ -699,6 +704,7 @@ def build_today_flow(inputs: DayInputs) -> dict[str, Any]:
                 "vendor": vendor,
                 "product": product,
                 "device_type": device,
+                "withdrawn": c.withdrawn is True,  # 1.2.0
             }
         )
     order = {lv: i for i, lv in enumerate(LEVELS)}

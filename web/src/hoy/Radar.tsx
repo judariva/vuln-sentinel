@@ -128,7 +128,8 @@ function Dots({ dots, cols, lit }: { dots: number; cols: number; lit: Map<number
 const fmt = (n: number) => fmtNum(n);
 const pct = (n: number, of: number) => `${fmtNum((n / Math.max(1, of)) * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} %`;
 
-export function Radar({ total, alerted, levels, tabs, simulated }: { total: number; alerted: number; levels: AlertLevel[]; tabs: RadarTab[]; simulated: boolean }) {
+/** `atMost` (VS-DATA-3C): `alerted` es una cota superior (1.2.0 con la lista recortada). */
+export function Radar({ total, alerted, levels, tabs, simulated, atMost }: { total: number; alerted: number; levels: AlertLevel[]; tabs: RadarTab[]; simulated: boolean; atMost?: boolean }) {
   const k = total > MAX_DOTS ? Math.ceil(total / MAX_DOTS) : 1;
   const dots = Math.ceil(total / k);
   const cols = gridCols(dots);
@@ -164,8 +165,8 @@ export function Radar({ total, alerted, levels, tabs, simulated }: { total: numb
         <h2 className="text-sm font-medium" id="f-titulo">
           {t("today.radar.title")}
         </h2>
-        <div className="vs-ratio" data-testid="radar-ratio" data-n={alerted} data-m={total}>
-          <b>{fmt(alerted)}</b>
+        <div className="vs-ratio" data-testid="radar-ratio" data-n={alerted} data-m={total} data-at-most={atMost && alerted ? "true" : undefined}>
+          <b>{atMost && alerted ? t("home.types.atMost", { n: fmt(alerted) }) : fmt(alerted)}</b>
           <span>{t("today.radar.of", { total })}</span>
         </div>
         <p className="vs-sub">
