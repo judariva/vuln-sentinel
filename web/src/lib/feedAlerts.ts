@@ -23,6 +23,11 @@ export interface FeedAlerts {
    * cambie ninguna no es «ninguna alerta»: solo lo es si no queda ninguna vigente (I5 / H9).
    */
   active: number;
+  /**
+   * `false` si el feed de cambios de alertas tenía más páginas de las que se leen: las alertas del
+   * día son un mínimo y «ninguna» no se puede afirmar.
+   */
+  complete: boolean;
 }
 
 /** Vigente: con nivel A, B o C y sin retirar (`withdrawn: true` conserva el nivel, pero no cuenta). */
@@ -56,7 +61,7 @@ export async function loadFeedAlerts(signal: AbortSignal): Promise<FeedAlerts> {
       };
     }),
   );
-  return { day: s.day, generatedAt: s.generatedAt, alerts, active: latest.alerts.filter(isActive).length };
+  return { day: s.day, generatedAt: s.generatedAt, alerts, active: latest.alerts.filter(isActive).length, complete: changes.complete };
 }
 
 /** Completa una alerta del feed con su registro: fabricante, producto y tipo (si el registro lo trae). */

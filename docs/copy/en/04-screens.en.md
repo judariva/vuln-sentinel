@@ -150,6 +150,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.top.title` | What matters today |
 | `live.top.caption` | A to C, newest first. |
 | `live.top.empty` | No current alerts new or changed today. |
+| `live.top.cut` | The alerts feed wasn't read in full: we don't know whether there are alerts new or changed today. |
 | `live.top.replayEmpty` | Nothing with a level yet at this point in the replay. |
 | `live.fix.loading` | Looking up the fixed version in its record… |
 | `live.fix.error` | Couldn't read its record: open the record page. |

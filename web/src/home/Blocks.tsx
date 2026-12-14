@@ -120,7 +120,8 @@ export function Kpis({ items }: { items: Kpi[] }) {
 /**
  * `unknown`: sin el feed de alertas no se sabe cuántas hay por tipo; cada fila dice «Sin datos».
  * Con la lista recortada (`complete: false`) y alertas fuera de ella, cada cifra es un mínimo y lo
- * dice; donde no se ve ninguna, no se sabe.
+ * dice; donde no se ve ninguna, no se sabe. Igual sin documento si el feed de alertas quedó a medias
+ * (`alertsComplete: false`).
  */
 export function TypeBars({ day, unknown }: { day: Day; unknown?: boolean }) {
   const { ref, shown } = useReveal<HTMLDivElement>();
@@ -128,7 +129,7 @@ export function TypeBars({ day, unknown }: { day: Day; unknown?: boolean }) {
   // Con «Sin clasificar», como el radar de Tendencias: sin él la suma no da el total del día.
   const rows = FLOW_DEVICE_TYPES.map((t) => ({ t, ...by[t], tot: by[t].A + by[t].B + by[t].C }));
   const max = Math.max(2, ...rows.map((r) => r.tot));
-  const cut = !day.complete && day.alerts.length < day.alerted;
+  const cut = (!day.complete && day.alerts.length < day.alerted) || day.alertsComplete === false;
   // Ninguna alerta trae su tipo (documento 1.0.0, o sin registros): van todas a «Sin clasificar» y
   // de los demás tipos no se sabe. `unknown` sí es un dato.
   const untyped = day.alerts.length > 0 && day.alerts.every((a) => a.device === null);

@@ -175,6 +175,41 @@ test("Ficha que la API no tiene: el texto dice que no está en el feed (CA-6)", 
   await expect(nf).toContainText("no está en el feed completo");
 });
 
+// -- VS-DATA-3 -------------------------------------------------------------------------------------
+
+test("Hoy con las fichas caídas: «sin ficha», nunca «hay versión corregida» (D3-1)", async ({ page }) => {
+  await page.route("**/v1/vulns/**", (r) => r.abort());
+  await page.goto("/hoy");
+  const table = await openData(page, "Cuánto llevan abiertas las alertas con novedad hoy");
+  await expect(table).toContainText("sin ficha: no se sabe si hay versión corregida");
+  await expect(table).not.toContainText("hay versión corregida; fecha desconocida");
+});
+
+/** El índice de cambios de alertas con una página más de las que lee el portal (`complete: false`). */
+async function cutAlertChanges(page: Page, request: APIRequestContext) {
+  const head = await api<Json>(request, "/v1/feed/alerts/changes");
+  await page.route(/\/v1\/feed\/alerts\/changes/, (r) => r.fulfill({ json: { ...head, has_more: true, next: "2000-01-01T00:00:00Z,VS-CVE-2000-0001" } }));
+  return head as Json & { entries: { id: string; modified: string }[] };
+}
+
+test("Hoy sin documento y con el feed de alertas a medias: ni «ninguna» ni cifra exacta (D3-5)", async ({ page, request }) => {
+  await cutAlertChanges(page, request);
+  await page.route("**/v1/today/flow.json", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
+  await page.goto("/hoy");
+  await expect(page.getByTestId("today-cut")).toContainText("El feed de alertas no se ha leído entero");
+  await expect(page.locator("#hoy-alertas")).not.toContainText("Ninguna");
+  await expect(page.locator("#hoy-alertas")).toHaveText(/^(Al menos \d+ alertas? con novedad hoy|Alertas con novedad hoy)/);
+});
+
+test("En vivo sin documento ni latest.json: «Decisiones» no reparte por nivel (D3-5)", async ({ page }) => {
+  await page.route("**/v1/today/flow.json", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
+  await page.route("**/v1/feed/alerts/latest.json", (r) => r.abort());
+  await page.goto("/en-vivo");
+  const bay = page.locator("#bay-dec").locator("..");
+  await expect(bay).toContainText("Sin latest.json no se sabe cuáles están retiradas");
+  await expect(bay.getByTestId("bay-levels")).toHaveCount(0);
+});
+
 test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es la de /v1/metrics/daily.json (CA-1)", async ({ page, request }) => {
   const m = await api<{ to: string; rows: Row[] }>(request, "/v1/metrics/daily.json");
   // «Hoy» es el día siguiente al último con métricas: así hay días anteriores que promediar.
