@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 from vs.feed.changes import ChangeEntry
 from vs.feed.devices import normalize_name
 from vs.feed.osv import alert_id
-from vs.feed.publish import StoredSignature
+from vs.feed.publish import KEYS_PATH, StoredSignature
 from vs.feed.today import TODAY_PATH, AiCallOfDay, CveOfDay, Queued, RunOfDay
 from vs.instance import Instance, audit
 from vs.model.migrate import create_db_engine, require_url
@@ -840,6 +840,19 @@ def load_signatures(session: Session) -> list[StoredSignature]:
 def signature_hashes(session: Session) -> dict[str, str]:
     """`ruta → sha256` de lo ya firmado (para no volver a firmar lo mismo)."""
     return dict(session.execute(select(FeedSignature.path, FeedSignature.sha256)).all())
+
+
+def key_history(session: Session, now: datetime) -> tuple[bytes | None, set[str]]:
+    """JWKS guardado y `kid` de las firmas guardadas aún vigentes (rotación, VS-KEYROT-1).
+
+    Lo que caduca en `now` ya no cuenta: `save_signatures` lo borra en esta misma ejecución.
+    """
+    body = session.scalar(select(FeedSignature.body).where(FeedSignature.path == KEYS_PATH))
+    alive = (FeedSignature.expires_at.is_(None)) | (FeedSignature.expires_at > now)
+    kids = session.scalars(
+        select(FeedSignature.kid).where(FeedSignature.jws.is_not(None), alive).distinct()
+    )
+    return (None if body is None else bytes(body)), set(kids)
 
 
 def unsigned_record_ids(session: Session, limit: int) -> list[str]:

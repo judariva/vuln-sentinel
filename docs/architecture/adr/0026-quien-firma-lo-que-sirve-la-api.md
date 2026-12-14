@@ -20,7 +20,7 @@ las rutas `.jws`. Algunos de esos documentos no existen hasta que llega la petic
 | `/v1/vulns/{id}.json` | Sí: no cambia entre dos ejecuciones de publish |
 | `/v1/feed/alerts/latest.json` | Sí, si lo genera publish (hoy depende del reloj de la API) |
 | `/v1/digest/{día}.json` | Sí: el día está cerrado y es inmutable |
-| `/.well-known/vuln-sentinel/keys.json` | Sí: solo cambia al rotar la clave |
+| `/.well-known/vuln-sentinel/keys.json` | Sí: cambia al rotar la clave y cuando una clave retirada deja de firmar algo guardado (VS-KEYROT-1) |
 | `/v1/feed/{feed}/changes?since=&limit=` | **No**: hay un documento distinto por cada cursor y límite |
 
 Desde la F1a, en Azure, la API recibe un `UnavailableSigner` y responde **503** a los `.jws` y a

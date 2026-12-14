@@ -4,15 +4,34 @@ Sin base de datos: el job (`signable_documents`, `presign`, `keys_row`) firma co
 desarrollo, la API recibe esas filas (`StoredSignature`) y un `UnavailableSigner`.
 """
 
+import json
+from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 
+import jsonschema
 import pytest
+from fastapi.testclient import TestClient
 
-from tests.test_api import NOW, make_app
+from tests.test_api import INSTANCE, NOW, make_app
 from tests.test_feed import CONFIG, run_day
+from vs.api import ApiConfig, create_app
 from vs.feed.publish import KEYS_PATH, LATEST_PATH, StoredSignature
-from vs.feed.sign import UnavailableSigner, verify_detached
+from vs.feed.sign import (
+    LocalDevSigner,
+    RetiredKey,
+    SignatureError,
+    SigningUnavailable,
+    UnavailableSigner,
+    verify_detached,
+)
 from vs.jobs.publish import closed_days, keys_row, presign, signable_documents
+from vs.metrics.store import MemoryMetricsReader
+
+_FEED_SCHEMA = json.loads(
+    (Path(__file__).resolve().parents[1] / "schema" / "feed-1.1.0.json").read_text("utf-8")
+)
+JWKS_SCHEMA = {**_FEED_SCHEMA, "$ref": "#/$defs/jwks"}
 
 
 def presigned(now=NOW):
@@ -43,6 +62,147 @@ def test_api_without_key_serves_what_publish_signed():
         assert body.status_code == 200 and jws.status_code == 200, path
         assert jws.headers["content-type"].startswith("application/jose")
         assert verify_detached(jws.text, body.content, jwks) == CONFIG.key_id, path
+
+
+def published_once():
+    """Una ejecución de publish: lo firmado y las filas que deja en `feed_signature`."""
+    _, pub = run_day()
+    signed = presign(pub, signable_documents(pub, pub.published_records(), NOW), {})
+    keys = keys_row(pub, {})
+    assert keys is not None
+    return pub, signed, [row for _doc, _jws, row, _exp in signed] + [keys[1]]
+
+
+def key_history_from(rows):
+    """Lo mismo que lee `vs.store.load_key_history`, sacado de unas filas en memoria."""
+    stored = next((r.body for r in rows if r.path == KEYS_PATH), None)
+    return stored, {r.kid for r in rows if r.jws}
+
+
+def rotated(rows):
+    """VS-KEYROT-1: publish vuelve a correr con una clave nueva sobre lo que dejó la anterior."""
+    _, pub = run_day()
+    new = LocalDevSigner.generate()  # kid = huella, como en producción
+    pub.signer = new
+    pub.load_key_history(*key_history_from(rows))
+    new_keys = keys_row(pub, {r.path: r.sha256 for r in rows})
+    assert new_keys is not None, "el JWKS tiene que cambiar al rotar"
+    pub.signer = UnavailableSigner(new.kid)
+    pub.load_signatures([*rows, new_keys[1]])
+    client, _ = make_app(publisher=pub)
+    return client, new
+
+
+def test_rotation_keeps_verifying_what_was_signed_before():
+    _pub, signed, rows = published_once()
+    client, new = rotated(rows)
+    jwks = client.get(KEYS_PATH).json()
+    assert [k["kid"] for k in jwks["keys"]] == [new.kid, CONFIG.key_id]  # la activa, la primera
+    olds = [doc for doc, _jws, _row, _exp in signed if doc.path.startswith("/v1/vulns/")]
+    assert olds
+    for doc in olds:
+        jws = client.get(doc.path + ".jws")
+        assert jws.status_code == 200, doc.path
+        # Lo firmado antes de rotar verifica con el JWKS que se sirve después.
+        assert verify_detached(jws.text, client.get(doc.path).content, jwks) == CONFIG.key_id
+
+
+def test_rotation_drops_a_key_nothing_uses():
+    _pub, _signed, rows = published_once()
+    # Nada guardado sigue firmado con la clave anterior: solo queda el JWKS.
+    client, new = rotated([r for r in rows if r.path == KEYS_PATH])
+    assert [k["kid"] for k in client.get(KEYS_PATH).json()["keys"]] == [new.kid]
+
+
+def test_rotation_with_a_stale_alias_fails_closed():
+    """Un alias (`legacy_key_ids`) de la clave nueva con el `kid` de la anterior: el job para."""
+    _pub, _signed, rows = published_once()
+    _, pub = run_day()
+    pub.signer = LocalDevSigner.generate()
+    pub.config = replace(pub.config, key_id=None, legacy_key_ids=(CONFIG.key_id,))
+    pub.load_key_history(*key_history_from(rows))
+    with pytest.raises(ValueError, match=CONFIG.key_id):
+        keys_row(pub, {})
+
+
+def test_order_is_active_then_configured_then_retained():
+    """`previous` (a mano) va antes que las retenidas del historial, y ningún `kid` se repite."""
+    _pub, _signed, rows = published_once()
+    _, pub = run_day()
+    new, manual = LocalDevSigner.generate(), LocalDevSigner.generate("example-manual")
+    pub.signer = new
+    pub.load_key_history(*key_history_from(rows))
+    keys = json.loads(pub.keys((manual,)).body)["keys"]
+    assert [k["kid"] for k in keys] == [new.kid, "example-manual", CONFIG.key_id]
+    jsonschema.validate({"keys": keys}, JWKS_SCHEMA)
+
+
+def test_api_with_previous_signers_also_keeps_retained_keys():
+    """La API que compone el JWKS (`previous_signers`) usa la misma función que el job."""
+    _pub, signed, rows = published_once()
+    _, pub = run_day()
+    new, manual = LocalDevSigner.generate(), LocalDevSigner.generate("example-manual")
+    pub.signer = new
+    pub.load_signatures(rows)  # como DbFeed: el historial sale de las firmas cargadas
+    cfg = ApiConfig(
+        instance=INSTANCE,
+        publisher=pub,
+        metrics=MemoryMetricsReader(),
+        previous_signers=(manual,),
+        clock=lambda: NOW,
+    )
+    client = TestClient(create_app(cfg))
+    jwks = client.get(KEYS_PATH).json()
+    assert [k["kid"] for k in jwks["keys"]] == [new.kid, "example-manual", CONFIG.key_id]
+    record = next(doc for doc, _jws, _row, _exp in signed if doc.path.startswith("/v1/vulns/"))
+    jws = client.get(record.path + ".jws").text
+    assert verify_detached(jws, client.get(record.path).content, jwks) == CONFIG.key_id
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"kty": "EC", "crv": "P-256", "x": "AA", "y": "AA", "kid": "example-2026-01"},
+        {"kty": "RSA", "n": "AQAB", "e": "AQAB", "kid": "example-2026-01"},
+        {"kty": "EC", "crv": "P-256", "kid": "example-2026-01", "d": "AA"},
+    ],
+)
+def test_a_corrupt_stored_key_in_use_stops_publish(bad):
+    """Un JWKS guardado con una clave en uso que no es P-256 válida: el job para (fail-closed)."""
+    _, pub = run_day()
+    pub.signer = LocalDevSigner.generate()
+    pub.load_key_history(json.dumps({"keys": [bad]}).encode(), {"example-2026-01"})
+    with pytest.raises(SignatureError):
+        pub.keys()
+    # La misma entrada corrupta con un `kid` que nada usa se ignora.
+    pub.load_key_history(json.dumps({"keys": [bad]}).encode(), set())
+    assert [k["kid"] for k in json.loads(pub.keys().body)["keys"]] == [pub.signer.kid]
+
+
+def test_retired_key_never_signs():
+    old = LocalDevSigner.generate("example-old")
+    retired = RetiredKey({**old.public_jwk(), "extra": "x"})
+    assert retired.public_jwk() == old.public_jwk()  # sin campos de más
+    with pytest.raises(SigningUnavailable):
+        retired.sign(b"x")
+
+
+def test_a_kid_in_use_without_key_is_logged(capsys):
+    _, pub = run_day()
+    pub.load_key_history(None, {CONFIG.key_id, "example-lost"})
+    keys_row(pub, {})
+    out = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line]
+    assert {"event": "keys_missing", "kids": ["example-lost"]}.items() <= out[-1].items()
+
+
+def test_without_rotation_the_jwks_does_not_change():
+    first, _signed, rows = published_once()
+    stored = next(r for r in rows if r.path == KEYS_PATH)
+    _, again = run_day()
+    again.signer = first.signer
+    again.load_key_history(*key_history_from(rows))
+    assert keys_row(again, {r.path: r.sha256 for r in rows}) is None
+    assert again.keys().sha256 == stored.sha256
 
 
 def test_latest_is_the_one_publish_signed():

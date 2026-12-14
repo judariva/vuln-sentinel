@@ -18,6 +18,9 @@ mano y cambia solo al rotar la clave. El `kid` explícito queda para las pruebas
 `KidAlias` publica la misma clave con un `kid` anterior, para que sigan verificando las firmas ya
 guardadas con él (las horas selladas conservan su `kid` y sus bytes).
 
+Rotación de clave (VS-KEYROT-1): `retained_keys` conserva en el JWKS, como `RetiredKey`, cada clave
+anterior del JWKS guardado mientras su `kid` firme algo que se sigue sirviendo.
+
 Cualquiera puede verificar con `openssl` o con una librería JOSE (`examples/verify/`).
 """
 
@@ -409,6 +412,69 @@ class KidAlias(Signer):
 
     def public_jwk(self) -> dict[str, str]:
         return {**self._signer.public_jwk(), "kid": self._kid}
+
+
+class RetiredKey(Signer):
+    """Clave anterior, solo su parte pública tomada del JWKS guardado. Nunca firma (VS-KEYROT-1).
+
+    Tras rotar, lo firmado antes conserva sus bytes y su firma; el JWKS tiene que seguir llevando
+    la clave con la que se firmó mientras algo guardado la use (`retained_keys`).
+    """
+
+    def __init__(self, jwk: Mapping[str, Any]) -> None:
+        kid = jwk.get("kid")
+        if not isinstance(kid, str) or not kid:
+            raise SignatureError("clave guardada sin kid")
+        _public_key(jwk)  # P-256, punto válido y sin material privado
+        self._kid = kid
+        self._jwk = {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": str(jwk["x"]),
+            "y": str(jwk["y"]),
+            "kid": kid,
+            "use": "sig",
+            "alg": ALG,
+        }
+
+    @property
+    def kid(self) -> str:
+        return self._kid
+
+    def sign_digest(self, digest: bytes) -> bytes:
+        raise SigningUnavailable(f"el kid {self._kid!r} es de una clave retirada: no firma")
+
+    def public_jwk(self) -> dict[str, str]:
+        return dict(self._jwk)
+
+
+def retained_keys(
+    stored: Mapping[str, Any] | None, kids_in_use: Iterable[str], current: Iterable[Signer]
+) -> list[Signer]:
+    """Claves del JWKS guardado que el nuevo tiene que conservar (rotación, VS-KEYROT-1).
+
+    Se conserva una clave mientras su `kid` firme algo que se sigue sirviendo (`kids_in_use`).
+    Las que ya están en `current` (activa, alias, anteriores configuradas) no se repiten. Si un
+    `kid` en uso está en `current` con **otra** clave (un alias de la clave nueva con el `kid` de
+    la anterior), lo ya firmado dejaría de verificar: `ValueError`, y el job no publica.
+    """
+    in_use = set(kids_in_use)
+    have = {s.kid: jwk_thumbprint(s.public_jwk()) for s in current}
+    out: list[Signer] = []
+    for raw in (stored or {}).get("keys") or []:
+        if not isinstance(raw, Mapping) or raw.get("kid") not in in_use:
+            continue
+        key = RetiredKey(raw)
+        if key.kid in have:
+            if have[key.kid] != jwk_thumbprint(key.public_jwk()):
+                raise ValueError(
+                    f"el kid {key.kid!r} firma documentos guardados con otra clave: quítalo de "
+                    "feed.legacy_key_ids (o de las claves anteriores) antes de rotar"
+                )
+            continue
+        have[key.kid] = jwk_thumbprint(key.public_jwk())
+        out.append(key)
+    return out
 
 
 # -- JWS detached --------------------------------------------------------------------------------
