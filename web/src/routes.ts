@@ -9,7 +9,6 @@
  */
 export const PATHS = {
   today: "/",
-  live: "/en-vivo",
   detail: "/alertas",
   metrics: "/metricas",
   sources: "/fuentes",

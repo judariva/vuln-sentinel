@@ -53,13 +53,12 @@ const SCREENS = [
   { slug: "metricas", path: "/metricas" },
   { slug: "fuentes", path: "/fuentes" },
   { slug: "administracion", path: "/gestion" },
-  { slug: "en-vivo", path: "/en-vivo" },
 ];
 
-/** Rendimiento mínimo por perfil y pantalla (T8c; «En vivo», los de Hoy, ADR-0028). */
+/** Rendimiento mínimo por perfil y pantalla (T8c). */
 export const THRESHOLDS = {
-  mobile: { hoy: 85, detalle: 90, metricas: 85, fuentes: 90, administracion: 90, "en-vivo": 85 },
-  desktop: { hoy: 90, detalle: 90, metricas: 90, fuentes: 90, administracion: 90, "en-vivo": 90 },
+  mobile: { hoy: 85, detalle: 90, metricas: 85, fuentes: 90, administracion: 90 },
+  desktop: { hoy: 90, detalle: 90, metricas: 90, fuentes: 90, administracion: 90 },
 };
 
 async function waitFor(url, ms = 60_000) {
