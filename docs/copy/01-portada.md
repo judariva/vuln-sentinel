@@ -15,7 +15,7 @@ cifras → lo que importa hoy → firma → estándares → hoja de ruta → pie
 |---|---|---|
 | Antetítulo | Vigilancia de vulnerabilidades · actualizado a las `{hh:mm}` `[V4]` | 60 |
 | **H1** | **Vulnerabilidades explotadas: qué priorizar hoy** | 60 |
-| Entradilla | De ~530 CVE nuevas al día, destacamos las que hay que revisar primero: las explotadas y las que tienen un exploit público en productos expuestos a Internet. Cada alerta trae su evidencia y, si existe, la versión corregida. | 220 |
+| Entradilla | Revisamos ~530 CVE nuevas al día. Señalamos las explotadas y las que tienen un exploit público en productos expuestos a Internet. Cada alerta enlaza la evidencia y muestra la versión corregida si consta. | 220 |
 | Botón principal | Ver lo de hoy | 20 |
 | Botón secundario | Usar el feed | 20 |
 | Enlace | Cómo comprobar la firma | 30 |
@@ -40,9 +40,9 @@ Estados de la tira:
 | Pieza | Texto | Máx. |
 |---|---|---|
 | Antetítulo | El problema | 20 |
-| H2 | ¿Qué vulnerabilidades hay que parchear primero? | 70 |
+| H2 | Qué vulnerabilidades revisar primero | 70 |
 | Bloque de datos | **16.006** CVE en 30 días `[C1]` · **~530** al día `[C2]` · **29** en CISA KEV `[C3]` | — |
-| Texto | Cada fuente publica a su ritmo, con su formato y su escala, y no todas indican la versión corregida. Priorizar por orden de llegada o por nota CVSS retrasa lo que ya se está usando en ataques. | 260 |
+| Texto | Las fuentes publican a distinto ritmo y algunas omiten la versión corregida. Si ordenas por fecha o nota CVSS, puedes dejar para más tarde una CVE explotada. | 260 |
 
 **Gráfico:** embudo de 30 días, de CVE publicadas a CVE en KEV (16.006 → 683 en productos
 expuestos → 29 en KEV). Rótulo: «Últimos 30 días · cvelistV5 y CISA KEV». Mientras la serie viva
@@ -73,7 +73,7 @@ Fuente `[C4]`. Dos lecturas, una por público:
 
 | Para | Texto | Máx. |
 |---|---|---|
-| Quien decide | Parchear todo lo que tiene CVSS 7 o más son 7.785 CVE en un mes. Solo 24 estaban en CISA KEV. | 120 |
+| Quien decide | Revisar las CVE con nota CVSS de 7 o más supone 7.785 en un mes. De ellas, 24 estaban en CISA KEV. | 120 |
 | Equipo técnico | 5 de las 29 CVE en KEV (17 %) tenían CVSS medio. Un corte en CVSS ≥ 7 no las ve. | 120 |
 
 ---
@@ -83,13 +83,13 @@ Fuente `[C4]`. Dos lecturas, una por público:
 | Pieza | Texto | Máx. |
 |---|---|---|
 | Antetítulo | Cómo funciona | 20 |
-| H2 | Recogemos, clasificamos, explicamos y firmamos | 60 |
+| H2 | De las fuentes al feed firmado | 60 |
 
 | Paso | Título | Texto | Máx. texto |
 |---|---|---|---|
 | 1 · Recogemos | Fuentes públicas, cada pocos minutos | cvelistV5, CISA KEV, SSVC, EPSS, GitHub Advisories, OSV, Metasploit, Exploit-DB y PoC públicos. Si una no responde, lo que depende de ella sale como «sin datos». | 180 |
-| 2 · Clasificamos | Por lo que ya está pasando | Reglas públicas y fijas: ¿está explotada?, ¿hay exploit público?, ¿da control del equipo?, ¿el producto suele estar expuesto a Internet? | 180 |
-| 3 · Explicamos | Una ficha por alerta | Producto, versiones afectadas, versión corregida y plazo. Cada dato con el enlace a su fuente. | 180 |
+| 2 · Clasificamos | Por lo que ya está pasando | Las reglas comprueban explotación, exploit público, impacto y si el producto suele estar expuesto a Internet. | 180 |
+| 3 · Explicamos | Una ficha por alerta | La ficha muestra producto, versiones afectadas, versión corregida si consta y plazo. Enlaza cada fuente. | 180 |
 | 4 · Firmamos | Cualquiera puede comprobarlo | Cada documento va firmado (ES256). Si alguien cambia una coma, la firma deja de ser válida. | 180 |
 
 Botón de la animación: «Simular una fuente sin datos» (máx. 32).
@@ -115,7 +115,7 @@ Botón de la animación: «Simular una fuente sin datos» (máx. 32).
 |---|---|---|---|
 | Embudo del día | De lo revisado a lo que pide actuar | Revisadas → con producto → expuestas → con impacto → con exploit → alertas. Cada paso dice por qué se quedan las demás. | `[V4]` `discard_counts` |
 | Alertas por día, 30 días | Alertas por día | Cada columna es un día, apilada por nivel. | `funnel.alerted` |
-| Alertas por tipo de equipo | Dónde cae el trabajo | Alertas de los últimos 30 días por tipo de equipo. | `alerts.by_device_type` |
+| Alertas por tipo de equipo | Alertas por tipo de equipo | Alertas de los últimos 30 días por tipo de equipo. | `alerts.by_device_type` |
 | Estado de las fuentes, 30 días | Estado de las fuentes | Cada marca es un día. Discontinua: la fuente no respondió y lo que dependía de ella quedó «sin datos». | `sources` |
 | Cómo nos medimos | Lo que tardamos y lo que se nos escapa | Tiempo de detección (mediana y p95, con el número de casos), ventaja sobre KEV y explotadas sin alerta previa. | `[V5]` `[V6]` `[V7]` |
 
@@ -191,8 +191,8 @@ las instrucciones. **Nunca «Firma válida» sin haberla comprobado.**
 | Pieza | Texto | Máx. |
 |---|---|---|
 | Antetítulo | Estándares | 20 |
-| H2 | Sobre estándares públicos, no sobre una escala propia | 60 |
-| Texto | Usamos los catálogos y formatos que ya usa el sector. Así cada nivel se puede contrastar con su fuente. | 130 |
+| H2 | De dónde sale cada nivel | 60 |
+| Texto | Cada nivel remite a los datos de KEV, SSVC, CWE y al vector CVSS. El feed usa el formato OSV. | 130 |
 
 Tabla resumida (la completa, en «cómo funciona»): KEV y SSVC (CISA) → nivel A y B · CWE (MITRE) y
 vector CVSS (FIRST) → impacto · EPSS (FIRST) → contexto · OSV (OpenSSF) → formato del feed ·
@@ -228,7 +228,7 @@ Qué tiene que entender alguien que mira la primera pantalla 5 segundos:
 
 | Pregunta | Respuesta que debe llevarse | Dónde la ve |
 |---|---|---|
-| ¿Qué es esto? | Una lista de vulnerabilidades que hay que parchear primero. | H1 |
+| ¿Qué es esto? | Las vulnerabilidades que conviene revisar primero. | H1 |
 | ¿Por qué debería importarme? | De ~530 al día, solo unas pocas piden actuar. | Entradilla y tira de cifras |
 | ¿Hay algo hoy? | Sí o no, y cuántas. | Tira: «piden actuar» |
 | ¿Me puedo fiar? | Está firmado y actualizado a una hora concreta. | Tira: «última publicación firmada» |

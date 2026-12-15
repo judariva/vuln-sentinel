@@ -9,8 +9,7 @@ que aparece es el medido el 29-11-2026 y se usa mientras la serie viva no tenga 
 ## SEO
 
 - **Title (53):** Priorizar vulnerabilidades explotadas | vuln-sentinel
-- **Meta description (≤ 155):** Feed gratuito y firmado de CVE priorizadas por explotación real,
-  exploit público y exposición. Con evidencia y versión corregida. Formato OSV.
+- **Meta description (≤ 155):** Feed gratuito y firmado de CVE explotadas o con exploit público. Cada ficha enlaza la evidencia y muestra la versión corregida si consta. Formato OSV.
 - **H1:** Vulnerabilidades explotadas: qué priorizar hoy
 - **H2:** Cómo se priorizan las CVE · Niveles y plazos · Estándares · Qué se puede comprobar ·
   Cobertura y hoja de ruta · Cómo usar el feed
@@ -25,10 +24,7 @@ que aparece es el medido el 29-11-2026 y se usa mientras la serie viva no tenga 
 
 # Vulnerabilidades explotadas: qué priorizar hoy
 
-vuln-sentinel recoge cada CVE publicada y destaca las que hay que revisar primero: las explotadas y
-las que tienen un exploit público en productos que suelen estar expuestos a Internet. Cada ficha
-trae la evidencia y, cuando las fuentes la dan, la versión corregida. El feed es gratuito, va
-firmado y usa el formato OSV.
+vuln-sentinel revisa cada CVE publicada. Señala las explotadas y las que tienen un exploit público en productos que suelen estar expuestos a Internet. En la ficha puedes ver la evidencia y, si la fuente la indica, la versión corregida. El feed es gratuito, está firmado y usa el formato OSV.
 
 | Últimos 30 días (30-10 a 29-11-2026) | |
 |---|---|
@@ -43,9 +39,9 @@ firmado y usa el formato OSV.
 
 - **~530 CVE nuevas al día.** Hay que decidir cuáles revisar primero.
 - **La nota CVSS no confirma explotación activa.** En 30 días, 29 de 16.006 CVE estaban en CISA KEV (explotación conocida).
-- **Las fuentes no siempre indican la versión corregida**, y cada una usa su formato y su escala.
+- **La versión corregida no siempre consta en las fuentes.** Sus formatos también varían.
 
-Priorizar solo por fecha de publicación o por CVSS puede retrasar la revisión de una CVE explotada.
+Si ordenas las CVE solo por fecha o nota CVSS, puedes dejar para más tarde una CVE explotada.
 
 ## Cómo se priorizan las CVE
 
@@ -73,8 +69,7 @@ Priorizar solo por fecha de publicación o por CVSS puede retrasar la revisión 
 | **Las reglas** | Deciden el nivel. Son fijas y públicas: con los mismos datos dan siempre el mismo resultado, y cualquiera puede leerlas y probarlas. | Inventar datos: solo usan hechos de las fuentes. |
 | **La IA** | Escribe el resumen de la ficha y busca pruebas: un aviso oficial que diga «explotada», o si el código de un exploit publicado hace lo que dice. Cada afirmación lleva el enlace a su fuente, y un verificador sin IA comprueba que la cita existe. | **Bajar un nivel.** Solo puede subirlo, y solo con una cita comprobada: aviso oficial de explotación → A; exploit demostrado con líneas del código → de C a B. |
 
-En la práctica: si la IA falla o no está disponible, el nivel no cambia. Lo calculan las reglas.
-Un nivel solo baja por una decisión manual, que queda registrada.
+Si la IA falla, se mantiene el nivel que fijan las reglas. Solo una decisión manual registrada puede bajarlo.
 
 ### Dos plazos distintos
 
@@ -102,13 +97,12 @@ La ficha muestra los dos por separado.
 
 ## Qué se puede comprobar
 
-Todo lo que dice vuln-sentinel se puede verificar. Lo que hoy es una prueba puntual pasa a ser un
-dato vivo de la web.
+Puedes comprobar la firma, el nivel y la evidencia de cada ficha. Las mediciones puntuales pasarán a la web cuando existan las series necesarias.
 
 | Qué | Hoy | En vivo (propuesto) |
 |---|---|---|
-| **La publicación es nuestra y está intacta** | Cualquiera puede verificar la firma con openssl o Python. En la validación del 29-11-2026: 165/165 firmas válidas. | El navegador verifica la firma de cada documento que carga y la web enseña el resultado `[V9]`. **No existe**: tarea del front. |
-| **El nivel A coincide con KEV y SSVC** | Validación del 29-11-2026: 88 CVE, 0 discrepancias. | Cada día, el job diario compara las CVE en KEV y SSVC `active` con las A del feed y publica las discrepancias `[V10]`. **No existe**: métrica nueva. |
+| **La publicación es nuestra y está intacta** | Cualquiera puede verificar la firma con openssl o Python. En la validación del 29-11-2026: 165/165 firmas válidas `[FUENTE?]`. | El navegador verifica la firma de cada documento que carga y la web enseña el resultado `[V9]`. **No existe**: tarea del front. |
+| **El nivel A coincide con KEV y SSVC** | Validación del 29-11-2026: 88 CVE, 0 discrepancias `[FUENTE?]`. | Cada día, el job diario compara las CVE en KEV y SSVC `active` con las A del feed y publica las discrepancias `[V10]`. **No existe**: métrica nueva. |
 | **Qué se le escapa** | Métrica ya calculada: altas en KEV de productos expuestos sin una alerta A o B previa `[V7]`. | Igual, en la portada, también cuando es 0. |
 | **Cuánto tarda** | Métricas ya calculadas: tiempo de detección `[V5]` y ventaja sobre KEV `[V6]`. | Igual, con el número de casos detrás. |
 | **Por qué una CVE tiene su nivel** | Regla y evidencia en la ficha, con enlace a cada fuente. | — |
@@ -168,5 +162,5 @@ Las cifras del 29-11 solo se publican cuando el informe de esa validación esté
 | 16.006 CVE (30-10 a 29-11-2026; fuera 366 rechazadas o ilegibles) | cvelistV5, medido el 29-11-2026 |
 | 29 en KEV | Catálogo KEV 2026.11.27 cruzado con esas 16.006 |
 | 683 en productos de la lista de expuestos | `scripts/measure_device_types.py` (PR #35), misma muestra |
-| 88 CVE / 0 discrepancias; 165/165 firmas | Validación del 29-11-2026 (sin publicar todavía) |
+| 88 CVE / 0 discrepancias; 165/165 firmas `[FUENTE?]` | Validación del 29-11-2026 (sin publicar todavía) |
 | B y C en 30 días | No medido |

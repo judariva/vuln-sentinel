@@ -1,7 +1,6 @@
 # Cómo funciona vuln-sentinel
 
-Para quien decide y para quien lo opera. Cada sección empieza con la respuesta corta; el detalle,
-debajo. Términos: [glosario](glosario.md). Reglas completas: [PLAN.md §5](../../PLAN.md).
+Aquí tienes los criterios de alerta, las fuentes y la forma de comprobar cada publicación. Términos: [glosario](glosario.md). Reglas completas: [PLAN.md §5](../../PLAN.md).
 
 ## En una tabla
 
@@ -48,7 +47,7 @@ como «sin novedades».
 
 ## 2 · Qué CVE pueden alertar
 
-Respuesta corta: **lo nuevo y lo que cambia**. No se alerta del histórico.
+**Alertan las CVE nuevas y las antiguas con un hecho nuevo.** La carga inicial sirve de referencia.
 
 | Caso | ¿Puede alertar? |
 |---|---|
@@ -59,7 +58,7 @@ Respuesta corta: **lo nuevo y lo que cambia**. No se alerta del histórico.
 
 ## 3 · Niveles
 
-Respuesta corta: **el nivel lo decide la evidencia de explotación, no la nota CVSS.**
+**Las reglas fijan el nivel con la evidencia de explotación y el impacto.** La nota CVSS no decide el nivel.
 
 | Nivel | Se cumple si… | Plazo que proponemos |
 |---|---|---|
@@ -101,7 +100,7 @@ por PR revisado. Habla del producto, no de tus equipos.
 
 ## 4 · Qué hace la IA y qué no
 
-Respuesta corta: **la IA busca pruebas y redacta; no decide el nivel y no puede bajarlo.**
+**La IA investiga candidatas a B o C y redacta el resumen.** Una cita comprobada puede subir el nivel. El código impide que lo baje.
 
 | | |
 |---|---|
@@ -125,8 +124,7 @@ bajadas de nivel, 0 citas inventadas aceptadas y 100 % en inyección.
 
 ## 5 · Firma
 
-Respuesta corta: **cada documento va firmado; cualquiera puede comprobar que es nuestro y que
-nadie lo ha cambiado.**
+**Cada documento lleva una firma ES256.** Puedes comprobar quién lo publicó y si ha cambiado.
 
 | | |
 |---|---|
@@ -157,7 +155,7 @@ Versión solo con openssl: [`examples/verify/`](../../examples/verify/README.md)
 
 ## 6 · Cómo se mide
 
-Respuesta corta: **se publica lo que tarda y lo que se le escapa, también cuando sale mal.**
+**Publicamos el tiempo de detección y las altas en KEV sin alerta previa.** También mostramos los ceros.
 
 | Métrica | Qué mide | Dónde |
 |---|---|---|

@@ -1,8 +1,9 @@
 # Catálogo de textos de las pantallas
 
 Preparado para i18n. **No cambia el código**: la implementación es otra tarea.
-Base: los textos de `web/src/` en `feat/front5-vivo-tendencias` (29-11-2026), corregidos contra el
-[glosario](glosario.md). La portada está en [01-portada.md](01-portada.md).
+Base: los textos de `web/src/` en `feat/front5-vivo-tendencias` (29-11-2026) y los textos de la
+fase 2 facilitados para VS-COPY-3, corregidos contra el [glosario](glosario.md). La portada está
+en [01-portada.md](01-portada.md).
 
 **Formato.** Una fila por texto:
 - **Clave**: `pantalla.bloque.pieza`. Estable; no se reutiliza.
@@ -151,15 +152,15 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | Clave | Contexto | es | Máx. | Antes |
 |---|---|---|---|---|
 | `today.title` | H1 | Hoy | 20 | = |
-| `today.lead` | Entradilla | Lo que pide actuar hoy, con qué hacer y para cuándo. | 90 | — |
+| `today.lead` | Entradilla | Alertas de hoy, qué hacer y para cuándo. | 90 | — |
 | `today.kpi.reviewed` | Cifra | CVE revisadas hoy | 24 | CVE con cambios hoy |
 | `today.kpi.alerted` | Cifra | Piden actuar (A, B o C) | 24 | Acaban en alerta (A, B o C) |
 | `today.kpi.none` | Cifra | Sin alerta (van al resumen diario) | 36 | Sin nivel (solo al resumen diario) |
 | `today.kpi.note` | Pie de las cifras | Cuenta toda CVE con algún cambio hoy, también las que solo reciben datos nuevos. | 100 | Cuenta toda CVE con algún cambio hoy, también las que solo se reenriquecen. |
 | `today.empty` | Sin alertas | Hoy no hay ninguna vulnerabilidad que pida actuar. Revisadas: {n}. | 80 | Ninguna hoy. |
 | `today.funnel.title` | Gráfico | Embudo del día | 30 | = |
-| `today.funnel.caption` | Pie | Cada CVE revisada hoy entra arriba. Las que piden actuar caen sobre su tarjeta; el resto sale con su motivo. | 130 | Cada CVE con cambios hoy en el feed completo entra en el embudo; las que acaban en A, B o C caen sobre su tarjeta. |
-| `today.byDevice.title` | Gráfico | Dónde cae el trabajo | 30 | = |
+| `today.funnel.caption` | Pie | Cada CVE revisada hoy entra en el embudo. Las alertas aparecen en una tarjeta; el resto muestra por qué no alerta. | 130 | Cada CVE con cambios hoy en el feed completo entra en el embudo; las que acaban en A, B o C caen sobre su tarjeta. |
+| `today.byDevice.title` | Gráfico | Alertas por tipo de equipo | 30 | = |
 | `today.byDevice.caption` | Pie | Alertas del día por tipo de equipo. Al pulsar, por fabricante. | 80 | alertas del día por tipo de equipo y, al pulsar, por fabricante |
 | `today.age.title` | Gráfico | Cuánto llevan abiertas | 30 | = |
 | `today.age.caption` | Pie | Por alerta: cuándo se publicó, cuándo entró en CISA KEV y si hay versión corregida. | 100 | fecha de publicación, entrada en CISA KEV y si hay versión que lo arregla, de cada alerta del día |
@@ -167,13 +168,6 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `today.age.col.kev` | Columna | En KEV desde hace | 18 | = |
 | `today.age.col.fix` | Columna | Versión corregida | 18 | Arreglo |
 | `today.age.log` | Nota del eje | Escala logarítmica de días. | 40 | = |
-| `today.changes.title` | Tabla | Cambios del día | 30 | = |
-| `today.changes.caption` | Pie | Del feed de alertas, del más reciente al más antiguo. | 70 | = |
-| `today.changes.col.time` | Columna | Hora (UTC) | 12 | = |
-| `today.changes.col.alert` | Columna | Alerta | 12 | = |
-| `today.changes.col.change` | Columna | Cambio | 12 | = |
-| `today.changes.col.level` | Columna | Nivel | 12 | = |
-| `today.changes.empty` | Sin cambios | Sin cambios hoy. | 30 | = |
 | `today.product.missing` | Registro sin producto | Producto no publicado | 30 | = |
 | `today.record.missing` | Falla un registro | Registro no disponible: tipo de equipo desconocido. | 60 | ! Registro no disponible: equipo desconocido. |
 | `chart.showData` | Botón bajo cada gráfico | Ver los datos | 16 | = |
@@ -185,7 +179,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | Clave | Contexto | es | Máx. | Antes |
 |---|---|---|---|---|
 | `live.title` | H1 | Hoy en vivo | 24 | = |
-| `live.lead` | Entradilla | Las CVE del día recorren la tubería. Cada estación es un control con su estado real. A la derecha, lo que pide actuar y qué hacer. | 150 | Las CVE del día cruzan la tubería. Cada estación es un control de seguridad, con su estado sacado de los datos. A la derecha, las que más importan y qué hacer con ellas. |
+| `live.lead` | Entradilla | Las CVE pasan por las fuentes, las reglas y la firma. Puedes ver el estado de cada control y las alertas que requieren atención. | 150 | Las CVE del día cruzan la tubería. Cada estación es un control de seguridad, con su estado sacado de los datos. A la derecha, las que más importan y qué hacer con ellas. |
 | `live.scene.title` | Título accesible de la escena | Tubería de hoy, control a control | 40 | = |
 | `live.scene.desc` | Descripción accesible | Fuentes, reglas, agente acotado, firma, feed y vigilante externo. | 80 | = |
 | `live.scene.rules` | Rótulo en la escena | Reglas A · B · C | 20 | = |
@@ -193,11 +187,11 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.scene.feed.sub` | Rótulo | lo consultan los clientes | 30 | = |
 | `live.scene.untrusted` | Rótulo de zona | Contenido externo, no confiable | 34 | Contenido no confiable · TB-003 |
 | `live.scene.sandbox` | Rótulo de zona | Lectura sin ejecución | 34 | Sandbox de solo lectura · TB-003 |
-| `live.hint` | Ayuda | Pulsa una CVE para ver su camino y qué hacer, o una estación para ver su control y su prueba. | 110 | Pulsa una CVE para ver su camino y qué hacer, o una estación para ver qué control es y su prueba. |
+| `live.hint` | Ayuda | Pulsa una CVE para ver qué hacer. Pulsa un control para ver su estado y su prueba. | 110 | Pulsa una CVE para ver su camino y qué hacer, o una estación para ver qué control es y su prueba. |
 | `live.tour` | Botón | Recorrido (4 pasos) | 24 | = |
 | `live.tour.1` | Paso 1 | Las CVE llegan de fuentes públicas. Si una no responde, sale «sin datos» y nunca se toma por un día tranquilo. | 130 | … sale UNKNOWN y nunca … |
 | `live.tour.2` | Paso 2 | Reglas fijas y públicas deciden el nivel. Sin IA. | 130 | — |
-| `live.tour.3` | Paso 3 | El agente solo investiga candidatas a B y C. Lee, no ejecuta. Cada cita se comprueba y nunca baja el nivel. | 130 | Solo investiga candidatas B y C. Lee, no ejecuta. Cada cita se verifica y la IA nunca baja el nivel de las reglas. |
+| `live.tour.3` | Paso 3 | El agente investiga candidatas a B y C. Lee el código sin ejecutarlo. Un verificador comprueba cada cita. | 130 | Solo investiga candidatas B y C. Lee, no ejecuta. Cada cita se verifica y la IA nunca baja el nivel de las reglas. |
 | `live.tour.4` | Paso 4 | Todo lo publicado va firmado con una clave que la API no tiene. Cualquiera puede comprobarlo. | 130 | = (con «va firmado») |
 | `live.tour.close` / `.skip` | Botones | Cerrar · Saltar | 10 | = |
 | `live.top.title` | Panel derecho | Lo que importa hoy | 24 | = |
@@ -233,7 +227,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `live.funnel.title` | Gráfico | Embudo del día | 30 | = |
 | `live.funnel.caption.flow` | Con `flow.json` | Recuento por etapa y alertas por nivel, del documento del día. | 80 | recuento por etapa y alertas por nivel del documento del día |
 | `live.funnel.caption.feed` | Solo feed | CVE revisadas hoy y su nivel, del feed completo. Las etapas intermedias no salen por esta vía. | 110 | … las dos etapas del medio no las da esta vía |
-| `live.funnel.caption.demo` | Ninguna vía | Ninguna vía respondió: la escena es la de ejemplo. | 60 | ninguna vía respondió: la escena de la demo |
+| `live.funnel.caption.demo` | Ninguna vía | No responden las fuentes. Se muestran datos de ejemplo. | 60 | ninguna vía respondió: la escena de la demo |
 | `live.funnel.note` | Pie | Toda CVE entra en el feed; solo A, B y C avisan. | 60 | = |
 | `live.beat.title` | Gráfico | Latido de las fuentes | 30 | = |
 | `live.beat.caption` | Pie | Cada lectura de cada fuente, con su hora y lo que trajo, y los tramos sin respuesta. | 100 | = |
@@ -266,7 +260,7 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `trends.devices.last30` / `.reviewed` | Leyenda | Últimos 30 días · Avisos revisados | 20 | = |
 | `trends.devices.simNote` | Nota | Los avisos revisados por tipo de equipo van simulados: la API no publica esa serie. | 100 | Los avisos revisados … van siempre simulados … |
 | `trends.flow.title` | Gráfico | Flujo de fuentes a niveles | 30 | = |
-| `trends.flow.caption` | Pie | De dónde viene cada CVE de hoy, por qué no alerta y en qué nivel acaba. | 90 | de dónde viene cada aviso de hoy, por qué se descarta y en qué nivel acaba |
+| `trends.flow.caption` | Pie | Consulta la fuente de cada CVE de hoy, su nivel y por qué no alerta. | 90 | de dónde viene cada aviso de hoy, por qué se descarta y en qué nivel acaba |
 | `trends.flow.reasons` | Pie | Motivo de descarte de cada una, del documento del día. | 70 | = |
 | `trends.flow.old` | Documento 1.0.0 | Este documento no trae el motivo de cada descarte: solo si pasa la limpieza y su nivel. | 100 | = (sin «(1.0.0)») |
 | `trends.flow.demo` | Sin documento | La API aún no publica el documento del día: el flujo es de ejemplo. | 80 | … el flujo es el de la demo. |
@@ -310,15 +304,14 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | Clave | es | Máx. | Antes |
 |---|---|---|---|
 | `sources.title` | Fuentes | 20 | = |
-| `sources.flow.caption` | Cada fuente alimenta el núcleo; una caída se ve cortada. | 70 | = |
+| `sources.flow.caption` | Si una fuente no responde, se marca «Sin datos». | 70 | = |
 | `sources.table.title` | Estado y última lectura | 30 | Salud y última ejecución |
-| `sources.col.*` | Fuente · Estado · Última lectura · Último dato publicado · Vistos / nuevos · Umbral · Error | 22 | … Última ejecución … |
 | `metrics.title` | Métricas | 20 | = |
-| `metrics.funnel.caption` | Revisadas → elegibles → candidatas → A, B o C, en todo el periodo. | 80 | Ingeridas → … |
+| `metrics.funnel.caption` | CVE revisadas, candidatas y alertas A, B o C en todo el periodo. | 80 | Ingeridas → … |
 | `metrics.perDay.caption` | A, B y C de cada día. | 40 | Lo que despierta a alguien: A, B y C de cada día. |
 | `metrics.detection.caption` | Desde que la fuente publica el hecho hasta la alerta. Mediana y p95, en minutos. | 90 | … |
 | `metrics.kevLead.caption` | Horas entre la primera alerta B o C y su entrada en CISA KEV (positivo = antes). Precisión ±15 min. | 110 | = |
-| `metrics.kevLead.empty` | Todavía ningún caso: ninguna B o C ha entrado después en KEV. | 70 | Sin altas de KEV con alerta previa en el periodo. |
+| `metrics.kevLead.empty` | Todavía ningún caso: ninguna B o C ha entrado después en KEV en el periodo. | 90 | Todavía ningún caso: ninguna B o C ha entrado después en KEV. |
 | `metrics.types.caption` | Cambios publicados en el feed completo, por tipo. | 60 | = |
 
 ---
@@ -331,3 +324,140 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 - **IDs internos en la UI** (`CTL-001`, `CTL-006`, `TB-003`): fuera del texto visible, en el
   detalle técnico de cada estación, enlazados a `architecture.yaml`.
 - **Administración**: fuera de este catálogo (solo la ve Juan).
+
+---
+
+## Fase 2 · Alertas, filtros y comprobaciones
+
+Las claves de esta sección sustituyen los textos escritos directamente en la web en la fase 2. Los recuentos usan `{n}` y `{total}`; el código debe aplicar el formato y el plural del idioma. «Sin datos» indica una lectura fallida, no una cifra cero.
+
+### Alertas
+
+| Clave | Contexto | es | Máx. | Antes en la web |
+|---|---|---|---:|---|
+| `nav.alerts` | Menú | Alertas | 14 | = |
+| `alerts.title` | H1 | Alertas | 24 | Alertas |
+| `alerts.lead` | Entradilla | Alertas activas, de A a C. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. | 120 | Todo lo que está en alerta ahora, de la más urgente a la menos. Busca una CVE o filtra por nivel, tipo de equipo y fabricante. |
+| `alerts.search.label` | Campo | Buscar por CVE | 30 | = |
+| `alerts.search.button` | Botón | Buscar | 16 | = |
+| `alerts.filter.level` | Filtro | Nivel | 20 | Nivel |
+| `alerts.filter.type` | Filtro | Tipo de equipo | 24 | Tipo de equipo |
+| `alerts.filter.vendor` | Filtro | Fabricante | 24 | Fabricante |
+| `alerts.filter.all` | Opción sin filtro | Todos | 16 | = |
+| `alerts.col.alert` | Columna | Alerta | 28 | = |
+| `alerts.col.level` | Columna | Nivel | 28 | = |
+| `alerts.col.type` | Columna | Tipo de equipo | 28 | = |
+| `alerts.col.product` | Columna | Fabricante y producto | 28 | = |
+| `alerts.col.cvss` | Columna | CVSS | 28 | = |
+| `alerts.col.kevDue` | Columna | Fecha límite de KEV | 28 | = |
+| `alerts.col.first` | Columna | Primera alerta (UTC) | 28 | = |
+| `alerts.col.last` | Columna | Último cambio (UTC) | 28 | = |
+| `alerts.count.one` | Recuento sin filtros | {n} alerta activa. | 48 | N alertas activas. |
+| `alerts.count.other` | Recuento sin filtros | {n} alertas activas. | 48 | N alertas activas. |
+| `alerts.count.filtered` | Recuento con filtros | Coincidencias con estos filtros: {n} de {total}. | 70 | N de M alertas con estos filtros. |
+| `alerts.clear` | Botón | Quitar los filtros | 30 | = |
+| `alerts.empty` | Feed leído, sin alertas | Ninguna alerta activa. | 40 | = |
+| `alerts.empty.filtered` | Feed leído, sin coincidencias | Ninguna alerta con estos filtros. | 50 | = |
+| `alerts.withdrawn` | CVE retirada | Retirada el {fecha} | 40 | = |
+| `alerts.kev.none` | Sin fecha límite publicada | Sin fecha | 24 | sin fecha |
+| `alerts.kev.note` | Pie de columna | La fecha límite de KEV solo obliga a las agencias federales civiles de EE. UU. Para los demás, sirve de referencia. | 140 | Pie sin transcripción literal. |
+| `alerts.cvss.note` | Pie de columna | La nota CVSS se muestra, pero no decide el nivel. | 70 | El CVSS solo se enseña: el nivel no depende de él. |
+| `alerts.filter.ignored` | Filtro de URL no válido | No se entiende el filtro {x} de la dirección. No se aplica. | 100 | No se ha entendido el filtro {x} de la dirección: no se aplica. |
+| `alerts.legacy` | Feed de alertas 1.0.0 | Este feed 1.0.0 no incluye todos los datos de esta tabla. | 100 | Mensaje sin transcripción literal. |
+| `notFound.search` | 404, CVE indicada | Buscar {CVE} en Alertas | 60 | = |
+| `alert.notFound.search` | Ficha no encontrada | Buscar {CVE} en Alertas | 60 | = |
+| `alert.device.link.type` | Enlace accesible | Ver todas las alertas de este tipo de equipo | 70 | ver todas las alertas de este tipo |
+| `alert.device.link.vendor` | Enlace accesible | Ver todas las alertas de este fabricante | 70 | ver todas las alertas de este fabricante |
+
+### Hoy · filtros y bloques
+
+| Clave | Contexto | es | Máx. | Antes en la web |
+|---|---|---|---:|---|
+| `today.filter.level` | Etiqueta de filtro | Nivel: | 20 | = |
+| `today.filter.type` | Filtro activo | Tipo de equipo: {tipo}. | 60 | = |
+| `today.filter.clearType` | Botón | Quitar el filtro de tipo | 40 | = |
+| `today.filter.count` | Recuento filtrado | Alertas listadas con estos filtros: {n} de {total}. | 80 | N de M alertas listadas con estos filtros. |
+| `today.filter.empty` | Sin coincidencias | Ninguna con estos filtros. | 40 | = |
+| `card.type.link` | Enlace accesible | Ver las alertas de hoy de este tipo de equipo | 70 | ver las alertas de hoy de este tipo |
+| `blocks.hint.filter` | Ayuda de bloques | Pulsa un tipo de equipo para ver el detalle y filtrar las alertas. | 90 | Pulsa un tipo de equipo para ampliarlo y filtrar las alertas. |
+| `blocks.hint.open` | Ayuda de bloques | Pulsa un bloque con alerta para abrir su ficha. | 70 | = |
+
+### Hoy · cambios desde ayer
+
+Esta lista compara dos lecturas del feed de alertas. No reutiliza la antigua tabla «Cambios del día».
+
+| Clave | Contexto | es | Máx. | Antes en la web |
+|---|---|---|---:|---|
+| `today.changes.sinceYesterday.title` | Título | Cambios desde ayer | 40 | = |
+| `today.changes.sinceYesterday.lead` | Entradilla | Del {desde} al {hasta}, según el feed de alertas. | 100 | Del {desde} al {hasta}, en el feed de alertas. |
+| `today.changes.sinceYesterday.new` | Grupo | Nuevas | 24 | = |
+| `today.changes.sinceYesterday.raised` | Grupo | Suben de nivel | 30 | = |
+| `today.changes.sinceYesterday.kev` | Grupo | Entran en KEV | 30 | = |
+| `today.changes.sinceYesterday.count.one` | Recuento de grupo | {n} caso | 30 | N casos |
+| `today.changes.sinceYesterday.count.other` | Recuento de grupo | {n} casos | 30 | N casos |
+| `today.changes.sinceYesterday.empty` | Comparación leída, sin cambios | Ningún cambio desde ayer. | 50 | Vacío sin transcripción literal. |
+| `today.changes.sinceYesterday.error` | Una lectura falla | No se pudieron comparar los feeds de ayer y hoy. | 90 | Error sin transcripción literal. |
+| `today.changes.sinceYesterday.kevUnknown.one` | Ficha ilegible | No se pudo leer {n} ficha: no sabemos si entró en KEV. | 110 | De N no se pudo leer la ficha: no sabemos si entraron en KEV. |
+| `today.changes.sinceYesterday.kevUnknown.other` | Fichas ilegibles | No se pudieron leer {n} fichas: no sabemos si entraron en KEV. | 110 | De N no se pudo leer la ficha: no sabemos si entraron en KEV. |
+| `today.changes.sinceYesterday.source` | Pie | Fuente: feed de alertas de ambos días. | 90 | Pie sin transcripción literal. |
+
+### Fuentes
+
+| Clave | Contexto | es | Máx. | Antes en la web |
+|---|---|---|---:|---|
+| `header.sources` | Estado global en cabecera | Fuentes {n}/{total} | 40 | Fuentes N/N |
+| `header.sources.label` | Nombre accesible del estado global | {n} de {total} fuentes con datos | 80 | Nombre accesible sin transcripción literal. |
+| `header.sources.link` | Enlace accesible | Ver el estado de las fuentes | 60 | Nombre accesible sin transcripción literal. |
+| `sources.banner` | Fuente sin datos | {fuente} no da datos desde el {fecha}. Los datos de hoy pueden estar incompletos. Ver el estado de las fuentes. | 150 | Una fuente sin datos: {fuente} desde el {fecha}. Lo de hoy puede estar incompleto. Ver el estado de las fuentes |
+| `sources.lead` | Entradilla | Estado de cada fuente y hora de su última lectura. | 90 | Texto sin transcripción literal. |
+| `sources.summary.complete` | Resumen global | Todas las fuentes tienen datos. | 70 | Texto sin transcripción literal. |
+| `sources.summary.partial` | Resumen global | Algunas fuentes tienen datos parciales. | 80 | Texto sin transcripción literal. |
+| `sources.summary.noData` | Resumen global | Hay fuentes sin datos. Lo que depende de ellas no se puede confirmar. | 110 | Texto sin transcripción literal. |
+| `sources.col.source` | Columna | Fuente | 32 | Fuente |
+| `sources.col.state` | Columna | Estado | 32 | Estado |
+| `sources.col.since` | Columna | Desde (UTC) | 32 | = |
+| `sources.col.lastOk` | Columna | Última lectura correcta (UTC) | 36 | = |
+| `sources.col.runs` | Columna | Lecturas hoy | 32 | = |
+| `sources.failingSince` | Fuente sin datos | Sin datos desde {fecha} | 60 | falla desde {fecha} |
+| `sources.state.complete` | Estado global | Con datos | 24 | = |
+| `sources.state.partial` | Estado global | Parcial | 24 | = |
+| `sources.state.noData` | Estado global | Sin datos | 24 | = |
+
+### Tendencias, Transparencia y firma
+
+| Clave | Contexto | es | Máx. | Antes en la web |
+|---|---|---|---:|---|
+| `trends.summary` | Resumen | Alertas por día, fabricante y tipo de equipo en el periodo. | 100 | Frase sin transcripción literal. |
+| `trends.period.title` | Título | El periodo en cifras | 40 | = |
+| `trends.flowMoved` | Enlace a En vivo | El flujo de fuentes a niveles de hoy está en En vivo. | 90 | = |
+| `trends.toAlerts.vendor` | Enlace | Ver alertas de este fabricante | 60 | Texto sin transcripción literal. |
+| `trends.toAlerts.type` | Enlace | Ver alertas de este tipo de equipo | 70 | Texto sin transcripción literal. |
+| `transparency.title` | H1 | Transparencia | 30 | Texto sin transcripción literal. |
+| `transparency.kevMissed.title` | Métrica | Explotadas sin alerta | 40 | = |
+| `transparency.kevMissed.desc` | Descripción | Altas en CISA KEV de productos expuestos sin una alerta A o B previa. | 120 | Descripción sin transcripción literal. |
+| `transparency.kevConsistency.title` | Métrica | Coherencia de A con KEV | 50 | = |
+| `transparency.kevConsistency.ok` | Sin discrepancias | Las CVE de CISA KEV tienen nivel A. | 90 | Frase sin transcripción literal. |
+| `transparency.kevConsistency.mismatch` | Con discrepancias | Hay {n} discrepancias entre CISA KEV y el nivel A. | 100 | Frase sin transcripción literal. |
+| `transparency.kevConsistency.unknown` | Sin cálculo | No sabemos si las CVE de CISA KEV tienen nivel A. | 100 | Frase sin transcripción literal. |
+| `transparency.pending` | Antes del cálculo diario | Todavía sin datos: la métrica sale con el cálculo diario de las 05:00 UTC. | 100 | = |
+| `transparency.daysWithCases` | V6, cifra | Días con algún caso: {n}. | 60 | Días con algún caso… |
+| `transparency.cost.title` | Bloque | Coste | 30 | = |
+| `transparency.signature.title` | Bloque | Firma | 30 | = |
+| `signature.valid` | Firma comprobada en navegador | Firma de {qué} válida. Se ha comprobado en tu navegador con los datos que ves (clave {kid}). | 140 | Firma de {qué} comprobada en tu navegador sobre los mismos datos que ves (clave {kid})… |
+| `signature.invalid` | Firma no válida | La firma de {qué} no es válida para los datos que ves. No te fíes de esta copia. | 120 | La firma de {qué} no cuadra con lo que ves: no te fíes de esta copia. |
+| `signature.unchecked` | No se pudo comprobar | Firma de {qué} sin comprobar. No sabemos si esta copia coincide con la publicada. | 120 | Firma de {qué} sin comprobar… |
+
+### Claves retiradas
+
+No se deben volver a usar las claves de esta tabla. Las antiguas `today.changes.*` nombraban una tabla de cambios del día; la comparación nueva tiene las claves `today.changes.sinceYesterday.*`. `sources.col.*` incluía «Umbral» y «Error», columnas que la pantalla ya no muestra.
+
+| Clave retirada | Valor anterior | Motivo |
+|---|---|---|
+| `today.changes.title` | Cambios del día | Tabla sustituida |
+| `today.changes.caption` | Del feed de alertas, del más reciente al más antiguo. | Tabla sustituida |
+| `today.changes.col.time` | Hora (UTC) | Columna retirada |
+| `today.changes.col.alert` | Alerta | Columna retirada |
+| `today.changes.col.change` | Cambio | Columna retirada |
+| `today.changes.col.level` | Nivel | Columna retirada |
+| `today.changes.empty` | Sin cambios hoy. | Vacío de la tabla retirada |
+| `sources.col.*` | Fuente · Estado · Última lectura · Último dato publicado · Vistos / nuevos · Umbral · Error | Esquema de columnas retirado |

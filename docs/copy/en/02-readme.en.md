@@ -1,9 +1,6 @@
 # vuln-sentinel
 
-**A free, signed feed of vulnerabilities prioritized by real-world exploitation.** It reviews every
-published CVE and flags the ones to look at first: those being exploited (CISA KEV, SSVC) and those
-with a public exploit in internet-facing products. Each record carries the evidence and, when the
-source provides it, the fixed version. OSV format, ES256 signatures, Apache-2.0 code.
+**vuln-sentinel reviews published CVEs and flags those needing attention first.** It gives priority to exploited vulnerabilities (CISA KEV, SSVC) and public exploits affecting internet-facing products. Each record links to the evidence and gives the fixed version when the source provides one. The feed is free, signed with ES256 and uses OSV format. Apache-2.0 code.
 
 | Last 30 days (2026-10-30 to 2026-11-29) | |
 |---|---|
@@ -23,8 +20,7 @@ Source: cvelistV5 and KEV catalog 2026.11.27, measured on 2026-11-29
 | **B · Public exploit** | Public exploit or PoC + serious impact (code execution, authentication bypass or arbitrary read/write) + internet-facing product | This week |
 | **C · Takeover, no known exploit** | Unauthenticated remote code execution in an internet-facing product, no known public exploit | Plan |
 
-Deterministic, public rules set the level. AI can only raise it, with verified evidence; it can
-never lower it.
+Public rules set the level. AI can raise it with a verified citation. If AI fails, the rules' level stands.
 Details: [how it works](docs/copy/03-como-funciona.md) (Spanish).
 
 ## Using the feed
@@ -39,8 +35,7 @@ Details: [how it works](docs/copy/03-como-funciona.md) (Spanish).
 | Daily metrics | `/v1/metrics/daily.json` |
 | Public key (JWKS) | `/.well-known/vuln-sentinel/keys.json` |
 
-Every document has its signature at the same path with `.jws`. To verify it, pin the key
-thumbprint from [`docs/feed/keys.md`](docs/feed/keys.md), not from the JWKS you download:
+Every document has a `.jws` signature at the same path. Verify it using the key thumbprint in [`docs/feed/keys.md`](docs/feed/keys.md):
 
 ```sh
 pip install cryptography

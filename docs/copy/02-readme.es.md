@@ -1,9 +1,6 @@
 # vuln-sentinel
 
-**Feed gratuito y firmado de vulnerabilidades priorizadas por explotación real.** Revisa cada CVE
-publicada y destaca las que hay que revisar primero: las explotadas (CISA KEV, SSVC) y las que
-tienen un exploit público en productos expuestos a Internet. Cada registro lleva la evidencia y,
-cuando la fuente la da, la versión corregida. Formato OSV, firma ES256, código Apache-2.0.
+**vuln-sentinel revisa las CVE publicadas y señala cuáles atender primero.** Da prioridad a las explotadas (CISA KEV, SSVC) y a las que tienen un exploit público en productos expuestos a Internet. Cada ficha enlaza la evidencia y muestra la versión corregida si la fuente la indica. El feed es gratuito, está firmado con ES256 y usa el formato OSV. Código Apache-2.0.
 
 | Últimos 30 días (30-10 a 29-11-2026) | |
 |---|---|
@@ -23,8 +20,7 @@ Fuente: cvelistV5 y catálogo KEV 2026.11.27, medido el 29-11-2026
 | **B · Exploit público** | Exploit o PoC público + impacto grave (ejecución de código, salto de autenticación o lectura/escritura arbitraria) + producto expuesto a Internet | Esta semana |
 | **C · Toma de control sin exploit** | Ejecución remota de código sin credenciales en un producto expuesto a Internet, sin exploit público conocido | Planificar |
 
-Las reglas, deterministas y públicas, fijan el nivel. La IA solo puede subirlo, con evidencia
-comprobada; nunca bajarlo.
+Las reglas públicas fijan el nivel. La IA puede subirlo si aporta una cita comprobada. Si falla, se mantiene el nivel de las reglas.
 Detalle: [cómo funciona](docs/copy/03-como-funciona.md).
 
 ## Usar el feed
@@ -39,8 +35,7 @@ Detalle: [cómo funciona](docs/copy/03-como-funciona.md).
 | Métricas diarias | `/v1/metrics/daily.json` |
 | Clave pública (JWKS) | `/.well-known/vuln-sentinel/keys.json` |
 
-Cada documento tiene su firma en la misma ruta con `.jws`. Para comprobarla, con la huella de la
-clave fijada desde [`docs/feed/keys.md`](docs/feed/keys.md) y no desde el JWKS descargado:
+Cada documento tiene una firma en la misma ruta con `.jws`. Compruébala con la huella publicada en [`docs/feed/keys.md`](docs/feed/keys.md):
 
 ```sh
 pip install cryptography

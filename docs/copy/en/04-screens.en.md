@@ -1,7 +1,8 @@
 # Screen copy catalog (en)
 
-English values for the keys in [04-catalogo-pantallas.md](../04-catalogo-pantallas.md). Context and
-max length are in the Spanish source; every English value fits that limit. Terms: [glossary](../glosario.md).
+English values for the keys in [04-catalogo-pantallas.md](../04-catalogo-pantallas.md), including
+the phase 2 additions. Context and max length are in the Spanish source; every English value fits
+that limit. Terms: [glossary](../glosario.md).
 Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 
 ## Common
@@ -102,15 +103,15 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | Key | en |
 |---|---|
 | `today.title` | Today |
-| `today.lead` | What needs action today, what to do and by when. |
+| `today.lead` | Today’s alerts, what to do and by when. |
 | `today.kpi.reviewed` | CVEs reviewed today |
 | `today.kpi.alerted` | Need action (A, B or C) |
 | `today.kpi.none` | No alert (daily digest only) |
 | `today.kpi.note` | Counts every CVE with a change today, including those that only got new data. |
 | `today.empty` | No vulnerabilities need action today. Reviewed: {n}. |
 | `today.funnel.title` | Today's funnel |
-| `today.funnel.caption` | Every CVE reviewed today enters at the top. Those that need action land on their card; the rest leave with their reason. |
-| `today.byDevice.title` | Where the work lands |
+| `today.funnel.caption` | Every CVE reviewed today enters the funnel. Alerts appear on a card; the rest show why they did not alert. |
+| `today.byDevice.title` | Alerts by device type |
 | `today.byDevice.caption` | Today's alerts by device type. Click for vendors. |
 | `today.age.title` | How long they've been open |
 | `today.age.caption` | Per alert: when it was published, when it entered CISA KEV and whether there's a fixed version. |
@@ -118,13 +119,6 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `today.age.col.kev` | In KEV for |
 | `today.age.col.fix` | Fixed version |
 | `today.age.log` | Log scale (days). |
-| `today.changes.title` | Today's changes |
-| `today.changes.caption` | From the alerts feed, newest first. |
-| `today.changes.col.time` | Time (UTC) |
-| `today.changes.col.alert` | Alert |
-| `today.changes.col.change` | Change |
-| `today.changes.col.level` | Level |
-| `today.changes.empty` | No changes today. |
 | `today.product.missing` | Product not published |
 | `today.record.missing` | Record unavailable: device type unknown. |
 | `chart.showData` | Show data |
@@ -134,7 +128,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | Key | en |
 |---|---|
 | `live.title` | Today, live |
-| `live.lead` | Today's CVEs move through the pipeline. Each station is a control with its real status. On the right: what needs action and what to do. |
+| `live.lead` | CVEs pass through sources, rules and signing. Check each control’s status and the alerts needing attention. |
 | `live.scene.title` | Today's pipeline, control by control |
 | `live.scene.desc` | Sources, rules, bounded agent, signature, feed and external watchdog. |
 | `live.scene.rules` | Rules A · B · C |
@@ -142,11 +136,11 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.scene.feed.sub` | pulled by clients |
 | `live.scene.untrusted` | External, untrusted content |
 | `live.scene.sandbox` | Read, never executed |
-| `live.hint` | Click a CVE to see its path and what to do, or a station to see its control and its test. |
+| `live.hint` | Select a CVE to see what to do. Select a control to see its status and test. |
 | `live.tour` | Tour (4 steps) |
 | `live.tour.1` | CVEs come from public sources. If one doesn't respond, it shows "no data" and is never read as a quiet day. |
 | `live.tour.2` | Fixed, public rules decide the level. No AI. |
-| `live.tour.3` | The agent only investigates B and C candidates. It reads, never executes. Every citation is checked and it never lowers a level. |
+| `live.tour.3` | The agent investigates B and C candidates. It reads code without running it. A verifier checks each citation. |
 | `live.tour.4` | Everything published is signed with a key the API doesn't hold. Anyone can verify it. |
 | `live.tour.close` / `.skip` | Close · Skip |
 | `live.top.title` | What matters today |
@@ -182,7 +176,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `live.funnel.title` | Today's funnel |
 | `live.funnel.caption.flow` | Count per stage and alerts per level, from today's document. |
 | `live.funnel.caption.feed` | CVEs reviewed today and their level, from the full feed. Middle stages aren't available this way. |
-| `live.funnel.caption.demo` | No source responded: this is the example scene. |
+| `live.funnel.caption.demo` | Sources did not respond. Example data is shown. |
 | `live.funnel.note` | Every CVE goes into the feed; only A, B and C alert. |
 | `live.beat.title` | Source heartbeat |
 | `live.beat.caption` | Every read of every source, with its time and what it returned, and gaps with no response. |
@@ -213,7 +207,7 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `trends.devices.last30` / `.reviewed` | Last 30 days · Reviewed advisories |
 | `trends.devices.simNote` | Reviewed advisories by device type are simulated: the API doesn't publish that series. |
 | `trends.flow.title` | From sources to levels |
-| `trends.flow.caption` | Where each of today's CVEs comes from, why it doesn't alert and which level it ends at. |
+| `trends.flow.caption` | Check each CVE's source, level and reason for no alert. |
 | `trends.flow.reasons` | Discard reason for each, from today's document. |
 | `trends.flow.old` | This document doesn't include discard reasons: only whether it passes cleaning and its level. |
 | `trends.flow.demo` | The API doesn't publish today's document yet: this flow is example data. |
@@ -253,13 +247,145 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | Key | en |
 |---|---|
 | `sources.title` | Sources |
-| `sources.flow.caption` | Each source feeds the core; an outage shows as a cut line. |
+| `sources.flow.caption` | A source that does not respond shows “No data”. |
 | `sources.table.title` | Status and last read |
-| `sources.col.*` | Source · Status · Last read · Last data published · Seen / new · Threshold · Error |
 | `metrics.title` | Metrics |
-| `metrics.funnel.caption` | Reviewed → eligible → candidates → A, B or C, over the whole period. |
+| `metrics.funnel.caption` | Reviewed CVEs, candidates and A, B or C alerts over the period. |
 | `metrics.perDay.caption` | A, B and C each day. |
 | `metrics.detection.caption` | From when the source publishes the fact to the alert. Median and p95, in minutes. |
 | `metrics.kevLead.caption` | Hours between the first B or C alert and its entry into CISA KEV (positive = earlier). ±15 min precision. |
-| `metrics.kevLead.empty` | No cases yet: no B or C alert has later entered KEV. |
+| `metrics.kevLead.empty` | No cases yet: no B or C alert has later entered KEV in this period. |
 | `metrics.types.caption` | Changes published in the full feed, by type. |
+
+## Phase 2 · Alerts, filters and checks
+
+Counts use `{n}` and `{total}`. Format numbers and choose `.one` or `.other` for the locale. “No data” means a read failed; it does not mean zero.
+
+### Alerts
+
+| Key | en |
+|---|---|
+| `nav.alerts` | Alerts |
+| `alerts.title` | Alerts |
+| `alerts.lead` | Active alerts, from A to C. Search for a CVE or filter by level, device type and vendor. |
+| `alerts.search.label` | Search by CVE |
+| `alerts.search.button` | Search |
+| `alerts.filter.level` | Level |
+| `alerts.filter.type` | Device type |
+| `alerts.filter.vendor` | Vendor |
+| `alerts.filter.all` | All |
+| `alerts.col.alert` | Alert |
+| `alerts.col.level` | Level |
+| `alerts.col.type` | Device type |
+| `alerts.col.product` | Vendor and product |
+| `alerts.col.cvss` | CVSS |
+| `alerts.col.kevDue` | KEV due date |
+| `alerts.col.first` | First alert (UTC) |
+| `alerts.col.last` | Last change (UTC) |
+| `alerts.count.one` | {n} active alert. |
+| `alerts.count.other` | {n} active alerts. |
+| `alerts.count.filtered` | Matches with these filters: {n} of {total}. |
+| `alerts.clear` | Clear filters |
+| `alerts.empty` | No active alerts. |
+| `alerts.empty.filtered` | No alerts match these filters. |
+| `alerts.withdrawn` | Rejected on {fecha} |
+| `alerts.kev.none` | No date |
+| `alerts.kev.note` | The KEV due date applies only to US federal civilian agencies. It is a reference for everyone else. |
+| `alerts.cvss.note` | The CVSS score is shown, but it does not set the level. |
+| `alerts.filter.ignored` | The {x} filter in the URL could not be read. It has not been applied. |
+| `alerts.legacy` | This 1.0.0 alerts feed lacks some data for this table. |
+| `notFound.search` | Search for {CVE} in Alerts |
+| `alert.notFound.search` | Search for {CVE} in Alerts |
+| `alert.device.link.type` | View all alerts for this device type |
+| `alert.device.link.vendor` | View all alerts for this vendor |
+
+### Today · filters and blocks
+
+| Key | en |
+|---|---|
+| `today.filter.level` | Level: |
+| `today.filter.type` | Device type: {tipo}. |
+| `today.filter.clearType` | Clear device type filter |
+| `today.filter.count` | Alerts listed with these filters: {n} of {total}. |
+| `today.filter.empty` | None match these filters. |
+| `card.type.link` | View today's alerts for this device type |
+| `blocks.hint.filter` | Select a device type to see details and filter the alerts. |
+| `blocks.hint.open` | Select a block with an alert to open its page. |
+
+### Today · changes since yesterday
+
+| Key | en |
+|---|---|
+| `today.changes.sinceYesterday.title` | Changes since yesterday |
+| `today.changes.sinceYesterday.lead` | From {desde} to {hasta}, according to the alerts feed. |
+| `today.changes.sinceYesterday.new` | New |
+| `today.changes.sinceYesterday.raised` | Level raised |
+| `today.changes.sinceYesterday.kev` | Added to KEV |
+| `today.changes.sinceYesterday.count.one` | {n} case |
+| `today.changes.sinceYesterday.count.other` | {n} cases |
+| `today.changes.sinceYesterday.empty` | No changes since yesterday. |
+| `today.changes.sinceYesterday.error` | Could not compare yesterday's and today's alerts feeds. |
+| `today.changes.sinceYesterday.kevUnknown.one` | Could not read {n} alert page: we do not know whether it was added to KEV. |
+| `today.changes.sinceYesterday.kevUnknown.other` | Could not read {n} alert pages: we do not know whether they were added to KEV. |
+| `today.changes.sinceYesterday.source` | Source: alerts feeds for both days. |
+
+### Sources
+
+| Key | en |
+|---|---|
+| `header.sources` | Sources {n}/{total} |
+| `header.sources.label` | {n} of {total} sources have data |
+| `header.sources.link` | View source status |
+| `sources.banner` | No data from {fuente} since {fecha}. Today's data may be incomplete. View source status. |
+| `sources.lead` | Each source's status and last read time. |
+| `sources.summary.complete` | All sources have data. |
+| `sources.summary.partial` | Some sources have partial data. |
+| `sources.summary.noData` | Some sources have no data. We cannot confirm what depends on them. |
+| `sources.col.source` | Source |
+| `sources.col.state` | Status |
+| `sources.col.since` | Since (UTC) |
+| `sources.col.lastOk` | Last successful read (UTC) |
+| `sources.col.runs` | Reads today |
+| `sources.failingSince` | No data since {fecha} |
+| `sources.state.complete` | Has data |
+| `sources.state.partial` | Partial |
+| `sources.state.noData` | No data |
+
+### Trends, Transparency and signature
+
+| Key | en |
+|---|---|
+| `trends.summary` | Alerts by day, vendor and device type over the period. |
+| `trends.period.title` | Period at a glance |
+| `trends.flowMoved` | Today's flow from sources to levels is in Live. |
+| `trends.toAlerts.vendor` | View this vendor's alerts |
+| `trends.toAlerts.type` | View alerts for this device type |
+| `transparency.title` | Transparency |
+| `transparency.kevMissed.title` | Exploited without a prior alert |
+| `transparency.kevMissed.desc` | New CISA KEV entries for internet-facing products with no prior A or B alert. |
+| `transparency.kevConsistency.title` | Agreement between level A and KEV |
+| `transparency.kevConsistency.ok` | CVEs in CISA KEV have level A. |
+| `transparency.kevConsistency.mismatch` | {n} CVEs in CISA KEV do not have level A. |
+| `transparency.kevConsistency.unknown` | We do not know whether CVEs in CISA KEV have level A. |
+| `transparency.pending` | No data yet: this metric is published by the daily run at 05:00 UTC. |
+| `transparency.daysWithCases` | Days with at least one case: {n}. |
+| `transparency.cost.title` | Cost |
+| `transparency.signature.title` | Signature |
+| `signature.valid` | Valid signature for {qué}. Checked in your browser against the data you see (key {kid}). |
+| `signature.invalid` | The signature for {qué} is invalid for the data you see. Do not trust this copy. |
+| `signature.unchecked` | Signature for {qué} not checked. We do not know whether this copy matches what was published. |
+
+### Retired keys
+
+These keys must not be reused. The former `today.changes.*` keys belonged to a different table; `sources.col.*` included the Threshold and Error columns, which are no longer displayed.
+
+| Retired key | Former value |
+|---|---|
+| `today.changes.title` | Today's changes |
+| `today.changes.caption` | From the alerts feed, newest first. |
+| `today.changes.col.time` | Time (UTC) |
+| `today.changes.col.alert` | Alert |
+| `today.changes.col.change` | Change |
+| `today.changes.col.level` | Level |
+| `today.changes.empty` | No changes today. |
+| `sources.col.*` | Source · Status · Last read · Last data published · Seen / new · Threshold · Error |
