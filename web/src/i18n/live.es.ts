@@ -210,7 +210,7 @@ export default {
   "live.st.src.does": "Cada fuente se lee con un tiempo máximo. Un timeout, un HTTP no 2xx, un dato roto, una lectura incompleta o un dato más viejo que el umbral dan «sin datos» y ningún registro. Al volver entra el atraso.",
   "live.st.src.ctl007": "La primera lectura de cada fuente es la referencia: 0 alertas.",
   "live.st.agent.title": "Agente acotado",
-  "live.st.agent.line": "Nunca baja el nivel, y con citas",
+  "live.st.agent.line": "Previsto: no bajará el nivel y citará sus fuentes",
   "live.st.agent.threat": "La IA podría bajar un nivel o inventar una cita",
   "live.st.agent.does": "Todavía no está activo. Cuando lo esté, solo investigará candidatas B y C, con herramientas de solo lectura, dominios permitidos y solo GET. Cada afirmación llevará cita y un verificador determinista la comprobará. Tendrá topes de pasos, de tokens por candidata y de coste al día. El nivel final será el mayor entre reglas e IA.",
   "live.st.agent.ctl003": "El contenido externo entrará como datos; el agente no tendrá herramienta de publicar.",

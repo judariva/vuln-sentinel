@@ -212,7 +212,7 @@ export default {
   "live.st.src.does": "Each source is read with a time limit. A timeout, a non-2xx HTTP status, broken data, an incomplete read or data older than the threshold give “no data” and no record. When it comes back, the backlog comes in.",
   "live.st.src.ctl007": "The first read of each source is the baseline: 0 alerts.",
   "live.st.agent.title": "Bounded agent",
-  "live.st.agent.line": "Never lowers the level, with citations",
+  "live.st.agent.line": "Planned: it will not lower the level and will cite its sources",
   "live.st.agent.threat": "AI could lower a level or invent a citation",
   "live.st.agent.does": "Not active yet. Once it is, it will only investigate B and C candidates, with read-only tools, allowed domains and GET only. Every claim will have a citation and a deterministic verifier will check it. It will have limits on steps, tokens per candidate and cost per day. The final level will be the higher of rules and AI.",
   "live.st.agent.ctl003": "External content will come in as data; the agent will have no publishing tool.",
