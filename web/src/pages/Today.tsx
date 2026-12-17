@@ -194,7 +194,7 @@ function TodayView({
       ),
     [day.alerts, recs],
   );
-  const shownAlerts = useMemo(() => ordered.filter((a) => (!filters.nivel || a.level === filters.nivel) && (!filters.tipo || a.device === filters.tipo)), [day, filters]);
+  const shownAlerts = useMemo(() => ordered.filter((a) => (!filters.nivel || a.level === filters.nivel) && (!filters.tipo || a.device === filters.tipo)), [ordered, filters]);
   // Con documento, el número del día; sin él, las del feed (no hay otro número).
   const count = fromDoc ? day.alerted : day.alerts.length;
   // Ninguna del día no es «ninguna alerta»: con documento, se mira cuántas siguen activas (I5 / H9).
