@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { selectScreens, THRESHOLDS } from "../../scripts/lighthouse.mjs";
+import { BENCHMARK_REF, cpuSlowdown, selectScreens, THRESHOLDS } from "../../scripts/lighthouse.mjs";
 
 /**
  * La CI lanza Lighthouse con una pantalla por job (VS-CI-1). Una pantalla que esté en `SCREENS` y no
@@ -20,5 +20,30 @@ describe("matriz de Lighthouse de la CI", () => {
 
   it("cada pantalla tiene umbral en los dos perfiles", () => {
     for (const profile of ["mobile", "desktop"] as const) expect(Object.keys(THRESHOLDS[profile]).sort()).toEqual([...slugs].sort());
+  });
+});
+
+/**
+ * UI-VS-P0, tarea 11: la ralentización de CPU se calibra con el `benchmarkIndex` medido, para que el
+ * umbral mida la página y no la máquina (fórmula y fuentes en la cabecera de `lighthouse.mjs`).
+ */
+describe("calibración de la CPU de Lighthouse", () => {
+  it("en el ejecutor de referencia, el multiplicador es el de Lighthouse (4× móvil, 1× escritorio)", () => {
+    expect(cpuSlowdown("mobile", BENCHMARK_REF)).toBe(4);
+    expect(cpuSlowdown("desktop", BENCHMARK_REF)).toBe(1);
+  });
+
+  it("una máquina más lenta recibe menos ralentización y una más rápida, más: el dispositivo emulado es el mismo", () => {
+    // Los dos ejecutores medidos: `main` (~2800) y un PR (~2100).
+    expect(cpuSlowdown("mobile", 2100)).toBe(3);
+    expect(cpuSlowdown("mobile", 5600)).toBe(8);
+    for (const bi of [900, 2100, 2800, 4000]) expect(Math.abs(bi / cpuSlowdown("mobile", bi) - BENCHMARK_REF / 4)).toBeLessThan(5);
+  });
+
+  it("acotado, y sin índice válido deja el multiplicador por defecto de Lighthouse", () => {
+    expect(cpuSlowdown("mobile", 100)).toBe(0.5);
+    expect(cpuSlowdown("mobile", 1_000_000)).toBe(10);
+    for (const bad of [0, -5, NaN, undefined as unknown as number]) expect(cpuSlowdown("mobile", bad)).toBe(4);
+    expect(() => cpuSlowdown("tablet", 2800)).toThrow(/perfil desconocido/);
   });
 });

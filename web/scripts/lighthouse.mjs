@@ -9,6 +9,29 @@
  * y Métricas; escritorio ≥ 90 en las 5. La medida que vale es la de CI (máquina estable); en WSL
  * solo orienta.
  *
+ * Calibración de la CPU (UI-VS-P0, tarea 11). La nota de rendimiento depende de la máquina: la ficha
+ * sacaba 93 en `main` (benchmarkIndex ~2800) y 88-90 en un PR (~2100), con la misma página. Lighthouse
+ * expresa la ralentización de CPU respecto a la máquina que mide (`cpuSlowdownMultiplier`, 4× por
+ * defecto en móvil, 1× en escritorio), así que en una máquina más lenta el mismo 4× ralentiza de más.
+ * Aquí se mide el `benchmarkIndex` de la máquina una vez, antes de las pasadas, y se escala el
+ * multiplicador para que el dispositivo emulado sea siempre el mismo:
+ *
+ *     multiplicador = base_del_perfil × benchmarkIndex / BENCHMARK_REF        (acotado a 0,5–10)
+ *
+ * `base_del_perfil` es el de Lighthouse (móvil 4, escritorio 1) y `BENCHMARK_REF` = 2800, el índice del
+ * ejecutor de `main`: en él el multiplicador es el de siempre y el emulado queda en 2800 / 4 = 700, dentro
+ * de la gama «móvil de nivel medio» (125-800) de la tabla de Lighthouse. Un ejecutor más lento (2100)
+ * recibe 3× en vez de 4×. Fuentes:
+ * - Lighthouse, `docs/throttling.md`, «Benchmarking CPU Power» y «Calibrating the CPU slowdown»:
+ *   https://github.com/GoogleChrome/lighthouse/blob/main/docs/throttling.md#calibrating-the-cpu-slowdown
+ *   (el `benchmarkIndex` aproxima la CPU del anfitrión; en una máquina más débil se baja el 4× por defecto;
+ *   la tabla da 4× con rango 2-10 de escritorio de gama alta a móvil de nivel medio).
+ * - Lighthouse, `docs/variability.md`, sobre la variabilidad entre máquinas:
+ *   https://github.com/GoogleChrome/lighthouse/blob/main/docs/variability.md
+ * Los umbrales no cambian. `VS_PERF_CALIBRATE=0` lo desactiva (multiplicadores por defecto) y
+ * `VS_PERF_BENCHMARK_INDEX=<n>` fija el índice sin medirlo. `summary.json` lleva `calibration` y, en
+ * cada fila, `cpuSlowdown`.
+ *
  * Uso: `npm run build && npm run perf [-- dir_de_salida]`. Los informes y `summary.json` van a ese
  * directorio (por defecto `../local/tmp/lighthouse`, ignorado por git).
  *
@@ -56,6 +79,12 @@ const FORCED = process.env.VS_PERF_FORCED !== "0";
 const CONFIRM = Math.max(RUNS, Number(process.env.VS_PERF_CONFIRM ?? RUNS));
 const PASS_TIMEOUT_MS = Number(process.env.VS_PERF_PASS_TIMEOUT_S ?? 90) * 1000;
 const FAIL_FAST = process.env.VS_PERF_FAIL_FAST === "1";
+const CALIBRATE = process.env.VS_PERF_CALIBRATE !== "0";
+/** `benchmarkIndex` del ejecutor de `main` (la ficha, 93): con él, el multiplicador de cada perfil es el de Lighthouse. */
+export const BENCHMARK_REF = 2800;
+/** Multiplicador de CPU de Lighthouse sin calibrar: móvil 4×, escritorio 1× (`--preset=desktop`). */
+const BASE_SLOWDOWN = { mobile: 4, desktop: 1 };
+const SLOWDOWN_RANGE = [0.5, 10];
 /** Parámetro de prueba del portal (`web/src/lib/capabilities.ts`): carga la escena aunque no haya GPU. */
 const FORCE_QUERY = "?escena=forzar";
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -96,6 +125,18 @@ export const THRESHOLDS = {
   desktop: { portada: 90, hoy: 90, alertas: 90, detalle: 90, tendencias: 90, transparencia: 90, "como-funciona": 90, documentacion: 90, referencia: 90, "en-vivo": 90 },
 };
 
+/**
+ * Multiplicador de CPU de un perfil para una máquina de `benchmarkIndex` dado: el del perfil escalado
+ * por lo rápida que es respecto al ejecutor de referencia. Sin índice válido, el de Lighthouse.
+ */
+export function cpuSlowdown(profile, benchmarkIndex) {
+  const base = BASE_SLOWDOWN[profile];
+  if (base === undefined) throw new Error(`perfil desconocido: ${profile}`);
+  if (!Number.isFinite(benchmarkIndex) || benchmarkIndex <= 0) return base;
+  const m = (base * benchmarkIndex) / BENCHMARK_REF;
+  return Math.round(Math.min(SLOWDOWN_RANGE[1], Math.max(SLOWDOWN_RANGE[0], m)) * 100) / 100;
+}
+
 async function waitFor(url, ms = 60_000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
@@ -115,6 +156,9 @@ function sceneLoaded(report) {
   return items.some((i) => /FunnelScene-/.test(i.url ?? ""));
 }
 
+/** Multiplicadores de CPU por perfil, fijados en `main()` tras medir la máquina (vacío = los de Lighthouse). */
+const slowdown = {};
+
 function lighthouse(url, profile, out) {
   const r = spawnSync(
     "npx",
@@ -126,6 +170,7 @@ function lighthouse(url, profile, out) {
       `--port=${CDP_PORT}`,
       "--only-categories=performance,accessibility",
       ...(profile === "desktop" ? ["--preset=desktop"] : []),
+      ...(slowdown[profile] !== undefined ? [`--throttling.cpuSlowdownMultiplier=${slowdown[profile]}`] : []),
       "--output=json",
       `--output-path=${out}`,
       "--quiet",
@@ -161,6 +206,7 @@ function summarize(collected, profile, slug) {
     screen: slug,
     performance: Math.round(report.categories.performance.score * 100),
     accessibility: Math.round(report.categories.accessibility.score * 100),
+    cpuSlowdown: slowdown[profile] ?? BASE_SLOWDOWN[profile],
     // benchmarkIndex: cuánto corre la CPU al medir (más alto, más rápida). Si baja mucho, la
     // máquina está ocupada y la puntuación no es comparable.
     runs: reports.map((x) => ({
@@ -200,9 +246,31 @@ function line(row) {
     `${row.runs.map((r) => `${r.performance}@bi${r.benchmarkIndex}`).join(" ")}) · accesibilidad ${row.accessibility} · ` +
     `FCP ${row.fcp} · LCP ${row.lcp} · TBT ${row.tbt} · CLS ${row.cls}` +
     (row.render ? ` · con ${row.render}` : "") +
+    ` · CPU ×${row.cpuSlowdown}` +
     (row.confirmed ? " · confirmada" : "") +
     row.warnings.map((w) => `\n     aviso de Lighthouse: ${w}`).join("")
   );
+}
+
+/**
+ * Mide el `benchmarkIndex` de la máquina con una pasada de Lighthouse sin calibrar y fija los
+ * multiplicadores de CPU de `PROFILES`. Fuera de las pasadas que valen: su nota no cuenta.
+ */
+function calibrate(screen, profiles, out) {
+  const reference = BENCHMARK_REF;
+  if (!CALIBRATE) return { enabled: false, reference };
+  let benchmarkIndex = Number(process.env.VS_PERF_BENCHMARK_INDEX ?? NaN);
+  const fixed = Number.isFinite(benchmarkIndex);
+  if (!fixed) {
+    const dir = path.join(out, "calibration");
+    mkdirSync(dir, { recursive: true });
+    const report = lighthouse(`${BASE}${screen.path}`, "desktop", path.join(dir, `${screen.slug}.json`));
+    benchmarkIndex = Math.round(report.environment?.benchmarkIndex ?? 0);
+  }
+  const multipliers = {};
+  for (const p of profiles) slowdown[p] = multipliers[p] = cpuSlowdown(p, benchmarkIndex);
+  console.log(`calibración de CPU: benchmarkIndex ${benchmarkIndex}${fixed ? " (fijado)" : ""}, referencia ${reference} → ${Object.entries(multipliers).map(([p, m]) => `${p} ×${m}`).join(", ")}`);
+  return { enabled: true, reference, benchmarkIndex, fixed, multipliers };
 }
 
 async function main() {
@@ -237,6 +305,7 @@ async function main() {
     volume: VOLUME,
     chromeFlags: CHROME_FLAGS,
     thresholds: THRESHOLDS,
+    calibration: null,
     results: [],
     // Hoy móvil con la escena forzada: solo dato, sin umbral (T8d).
     forced: null,
@@ -245,6 +314,7 @@ async function main() {
   try {
     await waitFor(`${BASE}/v1/feed/alerts/latest.json`);
     await waitFor(`http://127.0.0.1:${CDP_PORT}/json/version`);
+    summary.calibration = calibrate(screens[0], PROFILES, OUT);
     measuring: for (const profile of PROFILES) {
       const dir = path.join(OUT, profile);
       mkdirSync(dir, { recursive: true });
