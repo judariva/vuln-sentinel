@@ -304,6 +304,13 @@ test("título único por ruta (VS-FRONT-IA-1, cambio 1)", async ({ page }) => {
 test("la tarjeta entera lleva a la ficha, y la ficha vuelve a su origen (cambios 3 y 8)", async ({ page }) => {
   await page.goto("/hoy");
   const card = page.getByTestId("level-A").locator('[data-alert="VS-CVE-2099-1001"]');
+  // Hoy reordena las tarjetas cuando llegan las fichas firmadas (fecha límite de KEV): se mide la
+  // miniatura cuando la tarjeta ya no se mueve.
+  await expect(async () => {
+    const a = await card.boundingBox();
+    await page.waitForTimeout(200);
+    expect(await card.boundingBox()).toEqual(a);
+  }).toPass();
   // Un clic en la zona de la miniatura (no en el título) también abre la ficha.
   const thumb = await card.locator("[data-thumb]").boundingBox();
   const box = await card.boundingBox();
