@@ -210,13 +210,6 @@ def test_compose_api_does_not_inherit_worker_secrets():
     assert "VS_GITHUB_TOKEN" not in env_vars, "api no debe tener VS_GITHUB_TOKEN"
     assert "VS_SIGNING_KEY" not in env_vars, "api no debe tener VS_SIGNING_KEY"
 
-    # La API no debe montar el volumen completo de data; si monta algo debe ser readonly (:ro).
-    volumes = api.get("volumes", [])
-    for vol in volumes:
-        if isinstance(vol, str) and "data" in vol:
-            assert ":ro" in vol, f"api debe montar el volumen en solo lectura: {vol}"
-        elif isinstance(vol, dict):
-            # Los volúmenes con formato largo: comprobar que no sean data con rw
-            src = vol.get("source", "")
-            if "data" in src:
-                assert vol.get("read_only", False), f"api debe montar data en solo lectura: {vol}"
+    # La API lee el feed de la BD: no monta ningún volumen. El worker sí monta `data` (la clave).
+    assert not api.get("volumes"), f"api no debe montar volúmenes: {api.get('volumes')}"
+    assert "data:/data" in doc["services"]["worker"]["volumes"]
