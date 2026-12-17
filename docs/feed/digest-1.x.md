@@ -13,3 +13,7 @@ el `schema_version` del feed, actualmente `1.1.0`.
 `digest`, `/v1/metrics/cost.json` (`cost`) y `/v1/metrics/daily.json` (`metrics_daily`)
 declaran la versión común del feed en `schema_version`. Estos documentos no tienen un esquema
 versionado propio en `schema/`; sus campos no cambiaron al pasar de `1.0.0` a `1.1.0`.
+
+Cada mes de `cost.json` incluye `cost_observed` (booleano): `true` si hubo al menos una
+medición real de coste durante ese mes, `false` si no hay datos. `cost_eur` se mantiene como
+`number` (`0.0` cuando no hay medición).

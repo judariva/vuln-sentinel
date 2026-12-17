@@ -233,7 +233,8 @@ def cost_document(
     m = start
     while m <= end:
         key = m.strftime("%Y-%m")
-        item: dict[str, Any] = {"month": key, "cost_eur": 0.0, "cost_by_provider": {}}
+        item: dict[str, Any] = {"month": key, "cost_eur": 0.0, "cost_by_provider": {},
+                                "cost_observed": False}
         if donations_enabled:
             item.update(donations_sats=0, donations_count=0, donations_by_channel={})
         months[key] = item
@@ -244,6 +245,7 @@ def cost_document(
             continue
         if r.metric == COST_EUR:
             item["cost_eur"] += r.value
+            item["cost_observed"] = True
             prov = item["cost_by_provider"]
             prov[r.dimension or "other"] = prov.get(r.dimension or "other", 0.0) + r.value
         elif donations_enabled and r.metric == DONATIONS_SATS:
