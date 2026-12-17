@@ -146,6 +146,17 @@ def test_https_redirect_to_another_host_does_not_leak_authorization(monkeypatch)
     ]
 
 
+def test_https_redirect_to_another_port_is_rejected(monkeypatch):
+    start = "https://example.invalid/current"
+    other = "https://example.invalid:8443/next"
+    requests = _stub_http(monkeypatch, {start: (302, {"Location": other}), other: (200, {})})
+
+    with pytest.raises(SourceError, match="HTTP 302"):
+        get_ok(UrllibTransport(), start)
+
+    assert [req.full_url for req in requests] == [start]
+
+
 def test_four_same_host_https_redirects_are_rejected(monkeypatch):
     urls = [f"https://example.invalid/{n}" for n in range(5)]
     routes = {url: (302, {"Location": urls[n + 1]}) for n, url in enumerate(urls[:-1])}

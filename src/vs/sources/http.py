@@ -73,7 +73,9 @@ class _SameHostHttpsRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         current = urllib.parse.urlsplit(req.full_url)
         target = urllib.parse.urlsplit(newurl)
-        if target.scheme != "https" or target.hostname != current.hostname:
+        origin = (current.hostname, current.port or 443)
+        same_origin = (target.hostname, target.port or 443) == origin
+        if target.scheme != "https" or not same_origin:
             return None
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
