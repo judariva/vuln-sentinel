@@ -11,7 +11,8 @@ export default {
 
   // -- periodo (en Tendencias) -------------------------------------------------------------------------
   "transparency.funnel.title": "Embudo del periodo",
-  "metrics.funnel.caption": "CVE del periodo: vistas por primera vez (sin la carga inicial); elegibles (recientes o con una señal nueva que sube el nivel); candidatas (elegibles con producto expuesto a Internet y un impacto que cuenta); y evaluaciones con alerta (A, B o C).",
+  "metrics.funnel.caption": "Evaluaciones del periodo, sumadas día a día (una CVE puede contar varios días): vistas por primera vez (sin la carga inicial); elegibles (recientes o con una señal nueva que sube el nivel); candidatas (elegibles con producto expuesto a Internet y un impacto que cuenta); y evaluaciones con alerta (A, B o C).",
+  "transparency.funnel.unit": "evaluaciones",
   "transparency.funnel.chart": "Gráfica del embudo",
   "transparency.funnel.table": "Embudo en cifras",
   "transparency.step.firstSeen": "Vistas por primera vez",
@@ -27,7 +28,7 @@ export default {
 
   // -- V7 · en CISA KEV sin alerta A o B previa ---------------------------------------------------------------
   "transparency.kevMissed.title": "En CISA KEV sin alerta A o B previa",
-  "transparency.kevMissed.desc": "Altas en CISA KEV del periodo, en productos expuestos, que no tenían una alerta A o B nuestra antes. Se compara con cuándo la vimos nosotros, no con la fecha de CISA, así que incluye el retraso de ingesta (como mucho un ciclo de sondeo). La carga inicial no cuenta.",
+  "transparency.kevMissed.desc": "Altas en CISA KEV del periodo, en productos con categoría, que no tenían una alerta A o B nuestra antes. Se compara con cuándo la vimos nosotros, no con la fecha de CISA, así que incluye el retraso de ingesta (como mucho un ciclo de sondeo). La carga inicial no cuenta.",
   "transparency.kevMissed.none": "Sin datos: la API no publica esta cifra en el periodo.",
   "transparency.kevMissed.zero": "Sin casos que evaluar en el periodo.",
   "transparency.kevMissed.of.one": "<b>{x}</b> de {n} alta en CISA KEV del periodo.",
@@ -52,11 +53,11 @@ export default {
   "transparency.perDay.title": "Evaluaciones con alerta por día y nivel",
   "metrics.perDay.caption": "Evaluaciones que acaban en A, B o C cada día. Una CVE puede contar varios días.",
   "transparency.detection.title": "Tiempo de detección, en minutos",
-  "metrics.detection.caption": "Desde que la fuente publica el hecho hasta la alerta. Mediana (la mitad de los casos tarda menos) y p95 (el 95 % tarda menos), en minutos, del {day} (UTC).",
+  "metrics.detection.caption": "Desde que la fuente publica el hecho hasta la alerta. Mediana (la mitad de los casos tarda menos) y p95 (el 95 % tarda menos), en minutos, del {day} (UTC). La última columna cuenta las evaluaciones con alerta de ese nivel ese día: no es el tamaño de muestra de p50 y p95, que la API todavía no publica.",
   "transparency.detection.chart": "Tiempo de detección por nivel",
   "transparency.detection.table": "Tiempo de detección en cifras",
   "transparency.detection.col.level": "Nivel",
-  "transparency.detection.col.cases": "Casos",
+  "transparency.detection.col.cases": "Evaluaciones con alerta ese día",
   "transparency.kevLead.title": "Ventaja de la primera alerta B o C sobre CISA KEV, en horas",
   "metrics.kevLead.caption": "Horas entre la primera alerta B o C y la entrada en CISA KEV, según cuándo la vimos (positivo = antes). Precisión ±15 min, la del sondeo.",
   "metrics.kevLead.empty": "Todavía ningún caso: ninguna B o C ha entrado después en KEV en el periodo.",

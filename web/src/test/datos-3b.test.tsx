@@ -258,7 +258,7 @@ describe("Hoy: fichas cargando no es «sin ficha»", () => {
       vi.fn((input: RequestInfo | URL) => (String(input).includes("/v1/vulns/") ? new Promise<Response>(() => {}) : fakeFetch({ "/v1/today/flow.json": flow11 })(input))),
     );
     renderAt("/hoy");
-    const table = await openTable(/Cuánto llevan abiertas/);
+    const table = await openTable(/Días desde la publicación/);
     await waitFor(() => expect(table).toHaveTextContent("leyendo la ficha"));
     expect(table).not.toHaveTextContent("sin ficha");
   });

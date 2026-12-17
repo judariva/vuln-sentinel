@@ -182,26 +182,14 @@ function aiInPresent(text: string, lang: Lang): boolean {
  */
 const AGENT_EVENT_KEYS = [
   "alert.ai.done",
-  "live.top.queue",
-  "live.top.agent",
-  "live.why.raised",
-  "live.why.blocked",
-  "live.why.human",
   "live.agent.busy",
   "live.agent.reads",
-  "live.step.agent",
-  "live.step.propose",
-  "live.step.human",
   "live.log.proposes",
-  "live.step.dossier",
-  "live.step.e5",
-  "live.step.confirm",
   "live.log.blockedUrls",
   "live.log.deniedTools",
   "live.log.human",
   "live.log.cites",
   "live.log.e5",
-  "live.step.propose.unknown",
   "live.log.proposes.unknown",
 ];
 const SAYS_NOT_REAL: Record<Lang, RegExp> = {

@@ -226,7 +226,8 @@ const StaticLayer = memo(function StaticLayer({ model, selected, onOpen, follow 
           </g>
         );
       })}
-      {STATION_KEYS.map((k) => <Station key={k} k={k} s={model.stations[k]} selected={selected === k} onOpen={onOpen} />)}
+      {/* Con el agente apagado («previsto») no se dibuja su estación: la escena no enseña un componente que no existe (V1). */}
+      {STATION_KEYS.filter((k) => k !== "agent" || model.stations.agent.st !== "planned").map((k) => <Station key={k} k={k} s={model.stations[k]} selected={selected === k} onOpen={onOpen} />)}
     </g>
   );
 });

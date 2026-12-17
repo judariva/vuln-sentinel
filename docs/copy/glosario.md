@@ -101,6 +101,18 @@ Tres cifras distintas, con un nombre cada una. No tienen por qué cuadrar entre 
 | Documento del día | **alertas con novedad hoy** | **alerts new or changed today** | CVE con un hecho nuevo hoy que acaban con nivel A, B o C, **sin contar las retiradas** / **not counting rejected ones**. Las retiradas se publican aparte: «N retiradas (CVE Program)» / «N rejected (CVE Program)». Con un documento anterior a 1.2.0 no se sabe cuáles son: «sin comprobar retiradas» / «rejections not checked». | `/v1/today/flow.json` → `discard_counts.alerted` | alertas activas (para esta cifra), alertas de hoy, alerta de hoy, alertas del día, alerta del día |
 | Métricas | **evaluaciones con alerta por día** | **alerting evaluations per day** | Suma, día a día, de las evaluaciones que acaban en A, B o C. Una CVE puede contar varios días: no son alertas distintas. | `/v1/metrics/daily.json` → `funnel.alerted` | alertas por día |
 
+## Embudo, tiempos y agente de IA
+
+| Concepto | es | en | Qué significa | API | No usar |
+|---|---|---|---|---|---|
+| Elegibles | **elegibles** | **eligible** | CVE recientes o con una señal nueva que sube el nivel. Las antiguas sin novedad y la carga inicial no lo son. Segunda etapa del embudo de métricas. | `funnel.eligible` | — |
+| Candidatas | **candidatas** | **candidates** | Elegibles con un producto expuesto a Internet y un impacto que cuenta (no solo DoS). Tercera etapa del embudo; las que investigará el agente de IA son las B y C. | `funnel.candidate` | — |
+| Mediana (p50) | **mediana (p50)** | **median (p50)** | La mitad de los casos tarda menos. Se dice «mediana» y entre paréntesis p50. | `detection.p50_minutes` | media (como sinónimo) |
+| p95 | **p95** | **p95** | El 95 % de los casos tarda menos. Es el tiempo de los casos lentos, no el peor caso. | `detection.p95_minutes` | — |
+| Sin clasificar | **Sin clasificar** | **Unclassified** | Tipo de equipo que las reglas no saben decidir. Se cuenta, no se oculta. | `device_type: "unknown"` | — |
+| Evaluación | **evaluación** | **evaluation** | Una pasada de las reglas sobre una CVE en un día. Las cifras de métricas suman evaluaciones: una CVE puede contar varios días. | `funnel.*` | — |
+| Agente de IA | **el agente de IA** | **the AI agent** | Un solo nombre en todo el portal. Mientras esté apagado, «todavía no está activo» o en futuro (regla 6). | — | agente investigador, agente acotado, investigación con IA |
+
 ## Datos que no son reales
 
 | Concepto | es | en | Cuándo | Cómo se rotula |
@@ -190,3 +202,4 @@ términos escritos en mayúsculas; `*` al final admite cualquier terminación.
 | `API` | Solo está prohibido como sinónimo de feed. |
 | `boletín` | Prohibido para la ficha; los boletines de los fabricantes son otra cosa. |
 | `verificado` | Prohibido a secas para la firma; «citas verificadas» es otra cosa. |
+| `agente investigador` · `agente acotado` · `investigación con IA` | Nombres antiguos del agente de IA. Los vigila `web/src/test/p0-coherencia.test.tsx` en En vivo y Cómo funciona; «Investigación con IA» sigue en la ficha hasta que se unifique (fase 2). |

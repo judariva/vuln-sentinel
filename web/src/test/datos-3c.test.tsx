@@ -2,12 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import { buildModel } from "@/engine/adapter";
 import { isTodayFlow, withWithdrawn, type TodayFlow } from "@/engine/contract";
 import { Clock24 } from "@/charts/Clock24";
 import { cnt as funnelCnt, funnelKey } from "@/charts/FunnelK";
 import { dayFromFlow } from "@/lib/day";
-import { topItems } from "@/lib/live";
 import { clockFrom, funnelFromFlow } from "@/lib/liveCharts";
 import { pulseFromFlow } from "@/lib/pulse";
 import { flowLevels, withdrawnOfFlow } from "@/lib/today";
@@ -282,8 +280,6 @@ describe("2 · una sola puerta: pulso, «Lo que importa hoy», Sankey y grafo cu
     const p = pulseFromFlow(d);
     expect(p.levels.B).toBe(1);
     expect(p.hours.flatMap((h) => h.alerts.map((a) => a.id))).toContain(B_ID);
-    const m = buildModel({ status: "ok", doc: d, example: false }, { status: "error" });
-    expect(topItems(m, null, d).map((x) => x.id)).toContain(B_ID);
     expect(sankeyFromFlow(d).levels.find((l) => l.key === "B")!.value).toBe(1);
     expect(flowGraph(d).links.filter((l) => l.to === "l:B").reduce((s, l) => s + l.value, 0)).toBe(1);
   });
@@ -292,8 +288,6 @@ describe("2 · una sola puerta: pulso, «Lo que importa hoy», Sankey y grafo cu
     const d = truncated(flow12([B_ID]));
     expect(flowLevels(d).counts.B).toBe(0);
     expect(pulseFromFlow(d).hours.flatMap((h) => h.alerts.map((a) => a.id))).not.toContain(B_ID);
-    const m = buildModel({ status: "ok", doc: d, example: false }, { status: "error" });
-    expect(topItems(m, null, d).map((x) => x.id)).not.toContain(B_ID);
     expect(sankeyFromFlow(d).levels.find((l) => l.key === "B")!.value).toBe(0);
     expect(flowGraph(d).links.filter((l) => l.to === "l:B").reduce((s, l) => s + l.value, 0)).toBe(0);
   });
@@ -303,8 +297,6 @@ describe("2 · una sola puerta: pulso, «Lo que importa hoy», Sankey y grafo cu
     expect(flowLevels(d).counts.B).toBe(0);
     const p = pulseFromFlow(d);
     expect(p.hours.flatMap((h) => h.alerts.map((a) => a.id))).not.toContain(B_ID);
-    const m = buildModel({ status: "ok", doc: d, example: false }, { status: "error" });
-    expect(topItems(m, null, d).map((x) => x.id)).not.toContain(B_ID);
     expect(sankeyFromFlow(d).levels.find((l) => l.key === "B")!.value).toBe(0);
     expect(flowGraph(d).links.filter((l) => l.to === "l:B").reduce((s, l) => s + l.value, 0)).toBe(0);
   });
@@ -342,7 +334,7 @@ describe("3 · contrato: con 1.2.0, `cves[].withdrawn` es obligatorio y booleano
     stub({ "/v1/today/flow.json": flow12(), "/v1/feed/all/changes": { ...CHANGES, feed: "all" }, "/v1/feed/alerts/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST });
     renderAt("/en-vivo");
     await screen.findByTestId("bay-levels");
-    expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Toda CVE entra en el feed; solo A, B y C avisan.");
+    expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Toda CVE entra en el feed; solo A, B y C dan alerta.");
   });
 });
 

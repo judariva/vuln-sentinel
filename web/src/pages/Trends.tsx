@@ -315,7 +315,7 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
           rows={q.vendors.map((v, vi) => [v, ...q.rank.map((r, wk) => tr("trends.rank.cell", { rank: tr("trends.bump.rank", { n: String(r[vi] + 1) }), score: String(Math.round(q.score[vi][wk])) }))])}
         />
       </ChartFrame>
-      <ChartFrame {...frame("radar", source)} data={p.simulatedReviewed ? tr("trends.devices.caption") : tr("trends.devices.caption.real")} status={st(p.simulatedAlerts, example)}>
+      <ChartFrame {...frame("radar", source)} data={p.simulatedReviewed ? tr("trends.devices.caption") : tr("trends.devices.caption.real")} status={example ? "example" : st(p.simulatedAlerts || p.simulatedReviewed, false)}>
         <RadarP data={p} />
         {p.simulatedAlerts ? <PendingNote metric="alerts.by_device_type" /> : null}
         {!p.simulatedAlerts && !example && p.counts ? (

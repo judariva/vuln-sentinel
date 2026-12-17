@@ -89,7 +89,8 @@ JOIN first_bc USING (cve_id)
 WHERE kev.kev_observed_at >= CAST(:day AS date) AND kev.kev_observed_at < CAST(:day AS date) + 1;
 
 -- name: misses
--- Fallos: altas de KEV (tras la carga inicial) en productos expuestos sin alerta B o A previa.
+-- Fallos: altas de KEV (tras la carga inicial) en productos con categoría (`category IS NOT NULL`,
+-- no la lista de productos expuestos) sin alerta B o A previa.
 SELECT s.cve_id, s.observed_at AS kev_observed_at
 FROM signal s
 WHERE s.kind = 'kev_cisa'

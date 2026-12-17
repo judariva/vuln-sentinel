@@ -50,7 +50,7 @@ export default {
   "howto.who.rules": "The rules",
   "howto.who.rules.does": "They decide the level. They're fixed and public: with the same data they always give the same result, and anyone can read and test them.",
   "howto.who.rules.cannot": "Make up data: they only use facts from the sources.",
-  "howto.who.ai": "The AI",
+  "howto.who.ai": "The AI agent",
   "howto.who.ai.does": "The AI agent is not active yet. Once it is, it will write the record summary and look for evidence: an official advisory that says “exploited”, or whether a published exploit's code does what it claims. Every claim will link to its source, and a verifier without AI will check that the citation exists.",
   "howto.who.ai.cannot": "Lower a level. It will only be able to raise it, and only with a verified citation: an official exploitation advisory leads to A; an exploit shown with code lines takes C to B.",
   "howto.who.fail": "The AI agent is not active yet: today the level is always the one set by the rules. Once it is, if it fails, the rules' level will stay. Only a logged manual decision can lower it.",

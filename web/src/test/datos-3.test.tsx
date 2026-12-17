@@ -73,7 +73,7 @@ describe("D3-1 · sin ficha, no se sabe si hay versión corregida", () => {
   it("la tabla de Hoy lo dice con las fichas en 404", async () => {
     stub({ "/v1/today/flow.json": flow11 });
     renderAt("/hoy");
-    const table = await openTable(/Cuánto llevan abiertas/);
+    const table = await openTable(/Días desde la publicación/);
     await waitFor(() => expect(table).toHaveTextContent("sin ficha: no se sabe si hay versión corregida"));
     expect(table).not.toHaveTextContent("hay versión corregida; fecha desconocida");
   });
@@ -115,7 +115,7 @@ describe("D3-3 · la tabla oculta de Hoy dice «simulado» si lo es", () => {
     stub({ "/v1/feed/all/changes": { ...CHANGES, feed: "all" }, "/v1/feed/alerts/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST });
     renderAt("/hoy");
     expect(await screen.findByTestId("today-open-empty")).toHaveTextContent("Sin datos");
-    expect(screen.queryByRole("table", { name: /Cuánto llevan abiertas/, hidden: true })).toBeNull();
+    expect(screen.queryByRole("table", { name: /Días desde la publicación/, hidden: true })).toBeNull();
     expect(document.querySelector('[data-chart="abiertas"]')).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe("D3-3 · la tabla oculta de Hoy dice «simulado» si lo es", () => {
   it("mutante: con filas reales no hay marca", async () => {
     stub({ "/v1/today/flow.json": flow11 });
     renderAt("/hoy");
-    const table = await openTable(/Cuánto llevan abiertas/);
+    const table = await openTable(/Días desde la publicación/);
     expect(within(table).queryByTestId("table-simulated")).toBeNull();
   });
 });
