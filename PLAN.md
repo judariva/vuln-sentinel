@@ -751,4 +751,4 @@ estable; después F4, F4b y F5.
 | J-7 | **Cerrada**: el repo es público (comprobado el 2026-11-28 con `gh repo view`) | Fin de F1a |
 | J-9 | Rediseño de lo bloqueado por P-18: escritura de páginas selladas y snapshot (ADR-0019, G-15), purga de caché (§12) y coste de Cloudflare (G-17) sin tokens de API | Antes de abrir el feed (P-16) |
 | J-10 | **Resuelta en código (W-1, VS-OBS-1)**: modo `private`, 302 al proveedor de identidad sin credenciales (§11). Falta configurarlo en el repo y verlo en vivo | Verificación en vivo de F3 |
-| J-8 | **Cerrada: sin GitHub Pro.** Regla 9 de `CLAUDE.md` (sin push a `main`; fusiona Juan) + hook `pre-push` local (`.githooks/`). Al hacerlo público se aplica la protección de rama | `CLAUDE.md`, `.githooks/` |
+| J-8 | **Cerrada: sin GitHub Pro.** Regla 9 de `CLAUDE.md` (sin push a `main`; fusiona Juan o la sesión directora con la CI en verde) + hook `pre-push` local (`.githooks/`). Público desde entonces, con protección de rama en `main` | `CLAUDE.md`, `.githooks/` |
