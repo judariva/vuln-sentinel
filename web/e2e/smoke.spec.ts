@@ -72,6 +72,13 @@ const SCREENS = [
 const GRAVE = new Set(["serious", "critical"]);
 
 async function graveViolations(page: Page) {
+  // Las tablas se vuelven enfocables cuando su ResizeObserver ve que desbordan (ui/table.tsx): se
+  // espera a ese estado para que axe no mida a mitad de camino.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-slot="table-container"]')].every(
+      (el) => el.scrollWidth <= el.clientWidth || el.tabIndex === 0,
+    ),
+  );
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   return results.violations
     .filter((v) => GRAVE.has(v.impact ?? ""))
