@@ -431,6 +431,10 @@
   "field.cost/months[].donations_by_channel.*": {
    "src": "5eaf7cdbf13d",
    "en": "Satoshis of one channel."
+  },
+  "field.cost/months[].cost_observed": {
+   "src": "136463dec972",
+   "en": "true if at least one cost measurement arrived in the month; false if there is no data for that month (cost_eur is then 0.0 and is not a measured cost)."
   }
  },
  "fields": {

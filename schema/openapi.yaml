@@ -658,7 +658,7 @@ components:
               cost_eur: { type: number }
               cost_observed:
                 type: boolean
-                description: True si hubo al menos una medicion de coste del mes; false si no hay datos de ese mes.
+                description: true si hubo al menos una medición de coste en el mes; false si no hay datos de ese mes (entonces cost_eur es 0.0 y no es un coste medido).
               cost_by_provider:
                 type: object
                 additionalProperties: { type: number }
