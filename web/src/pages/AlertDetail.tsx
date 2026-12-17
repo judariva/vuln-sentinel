@@ -231,7 +231,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
                 </a>
               ),
               how: (c) => (
-                <Link className="underline underline-offset-4" to={`${P.howto}#firma`}>
+                <Link className="underline underline-offset-4" to={`${P.guides}#firma`}>
                   {c}
                 </Link>
               ),

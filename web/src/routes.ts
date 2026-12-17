@@ -23,11 +23,8 @@ export const PATHS = {
   transparency: "/transparencia",
   trends: "/tendencias",
   howto: "/como-funciona",
-  /**
-   * Documentación para equipos técnicos (VS-NAV-1, decisión 4 de VS-PAGES-1). Hoy, una página mínima
-   * que dice qué falta y enlaza a lo que ya existe; las guías llegan con el brief 5 (`/docs/guias`).
-   */
   docs: "/docs",
+  guides: "/docs/guias",
   /** Referencia de la API (VS-DOCREF-1), generada del OpenAPI y de `schema/`. */
   reference: "/docs/referencia",
   /**
@@ -53,6 +50,7 @@ export const PATHS_EN: Record<PathName, string> = {
   trends: "/en/trends",
   howto: "/en/how-it-works",
   docs: "/en/docs",
+  guides: "/en/docs/guides",
   reference: "/en/docs/reference",
   admin: PATHS.admin,
 };
@@ -115,6 +113,7 @@ const SCREEN_KEY: Record<Exclude<PathName, "detail">, PlainKey> = {
   trends: "nav.trends",
   howto: "nav.howto",
   docs: "nav.docs",
+  guides: "docs.guides",
   reference: "nav.reference",
   admin: "nav.admin",
 };

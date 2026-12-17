@@ -107,7 +107,7 @@ describe("menú y pie en 3 bloques (VS-NAV-1)", () => {
       Más: ["Claves de firma", ...(config.repoUrl ? ["Código"] : [])],
     });
     expect(within(foot).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
-      expect.arrayContaining(["/", "/como-funciona", "/en-vivo", "/transparencia", "/docs", "/como-funciona#usar-el-feed", `${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json`]),
+      expect.arrayContaining(["/", "/como-funciona", "/en-vivo", "/transparencia", "/docs", "/docs/guias#usar-el-feed", `${config.apiBaseUrl}/.well-known/vuln-sentinel/keys.json`]),
     );
     expect(screen.queryByRole("link", { name: /Administración|Gestión|^Fuentes$/ })).not.toBeInTheDocument();
   });
@@ -120,11 +120,11 @@ describe("menú y pie en 3 bloques (VS-NAV-1)", () => {
   });
 });
 
-describe("Documentación (VS-NAV-1): página mínima, sin contenido inventado", () => {
+describe("Documentation: first call and available integrations", () => {
   it.each([
-    ["/docs", "Documentación", "En preparación.", "/como-funciona#usar-el-feed", "/docs/referencia"],
-    ["/en/docs", "Documentation", "In preparation.", "/en/how-it-works#usar-el-feed", "/en/docs/reference"],
-  ])("%s: H1, pregunta, «en preparación» y enlaces solo a lo que existe", async (path, h1, status, feed, reference) => {
+    ["/docs", "Documentación", /No hay.*RSS.*MCP.*kit/i, "/docs/guias#usar-el-feed", "/docs/referencia"],
+    ["/en/docs", "Documentation", /no .*RSS.*MCP.*kit/i, "/en/docs/guides#usar-el-feed", "/en/docs/reference"],
+  ] as const)("%s: identify unavailable products and link to the guides", async (path, h1, status, feed, reference) => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt(path);
     expect(await screen.findByRole("heading", { level: 1, name: h1 })).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe("rutas nuevas", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Transparencia" })).toBeInTheDocument();
   });
 
-  it("Cómo funciona: solo texto, con #niveles, quién decide, qué no hace, el feed y la firma", async () => {
+  it("keep the criteria in How it works and move the technical sections out", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/como-funciona");
     expect(await screen.findByRole("heading", { level: 1, name: "Cómo funciona" })).toBeInTheDocument();
@@ -201,13 +201,12 @@ describe("rutas nuevas", () => {
       ["niveles", "Niveles y plazos"],
       ["quien-decide", "Quién decide el nivel"],
       ["que-no-hace", "Qué no hace"],
-      ["usar-el-feed", "Cómo leer el feed"],
-      ["firma", "Cómo comprobar la firma"],
     ]) {
       expect(document.getElementById(id)).toContainElement(screen.getByRole("heading", { level: 2, name: h }));
     }
     // Solo texto: ni lienzos ni escenas, y no pide nada a la API.
     expect(document.querySelector("canvas")).toBeNull();
+    expect(document.querySelector("section#usar-el-feed, section#firma")).toBeNull();
   });
 });
 
