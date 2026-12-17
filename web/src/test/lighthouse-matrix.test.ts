@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BENCHMARK_REF, cpuSlowdown, selectScreens, THRESHOLDS } from "../../scripts/lighthouse.mjs";
+import { BENCHMARK_REF, cpuSlowdown, median, selectScreens, THRESHOLDS } from "../../scripts/lighthouse.mjs";
 
 /**
  * La CI lanza Lighthouse con una pantalla por job (VS-CI-1). Una pantalla que esté en `SCREENS` y no
@@ -37,13 +37,23 @@ describe("calibración de la CPU de Lighthouse", () => {
     // Los dos ejecutores medidos: `main` (~2800) y un PR (~2100).
     expect(cpuSlowdown("mobile", 2100)).toBe(3);
     expect(cpuSlowdown("mobile", 5600)).toBe(8);
-    for (const bi of [900, 2100, 2800, 4000]) expect(Math.abs(bi / cpuSlowdown("mobile", bi) - BENCHMARK_REF / 4)).toBeLessThan(5);
+    for (const bi of [2100, 2800, 4000]) expect(Math.abs(bi / cpuSlowdown("mobile", bi) - BENCHMARK_REF / 4)).toBeLessThan(5);
   });
 
   it("acotado, y sin índice válido deja el multiplicador por defecto de Lighthouse", () => {
-    expect(cpuSlowdown("mobile", 100)).toBe(0.5);
+    // Suelo: una máquina lenta o una lectura con ruido no quita el throttling (móvil ≥ 3×, escritorio ≥ 1×).
+    expect(cpuSlowdown("mobile", 100)).toBe(3);
+    expect(cpuSlowdown("mobile", 900)).toBe(3);
+    expect(cpuSlowdown("desktop", 1400)).toBe(1);
+    expect(cpuSlowdown("desktop", 5600)).toBe(2);
     expect(cpuSlowdown("mobile", 1_000_000)).toBe(10);
     for (const bad of [0, -5, NaN, undefined as unknown as number]) expect(cpuSlowdown("mobile", bad)).toBe(4);
     expect(() => cpuSlowdown("tablet", 2800)).toThrow(/perfil desconocido/);
+  });
+
+  it("el índice es la mediana de las lecturas: una lectura con ruido no mueve el multiplicador", () => {
+    expect(median([2800, 1400, 2750])).toBe(2750);
+    expect(median([2100, 2200])).toBe(2150);
+    expect(median([])).toBe(0);
   });
 });

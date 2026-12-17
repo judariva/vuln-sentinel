@@ -16,7 +16,11 @@
  * Aquí se mide el `benchmarkIndex` de la máquina una vez, antes de las pasadas, y se escala el
  * multiplicador para que el dispositivo emulado sea siempre el mismo:
  *
- *     multiplicador = base_del_perfil × benchmarkIndex / BENCHMARK_REF        (acotado a 0,5–10)
+ *     multiplicador = base_del_perfil × benchmarkIndex / BENCHMARK_REF
+ *
+ * acotado entre un suelo por perfil (móvil 3×, escritorio 1×) y 10×. El suelo impide que una máquina
+ * lenta o una lectura con ruido quite el throttling: como mucho se relaja un 25 % en móvil y nada en
+ * escritorio. El índice es la mediana de tres lecturas, y si toca el suelo se avisa en el log.
  *
  * `base_del_perfil` es el de Lighthouse (móvil 4, escritorio 1) y `BENCHMARK_REF` = 2800, el índice del
  * ejecutor de `main`: en él el multiplicador es el de siempre y el emulado queda en 2800 / 4 = 700, dentro
@@ -84,7 +88,11 @@ const CALIBRATE = process.env.VS_PERF_CALIBRATE !== "0";
 export const BENCHMARK_REF = 2800;
 /** Multiplicador de CPU de Lighthouse sin calibrar: móvil 4×, escritorio 1× (`--preset=desktop`). */
 const BASE_SLOWDOWN = { mobile: 4, desktop: 1 };
-const SLOWDOWN_RANGE = [0.5, 10];
+/** Suelo por perfil: nunca menos de esto, por lenta que sea la máquina. Techo común: 10×. */
+const SLOWDOWN_FLOOR = { mobile: 3, desktop: 1 };
+const SLOWDOWN_CEIL = 10;
+/** Lecturas del índice; se usa la mediana. */
+const CALIBRATION_READS = 3;
 /** Parámetro de prueba del portal (`web/src/lib/capabilities.ts`): carga la escena aunque no haya GPU. */
 const FORCE_QUERY = "?escena=forzar";
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -129,12 +137,20 @@ export const THRESHOLDS = {
  * Multiplicador de CPU de un perfil para una máquina de `benchmarkIndex` dado: el del perfil escalado
  * por lo rápida que es respecto al ejecutor de referencia. Sin índice válido, el de Lighthouse.
  */
+/** Mediana de una lista de números (vacía: 0). */
+export function median(xs) {
+  const v = [...xs].sort((a, b) => a - b);
+  if (!v.length) return 0;
+  const k = Math.floor(v.length / 2);
+  return v.length % 2 ? v[k] : Math.round((v[k - 1] + v[k]) / 2);
+}
+
 export function cpuSlowdown(profile, benchmarkIndex) {
   const base = BASE_SLOWDOWN[profile];
   if (base === undefined) throw new Error(`perfil desconocido: ${profile}`);
   if (!Number.isFinite(benchmarkIndex) || benchmarkIndex <= 0) return base;
   const m = (base * benchmarkIndex) / BENCHMARK_REF;
-  return Math.round(Math.min(SLOWDOWN_RANGE[1], Math.max(SLOWDOWN_RANGE[0], m)) * 100) / 100;
+  return Math.round(Math.min(SLOWDOWN_CEIL, Math.max(SLOWDOWN_FLOOR[profile], m)) * 100) / 100;
 }
 
 async function waitFor(url, ms = 60_000) {
@@ -264,11 +280,18 @@ function calibrate(screen, profiles, out) {
   if (!fixed) {
     const dir = path.join(out, "calibration");
     mkdirSync(dir, { recursive: true });
-    const report = lighthouse(`${BASE}${screen.path}`, "desktop", path.join(dir, `${screen.slug}.json`));
-    benchmarkIndex = Math.round(report.environment?.benchmarkIndex ?? 0);
+    const reads = [];
+    for (let i = 0; i < CALIBRATION_READS; i++) {
+      const report = lighthouse(`${BASE}${screen.path}`, "desktop", path.join(dir, `${screen.slug}-${i}.json`));
+      reads.push(Math.round(report.environment?.benchmarkIndex ?? 0));
+    }
+    benchmarkIndex = median(reads);
+    console.log(`calibración de CPU: lecturas del índice ${reads.join(", ")} → mediana ${benchmarkIndex}`);
   }
   const multipliers = {};
   for (const p of profiles) slowdown[p] = multipliers[p] = cpuSlowdown(p, benchmarkIndex);
+  const floored = profiles.filter((p) => multipliers[p] === SLOWDOWN_FLOOR[p] && (BASE_SLOWDOWN[p] * benchmarkIndex) / reference < SLOWDOWN_FLOOR[p]);
+  if (floored.length) console.warn(`AVISO: máquina lenta (índice ${benchmarkIndex}): ${floored.join(", ")} en el suelo; la nota puede salir por debajo de la real`);
   console.log(`calibración de CPU: benchmarkIndex ${benchmarkIndex}${fixed ? " (fijado)" : ""}, referencia ${reference} → ${Object.entries(multipliers).map(([p, m]) => `${p} ×${m}`).join(", ")}`);
   return { enabled: true, reference, benchmarkIndex, fixed, multipliers };
 }
