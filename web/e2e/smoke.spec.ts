@@ -16,14 +16,8 @@ async function firstChart(p: Page) {
 }
 
 const SCREENS = [
-  { name: "Portada", h1: HOME_H1, path: "/", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
-  { name: "Portada (ejemplo)", h1: HOME_H1, path: "/?ejemplo", ready: (p: Page) => expect(p.getByTestId("river")).toBeVisible() },
-  {
-    name: "Portada (escenas 3D forzadas)",
-    h1: HOME_H1,
-    path: "/?ejemplo&escena=forzar",
-    ready: (p: Page) => expect(p.getByTestId("hero-plan").locator("canvas")).toBeVisible({ timeout: 15_000 }),
-  },
+  { name: "Portada", h1: HOME_H1, path: "/", ready: (p: Page) => expect(p.locator('[data-chart="embudo"]')).toBeVisible() },
+  { name: "Portada (ejemplo)", h1: HOME_H1, path: "/?ejemplo", ready: (p: Page) => expect(p.locator('[data-chart="embudo"]')).toBeVisible() },
   { name: "Hoy", path: "/hoy", ready: (p: Page) => expect(p.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" })).toBeVisible() },
   { name: "Hoy (ejemplo)", h1: "Hoy", path: "/hoy?ejemplo", ready: (p: Page) => expect(p.getByTestId("radar-ratio")).toBeVisible() },
   { name: "Alertas", path: "/alertas", ready: (p: Page) => expect(p.getByTestId("alerts-table")).toBeVisible() },
@@ -57,7 +51,7 @@ const SCREENS = [
     ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible(),
   },
   // Inglés bajo /en/ (VS-I18N-1): las mismas pantallas, con sus slugs y su texto.
-  { name: "Home (en)", h1: "Exploited vulnerabilities: what to prioritize today", path: "/en", ready: (p: Page) => expect(p.getByTestId("plan-summary")).toBeVisible() },
+  { name: "Home (en)", h1: "Exploited vulnerabilities: what to prioritize today", path: "/en", ready: (p: Page) => expect(p.locator('[data-chart="embudo"]')).toBeVisible() },
   { name: "Today (en)", h1: "Today", path: "/en/today", ready: (p: Page) => expect(p.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" })).toBeVisible() },
   { name: "Alerts (en)", h1: "Alerts", path: "/en/alerts", ready: (p: Page) => expect(p.getByTestId("alerts-table")).toBeVisible() },
   { name: "Alert record (en)", h1: "VS-CVE-2099-1001", path: "/en/alerts/VS-CVE-2099-1001", ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible() },
@@ -212,11 +206,8 @@ test("Hoy (ejemplo): F con sus pestañas (también con el teclado), tarjetas, H 
  * Mientras el fixture no sirva el documento (sin `--flow`), se salta.
  */
 const ALLOWED_SIMULATED: Record<string, Record<string, string>> = {
-  "/": {
-    tuberia: "nada: es el esquema del recorrido",
-    // El fixture de la API no da nota ni EPSS a las CVE sin alerta: la nube sale simulada.
-    gravedad: "cvss_score y epss de las CVE sin alerta",
-  },
+  // Inicio (UI-VS-P2): un solo gráfico y real; ninguna pieza puede salir «simulado».
+  "/": {},
   "/hoy": {},
   "/en-vivo": {},
 };
@@ -266,7 +257,7 @@ test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren 
   expect(seen.foreign).toEqual([]);
 });
 
-test("Inicio sin documento del día: alertas reales del feed, ninguna simulada; el recuento del día, simulado y rotulado (VS-FRONT-IA-1)", async ({ page, request }) => {
+test("Inicio sin documento del día: alertas reales del feed, «Sin datos» en las revisadas y el embudo, nada simulado (VS-FRONT-IA-1, UI-VS-P2)", async ({ page, request }) => {
   // El fixture sin `--flow` responde 404 en /v1/today/flow.json (el de VS-API-2 lo añade).
   const flow = await request.get("/v1/today/flow.json");
   test.skip(flow.status() !== 404, "el fixture sirve el documento del día");
@@ -281,10 +272,20 @@ test("Inicio sin documento del día: alertas reales del feed, ninguna simulada; 
   await expect(cards.getByRole("link", { name: /ficha de VS-CVE-2099-1001/ })).toBeVisible();
   await expect(cards.getByText(/simulad/i)).toHaveCount(0);
   await expect(page.getByText(/^simulada-\d|Alerta simulada/)).toHaveCount(0);
-  // El recuento del día sigue simulado y rotulado, con las alertas y las A del feed (D-6).
-  for (const id of ["tuberia", "rio"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "simulated");
-  const steps = await page.getByTestId("funnel-steps").locator("[data-value]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-value"))));
-  expect(steps.slice(3)).toEqual([want.alerts, want.byLevel.A]);
+  // Sin documento no hay recuento de revisadas: «Sin datos», nunca una cifra de demo.
+  const kpis = page.getByTestId("kpis");
+  await expect(kpis.locator(".vs-kpi", { hasText: "CVE revisadas hoy" }).locator("b")).toHaveText("Sin datos");
+  // A, B y C salen del feed de alertas real (D-6).
+  for (const lv of ["A", "B", "C"] as const) {
+    await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("[data-value]")).toHaveAttribute("data-value", String(want.byLevel[lv]));
+  }
+  // Un solo gráfico, el embudo, sin etapas inventadas: «no disponible» y todas «Sin datos».
+  const embudo = page.locator('[data-chart="embudo"]');
+  await expect(embudo).toHaveAttribute("data-status", "unavailable");
+  const stepTexts = await page.getByTestId("funnel-steps").locator(".vs-frow b").allTextContents();
+  expect(stepTexts.length).toBeGreaterThan(0);
+  expect(stepTexts.every((x) => x === "Sin datos")).toBe(true);
+  await expect(page.locator('[data-status="simulated"]')).toHaveCount(0);
   await expect(page.getByTestId("example-tag")).toHaveCount(0);
   expect(seen.errors).toEqual([]);
   expect(seen.foreign).toEqual([]);
@@ -520,37 +521,35 @@ test("/metricas redirige a /transparencia (decisión 2)", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transparencia");
 });
 
-test("Portada (ejemplo, escenas 3D forzadas): plano, tubería, globo y columnas se pintan sin errores; la tubería responde", async ({ page }) => {
+test("Portada (ejemplo): cuatro secciones, un solo gráfico y ninguna pieza retirada (UI-VS-P2)", async ({ page }) => {
   const seen = watch(page);
   await page.goto("/?ejemplo&escena=forzar");
-  for (const id of ["plano", "rio"]) await expect(page.locator(`[data-chart="${id}"]`)).toHaveAttribute("data-status", "example");
-  for (const id of ["hero-plan", "pipe", "globe", "days-3d"]) {
-    const scene = page.getByTestId(id);
-    await scene.scrollIntoViewIfNeeded();
-    await expect(scene.locator("canvas")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("example-tag")).toBeVisible();
+  // Un único gráfico y rotulado como ejemplo.
+  await expect(page.locator("[data-chart]")).toHaveCount(1);
+  await expect(page.locator('[data-chart="embudo"]')).toHaveAttribute("data-status", "example");
+  // Cuatro secciones: qué es, el problema, cómo decide, dos salidas.
+  await expect(page.locator("article > section")).toHaveCount(4);
+  // Retirados a propósito: río, plano, tubería, globo, nube de gravedad, columnas, serie y mapa de fuentes.
+  for (const id of ["river", "river-summary", "plan-summary", "hero-plan", "pipe", "globe", "days-3d", "gravity", "sources-map"]) {
+    await expect(page.getByTestId(id), id).toHaveCount(0);
   }
-  // «Una fuente no responde»: el botón queda pulsado y el rótulo de la clasificación lo dice.
-  const kev = page.getByRole("button", { name: "Simular que una fuente no responde" });
-  await kev.scrollIntoViewIfNeeded();
-  await kev.click();
-  await expect(page.getByRole("button", { name: "Volver a conectar la fuente" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("pipe")).toContainText("lo que sería A queda como desconocido");
-  await page.getByRole("button", { name: /Firmamos y publicamos/ }).click();
-  await expect(page.getByRole("button", { name: /Firmamos y publicamos/ })).toHaveAttribute("aria-pressed", "true");
+  for (const id of ["rio", "plano", "tuberia", "gravedad", "globo"]) await expect(page.locator(`[data-chart="${id}"]`), id).toHaveCount(0);
+  await expect(page.locator("canvas")).toHaveCount(0);
   await page.mouse.wheel(0, 6000);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1000);
   await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
-  // Miniaturas de las tarjetas: imágenes pintadas por three, una por tarjeta.
-  await expect(page.getByTestId("alert-cards").locator("img").first()).toBeVisible({ timeout: 10_000 });
+  // Las tarjetas de ejemplo siguen, con su miniatura.
+  await expect(page.getByTestId("alert-cards")).toBeVisible();
   expect(seen.errors).toEqual([]);
   expect(seen.foreign).toEqual([]);
 });
 
-test("Portada con movimiento reducido: fotograma quieto, las cifras siguen y nada falla", async ({ page }) => {
+test("Portada con movimiento reducido: las cifras del embudo siguen y nada falla", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?ejemplo");
   await expect(page.getByTestId("funnel-steps")).toBeVisible();
-  await expect(page.getByTestId("river")).toBeVisible();
+  await expect(page.getByTestId("funnel-steps").locator("[data-value]").first()).toBeVisible();
   await expect(page.locator('[data-failed="true"]')).toHaveCount(0);
 });
 

@@ -13,8 +13,8 @@ const ONLY = new RegExp(process.env.VS_SHOTS_ONLY ?? ".");
 const MOTIONS = (process.env.VS_SHOTS_MOTION ?? "movimiento").split(",").map((m) => m.trim()) as ("movimiento" | "reducido")[];
 
 const SCREENS = [
-  { slug: "portada", path: "/", ready: "plan-summary" },
-  { slug: "portada-ejemplo", path: "/?ejemplo", ready: "river" },
+  { slug: "portada", path: "/", ready: "funnel-steps" },
+  { slug: "portada-ejemplo", path: "/?ejemplo", ready: "funnel-steps" },
   { slug: "hoy", path: "/hoy", ready: "level-A" },
   { slug: "alertas", path: "/alertas", ready: "alerts-table" },
   { slug: "detalle", path: "/alertas/VS-CVE-2099-1001", ready: "timeline" },
@@ -32,7 +32,7 @@ const SCREENS = [
   { slug: "en-vivo", path: "/en-vivo", ready: "live-scene" },
   { slug: "en-vivo-ejemplo", path: "/en-vivo?ejemplo", ready: "live-scene" },
   // Inglés (VS-I18N-1).
-  { slug: "en-portada", path: "/en", ready: "plan-summary" },
+  { slug: "en-portada", path: "/en", ready: "funnel-steps" },
   { slug: "en-hoy", path: "/en/today", ready: "level-A" },
   { slug: "en-alertas", path: "/en/alerts", ready: "alerts-table" },
   { slug: "en-en-vivo-ejemplo", path: "/en/live?ejemplo", ready: "live-scene" },
