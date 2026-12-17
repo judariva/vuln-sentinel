@@ -17,13 +17,14 @@ x-app: &app
     context: .
     dockerfile: infra/compose/Dockerfile
   image: vuln-sentinel-local:dev
-  environment: &env
+  environment: &base-env
     VS_DATABASE_URL: postgresql://vs@db:5432/vs
-    VS_SIGNING_KEY: /data/signing/dev-es256.pem
     VS_FEED_DIR: /data/feed
-    VS_GITHUB_TOKEN: ${VS_GITHUB_TOKEN:-}
-  volumes:
-    - data:/data
+
+x-worker-env: &worker-env
+  <<: *base-env
+  VS_SIGNING_KEY: /data/signing/dev-es256.pem
+  VS_GITHUB_TOKEN: ${VS_GITHUB_TOKEN:-}
 
 services:
   db:
@@ -51,9 +52,11 @@ services:
     <<: *app
     command: ["vs.jobs.loop"]
     environment:
-      <<: *env
+      <<: *worker-env
       VS_LOOP_INTERVAL: "300"
       VS_DAILY_INTERVAL: "3600"
+    volumes:
+      - data:/data
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -63,11 +66,13 @@ services:
     <<: *app
     command: ["vs.api.serve"]
     environment:
-      <<: *env
+      <<: *base-env
       VS_WEB_DIST: /app/web/dist
       VS_API_PORT: "8080"
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      - data:/data/feed:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

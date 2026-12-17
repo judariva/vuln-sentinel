@@ -194,3 +194,29 @@ def test_pipeline_condition_restricts_principal_ids():
     assert "'modules/identities.bicep'" not in main
     platform = (LEGACY / "platform" / "platform.bicep").read_text(encoding="utf-8")
     assert "'../modules/identities.bicep'" in platform
+
+
+def test_compose_api_does_not_inherit_worker_secrets():
+    """R9: La API no recibe VS_GITHUB_TOKEN ni VS_SIGNING_KEY y no monta el volumen de la clave."""
+    compose = ROOT / "compose.yaml"
+    doc = yaml.safe_load(compose.read_text(encoding="utf-8"))
+    api = doc["services"]["api"]
+
+    env = api["environment"] if isinstance(api["environment"], dict) else {}
+    # Puede ser un dict plano o una lista con los valores ya resueltos; con yaml.safe_load
+    # las anclas se resuelven a dicts.
+    env_vars = set(env.keys()) if isinstance(env, dict) else set(env)
+
+    assert "VS_GITHUB_TOKEN" not in env_vars, "api no debe tener VS_GITHUB_TOKEN"
+    assert "VS_SIGNING_KEY" not in env_vars, "api no debe tener VS_SIGNING_KEY"
+
+    # La API no debe montar el volumen completo de data; si monta algo debe ser readonly (:ro).
+    volumes = api.get("volumes", [])
+    for vol in volumes:
+        if isinstance(vol, str) and "data" in vol:
+            assert ":ro" in vol, f"api debe montar el volumen en solo lectura: {vol}"
+        elif isinstance(vol, dict):
+            # Los volúmenes con formato largo: comprobar que no sean data con rw
+            src = vol.get("source", "")
+            if "data" in src:
+                assert vol.get("read_only", False), f"api debe montar data en solo lectura: {vol}"
