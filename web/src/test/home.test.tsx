@@ -148,11 +148,11 @@ describe("portada", () => {
     for (const c of document.querySelectorAll("canvas")) expect(c).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("en inglés dice lo mismo: Sin datos = No data, retiradas = withdrawn (CVE Program)", async () => {
+  it("en inglés dice lo mismo: Sin datos = No data, retiradas = rejected (CVE Program)", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": flow12([doc.cves.filter((c) => c.level_final === "A")[0].id]) })));
     renderAt("/en");
     await screen.findByTestId("funnel-steps");
-    expect(screen.getByTestId("levels-note")).toHaveTextContent("1 withdrawn (CVE Program)");
+    expect(screen.getByTestId("levels-note")).toHaveTextContent("1 rejected (CVE Program)");
     expect(document.querySelectorAll("article > section")).toHaveLength(4);
     expect(document.body.textContent).not.toMatch(/retirada|Sin datos/);
   });
