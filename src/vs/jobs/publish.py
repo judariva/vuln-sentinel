@@ -56,7 +56,7 @@ from vs.feed.today import (
     day_bounds,
     day_path,
 )
-from vs.jobs.settings import Settings, exit_with, log
+from vs.jobs.settings import Settings, exit_with, expected_sources, log
 from vs.rules.levels import Level
 from vs.rules.lists import RuleLists
 from vs.sources.health import HEALTH_WINDOW, source_health
@@ -389,7 +389,7 @@ def run(
             sources=tuple(
                 source_health(
                     recent_runs(session, now - HEALTH_WINDOW),
-                    expected=(connector.name for connector in instance.connectors),
+                    expected=expected_sources(settings, instance),
                     now=now,
                 )
             ),

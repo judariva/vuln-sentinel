@@ -849,3 +849,88 @@ def test_vulnerability_dedup_against_current_value_not_historical_fingerprint(mi
         ingestor._ingest(session, run4, ingestor._insert_run(session, run4), [rec_no_disp2], stats4)
         assert stats4.duplicates == 1
         assert stats4.stored == 0
+
+
+def test_repeating_current_revision_is_duplicate_for_vulnerability_and_products(migrated):
+    """R3: repetir el valor vigente (CVE y su producto en el mismo lote) no guarda nada."""
+    from sqlalchemy.orm import Session
+
+    from vs.feed.rights import PUBLIC
+    from vs.instance import load_instance
+    from vs.rules.lists import EMPTY_LISTS
+    from vs.sources.base import LicenseClass, Record
+    from vs.sources.run import RunStatus, SourceRunResult
+    from vs.store import Ingestor, IngestStats
+
+    ingestor = Ingestor(
+        migrated,
+        instance=load_instance(ROOT / "config" / "instance.public.yaml"),
+        audience=PUBLIC,
+        lists=EMPTY_LISTS,
+    )
+    with migrated.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO source (name, freshness_threshold, license_class)"
+                " VALUES ('cvelist', interval '1 hour', 'open')"
+            )
+        )
+    cve_id = "CVE-2099-R302"
+    vuln = Record(
+        source="cvelist",
+        cve_id=cve_id,
+        kind="vulnerability",
+        license_class=LicenseClass.OPEN,
+        entity=Entity.VULNERABILITY,
+        value={
+            "cna": "test",
+            "cvss_vector": None,
+            "cvss_source": None,
+            "cwe": ["CWE-79"],
+            "vendor": "acme",
+            "product": "widget",
+            "disputed": False,
+            "withdrawn_at": None,
+        },
+        observed_at=_at(9),
+        source_published_at=_at(8),
+    )
+    product = Record(
+        source="cvelist",
+        cve_id=cve_id,
+        kind="affected_product",
+        license_class=LicenseClass.OPEN,
+        entity=Entity.AFFECTED_PRODUCT,
+        value={
+            "vendor": "acme",
+            "product": "widget",
+            "cpe": None,
+            "purl": None,
+            "ecosystem": None,
+            "ranges": [{"type": "cve5", "v": "1.0"}],
+            "range_source": "cna:acme",
+        },
+        observed_at=_at(9),
+        source_published_at=_at(8),
+    )
+
+    def ingest(hour: int) -> IngestStats:
+        stats = IngestStats()
+        run = SourceRunResult(
+            "cvelist", _at(hour), _at(hour), RunStatus.OK, records=(vuln, product)
+        )
+        with Session(migrated) as session, session.begin():
+            ingestor._ingest(
+                session, run, ingestor._insert_run(session, run), [vuln, product], stats
+            )
+        return stats
+
+    first = ingest(9)
+    assert first.stored == 2
+    again = ingest(10)
+    assert (again.stored, again.duplicates) == (0, 2)
+    with migrated.connect() as conn:
+        n = conn.execute(
+            text("SELECT count(*) FROM affected_product WHERE cve_id = :c"), {"c": cve_id}
+        ).scalar()
+    assert n == 1

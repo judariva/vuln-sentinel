@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 import vs.sources  # noqa: F401 - registra los conectores
 from vs.api.app import api_audience
-from vs.jobs.settings import NOT_INGEST, Settings, exit_with, log
+from vs.jobs.settings import NOT_INGEST, Settings, exit_with, expected_sources, log
 from vs.sources.base import Connector, Record
 from vs.sources.cvelistv5 import DEFAULT_RECORD_BASE_URL, CveListV5Connector
 from vs.sources.health import HEALTH_WINDOW, SourceHealth, source_health
@@ -175,7 +175,7 @@ def health_now(settings: Settings, now: datetime) -> list[SourceHealth]:
         with Session(engine) as session:
             return source_health(
                 recent_runs(session, now - HEALTH_WINDOW),
-                expected=(connector.name for connector in instance.connectors),
+                expected=expected_sources(settings, instance),
                 now=now,
             )
     finally:

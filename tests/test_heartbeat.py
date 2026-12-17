@@ -28,7 +28,7 @@ from vs.heartbeat.beat import outcome_for
 from vs.heartbeat.client import MONITOR_SCOPE
 from vs.jobs import daily, ingest, investigate, publish
 from vs.jobs.settings import ROOT as JOBS_ROOT
-from vs.jobs.settings import Settings, run_main
+from vs.jobs.settings import Settings, expected_sources, run_main
 from vs.sources.health import HEALTH_WINDOW, SourceHealth, source_health, unknown_sources
 from vs.sources.run import RunStatus, SourceRunResult
 
@@ -95,6 +95,7 @@ def test_publish_marks_stale_and_never_run_sources_unknown(job_settings, tmp_pat
     - name: cvelistv5
     - name: cisa_kev
     - name: osv
+    - name: github_search
 """,
         encoding="utf-8",
     )
@@ -163,6 +164,7 @@ def test_publish_marks_stale_and_never_run_sources_unknown(job_settings, tmp_pat
     )
 
     health = {source.source: source for source in captured["status"].sources}
+    # `github_search` no es de ingesta (NOT_INGEST): nunca escribe `source_run`, no se espera.
     assert set(health) == {"cvelistv5", "cisa_kev", "osv"}
     assert health["cvelistv5"].status is RunStatus.OK
     assert health["cisa_kev"].status is RunStatus.UNKNOWN
@@ -555,3 +557,25 @@ def test_heartbeat_failure_or_bad_config_never_changes_exit_code(job_settings, c
     # Sin configuración (local): ni latido ni error.
     assert run_main(lambda _s: 0, "ingest", env={}) == 0
     assert "heartbeat" not in capsys.readouterr().out
+
+
+def test_expected_sources_skip_non_ingest_and_respect_selection(job_settings, tmp_path):
+    """Solo se esperan las fuentes que el job de ingesta de verdad lanza."""
+    instance_path = tmp_path / "instance.yaml"
+    instance_path.write_text(
+        """instance:
+  name: public
+  kind: public
+  allowed_license_classes: [open]
+  licenses: []
+  connectors:
+    - name: cvelistv5
+    - name: osv
+    - name: github_search
+""",
+        encoding="utf-8",
+    )
+    settings = replace(job_settings, instance_path=instance_path, connectors=None)
+    assert expected_sources(settings, settings.instance()) == ("cvelistv5", "osv")
+    only = replace(settings, connectors=frozenset({"osv"}))
+    assert expected_sources(only, only.instance()) == ("osv",)
