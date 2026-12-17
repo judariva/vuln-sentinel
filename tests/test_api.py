@@ -520,6 +520,47 @@ def test_access_config_requires_https():
         AccessConfig("https://team.example.invalid/path", AUD)
 
 
+# -- require_on_read (R10) ----------------------------------------------------------------------
+
+
+def test_require_on_read_false_allows_feed_without_jwt(client, pub):
+    """R10: con require_on_read=False (por defecto), /v1/feed/all/changes sin JWT → 200."""
+    resp = client.get("/v1/feed/all/changes")
+    assert resp.status_code == 200
+
+
+def test_require_on_read_true_denies_feed_without_jwt(pub):
+    """R10: con require_on_read=True, /v1/feed/all/changes sin JWT → 401."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/v1/feed/all/changes")
+    assert resp.status_code == 401
+
+
+def test_require_on_read_true_allows_feed_with_valid_jwt(pub):
+    """R10: con require_on_read=True, /v1/feed/all/changes con JWT válido → 200."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/v1/feed/all/changes", headers={HEADER: access_jwt()})
+    assert resp.status_code == 200
+
+
+def test_require_on_read_true_denies_feed_with_bad_jwt(pub):
+    """R10: con require_on_read=True, /v1/feed/all/changes con JWT inválido → 403."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/v1/feed/all/changes", headers={HEADER: "basura"})
+    assert resp.status_code == 403
+
+
+def test_require_on_read_never_affects_healthz(pub):
+    """R10: /healthz nunca exige JWT, ni con require_on_read=True."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/healthz")
+    assert resp.status_code == 200
+
+
 # -- derechos (ADR-0022) -------------------------------------------------------------------------
 
 

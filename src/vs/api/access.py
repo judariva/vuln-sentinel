@@ -42,10 +42,13 @@ class AccessError(Exception):
 
 @dataclass(frozen=True)
 class AccessConfig:
-    """`team_domain`: `https://<equipo>.cloudflareaccess.com`. `audience`: etiqueta AUD."""
+    """`team_domain`: `https://<equipo>.cloudflareaccess.com`. `audience`: etiqueta AUD.
+    `require_on_read`: si True, también se exige el JWT en las rutas de lectura del feed
+    (por defecto False)."""
 
     team_domain: str | None = None
     audience: str | None = None
+    require_on_read: bool = False
 
     @property
     def configured(self) -> bool:
