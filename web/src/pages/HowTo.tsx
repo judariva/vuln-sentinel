@@ -1,17 +1,11 @@
 import { useEffect, type ReactNode } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import { config } from "@/config";
 import { t, type PlainKey } from "@/i18n";
 import "@/i18n/howto";
 import { rt } from "@/i18n/rich";
 import { paths } from "@/routes";
 import { PagePurpose } from "@/components/PagePurpose";
-
-/**
- * Cómo funciona (VS-FRONT-IA-1, cambio 7): solo texto. Niveles y plazos, quién decide, qué no hace,
- * cómo leer el feed y cómo comprobar la firma. Los textos salen del mensaje base aprobado y de
- * `docs/copy/03-como-funciona.md` (VS-COPY-2). El nivel de cada tarjeta enlaza a `#niveles`.
- */
 
 const LEVELS: { lv: "A" | "B" | "C"; name: PlainKey; rule: PlainKey; when: PlainKey }[] = [
   { lv: "A", name: "level.A.name", rule: "howto.levels.A.rule", when: "howto.levels.A.when" },
@@ -61,11 +55,10 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
   );
 }
 
-const api = (path: string) => `${config.apiBaseUrl}${path}`;
 const code = (s: string) => <code className="font-mono text-[0.9em]">{s}</code>;
 
 export function HowToPage() {
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   // React Router no salta al ancla: lo hacemos al abrir la página y al cambiar el ancla.
   useEffect(() => {
     if (!hash) return;
@@ -77,13 +70,15 @@ export function HowToPage() {
     }
     document.getElementById(id)?.scrollIntoView();
   }, [hash]);
+  const P = paths();
+  if (hash === "#usar-el-feed" || hash === "#firma") return <Navigate replace to={`${P.guides}${search}${hash}`} />;
   const brand = config.brandName;
   const toc: [string, PlainKey][] = [
     ["#niveles", "howto.levels.title"],
     ["#quien-decide", "howto.who.title"],
     ["#que-no-hace", "howto.not.title"],
-    ["#usar-el-feed", "howto.feed.title"],
-    ["#firma", "howto.sign.title"],
+    [`${P.guides}#usar-el-feed`, "docs.now.feed"],
+    [`${P.guides}#firma`, "docs.now.sign"],
   ];
   return (
     <article aria-labelledby="como-titulo" className="pb-8" data-testid="howto">
@@ -163,53 +158,6 @@ export function HowToPage() {
           <li>{t("howto.not.3")}</li>
         </ul>
         <p>{t("howto.not.failClosed")}</p>
-      </Section>
-
-      <Section id="usar-el-feed" eyebrow={t("howto.feed.eyebrow")} title={t("howto.feed.title")}>
-        <p>{t("howto.feed.lead")}</p>
-        <Table
-          caption={t("howto.feed.caption")}
-          head={[t("howto.feed.col.doc"), t("howto.feed.col.for")]}
-          rows={[
-            [
-              <a key="l" className="underline underline-offset-4" href={api("/v1/feed/alerts/latest.json")}>
-                {code("/v1/feed/alerts/latest.json")}
-              </a>,
-              t("howto.feed.latest"),
-            ],
-            [code("/v1/feed/{alerts|all}/changes"), t("howto.feed.changes")],
-            [code("/v1/vulns/{id}.json"), t("howto.feed.vuln")],
-            [
-              <a key="d" className="underline underline-offset-4" href={api("/v1/today/flow.json")}>
-                {code("/v1/today/flow.json")}
-              </a>,
-              t("howto.feed.flow"),
-            ],
-          ]}
-        />
-        <p>{rt("howto.feed.osv", { code: () => code("database_specific") })}</p>
-      </Section>
-
-      <Section id="firma" eyebrow={t("howto.sign.eyebrow")} title={t("howto.sign.title")}>
-        <p>{t("howto.sign.lead")}</p>
-        <Table
-          caption={t("howto.sign.caption")}
-          head={["", ""]}
-          rows={[
-            [t("howto.sign.format"), t("howto.sign.format.v")],
-            [t("howto.sign.alg"), "ES256 (ECDSA P-256)"],
-            [t("howto.sign.where"), rt("howto.sign.where.v", { code: () => code(".jws") })],
-            [
-              t("howto.sign.key"),
-              <a key="k" className="underline underline-offset-4" href={api("/.well-known/vuln-sentinel/keys.json")}>
-                {code("/.well-known/vuln-sentinel/keys.json")}
-              </a>,
-            ],
-            [t("howto.sign.who"), t("howto.sign.who.v")],
-          ]}
-        />
-        <p>{t("howto.sign.notEnough")}</p>
-        <p>{rt("howto.sign.script", { script: () => code("examples/verify/verify.py"), dir: () => code("examples/verify/") })}</p>
       </Section>
 
       <p className="mt-10 text-sm">
