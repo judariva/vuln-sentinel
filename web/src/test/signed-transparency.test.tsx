@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { MetricRow } from "@/api/types";
+import type { CostDoc, MetricRow } from "@/api/types";
 import { getSigned } from "@/lib/signed";
-import { cost, detectionCases, kevCoherence, misses } from "@/lib/transparency";
+import { detectionCases, kevCoherence, misses, monthCost } from "@/lib/transparency";
 import type { Jwk } from "@/lib/verify";
 import { MetricsView } from "@/pages/Metrics";
 import { METRICS } from "./data";
@@ -70,8 +70,15 @@ describe("Transparencia: cifras con su número de casos", () => {
 
   it("V7 y V8: null sin filas; 0 publicado es un dato", () => {
     expect(misses(METRICS.rows)).toBeNull();
-    expect(misses([row("2099-02-28", "misses.count", "", 0)])).toEqual({ total: 0, days: 1 });
-    expect(cost([row("2099-02-28", "cost.eur", "azure", 2.5), row("2099-02-27", "cost.eur", "azure", 1)])?.total).toBe(3.5);
+    expect(misses([row("2099-02-28", "misses.count", "", 0)])).toEqual({ total: 0, days: 1, eligible: null });
+    // El denominador (`misses.eligible`) se suma en el periodo; un 0 publicado es un dato.
+    expect(misses([row("2099-02-27", "misses.count", "", 1), row("2099-02-28", "misses.count", "", 0), row("2099-02-27", "misses.eligible", "", 4), row("2099-02-28", "misses.eligible", "", 0)])).toEqual({ total: 1, days: 2, eligible: 4 });
+    // R9: el coste sale del documento mensual, no de sumar `cost.eur` de las métricas diarias.
+    const doc: CostDoc = { from: "2099-01", to: "2099-02", months: [{ month: "2099-02", cost_eur: 11.75, cost_observed: true, cost_by_provider: { azure: 10, cloudflare: 1.75 } }, { month: "2099-01", cost_eur: 0, cost_observed: false, cost_by_provider: {} }] };
+    expect(monthCost(doc, "2099-02")).toEqual({ total: 11.75, byProvider: [{ provider: "azure", eur: 10 }, { provider: "cloudflare", eur: 1.75 }] });
+    expect(monthCost(doc, "2099-01")).toBeNull(); // sin medición: no es un coste de 0 €
+    expect(monthCost(doc, "2098-12")).toBeNull();
+    expect(monthCost(null, "2099-02")).toBeNull();
   });
 
   it("V10: sumas del periodo y mediana con las filas por CVE, no con las medianas diarias", () => {
@@ -101,8 +108,9 @@ describe("Transparencia: cifras con su número de casos", () => {
         <MetricsView doc={METRICS} />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("v7")).toHaveTextContent("Todavía sin datos");
-    expect(screen.getByTestId("v10")).toHaveTextContent("Todavía sin datos: la métrica sale con el cálculo diario de las 05:00 UTC.");
+    expect(screen.getByTestId("v7")).toHaveTextContent("Sin datos");
+    expect(screen.getByTestId("v10")).toHaveTextContent("Sin datos: la API todavía no publica esta métrica en el periodo.");
+    expect(screen.getByTestId("v10")).not.toHaveTextContent("05:00");
     expect(screen.getByTestId("v5-cases-A")).toHaveTextContent("1");
     expect(screen.getByTestId("v5-cases-B")).toHaveTextContent("sin dato");
     expect(screen.getByTestId("v6")).toHaveTextContent("Días con algún caso: 1");
@@ -112,6 +120,7 @@ describe("Transparencia: cifras con su número de casos", () => {
     const rows = [
       ...METRICS.rows,
       row("2099-02-28", "misses.count", "", 0),
+      row("2099-02-28", "misses.eligible", "", 0),
       row("2099-02-28", "kev_coherence.a_total", "", 1),
       row("2099-02-28", "kev_coherence.a_in_kev", "", 1),
       row("2099-02-28", "kev_coherence.kev_total", "", 0),
@@ -123,10 +132,12 @@ describe("Transparencia: cifras con su número de casos", () => {
         <MetricsView doc={{ ...METRICS, rows }} />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("v7")).toHaveTextContent("0 Todavía ningún caso en 1 día con dato.");
+    expect(screen.getByTestId("v7")).toHaveTextContent("Sin casos que evaluar en el periodo.");
+    expect(screen.getByTestId("v7")).not.toHaveTextContent("0 de 0");
     expect(screen.getByTestId("v10")).toHaveTextContent("A que están en KEV: 1 de 1 caso.");
     expect(screen.getByTestId("v10")).toHaveTextContent("Altas de KEV sin A nuestra: 0 de 0 casos.");
     expect(screen.getByTestId("v10")).toHaveTextContent("todavía ningún caso.");
+    expect(screen.getByTestId("v10")).toHaveTextContent("Ventaja de la A sobre el alta en KEV, en días");
   });
 
   const renderV6 = (extra: MetricRow[]) => {
@@ -149,5 +160,115 @@ describe("Transparencia: cifras con su número de casos", () => {
     // METRICS trae la mediana del 28 sin `n`; el 27 ya trae los dos.
     const v6 = renderV6([row("2099-02-27", "kev_lead.p50_minutes", "", 120), row("2099-02-27", "kev_lead.n", "", 2)]);
     expect(v6).toHaveTextContent("Casos en el periodo: 2. Más 1 día con algún caso sin el número de casos.");
+  });
+});
+
+describe("V7 · «X de N»: el denominador son las altas en CISA KEV del periodo (cifra 2)", () => {
+  const v7 = (extra: MetricRow[]) => {
+    render(
+      <MemoryRouter>
+        <MetricsView doc={{ ...METRICS, rows: [...METRICS.rows, ...extra] }} />
+      </MemoryRouter>,
+    );
+    return screen.getByTestId("v7");
+  };
+
+  it("con N pequeño: «X de N» y ningún porcentaje", () => {
+    const el = v7([row("2099-02-28", "misses.count", "", 1), row("2099-02-28", "misses.eligible", "", 4)]);
+    expect(el).toHaveTextContent("1 de 4 altas en CISA KEV del periodo");
+    expect(el).not.toHaveTextContent("%");
+  });
+
+  it("con N = 1 en singular", () => {
+    expect(v7([row("2099-02-28", "misses.count", "", 0), row("2099-02-28", "misses.eligible", "", 1)])).toHaveTextContent("0 de 1 alta en CISA KEV del periodo");
+  });
+
+  it("con N ≥ 10: «X de N» y el porcentaje, sumando los días del periodo", () => {
+    const el = v7([
+      row("2099-02-27", "misses.count", "", 1),
+      row("2099-02-27", "misses.eligible", "", 6),
+      row("2099-02-28", "misses.count", "", 2),
+      row("2099-02-28", "misses.eligible", "", 6),
+    ]);
+    expect(el).toHaveTextContent("3 de 12 altas en CISA KEV del periodo");
+    expect(el).toHaveTextContent("25 %");
+  });
+
+  it("con N = 9 todavía sin porcentaje; con N = 10 ya sí", () => {
+    expect(v7([row("2099-02-28", "misses.count", "", 3), row("2099-02-28", "misses.eligible", "", 9)])).not.toHaveTextContent("%");
+    cleanup();
+    expect(v7([row("2099-02-28", "misses.count", "", 3), row("2099-02-28", "misses.eligible", "", 10)])).toHaveTextContent("30 %");
+  });
+
+  it("con N = 0: «Sin casos que evaluar en el periodo», no un 0", () => {
+    const el = v7([row("2099-02-28", "misses.count", "", 0), row("2099-02-28", "misses.eligible", "", 0)]);
+    expect(el).toHaveTextContent("Sin casos que evaluar en el periodo.");
+    expect(el).not.toHaveTextContent("0 de");
+  });
+
+  it("sin filas: «Sin datos»", () => {
+    expect(v7([])).toHaveTextContent("Sin datos");
+  });
+
+  it("la API publica el recuento pero todavía no el denominador: se dice, no se inventa N", () => {
+    const el = v7([row("2099-02-28", "misses.count", "", 2)]);
+    expect(el).toHaveTextContent("2 altas en CISA KEV sin alerta A o B previa; la API todavía no publica el total de altas del periodo.");
+    expect(el.textContent).not.toMatch(/\d de \d/);
+  });
+
+  it("el rótulo dice qué se mide y frente a qué fecha, y que la carga inicial no cuenta", () => {
+    v7([row("2099-02-28", "misses.count", "", 0), row("2099-02-28", "misses.eligible", "", 3)]);
+    const card = screen.getByTestId("v7").closest("div.rounded-xl, [data-slot=card]") ?? document.body;
+    expect(card).toHaveTextContent("cuándo la vimos nosotros");
+    expect(card).toHaveTextContent("carga inicial");
+  });
+});
+
+describe("Transparencia: textos con unidad, periodo y términos definidos (R4–R7, R11)", () => {
+  it("no promete una hora de cálculo y define elegibles, candidatas, mediana y p95", () => {
+    render(
+      <MemoryRouter>
+        <MetricsView doc={METRICS} />
+      </MemoryRouter>,
+    );
+    const page = document.body.textContent ?? "";
+    expect(page).not.toContain("05:00");
+    expect(screen.getByRole("heading", { name: "Tiempo de detección, en minutos" })).toBeInTheDocument();
+    expect(page).toContain("p95 (el 95 % tarda menos)");
+    expect(screen.getByRole("heading", { name: "Ventaja de la primera alerta B o C sobre CISA KEV, en horas" })).toBeInTheDocument();
+    expect(page).toContain("solo se comprueba la firma de la lista de alertas");
+  });
+});
+
+describe("T9 · ninguna escala no lineal sin avisar", () => {
+  it("las gráficas del embudo y de los tipos de cambio usan eje lineal: la barra es proporcional a la cifra", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/pages/MetricsCharts.tsx", "utf8");
+    expect(src).not.toMatch(/scale=["{]+\s*["']?sqrt/);
+  });
+});
+
+describe("R9 · coste mensual desde /v1/metrics/cost.json", () => {
+  const doc = { from: "2099-01", to: "2099-02", months: [{ month: "2099-02", cost_eur: 11.75, cost_observed: true, cost_by_provider: { azure: 10, cloudflare: 1.75 } }] };
+  const view = (cost: typeof doc | null) => {
+    const rows = [...METRICS.rows, row("2099-02-28", "cost.eur", "azure", 2.5)];
+    render(
+      <MemoryRouter>
+        <MetricsView doc={{ ...METRICS, rows }} cost={cost} />
+      </MemoryRouter>,
+    );
+    return screen.getByTestId("v8");
+  };
+
+  it("enseña el coste del mes del documento mensual, no la suma de las filas diarias", () => {
+    const el = view(doc);
+    expect(el).toHaveTextContent("11,75 €");
+    expect(el).toHaveTextContent("azure 10 € · cloudflare 1,75 €");
+    expect(el).not.toHaveTextContent("2,5 €");
+    expect(el).toHaveTextContent("2099-02");
+  });
+
+  it("sin documento mensual: «Sin datos», aunque haya filas diarias de coste", () => {
+    expect(view(null)).toHaveTextContent("Sin datos de coste del mes 2099-02.");
   });
 });

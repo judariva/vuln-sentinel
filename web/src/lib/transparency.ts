@@ -1,4 +1,4 @@
-import type { MetricRow } from "@/api/types";
+import type { CostDoc, MetricRow } from "@/api/types";
 import { tp } from "@/i18n";
 import "@/i18n/transparency";
 
@@ -11,8 +11,10 @@ import "@/i18n/transparency";
  * - V6 ventaja sobre KEV: la mediana diaria (`kev_lead.p50_minutes`) y, desde VS-API-5, el número de
  *   casos de cada día (`kev_lead.n`, `kevLeadCases`). Sin `kev_lead.n`, se cuentan los días con caso
  *   (`kevLeadDays`) y se dice que falta el resto.
- * - V7 explotadas sin alerta: `misses.count` por día.
- * - V8 coste: `cost.eur` por proveedor.
+ * - V7 altas en CISA KEV sin alerta A o B previa: `misses.count` (X) por día y su denominador
+ *   `misses.eligible` (N: altas del periodo, tras la carga inicial y con producto categorizado). Se
+ *   enseña «X de N»; sin `misses.eligible` no se inventa N.
+ * - V8 coste: el del mes, de `/v1/metrics/cost.json` (R9); no se suma `cost.eur` de las filas diarias.
  * - V10 coherencia de A con KEV: `kev_coherence.*` (contrato `docs/feed/alerts-latest-1.x.md`).
  */
 
@@ -46,25 +48,36 @@ export function kevLeadCases(rows: MetricRow[]): { cases: number; unknownDays: n
   return { cases: sum(n), unknownDays };
 }
 
+/** Desde cuántos casos se enseña el porcentaje de V7: criterio propio, no de una norma. */
+export const MISSES_MIN_FOR_PERCENT = 10;
+
 export interface Misses {
+  /** X: altas en CISA KEV sin alerta A o B previa, sumadas en el periodo. */
   total: number;
   days: number;
+  /** N: altas en CISA KEV del periodo (`misses.eligible`); `null` si la API no lo publica. */
+  eligible: number | null;
 }
 
 /** V7. `null`: la API no publica `misses.count` en el periodo. */
 export function misses(rows: MetricRow[]): Misses | null {
   const r = rows.filter((x) => x.metric === "misses.count");
   if (!r.length) return null;
-  return { total: sum(r), days: new Set(r.map((x) => x.day)).size };
+  const n = rows.filter((x) => x.metric === "misses.eligible");
+  return { total: sum(r), days: new Set(r.map((x) => x.day)).size, eligible: n.length ? sum(n) : null };
 }
 
-/** V8. `null`: sin filas de coste en el periodo. */
-export function cost(rows: MetricRow[]): { total: number; byProvider: { provider: string; eur: number }[] } | null {
-  const r = rows.filter((x) => x.metric === "cost.eur");
-  if (!r.length) return null;
-  const by = new Map<string, number>();
-  for (const x of r) by.set(x.dimension || "otros", (by.get(x.dimension || "otros") ?? 0) + x.value);
-  return { total: sum(r), byProvider: [...by.entries()].map(([provider, eur]) => ({ provider, eur })).sort((a, b) => b.eur - a.eur) };
+/**
+ * V8. Coste de un mes (`AAAA-MM`) del documento mensual. `null`: no hay documento, el mes no sale o no
+ * tiene ninguna medición (`cost_observed: false`): un mes sin medir no es un coste de 0 €.
+ */
+export function monthCost(doc: CostDoc | null | undefined, month: string): { total: number; byProvider: { provider: string; eur: number }[] } | null {
+  const m = doc?.months.find((x) => x.month === month);
+  if (!m || !(m.cost_observed ?? m.cost_eur > 0)) return null;
+  const byProvider = Object.entries(m.cost_by_provider ?? {})
+    .map(([provider, eur]) => ({ provider, eur }))
+    .sort((a, b) => b.eur - a.eur);
+  return { total: m.cost_eur, byProvider };
 }
 
 export interface KevCoherence {
