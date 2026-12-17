@@ -1,4 +1,4 @@
-import { fmtNum, labels, t } from "@/i18n";
+import { labels, t } from "@/i18n";
 import "@/i18n/live";
 
 /**
@@ -28,16 +28,6 @@ export interface StationInfo {
   statics: [string, string][];
   /** Solo el agente: cómo se valida lo que dice la IA, en orden. */
   validation?: [string, string, string][];
-}
-
-/** Topes del agente, con el formato del español (el del nombre de CTL-006 en `architecture.yaml`). */
-export const AGENT_LIMITS = { steps: 12, tokens: "60.000", usdDay: "1,5" } as const;
-/** Los mismos topes, como números, para escribirlos en el idioma activo. */
-export const AGENT_LIMITS_N = { steps: 12, tokens: 60_000, usdDay: 1.5 } as const;
-
-/** Topes en el idioma activo: `12`, `60.000` / `60,000`, `1,5` / `1.5`. */
-export function agentLimits(): { steps: string; tokens: string; usd: string } {
-  return { steps: String(AGENT_LIMITS_N.steps), tokens: fmtNum(AGENT_LIMITS_N.tokens), usd: fmtNum(AGENT_LIMITS_N.usdDay) };
 }
 
 export const STATIONS: Record<StationKey, StationInfo> = {
@@ -74,7 +64,7 @@ export const STATIONS: Record<StationKey, StationInfo> = {
     },
     thr: ["THR-002", "THR-003"],
     get does() {
-      return t("live.st.agent.does", agentLimits());
+      return t("live.st.agent.does");
     },
     proof: ["tests/test_agent.py", "tests/test_rules.py", "eval/cases"],
     get statics(): [string, string][] {
@@ -86,8 +76,8 @@ export const STATIONS: Record<StationKey, StationInfo> = {
         [t("live.st.agent.v.schema"), t("live.st.agent.v.schema.tx"), "CTL-022"],
         [t("live.st.agent.v.cites"), t("live.st.agent.v.cites.tx"), "CTL-002"],
         [t("live.st.agent.v.raise"), t("live.st.agent.v.raise.tx"), "CTL-022 · CTL-028"],
-        ["max(reglas, IA)", t("live.st.agent.v.max.tx"), "CTL-001"],
-        [t("live.st.agent.v.limits"), t("live.st.agent.v.limits.tx", agentLimits()), "CTL-006"],
+        [t("live.st.agent.v.max"), t("live.st.agent.v.max.tx"), "CTL-001"],
+        [t("live.st.agent.v.limits"), t("live.st.agent.v.limits.tx"), "CTL-006"],
       ];
     },
   },

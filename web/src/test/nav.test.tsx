@@ -157,8 +157,8 @@ describe("Fuentes en En vivo con ?ejemplo (VS-NAV-1)", () => {
 
 describe("rutas que cambian (VS-NAV-1)", () => {
   it.each([
-    ["/fuentes", "/en-vivo", "Hoy en vivo"],
-    ["/en/sources", "/en/live", "Today, live"],
+    ["/fuentes", "/en-vivo", "En vivo"],
+    ["/en/sources", "/en/live", "Live"],
   ])("%s redirige a la sección Fuentes de En vivo", async (from, to, h1) => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt(from);

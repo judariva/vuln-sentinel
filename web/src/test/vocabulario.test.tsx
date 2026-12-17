@@ -504,11 +504,12 @@ describe("En vivo con el agente apagado", () => {
   it.each([
     ["con el documento del día", { ...API, "/v1/today/flow.json": off }],
     ["sin documento del día", { ...API, "/v1/today/flow.json": undefined }],
-  ] as const)("%s, la tarjeta del agente dice que todavía no está activo", async (_name, api) => {
+  ] as const)("%s, no hay tarjeta del agente (UI-VS-P6, V1) y nada dice que investiga", async (_name, api) => {
     await show("/en-vivo", api);
-    const card = document.getElementById("bay-ag")!.closest("section")!;
-    expect(card).toHaveTextContent("El agente de IA todavía no está activo");
-    expect(card).not.toHaveTextContent(/en espera|Investigaciones hoy|agent_disabled/);
+    expect(document.getElementById("bay-ag")).toBeNull();
+    expect(document.body).not.toHaveTextContent(/en espera|Investigaciones hoy|El agente investiga/);
+    // La escena, para quien no la ve, sigue diciendo que el agente no está activo.
+    expect(screen.getByTestId("live-scene")).toHaveAttribute("aria-label", expect.stringContaining("todavía no está activo"));
   });
 });
 

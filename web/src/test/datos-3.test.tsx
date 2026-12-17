@@ -231,16 +231,13 @@ describe("D3-5 · feed de alertas leído a medias: ni «ninguna» ni cifras exac
     await waitFor(() => expect(document.querySelector('[data-chart="embudo"]')).not.toHaveAttribute("data-status", "example"));
   });
 
-  it.each([
-    ["/en-vivo", "El feed de alertas no se ha leído entero: no sabemos si hay alertas con novedad hoy."],
-    ["/en/live", "The alerts feed wasn't read in full: we don't know whether there are alerts new or changed today."],
-  ])("En vivo %s, lista vacía con el feed a medias", async (path, text) => {
+  it.each(["/en-vivo", "/en/live"])("En vivo %s, con el feed de alertas a medias no hay lista que diga «ninguna»", async (path) => {
     const quiet: ChangesPage = { ...CUT, entries: CUT.entries.filter((e) => !e.modified.startsWith(DAY)) };
     stub(feedRoutes(quiet, { ...LATEST, alerts: LATEST.alerts.filter((a) => !a.modified.startsWith(DAY)) }));
     renderAt(path);
     const panel = await screen.findByTestId("top-panel");
-    await waitFor(() => expect(panel).toHaveTextContent(text));
     expect(panel).not.toHaveTextContent(/Ninguna alerta|No current alerts/);
+    expect(screen.queryByTestId("top-list")).toBeNull();
   });
 
   it("En vivo sin latest.json ni documento: no reparte por nivel (no sabe cuáles están retiradas)", async () => {
