@@ -4,11 +4,12 @@ import { config } from "@/config";
 import { t } from "@/i18n";
 import { paths } from "@/routes";
 
-/**
- * Documentación (VS-NAV-1). Página mínima y honesta mientras no existen el tutorial ni `/docs/guias`
- * (brief 5 de VS-PAGES-1): dice qué falta y enlaza solo a lo que ya existe, incluida la referencia
- * de la API (`/docs/referencia`, VS-DOCREF-1). No inventa contenido.
- */
+const steps = [
+  ["docs.fetch", 'base=${VS_LOCAL_URL:-http://127.0.0.1:8790}\ndir=$(mktemp -d)\nurl="$base/v1/feed/alerts/latest.json"\ncurl -fsS -w "%{http_code}\\n" -o "$dir/latest.json" "$url"'],
+  ["docs.proof", 'curl -fsS -o "$dir/latest.json.jws" "$url.jws" &&\ncurl -fsS -o "$dir/keys.json" "$base/.well-known/vuln-sentinel/keys.json"'],
+  ["docs.verify", '.venv/bin/python examples/verify/verify.py "$dir/latest.json" "$dir/latest.json.jws" "$dir/keys.json"'],
+] as const;
+
 export function DocsPage() {
   const P = paths();
   const link = "underline underline-offset-4";
@@ -21,6 +22,18 @@ export function DocsPage() {
         <PagePurpose k="purpose.docs" />
         <p className="vs-lead max-w-[62ch]">{t("docs.lead")}</p>
       </header>
+      <section className="space-y-3" aria-labelledby="start">
+        <h2 id="start" className="vs-h2">{t("docs.start")}</h2>
+        <p>{t("docs.setup")}</p>
+        <pre className="overflow-x-auto"><code>.venv/bin/python -m tests.portal_fixture --port 8790 --flow</code></pre>
+        <p>{t("docs.steps")}</p>
+        <ol className="list-decimal space-y-4 pl-6">
+          {steps.map(([label, command]) => <li key={label}>
+            <p>{t(label)}</p>
+            <pre className="overflow-x-auto rounded-lg border p-3 text-sm"><code>{command}</code></pre>
+          </li>)}
+        </ol>
+      </section>
       <p role="note" className="max-w-[62ch] rounded-lg border border-dashed px-3 py-2 text-sm" data-testid="docs-status">
         {t("docs.status")}
       </p>
@@ -35,12 +48,12 @@ export function DocsPage() {
             </Link>
           </li>
           <li>
-            <Link className={link} to={`${P.howto}#usar-el-feed`}>
+            <Link className={link} to={`${P.guides}#usar-el-feed`}>
               {t("docs.now.feed")}
             </Link>
           </li>
           <li>
-            <Link className={link} to={`${P.howto}#firma`}>
+            <Link className={link} to={`${P.guides}#firma`}>
               {t("docs.now.sign")}
             </Link>
           </li>
