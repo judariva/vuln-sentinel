@@ -438,6 +438,25 @@ def test_stale_threshold_is_configurable(name):
     _assert_unknown(run(SETUPS[name]({"freshness_hours": 1 / 60}).connector), "umbral")
 
 
+# -- R6: cursor del futuro ----------------------------------------------------------------------
+
+
+def test_future_data_as_of_is_unknown():
+    """data_as_of más de 10 minutos en el futuro → UNKNOWN; dentro de la tolerancia → OK."""
+    from vs.sources.run import FUTURE_TOLERANCE
+
+    # KEV tiene data_as_of = 2026-11-25T19:48:12 (≈13 h antes de NOW)
+    # Para forzar un futuro, usamos un conector con data_as_of muy posterior.
+    s = kev_setup()
+    # Dentro de la tolerancia: data_as_of un minuto en el futuro
+    res_ok = run(s.connector, now=datetime(2026, 11, 25, 19, 49, 12, tzinfo=UTC))
+    assert res_ok.status is RunStatus.OK, res_ok.error
+
+    # Fuera de la tolerancia: data_as_of 11 minutos en el futuro
+    res_future = run(s.connector, now=datetime(2026, 11, 25, 19, 37, 12, tzinfo=UTC))
+    _assert_unknown(res_future, "tolerancia futura")
+
+
 @pytest.mark.parametrize("name", ["cvelistv5", "ghsa", "osv", "nomisec"])
 def test_failure_in_a_later_request_drops_the_whole_run(name):
     """Si falla una petición secundaria, no se guarda media ejecución: UNKNOWN y nada más."""
