@@ -707,12 +707,18 @@ function Tour({ steps, step, onNext, onSkip }: { steps: [PlainKey, PlainKey][]; 
 
 // -- tarjetas -----------------------------------------------------------------------------------
 
-function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; children: ReactNode; id: string }) {
+function Bay({ title, chip, children, id, example }: { title: string; chip?: ReactNode; children: ReactNode; id: string; example?: boolean }) {
   return (
     <Card aria-labelledby={id} className="grid content-start gap-2.5 px-4 py-3.5">
       <h2 id={id} className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
         {title} {chip ? <span className="rounded-md border px-1.5 text-[11.5px] font-normal whitespace-nowrap text-muted-foreground tabular-nums">{chip}</span> : null}
       </h2>
+      {/* Datos inventados: la marca va en el propio bloque, no solo en el pie (glosario, «Datos que no son reales»). */}
+      {example ? (
+        <span className="w-fit rounded-full border border-dashed border-muted-foreground px-2 text-[12.5px] text-muted-foreground" data-testid={`${id}-example`}>
+          {tr("data.example.badge")}
+        </span>
+      ) : null}
       {children}
     </Card>
   );
@@ -830,7 +836,7 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
   const a = busy?.track.agent;
   const d = model.agentDay;
   return (
-    <Bay id="bay-ag" title={tr("live.agent.title")} chip={busy ? tr("live.agent.busy") : queue ? tr("live.agent.queue", { n: String(queue) }) : tr("live.agent.idle")}>
+    <Bay id="bay-ag" example={model.example} title={tr("live.agent.title")} chip={busy ? tr("live.agent.busy") : queue ? tr("live.agent.queue", { n: String(queue) }) : tr("live.agent.idle")}>
       {busy && a ? (
         <>
           <div className="font-mono text-[12.5px] font-semibold">{busy.track.id} <Lv lv={busy.track.rulesLevel} /></div>

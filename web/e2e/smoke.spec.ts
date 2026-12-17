@@ -227,9 +227,11 @@ test("contrato: con flow.json y sin ?ejemplo, solo sale «simulado» lo que la A
 test("En vivo sin documento del día: ninguna estación que dependa de él sale activa", async ({ page }) => {
   await page.goto("/en-vivo");
   await expect(page.getByTestId("flow-notice")).toHaveAttribute("data-flow", "absent");
-  for (const k of ["agent", "sign", "watch"]) {
+  for (const k of ["sign", "watch"]) {
     await expect(page.locator(`[data-station="${k}"]`)).toHaveAttribute("data-state", "planned");
   }
+  // El agente de IA está apagado: su estación no se dibuja.
+  await expect(page.locator('[data-station="agent"]')).toHaveCount(0);
   // En vivo enseña el motor y sus controles, no una lista de alertas (brief 12): esa lista vive en Hoy.
   await expect(page.getByTestId("top-list")).toHaveCount(0);
 });
@@ -249,7 +251,7 @@ test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren 
   const station = page.locator('[data-station="agent"]');
   await station.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("detail")).toContainText("Cómo se validará lo que diga la IA, en orden");
+  await expect(page.getByTestId("detail")).toContainText("Cómo se validará lo que diga el agente de IA, en orden");
   expect(seen.errors).toEqual([]);
   expect(seen.foreign).toEqual([]);
 });

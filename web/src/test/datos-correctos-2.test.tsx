@@ -97,7 +97,7 @@ describe("R2 · `proposed` y `final` a null (`nullable_level`)", () => {
     const m = buildModel({ status: "ok", doc: doc(), example: false }, { status: "error" });
     const txt = m.events.map((e) => e.txt).join(" | ");
     expect(txt).not.toMatch(/null/);
-    expect(txt).toContain("no dice qué nivel propuso la IA");
+    expect(txt).toContain("no dice qué nivel propuso el agente de IA");
   });
 });
 

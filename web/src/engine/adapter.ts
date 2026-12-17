@@ -11,7 +11,7 @@ import type { ControlState, FlowAgent, FlowCve, TodayFlow } from "@/engine/contr
 import { isSourceOk } from "@/engine/contract";
 import { STATIONS, type StationKey } from "@/engine/catalog";
 // En `events`, `t` es un campo de tiempo: el texto va con `tr`.
-import { t, t as tr } from "@/i18n";
+import { t, t as tr, tk } from "@/i18n";
 import "@/i18n/live";
 import "@/i18n/shared";
 
@@ -105,6 +105,24 @@ function outcomeOf(c: FlowCve): Outcome | null {
   return "confirma";
 }
 
+/** Códigos de evidencia que publica la API (`src/vs/feed/today.py`, `controls`): cada uno con su texto. */
+const EVIDENCE_CODES = new Set([
+  "source_runs_unknown", "source_runs_ok", "documents_signed", "not_in_product", "agent_disabled", "no_event_today",
+  "investigations", "blocked_downgrades", "claims_rejected", "claims_verified", "tools_denied", "content_as_data",
+  "urls_blocked", "fetches_allowed", "budget_stops", "impact_inflation_blocked", "investigations_ok", "e5_refused", "e5_confirmed",
+]);
+
+/**
+ * Texto de la evidencia de un control. La API publica un código (`agent_disabled`): ese código nunca
+ * sale tal cual; pasa por i18n, y uno que la web no conoce sale como «no sé describirlo». Una frase
+ * (el documento de ejemplo) se deja como viene.
+ */
+export function evidenceText(c: { evidence: string; events: number }): string {
+  const code = c.evidence.trim();
+  if (!/^[a-z][a-z0-9_]*$/.test(code)) return c.evidence;
+  return tk(`live.evc.${EVIDENCE_CODES.has(code) ? code : "unknown"}`, { n: c.events });
+}
+
 /** Estado de una estación a partir de `controls` del documento: lo decide el servidor. */
 function fromControls(doc: TodayFlow, key: StationKey): StationState {
   const ids = STATIONS[key].ctl;
@@ -115,15 +133,15 @@ function fromControls(doc: TodayFlow, key: StationKey): StationState {
   }
   const list = got as NonNullable<(typeof got)[number]>[];
   const bad = list.find((c) => c.state === "degraded");
-  if (bad) return { st: "degraded", ev: bad.evidence };
-  if (list.every((c) => c.state === "planned")) return { st: "planned", ev: list[0].evidence };
+  if (bad) return { st: "degraded", ev: evidenceText(bad) };
+  if (list.every((c) => c.state === "planned")) return { st: "planned", ev: evidenceText(list[0]) };
   const blocked = list.filter((c) => c.state === "blocked");
   if (blocked.length) {
-    return { st: "blocked", n: blocked.reduce((s, c) => s + c.events, 0), ev: blocked.map((c) => c.evidence).join(" ") };
+    return { st: "blocked", n: blocked.reduce((s, c) => s + c.events, 0), ev: blocked.map(evidenceText).join(" ") };
   }
   // «activo» exige que TODOS los controles de la estación digan activo con evidencia.
   if (list.every((c) => c.state === "active" && c.events > 0 && c.evidence.trim())) {
-    return { st: "active", ev: list.map((c) => c.evidence).join(" ") };
+    return { st: "active", ev: list.map(evidenceText).join(" ") };
   }
   return { st: "degraded", ev: t("live.ev.noEvidence") };
 }

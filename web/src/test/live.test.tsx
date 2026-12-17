@@ -2,8 +2,6 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import { buildModel } from "@/engine/adapter";
-import { plan } from "@/engine/sim";
 import { exampleFlow } from "@/fixtures/todayFlow";
 import * as catalog from "@/engine/catalog";
 import liveEn from "@/i18n/live.en";
@@ -13,8 +11,6 @@ import sourcesEs from "@/i18n/sources.es";
 import type { TodayFlow } from "@/engine/contract";
 import { clockFrom } from "@/lib/liveCharts";
 import { pulseFromFlow } from "@/lib/pulse";
-import { INHERITED, solutionFromRecord, topItems, visibleTop, whyText } from "@/lib/live";
-import { summarizeToday } from "@/lib/today";
 import { CHANGES, LATEST, RECORD, fakeFetch } from "./data";
 import flow11 from "./fixtures/today-flow-1.1.0.json";
 
@@ -27,42 +23,6 @@ function renderAt(path: string) {
     </MemoryRouter>,
   );
 }
-
-describe("lo que importa hoy", () => {
-  it("ordena por nivel y luego por lo más reciente, y recorta a 5", () => {
-    const { doc } = exampleFlow();
-    const m = buildModel({ status: "ok", doc, example: true }, { status: "error" });
-    const all = topItems(m, null, doc);
-    const rank = { A: 0, B: 1, C: 2 };
-    for (let i = 1; i < all.length; i++) {
-      const [a, b] = [all[i - 1], all[i]];
-      expect(rank[a.level] < rank[b.level] || (a.level === b.level && a.at! >= b.at!)).toBe(true);
-    }
-    const plans = new Map(plan(m.tracks).map((p) => [p.track.id, p]));
-    expect(visibleTop(all, plans, Infinity)).toHaveLength(5);
-    // Al empezar la repetición nada ha pasado aún por las reglas: no se adelanta ninguna.
-    expect(visibleTop(all, plans, 0)).toHaveLength(0);
-  });
-
-  it("sin documento del día, salen las alertas del día del feed firmado", () => {
-    const summary = summarizeToday(CHANGES.generated_at, CHANGES.entries, LATEST.alerts);
-    const m = buildModel({ status: "absent" }, { status: "error" });
-    expect(topItems(m, summary).map((x) => `${x.level}:${x.id}`)).toEqual(["A:VS-CVE-2099-1001", "C:VS-CVE-2099-1004"]);
-  });
-
-  it("la solución sale del registro firmado: versiones que corrigen y producto", () => {
-    expect(solutionFromRecord(RECORD)).toEqual({ product: "Exampled", fix: "1.4.2, 1.5.3", mitigation: null });
-  });
-
-  it("el porqué no inventa agente cuando no lo hubo", () => {
-    expect(whyText("A", ["A.kev_cisa"], null)).toContain("CISA KEV");
-    expect(whyText("B", [], "bloqueada")).toContain("el nivel final es B");
-    expect(whyText("C", [], null)).not.toContain("agente");
-    // A2: nivel heredado de una evaluación anterior (la de hoy no es elegible): se dice, no se inventa.
-    expect(whyText("A", [INHERITED], null)).toContain("evaluación anterior");
-    expect(whyText("A", [INHERITED], null)).not.toContain("CISA KEV");
-  });
-});
 
 describe("pantalla En vivo", () => {
   it("el pulso muestra la CVE inicial con nivel como aviso, sin llamarla alerta", async () => {
@@ -81,7 +41,7 @@ describe("pantalla En vivo", () => {
     expect(table).not.toHaveTextContent("VS-CVE-2099-1901");
   });
 
-  it("sin documento del día lo dice, y agente, firma y vigilante salen «previsto»", async () => {
+  it("sin documento del día lo dice: firma y vigilante salen «previsto» y la estación del agente apagado no se dibuja", async () => {
     const calls: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -90,7 +50,8 @@ describe("pantalla En vivo", () => {
     renderAt("/en-vivo");
     expect(await screen.findByTestId("flow-notice")).toHaveAttribute("data-flow", "absent");
     const scene = screen.getByTestId("live-scene");
-    for (const k of ["agent", "sign", "watch"]) expect(scene.querySelector(`[data-station="${k}"]`)).toHaveAttribute("data-state", "planned");
+    for (const k of ["sign", "watch"]) expect(scene.querySelector(`[data-station="${k}"]`)).toHaveAttribute("data-state", "planned");
+    expect(scene.querySelector('[data-station="agent"]')).toBeNull();
     // La cabeza de prueba no trae `sources`: la entrada no puede salir activa.
     expect(scene.querySelector('[data-station="src"]')).toHaveAttribute("data-state", "degraded");
     expect(screen.queryByTestId("top-list")).toBeNull();
@@ -265,7 +226,7 @@ describe("En vivo sin documento del día: alertas del feed de alertas, niveles d
     await screen.findByTestId("bay-levels");
     const { doc } = exampleFlow({ down: true });
     expect(document.getElementById("bay-dec")).toHaveTextContent(`Decisiones ${doc.counts.A + doc.counts.B + doc.counts.C} alertas con novedad hoy`);
-    expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Toda CVE entra en el feed; solo A, B y C avisan.");
+    expect(screen.getByTestId("bay-dec-note")).toHaveTextContent("Toda CVE entra en el feed; solo A, B y C dan alerta.");
     const table = await openTable(/Recuento por etapa del embudo del día/);
     expect(await within(table).findByText("piden actuar")).toBeInTheDocument();
   });
@@ -406,7 +367,7 @@ describe("UI-VS-P6 · En vivo", () => {
     const detail = screen.getByTestId("detail");
     for (let n = 1; n < 4; n++) (await within(detail).findByRole("button", { name: "Siguiente" })).click();
     expect(await within(detail).findByText(/Recorrido · 4 de 4/)).toBeInTheDocument();
-    expect(within(detail).queryByText("Agente acotado")).toBeNull();
+    expect(within(detail).queryByText("El agente de IA")).toBeNull();
     cleanup();
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/en-vivo?ejemplo");

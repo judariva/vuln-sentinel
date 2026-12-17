@@ -47,7 +47,7 @@ export default {
   "howto.who.rules": "Las reglas",
   "howto.who.rules.does": "Deciden el nivel. Son fijas y públicas: con los mismos datos dan siempre el mismo resultado, y cualquiera puede leerlas y probarlas.",
   "howto.who.rules.cannot": "Inventar datos: solo usan hechos de las fuentes.",
-  "howto.who.ai": "La IA",
+  "howto.who.ai": "El agente de IA",
   "howto.who.ai.does": "El agente de IA todavía no está activo. Cuando lo esté, escribirá el resumen de la ficha y buscará pruebas: un aviso oficial que diga «explotada», o si el código de un exploit publicado hace lo que dice. Cada afirmación llevará el enlace a su fuente, y un verificador sin IA comprobará que la cita existe.",
   "howto.who.ai.cannot": "Bajar un nivel. Solo podrá subirlo, y solo con una cita comprobada: aviso oficial de explotación lleva a A; exploit demostrado con líneas del código lleva de C a B.",
   "howto.who.fail": "El agente de IA todavía no está activo: hoy el nivel es siempre el que fijan las reglas. Cuando lo esté, si falla, se mantendrá el de las reglas. Solo una decisión manual registrada puede bajarlo.",
