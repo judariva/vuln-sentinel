@@ -12,6 +12,7 @@ es idempotente.
 | `kev_lead.p50_minutes` | — | mediana de `lead_over_kev` (solo si hay casos) |
 | `kev_lead.n` | — | casos de `lead_over_kev` (siempre, también 0; VS-API-5) |
 | `misses.count` | — | `misses` |
+| `misses.eligible` | — | `misses_eligible` (N de `misses.count`, siempre, también 0) |
 | `ai.blocked_downgrades` | — | `ai_blocked_downgrades` |
 | `changes.by_type` | tipo de cambio | `feed_change` del feed `all` |
 | `cost.eur` | proveedor | `cost_daily` |
@@ -238,6 +239,7 @@ def compute_day(
     rows += kev_lead(day, leads)
 
     add("misses.count", len(session.execute(text(q["misses"]), p).all()))
+    add("misses.eligible", len(session.execute(text(q["misses_eligible"]), p).all()))
     a = session.execute(text(q["kev_coherence_a"]), p).mappings().one()
     kev_rows = [
         (r["cve_id"], r["date_added"], r["first_a_at"])

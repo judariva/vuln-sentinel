@@ -653,7 +653,12 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   // Q y P reales: sus fabricantes y tipos enlazan a Alertas filtrada.
   if (has("alerts.by_vendor")) await expect(page.getByTestId("ranking-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?fabricante=/);
   if (has("alerts.by_device_type")) await expect(page.getByTestId("radar-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?tipo=/);
-  for (const id of ["waves", "year-grid", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
+  for (const id of ["waves", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
+  // El año solo se pinta con 90 días con dato o más; antes, el resumen dice cuántos hay (decisión 17-12).
+  await expect(page.getByTestId("year-summary")).toBeVisible();
+  if ((await page.getByTestId("year-grid").count()) === 0) {
+    await expect(page.getByTestId("year-summary")).toContainText(/90/);
+  }
   // En En vivo, el flujo sin documento del día sale como en la demo, «ejemplo» (nunca vacío).
   await page.goto("/en-vivo");
   await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "example");

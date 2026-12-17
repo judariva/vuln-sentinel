@@ -391,6 +391,7 @@ def metric_rows() -> list[MetricRow]:
             MetricRow(d, "cost.eur", "azure", 2.4 + (i % 4) * 0.1),
             MetricRow(d, "cost.eur", "cloudflare", 0.2),
             MetricRow(d, "misses.count", "", float(i % 10 == 7)),
+            MetricRow(d, "misses.eligible", "", float(i % 10 == 7) + float(i % 4 == 0)),
         ]
         for lv, n in alerted.items():
             if n:

@@ -208,7 +208,7 @@ describe("Métricas", () => {
         <MetricsView doc={METRICS} />
       </MemoryRouter>,
     );
-    for (const t of ["Tiempo de detección", "Ventaja sobre KEV"]) {
+    for (const t of ["Tiempo de detección, en minutos", "Ventaja de la primera alerta B o C sobre CISA KEV, en horas"]) {
       expect(screen.getByRole("heading", { name: t })).toBeInTheDocument();
     }
     expect(screen.queryByRole("heading", { name: /Embudo|Tipos de cambio/ })).not.toBeInTheDocument();

@@ -196,7 +196,7 @@ describe("T5 · Tendencias pinta los revisados por tipo si la API los trae (CA-6
     // Ni la nota ni el pie de «simuladas» (`trends.devices.simNote` y `caption`).
     expect(document.body).not.toHaveTextContent(/CVE revisadas por tipo[^.]*simuladas/i);
     expect(document.body).not.toHaveTextContent("CVE revisadas (simulado)");
-    const table = screen.getByRole("table", { name: "Evaluaciones con alerta por tipo de equipo" });
+    const table = screen.getByRole("table", { name: "Evaluaciones con alerta por tipo de equipo, últimos 30 días y los 30 anteriores" });
     const details = table.closest("details")!;
     details.open = true;
     fireEvent(details, new Event("toggle"));
