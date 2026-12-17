@@ -197,12 +197,21 @@ describe("ficha: evidencia (A3, A5, A8, A13)", () => {
     expect(within(tech).getByTestId("alert-vector")).toHaveTextContent("Sin datos");
   });
 
-  it("una sola etiqueta para lo que falta: «Sin datos»; adiós «Ninguno conocido» y «No disponible»", async () => {
+  it("una sola etiqueta para lo que falta: «Sin datos»; adiós «No disponible»", async () => {
     renderAt(`/alertas/${R2.id}`);
     await screen.findByTestId("alert-technical");
     const body = document.body.textContent ?? "";
-    expect(body).not.toMatch(/Ninguno conocido|No disponible/);
-    expect(screen.getByTestId("alert-signals")).toHaveTextContent("Sin datos");
+    expect(body).not.toMatch(/No disponible/);
+    // R2 no trae EPSS: eso sí es un dato que falta.
+    expect(screen.getByTestId("alert-technical")).toHaveTextContent("Sin datos");
+  });
+
+  it("una lista de exploits vacía y una fuente sin versión corregida son hechos, no «Sin datos»", async () => {
+    renderAt(`/alertas/${R2.id}`);
+    const signals = await screen.findByTestId("alert-signals");
+    if (R2.database_specific.vuln_sentinel.signals.exploits.length === 0) expect(signals).toHaveTextContent("Ninguno conocido");
+    if (!R2.database_specific.vuln_sentinel.signals.fix.available) expect(signals).toHaveTextContent("Sin versión corregida publicada");
+    expect(R2.database_specific.vuln_sentinel.signals.exploits.length === 0 || !R2.database_specific.vuln_sentinel.signals.fix.available).toBe(true);
   });
 
   it("SSVC con valores explicados, no en crudo", async () => {

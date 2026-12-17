@@ -85,6 +85,8 @@ export default {
   "alert.products.empty": "No products yet.",
   "alert.signals.title": "Evidence",
   "alert.noData": "No data",
+  "alert.signals.none": "None known",
+  "alert.signals.fix.none": "No fixed version published",
   "alert.technical.title": "Technical detail",
   "alert.technical.cwe": "CWE (weakness type)",
   "alert.technical.vector": "CVSS vector",

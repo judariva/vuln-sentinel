@@ -318,7 +318,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
             <dt className="text-muted-foreground">{t("alert.signals.exploits")}</dt>
             <dd>
               {sig.exploits.length === 0 ? (
-                t("alert.noData")
+                t("alert.signals.none")
               ) : (
                 <ul className="space-y-1">
                   {sig.exploits.map((x, i) => (
@@ -331,7 +331,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
               )}
             </dd>
             <dt className="text-muted-foreground">{t("alert.signals.fix")}</dt>
-            <dd>{sig.fix.available ? sig.fix.versions.join(", ") : t("alert.noData")}</dd>
+            <dd>{sig.fix.available ? sig.fix.versions.join(", ") : t("alert.signals.fix.none")}</dd>
           </dl>
           <details className="mt-4" data-testid="alert-technical">
             <summary className="cursor-pointer text-sm font-medium">{t("alert.technical.title")}</summary>
