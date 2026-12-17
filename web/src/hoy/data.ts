@@ -189,18 +189,6 @@ export function openRows(
   return { rows, withFixDate, withRecord, noPubDate };
 }
 
-/** Las seis de la demo (nombres genéricos), para cuando no hay de dónde sacarlas. */
-export function simulatedOpen(): OpenRow[] {
-  return [
-    { id: "s1", level: "A", name: t("today.sim.vpn"), pub: -6, fix: -4, due: 2 },
-    { id: "s2", level: "A", name: t("today.sim.mail"), pub: -3, fix: null, due: 18 },
-    { id: "s3", level: "B", name: t("today.sim.router"), pub: -9, fix: -2, due: null },
-    { id: "s4", level: "B", name: t("today.sim.db"), pub: -14, fix: -12, due: null },
-    { id: "s5", level: "C", name: t("today.sim.agent"), pub: -5, fix: -5, due: null },
-    { id: "s6", level: "C", name: t("today.sim.storage"), pub: -2, fix: -1, due: null },
-  ];
-}
-
 // -- L ------------------------------------------------------------------------------------------------
 
 export interface TreeVendor {
