@@ -71,8 +71,12 @@ class EpssConnector(Connector):
         reader = csv.DictReader(io.StringIO("\n".join(lines[1:])))
         if reader.fieldnames != ["cve", "epss", "percentile"]:
             raise SourceError(f"EPSS: columnas inesperadas: {reader.fieldnames}")
+        had_rows = False
         for row in reader:
+            had_rows = True
             yield {**row, "_score_date": score_date, "_model": header["model_version"]}
+        if not had_rows:
+            raise SourceError("EPSS: el CSV no contiene filas de datos")
 
     def normalize(self, raw: dict[str, Any]) -> Iterable[Record]:
         cve = raw.get("cve")
