@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AGENT_LIMITS, AGENT_TOOLS, STATIONS, STATION_KEYS } from "@/engine/catalog";
+import { AGENT_TOOLS, STATIONS, STATION_KEYS } from "@/engine/catalog";
 
 /**
  * Precisión de la escena (ADR-0028): cada estación cita controles, amenazas y pruebas que existen,
@@ -38,12 +38,10 @@ describe("catálogo de estaciones", () => {
     for (const p of STATIONS[k].proof) expect(proofs, `${p} no figura como prueba de ${STATIONS[k].ctl.join(", ")}`).toContain(p);
   });
 
-  it("las cifras del agente son las del nombre de CTL-006", () => {
-    const n = nameOf("CTL-006");
-    expect(n).toContain(`${AGENT_LIMITS.steps} pasos`);
-    expect(n).toContain(`${AGENT_LIMITS.tokens} tokens`);
-    expect(n).toContain(`${AGENT_LIMITS.usdDay} USD`);
-    expect(STATIONS.agent.does).toContain(`${AGENT_LIMITS.steps} pasos`);
+  it("V13: el portal no escribe los topes del agente: sin cifras en su texto", () => {
+    expect(nameOf("CTL-006")).toContain("pasos");
+    expect(STATIONS.agent.does).not.toMatch(/\d/);
+    expect(STATIONS.agent.validation?.at(-1)?.[1]).not.toMatch(/\d/);
   });
 
   it("el agente solo tiene fetch_url y submit_dossier (src/vs/agent/tools.py)", () => {

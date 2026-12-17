@@ -116,7 +116,7 @@ describe("/en/live?ejemplo", () => {
     expect(note).toHaveTextContent("With example data, source status is not queried.");
     expect(within(note).getByRole("link", { name: "View their real status" })).toHaveAttribute("href", "/en/live#fuentes");
     expect(await screen.findByTestId("example-tag")).toHaveTextContent("Example data");
-    expect(screen.getByRole("heading", { level: 1, name: "Today, live" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Live" })).toBeInTheDocument();
     expect(fetch.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/v1/today/flow.json"))).toEqual([]);
   });
 });

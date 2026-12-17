@@ -43,7 +43,7 @@ describe("K · embudo", () => {
     const { doc } = exampleFlow();
     const k = funnelFromFlow(doc);
     const shown = k.stages.filter((s) => !s.hidden);
-    expect(shown.map((s) => s.label)).toEqual(["CVE entran", "son elegibles", "piden actuar"]);
+    expect(shown.map((s) => s.label)).toEqual(["CVE revisadas hoy", "son elegibles", "piden actuar"]);
     expect(shown.map((s) => s.n)).toEqual([doc.counts.ingested, doc.counts.eligible, doc.counts.A + doc.counts.B + doc.counts.C]);
     expect(k.stages.some((s) => /candidatas/.test(s.label))).toBe(false);
     expect(k.simulatedStages).toEqual([]);

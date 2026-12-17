@@ -176,6 +176,18 @@ function events(doc: TodayFlow, w0: number, tracks: Track[]): LogEvent[] {
   return E.filter((e) => e.t >= 0 && e.t <= WINDOW_MIN).sort((a, b) => a.t - b.t);
 }
 
+/**
+ * Estado de cada fuente: el de la cabeza del feed (`/v1/feed/all/changes`) cuando la trae, y el del
+ * documento del día si no. El documento da la lista y el orden; si discrepan, manda la cabeza.
+ */
+function sourcesOf(doc: TodayFlow, head: HeadInput): HeadSource[] {
+  const fromHead = head.status === "ok" ? head.sources : null;
+  return doc.sources.map(({ name, status, since }) => {
+    const h = fromHead?.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    return h ? { name, status: h.status, since: h.since } : { name, status, since };
+  });
+}
+
 export function buildModel(flow: FlowInput, head: HeadInput): Model {
   const absentWhy = t("live.ev.absent");
   const errorWhy = (shape: boolean) => (shape ? t("live.ev.shape") : t("live.ev.flowError"));
@@ -240,7 +252,7 @@ export function buildModel(flow: FlowInput, head: HeadInput): Model {
     windowStart: w0,
     windowMin: WINDOW_MIN,
     asOf: doc.generated_at,
-    sources: doc.sources.map(({ name, status, since }) => ({ name, status, since })),
+    sources: sourcesOf(doc, head),
     stations: { src: fromControls(doc, "src"), agent: fromControls(doc, "agent"), sign: fromControls(doc, "sign"), watch: fromControls(doc, "watch") },
     tracks,
     events: events(doc, w0, tracks),
