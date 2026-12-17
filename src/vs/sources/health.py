@@ -44,14 +44,32 @@ class SourceHealth:
         return {"name": self.source, "status": self.status.value, "since": ts(self.since)}
 
 
-def source_health(runs: Iterable[SourceRunResult]) -> list[SourceHealth]:
-    """Estado actual de cada fuente, ordenado por nombre."""
+def source_health(
+    runs: Iterable[SourceRunResult],
+    *,
+    expected: Iterable[str] = (),
+    now: datetime | None = None,
+) -> list[SourceHealth]:
+    """Estado actual de cada fuente, ordenado por nombre.
+
+    Los productores del feed y del latido pasan el inventario y el reloj: una fuente sin ejecución o
+    sin un OK dentro de la ventana es UNKNOWN. Los argumentos opcionales conservan el cálculo sobre
+    un historial acotado para los consumidores que no representan un inventario completo.
+    """
+    expected = tuple(expected)
+    if expected and now is None:
+        raise ValueError("now es obligatorio al pasar el inventario esperado")
     by_source: dict[str, list[SourceRunResult]] = {}
     for run in runs:
         by_source.setdefault(run.source, []).append(run)
     out = []
-    for source in sorted(by_source):
-        history = sorted(by_source[source], key=lambda r: (r.started_at, r.finished_at))
+    for source in sorted(by_source.keys() | set(expected)):
+        history = sorted(by_source.get(source, []), key=lambda r: (r.started_at, r.finished_at))
+        if not history:
+            if now is None:  # Solo puede ocurrir si `expected` está vacío y `runs` no.
+                raise ValueError("now es obligatorio para una fuente sin ejecuciones")
+            out.append(SourceHealth(source, RunStatus.UNKNOWN, now))
+            continue
         last = history[-1]
         since = last.started_at
         for run in reversed(history):
@@ -59,7 +77,11 @@ def source_health(runs: Iterable[SourceRunResult]) -> list[SourceHealth]:
                 break
             since = run.started_at
         oks = [r.finished_at for r in history if r.status is RunStatus.OK]
-        out.append(SourceHealth(source, last.status, since, max(oks) if oks else None))
+        last_ok = max(oks) if oks else None
+        status = last.status
+        if now is not None and (last_ok is None or last_ok < now - HEALTH_WINDOW):
+            status = RunStatus.UNKNOWN
+        out.append(SourceHealth(source, status, since, last_ok))
     return out
 
 

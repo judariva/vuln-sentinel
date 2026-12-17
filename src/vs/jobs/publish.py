@@ -56,7 +56,7 @@ from vs.feed.today import (
     day_bounds,
     day_path,
 )
-from vs.jobs.settings import Settings, exit_with, log
+from vs.jobs.settings import Settings, exit_with, expected_sources, log
 from vs.rules.levels import Level
 from vs.rules.lists import RuleLists
 from vs.sources.health import HEALTH_WINDOW, source_health
@@ -385,7 +385,14 @@ def run(
         save_feed(session, published, new_entries, horizon)
         pub.prune(now)
         status = FeedStatus(
-            modified=now, sources=tuple(source_health(recent_runs(session, now - HEALTH_WINDOW)))
+            modified=now,
+            sources=tuple(
+                source_health(
+                    recent_runs(session, now - HEALTH_WINDOW),
+                    expected=expected_sources(settings, instance),
+                    now=now,
+                )
+            ),
         )
         pub.set_status(status)
         # ADR-0026: las firmas entran en la misma transacción que el feed y que el cambio de

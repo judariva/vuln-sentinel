@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -22,6 +22,7 @@ from vs.sources.base import Connector, Record
 from vs.sources.http import SourceStale
 
 MAX_ERROR_LEN = 500
+FUTURE_TOLERANCE = timedelta(minutes=10)
 
 
 class RunStatus(StrEnum):
@@ -113,6 +114,10 @@ def run_source(
         threshold = connector.threshold()
         if threshold is not None and started - as_of > threshold:
             raise SourceStale(f"dato del {as_of.isoformat()}, más viejo que el umbral {threshold}")
+        if as_of - started > FUTURE_TOLERANCE:
+            raise SourceStale(
+                f"dato del {as_of.isoformat()}, más allá de la tolerancia futura {FUTURE_TOLERANCE}"
+            )
     except Exception as exc:  # fail-closed: cualquier fallo es UNKNOWN
         return failed(exc)
 

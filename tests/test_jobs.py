@@ -521,7 +521,7 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
         run_main(
             lambda _st: publish.run(s, clock=lambda: t4),
             publish.JOB,
-            env={"VS_DATABASE_URL": db_url},
+            env={"VS_DATABASE_URL": db_url, "VS_INSTANCE": str(s.instance_path)},
             heartbeat=hb,
             clock=lambda: t4,
         )
@@ -541,7 +541,7 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
             lambda _st: ingest.run(s, transport=down, clock=lambda: t5),
             ingest.JOB,
             unknown=ingest.health_now,
-            env={"VS_DATABASE_URL": db_url},
+            env={"VS_DATABASE_URL": db_url, "VS_INSTANCE": str(s.instance_path)},
             heartbeat=hb,
             clock=lambda: t5,
         )

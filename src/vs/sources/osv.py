@@ -167,6 +167,31 @@ class OsvConnector(Connector):
             self.count("sin_cve")
             return
         published = parse_ts(raw.get("published") or raw.get("modified"), f"OSV {osv_id}")
+        withdrawn = raw.get("withdrawn")
+        if withdrawn:
+            self.count("retirados")
+            withdrawn_at = parse_ts(withdrawn, f"OSV {osv_id} withdrawn")
+            for cve in cves:
+                yield Record(
+                    source=self.name,
+                    cve_id=cve,
+                    kind="affected_product",
+                    license_class=self.license_class,
+                    entity=Entity.AFFECTED_PRODUCT,
+                    value={
+                        "vendor": None,
+                        "product": None,
+                        "cpe": None,
+                        "purl": None,
+                        "ecosystem": None,
+                        "ranges": [],
+                        "range_source": f"osv:{osv_id}",
+                    },
+                    source_published_at=withdrawn_at,
+                    url=OSV_VULN + quote(osv_id),
+                    share_alike=policy is OsvPolicy.SHARE_ALIKE,
+                )
+            return
         for a in raw.get("affected") or []:
             pkg = (a or {}).get("package") or {}
             if _excluded_ecosystem(pkg.get("ecosystem")):
