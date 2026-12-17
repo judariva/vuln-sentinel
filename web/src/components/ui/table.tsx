@@ -11,7 +11,7 @@ function useScrollableFocus(ref: React.RefObject<HTMLDivElement | null>) {
   React.useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === "undefined") return
-    const check = () => setScrollable(el.scrollWidth > el.clientWidth + 1)
+    const check = () => setScrollable(el.scrollWidth > el.clientWidth)
     const ro = new ResizeObserver(check)
     ro.observe(el)
     if (el.firstElementChild) ro.observe(el.firstElementChild)
