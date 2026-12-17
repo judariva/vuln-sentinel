@@ -515,6 +515,30 @@ def test_epss_out_of_range_is_unknown():
     _assert_unknown(run(s.connector), "fuera de [0, 1]")
 
 
+def test_epss_empty_csv_is_unknown():
+    """R7: CSV con solo cabeceras (sin filas de datos) → UNKNOWN."""
+    header = "#model_version:v2026.06.15,score_date:2026-11-25T12:00:23Z\ncve,epss,percentile\n"
+    s = epss_setup()
+    s.transport.routes[s.main_url] = ok(gzip.compress(header.encode()))
+    _assert_unknown(run(s.connector), "no contiene filas")
+
+
+def test_epss_rows_with_unknown_cves_is_ok():
+    """R7: CSV con filas de CVE que no conocemos → OK (no es UNKNOWN)."""
+    body = (
+        "#model_version:v2026.06.15,score_date:2026-11-25T12:00:23Z\n"
+        "cve,epss,percentile\n"
+        "CVE-2099-99999,0.001,0.001\n"
+        "CVE-2099-88888,0.002,0.002\n"
+    )
+    s = epss_setup()
+    s.transport.routes[s.main_url] = ok(gzip.compress(body.encode()))
+    res = run(s.connector)
+    assert res.status is RunStatus.OK, res.error
+    assert res.items_seen == 2
+    assert res.records[0].cve_id == "CVE-2099-99999"
+
+
 # -- cvelistV5 -------------------------------------------------------------------------------------
 
 

@@ -656,6 +656,9 @@ components:
             properties:
               month: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }
               cost_eur: { type: number }
+              cost_observed:
+                type: boolean
+                description: true si hubo al menos una medición de coste en el mes; false si no hay datos de ese mes (entonces cost_eur es 0.0 y no es un coste medido).
               cost_by_provider:
                 type: object
                 additionalProperties: { type: number }

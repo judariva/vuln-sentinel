@@ -355,8 +355,33 @@ def test_cost_without_donations(client):
     doc = body(client.get("/v1/metrics/cost.json", params={"from": "2099-02", "to": "2099-03"}))
     feb, mar = doc["months"]
     assert feb == {"month": "2099-02", "cost_eur": 2.75,
-                   "cost_by_provider": {"azure": 2.5, "cloudflare": 0.25}}  # fmt: skip
+                   "cost_by_provider": {"azure": 2.5, "cloudflare": 0.25},
+                   "cost_observed": True}  # fmt: skip
     assert mar["cost_eur"] == 3.0
+    assert mar["cost_observed"] is True
+
+
+def test_cost_observed_flag(client):
+    """R8: `cost_observed` es true si hubo al menos una fila COST_EUR del mes, false si no."""
+    # Pide un rango que incluye 2099-04 (sin metricas en el MemoryMetricsReader).
+    doc = body(client.get("/v1/metrics/cost.json", params={"from": "2099-02", "to": "2099-04"}))
+    months = {m["month"]: m for m in doc["months"]}
+    # Feb y mar tienen costes
+    assert months["2099-02"]["cost_observed"] is True
+    assert months["2099-03"]["cost_observed"] is True
+    # Abril no tiene ninguna fila de coste
+    assert months["2099-04"]["cost_observed"] is False
+    assert months["2099-04"]["cost_eur"] == 0.0
+    assert months["2099-04"]["cost_by_provider"] == {}
+    # Un mes con cost_eur explícitamente 0 también debe ser observed
+    # Para probarlo, usamos un reader personalizado con una fila de coste de 0.0
+
+    zero_cost_row = MetricRow(date(2099, 5, 1), "cost.eur", "azure", 0.0)
+    all_rows = list(metric_rows()) + [zero_cost_row]
+    cl2, _ = make_app(metrics=MemoryMetricsReader(all_rows))
+    doc2 = body(cl2.get("/v1/metrics/cost.json", params={"from": "2099-05", "to": "2099-05"}))
+    assert doc2["months"][0]["cost_observed"] is True
+    assert doc2["months"][0]["cost_eur"] == 0.0
 
 
 def test_cost_with_donations_enabled(pub):
@@ -377,7 +402,9 @@ def test_donations_disabled_no_donation_data_anywhere(client, pub):
     assert client.get("/v1/metrics/daily.json", params={"metric": "donations.sats"}).status_code \
         == 404  # fmt: skip
     cost = body(client.get("/v1/metrics/cost.json"))
-    assert all(set(m) == {"month", "cost_eur", "cost_by_provider"} for m in cost["months"])
+    assert all(
+        set(m) == {"month", "cost_eur", "cost_by_provider", "cost_observed"} for m in cost["months"]
+    )
 
 
 def test_sql_metrics_reader_only_selects():
@@ -494,6 +521,47 @@ def test_access_config_requires_https():
         AccessConfig("http://team.example.invalid", AUD)
     with pytest.raises(ValueError):
         AccessConfig("https://team.example.invalid/path", AUD)
+
+
+# -- require_on_read (R10) ----------------------------------------------------------------------
+
+
+def test_require_on_read_false_allows_feed_without_jwt(client, pub):
+    """R10: con require_on_read=False (por defecto), /v1/feed/all/changes sin JWT → 200."""
+    resp = client.get("/v1/feed/all/changes")
+    assert resp.status_code == 200
+
+
+def test_require_on_read_true_denies_feed_without_jwt(pub):
+    """R10: con require_on_read=True, /v1/feed/all/changes sin JWT → 401."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/v1/feed/all/changes")
+    assert resp.status_code == 401
+
+
+def test_require_on_read_true_allows_feed_with_valid_jwt(pub):
+    """R10: con require_on_read=True, /v1/feed/all/changes con JWT válido → 200."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/v1/feed/all/changes", headers={HEADER: access_jwt()})
+    assert resp.status_code == 200
+
+
+def test_require_on_read_true_denies_feed_with_bad_jwt(pub):
+    """R10: con require_on_read=True, /v1/feed/all/changes con JWT inválido → 403."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/v1/feed/all/changes", headers={HEADER: "basura"})
+    assert resp.status_code == 403
+
+
+def test_require_on_read_never_affects_healthz(pub):
+    """R10: /healthz nunca exige JWT, ni con require_on_read=True."""
+    access = AccessConfig(TEAM, AUD, require_on_read=True)
+    client, _ = make_app(publisher=pub, access=access)
+    resp = client.get("/healthz")
+    assert resp.status_code == 200
 
 
 # -- derechos (ADR-0022) -------------------------------------------------------------------------

@@ -233,7 +233,12 @@ def cost_document(
     m = start
     while m <= end:
         key = m.strftime("%Y-%m")
-        item: dict[str, Any] = {"month": key, "cost_eur": 0.0, "cost_by_provider": {}}
+        item: dict[str, Any] = {
+            "month": key,
+            "cost_eur": 0.0,
+            "cost_by_provider": {},
+            "cost_observed": False,
+        }
         if donations_enabled:
             item.update(donations_sats=0, donations_count=0, donations_by_channel={})
         months[key] = item
@@ -244,6 +249,7 @@ def cost_document(
             continue
         if r.metric == COST_EUR:
             item["cost_eur"] += r.value
+            item["cost_observed"] = True
             prov = item["cost_by_provider"]
             prov[r.dimension or "other"] = prov.get(r.dimension or "other", 0.0) + r.value
         elif donations_enabled and r.metric == DONATIONS_SATS:
@@ -302,6 +308,17 @@ def create_app(cfg: ApiConfig) -> FastAPI:
 
     # -- feed ----------------------------------------------------------------------------------
 
+    def _check_read_access(request: Request) -> Response | None:
+        """Si `require_on_read` está activo, exige el JWT de Access en las rutas de lectura."""
+        if not cfg.access.config.require_on_read:
+            return None
+        try:
+            cfg.access.verify(request.headers.get(ACCESS_HEADER))
+        except AccessError as exc:
+            return error(
+                exc.status, "unauthorized" if exc.status == 401 else "forbidden", exc.detail
+            )
+
     def changes_doc(feed: str, since: str | None, limit: str | None) -> Document | Response:
         if feed not in FEEDS:
             return error(404, "not_found", f"feed no válido: {feed}")
@@ -322,11 +339,17 @@ def create_app(cfg: ApiConfig) -> FastAPI:
 
     @app.get("/v1/feed/{feed}/changes")
     def feed_changes(request: Request, feed: str):
+        denied = _check_read_access(request)
+        if denied is not None:
+            return denied
         q = request.query_params
         return maybe_signed(request, changes_doc(feed, q.get("since"), q.get("limit")), jws=False)
 
     @app.get("/v1/feed/{feed}/changes.jws")
     def feed_changes_jws(request: Request, feed: str):
+        denied = _check_read_access(request)
+        if denied is not None:
+            return denied
         q = request.query_params
         return maybe_signed(request, changes_doc(feed, q.get("since"), q.get("limit")), jws=True)
 
