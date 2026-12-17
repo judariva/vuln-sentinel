@@ -936,6 +936,8 @@ def test_repeating_current_revision_is_duplicate_for_vulnerability_and_products(
             text("SELECT count(*) FROM affected_product WHERE cve_id = :c"), {"c": cve_id}
         ).scalar()
     assert n == 1
+
+
 def test_compute_day_publishes_misses_eligible_as_denominator(migrated):
     """`misses.eligible` (N de V7) sale siempre, también a 0, y nunca baja de `misses.count`."""
     from sqlalchemy.orm import Session
