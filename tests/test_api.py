@@ -375,11 +375,10 @@ def test_cost_observed_flag(client):
     assert months["2099-04"]["cost_by_provider"] == {}
     # Un mes con cost_eur explícitamente 0 también debe ser observed
     # Para probarlo, usamos un reader personalizado con una fila de coste de 0.0
-    from tests.test_api import make_app as _make_app
 
     zero_cost_row = MetricRow(date(2099, 5, 1), "cost.eur", "azure", 0.0)
     all_rows = list(metric_rows()) + [zero_cost_row]
-    cl2, _ = _make_app(metrics=MemoryMetricsReader(all_rows))
+    cl2, _ = make_app(metrics=MemoryMetricsReader(all_rows))
     doc2 = body(cl2.get("/v1/metrics/cost.json", params={"from": "2099-05", "to": "2099-05"}))
     assert doc2["months"][0]["cost_observed"] is True
     assert doc2["months"][0]["cost_eur"] == 0.0
