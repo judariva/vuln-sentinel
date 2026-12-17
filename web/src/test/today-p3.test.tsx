@@ -67,7 +67,7 @@ describe("Cifra 1 · retiradas en Hoy", () => {
   it("en inglés lo mismo", async () => {
     stub({ "/v1/today/flow.json": flow12([B_ID]) });
     renderAt("/en/today");
-    expect(await screen.findByTestId("today-withdrawn")).toHaveTextContent("1 withdrawn (CVE Program)");
+    expect(await screen.findByTestId("today-withdrawn")).toHaveTextContent("1 rejected (CVE Program)");
   });
 
   it("1.2.0 sin retiradas: «0 retiradas», dato y no ausencia", async () => {
@@ -84,10 +84,10 @@ describe("Cifra 1 · retiradas en Hoy", () => {
     expect(note).not.toHaveTextContent("0 retiradas");
   });
 
-  it("1.1.0 en inglés: «withdrawals not checked»", async () => {
+  it("1.1.0 en inglés: «rejections not checked»", async () => {
     stub({ "/v1/today/flow.json": flow11 });
     renderAt("/en/today");
-    expect(await screen.findByTestId("today-withdrawn")).toHaveTextContent("withdrawals not checked");
+    expect(await screen.findByTestId("today-withdrawn")).toHaveTextContent("rejections not checked");
   });
 
   it("lista recortada: «al menos» las que se ven, y la cifra sigue siendo «como mucho»", async () => {
