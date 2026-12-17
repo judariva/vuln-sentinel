@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pytest
 import yaml
 
 from vs.azure_identity import IdentityError
+from vs.feed.sign import LocalDevSigner
 from vs.heartbeat import (
     FakeHeartbeatClient,
     Heartbeat,
@@ -26,8 +28,8 @@ from vs.heartbeat.beat import outcome_for
 from vs.heartbeat.client import MONITOR_SCOPE
 from vs.jobs import daily, ingest, investigate, publish
 from vs.jobs.settings import ROOT as JOBS_ROOT
-from vs.jobs.settings import Settings, run_main
-from vs.sources.health import SourceHealth, source_health, unknown_sources
+from vs.jobs.settings import Settings, expected_sources, run_main
+from vs.sources.health import HEALTH_WINDOW, SourceHealth, source_health, unknown_sources
 from vs.sources.run import RunStatus, SourceRunResult
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +80,98 @@ def test_source_health_tracks_current_streak():
     assert health["cisa-kev"].since == T0 and not health["cisa-kev"].unknown
     assert health["ghsa"].last_ok_at is None
     assert [h.source for h in unknown_sources(health.values())] == ["epss", "ghsa"]
+
+
+def test_publish_marks_stale_and_never_run_sources_unknown(job_settings, tmp_path, monkeypatch):
+    """El estado del feed nunca omite ni da por sana una fuente configurada sin un OK reciente."""
+    instance_path = tmp_path / "instance.yaml"
+    instance_path.write_text(
+        """instance:
+  name: public
+  kind: public
+  allowed_license_classes: [open]
+  licenses: []
+  connectors:
+    - name: cvelistv5
+    - name: cisa_kev
+    - name: osv
+    - name: github_search
+""",
+        encoding="utf-8",
+    )
+    settings = replace(
+        job_settings,
+        database_url="postgresql://example.invalid/vs",
+        instance_path=instance_path,
+    )
+    stale_start = T0 - HEALTH_WINDOW - timedelta(hours=1)
+    runs = [
+        run("cvelistv5", -10, RunStatus.OK),
+        SourceRunResult("cisa_kev", stale_start, stale_start + timedelta(seconds=3), RunStatus.OK),
+    ]
+
+    class FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def begin(self):
+            return self
+
+    empty = lambda *_args, **_kw: []  # noqa: E731
+    empty_dict = lambda *_args, **_kw: {}  # noqa: E731
+    nothing = lambda *_args, **_kw: None  # noqa: E731
+    monkeypatch.setattr(publish, "connect", lambda _url: object())
+    monkeypatch.setattr(publish, "Session", lambda _engine: FakeSession())
+    for name, fake in {
+        "get_state": empty_dict,
+        "max_ids": lambda *_args: (0, 0),
+        "touched_since": lambda *_args: set(),
+        "alerting_ids": lambda *_args: set(),
+        "unsigned_record_ids": empty,
+        "load_feed_records": lambda *_args: iter(()),
+        "load_feed_entries": empty,
+        "last_feed_modified": nothing,
+        "load_records": empty_dict,
+        "load_levels": empty_dict,
+        "load_history": empty_dict,
+        "recent_runs": lambda *_args: runs,
+        "signature_hashes": empty_dict,
+    }.items():
+        monkeypatch.setattr(publish, name, fake)
+    for name in ("save_feed", "save_signatures", "set_state"):
+        monkeypatch.setattr(publish, name, nothing)
+    monkeypatch.setattr(publish, "signable_documents", empty)
+    monkeypatch.setattr(publish, "keys_row", nothing)
+    monkeypatch.setattr(publish, "flow_documents", empty)
+    captured = {}
+
+    def capture(_writer, pub, _signed, _now):
+        captured["status"] = pub.status
+        return 0
+
+    monkeypatch.setattr(publish, "write_documents", capture)
+    assert (
+        publish.run(
+            settings,
+            writer=object(),
+            signer=LocalDevSigner.generate("example-2026-01"),
+            clock=lambda: T0,
+        )
+        == 0
+    )
+
+    health = {source.source: source for source in captured["status"].sources}
+    # `github_search` no es de ingesta (NOT_INGEST): nunca escribe `source_run`, no se espera.
+    assert set(health) == {"cvelistv5", "cisa_kev", "osv"}
+    assert health["cvelistv5"].status is RunStatus.OK
+    assert health["cisa_kev"].status is RunStatus.UNKNOWN
+    assert health["cisa_kev"].since == stale_start
+    assert health["osv"].status is RunStatus.UNKNOWN
+    assert health["osv"].since == T0
+    assert health["osv"].last_ok_at is None
 
 
 # -- contenido del latido -------------------------------------------------------------------------
@@ -463,3 +557,25 @@ def test_heartbeat_failure_or_bad_config_never_changes_exit_code(job_settings, c
     # Sin configuración (local): ni latido ni error.
     assert run_main(lambda _s: 0, "ingest", env={}) == 0
     assert "heartbeat" not in capsys.readouterr().out
+
+
+def test_expected_sources_skip_non_ingest_and_respect_selection(job_settings, tmp_path):
+    """Solo se esperan las fuentes que el job de ingesta de verdad lanza."""
+    instance_path = tmp_path / "instance.yaml"
+    instance_path.write_text(
+        """instance:
+  name: public
+  kind: public
+  allowed_license_classes: [open]
+  licenses: []
+  connectors:
+    - name: cvelistv5
+    - name: osv
+    - name: github_search
+""",
+        encoding="utf-8",
+    )
+    settings = replace(job_settings, instance_path=instance_path, connectors=None)
+    assert expected_sources(settings, settings.instance()) == ("cvelistv5", "osv")
+    only = replace(settings, connectors=frozenset({"osv"}))
+    assert expected_sources(only, only.instance()) == ("osv",)

@@ -515,11 +515,23 @@ class Ingestor:
         to_store: list[Record] = []
         fetched: list[Record] = []
         marks: list[dict[str, Any]] = []
+        # R3: una vulnerabilidad se compara con su valor vigente en la tabla, no con las huellas
+        # históricas de FactSeen: así A→B→A vuelve a guardar A. Los productos afectados siguen con
+        # la huella (sus rangos los sustituye R2 de golpe), y repetir el valor vigente es duplicado.
+        current: dict[str, str] = {}
+        cve_ids = {r.cve_id for r in by_key.values() if r.entity is Entity.VULNERABILITY}
+        if cve_ids:
+            for row in session.scalars(
+                select(Vulnerability).where(Vulnerability.cve_id.in_(cve_ids))
+            ):
+                current[row.cve_id] = fact_key(vuln_record(row))
         for key, r in by_key.items():
             s = seen.get(key)
             if s is not None and s.stored:
-                stats.duplicates += 1
-                continue
+                reverted = r.entity is Entity.VULNERABILITY and current.get(r.cve_id, key) != key
+                if not reverted:
+                    stats.duplicates += 1
+                    continue
             if r.cve_id not in known:
                 # Solo la primera vez que se ve, y solo si puede subir el nivel tras la carga
                 # inicial: si cvelistV5 no la tiene, no se reintenta en cada ejecución.
@@ -573,6 +585,32 @@ class Ingestor:
 
         # Primero las CVE (claves foráneas), luego productos y señales.
         order = {Entity.VULNERABILITY: 0, Entity.AFFECTED_PRODUCT: 1, Entity.SIGNAL: 2}
+        # R2: sustitución atómica de AffectedProduct para fuentes que emiten retiradas.
+        # Cada par (source, range_source) es el conjunto completo de un aviso; la
+        # retirada se representa con ranges=[] y se traduce en un conjunto vacío.
+        _WITHDRAWABLE = frozenset({"ghsa", "osv"})
+        replaced: set[tuple[str, str]] = set()
+        dropped: list[Record] = []
+        for r in to_store:
+            if r.entity is not Entity.AFFECTED_PRODUCT or r.source not in _WITHDRAWABLE:
+                continue
+            rs = r.value.get("range_source", "")
+            if not rs:
+                continue
+            key = (r.source, rs)
+            if key in replaced:
+                continue
+            replaced.add(key)
+            session.execute(
+                delete(AffectedProduct).where(
+                    AffectedProduct.source == r.source,
+                    AffectedProduct.range_source == rs,
+                )
+            )
+            # ranges vacío = retirada: no se inserta nada.
+            if not r.value.get("ranges"):
+                dropped.append(r)
+        to_store = [r for r in to_store if r not in dropped]
         signal_ids: dict[int, int] = {}
         for r in sorted(to_store, key=lambda x: order[x.entity]):
             sid = self._store(session, r)

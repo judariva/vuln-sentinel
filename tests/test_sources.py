@@ -438,6 +438,23 @@ def test_stale_threshold_is_configurable(name):
     _assert_unknown(run(SETUPS[name]({"freshness_hours": 1 / 60}).connector), "umbral")
 
 
+# -- R6: cursor del futuro ----------------------------------------------------------------------
+
+
+def test_future_data_as_of_is_unknown():
+    """data_as_of más de 10 minutos en el futuro → UNKNOWN; dentro de la tolerancia → OK."""
+    # KEV tiene data_as_of = 2026-11-25T19:48:12 (≈13 h antes de NOW)
+    # Para forzar un futuro, usamos un conector con data_as_of muy posterior.
+    s = kev_setup()
+    # Dentro de la tolerancia: data_as_of un minuto en el futuro
+    res_ok = run(s.connector, now=datetime(2026, 11, 25, 19, 49, 12, tzinfo=UTC))
+    assert res_ok.status is RunStatus.OK, res_ok.error
+
+    # Fuera de la tolerancia: data_as_of 11 minutos en el futuro
+    res_future = run(s.connector, now=datetime(2026, 11, 25, 19, 37, 12, tzinfo=UTC))
+    _assert_unknown(res_future, "tolerancia futura")
+
+
 @pytest.mark.parametrize("name", ["cvelistv5", "ghsa", "osv", "nomisec"])
 def test_failure_in_a_later_request_drops_the_whole_run(name):
     """Si falla una petición secundaria, no se guarda media ejecución: UNKNOWN y nada más."""
@@ -841,3 +858,60 @@ def test_osv_record_with_wrong_id_is_unknown():
         fixture_bytes("osv", "Alpine", "ALPINE-CVE-2099-0001.json")
     )
     _assert_unknown(run(s.connector), "no contiene")
+
+
+# -- R2: retiradas por aviso --------------------------------------------------------------------
+
+
+def test_osv_withdrawn_emits_empty_ranges():
+    conn = osv.OsvConnector()
+    raw = {
+        "id": "RUSTSEC-2022-0001",
+        "published": "2026-11-20T10:00:00Z",
+        "modified": "2026-11-25T10:00:00Z",
+        "withdrawn": "2026-11-26T10:00:00Z",
+        "aliases": ["CVE-2099-0500"],
+        "affected": [
+            {
+                "package": {"name": "pkg1", "ecosystem": "crates.io"},
+                "ranges": [{"type": "SEMVER", "events": [{"introduced": "0"}]}],
+            }
+        ],
+    }
+    records = list(conn.normalize({**raw, "_policy": OsvPolicy.OPEN}))
+    assert len(records) == 1
+    r = records[0]
+    assert r.entity is Entity.AFFECTED_PRODUCT
+    assert r.cve_id == "CVE-2099-0500"
+    assert r.value["range_source"] == "osv:RUSTSEC-2022-0001"
+    assert r.value["ranges"] == []
+    assert r.value["product"] is None
+    assert conn.stats.get("retirados") == 1
+
+
+def test_ghsa_withdrawn_emits_empty_ranges():
+    conn = ghsa.GhsaConnector()
+    raw = {
+        "ghsa_id": "GHSA-xxxx-xxxx-xxxx",
+        "cve_id": "CVE-2099-0600",
+        "published_at": "2026-11-20T10:00:00Z",
+        "updated_at": "2026-11-25T10:00:00Z",
+        "withdrawn_at": "2026-11-26T10:00:00Z",
+        "html_url": "https://github.com/advisories/GHSA-xxxx-xxxx-xxxx",
+        "vulnerabilities": [
+            {
+                "package": {"ecosystem": "npm", "name": "pkg1"},
+                "vulnerable_version_range": "< 2.0",
+                "first_patched_version": "2.0",
+            }
+        ],
+    }
+    records = list(conn.normalize(raw))
+    assert len(records) == 1
+    r = records[0]
+    assert r.entity is Entity.AFFECTED_PRODUCT
+    assert r.cve_id == "CVE-2099-0600"
+    assert r.value["range_source"] == "ghsa:GHSA-xxxx-xxxx-xxxx"
+    assert r.value["ranges"] == []
+    assert r.value["product"] is None
+    assert conn.stats.get("retirados") == 1

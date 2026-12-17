@@ -58,6 +58,21 @@ ROOT = Path(__file__).resolve().parents[3]
 # el job de investigación.
 NOT_INGEST = frozenset({"github_search"})
 
+
+def expected_sources(settings: Settings, instance: Instance) -> tuple[str, ...]:
+    """Fuentes que el job de ingesta lanza y que por eso deben tener un `source_run` reciente.
+
+    Las de `NOT_INGEST` nunca escriben `source_run`, y `VS_CONNECTORS` limita las que se lanzan:
+    esperar otra cosa dejaría una fuente en UNKNOWN para siempre.
+    """
+    return tuple(
+        c.name
+        for c in instance.connectors
+        if c.name not in NOT_INGEST
+        and (settings.connectors is None or c.name in settings.connectors)
+    )
+
+
 BRAND_FILE = "brand.yaml"  # la marca real, si la imagen la trae (no se versiona: ADR-0016)
 EXAMPLE_BRAND_FILE = "brand.example.yaml"  # ficticia: pruebas, fixtures y desarrollo
 

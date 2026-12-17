@@ -56,7 +56,7 @@ function footGroups(): NavGroup[] {
     { ...product, items: [{ to: P.home, label: t("nav.home") }, ...product.items] },
     panel,
     // El ancla no puede parecer un color hexadecimal: lo vigila test/units.test.tsx.
-    { ...tech, items: [...tech.items, { to: `${P.howto}#usar-el-feed`, label: t("foot.feed") }] },
+    { ...tech, items: [...tech.items, { to: `${P.guides}#usar-el-feed`, label: t("foot.feed") }] },
   ];
 }
 function footMore(): FootLink[] {

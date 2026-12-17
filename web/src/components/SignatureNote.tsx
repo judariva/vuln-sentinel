@@ -11,7 +11,7 @@ import { paths } from "@/routes";
  */
 export function SignatureNote({ check, what }: { check: SignatureCheck | null | undefined; what: string }) {
   const how = () => (
-    <Link className="underline underline-offset-4" to={`${paths().howto}#firma`}>
+    <Link className="underline underline-offset-4" to={`${paths().guides}#firma`}>
       {t("signature.how")}
     </Link>
   );

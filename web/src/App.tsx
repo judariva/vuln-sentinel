@@ -30,6 +30,7 @@ const AlertDetailPage = page(() => import("@/pages/AlertDetail"), (m) => m.Alert
 // genera, así que el portal público no la lleva.
 const AdminPage = import.meta.env.DEV ? page(() => import("@/pages/Admin"), (m) => m.AdminPage) : null;
 const DocsPage = page(() => import("@/pages/Docs"), (m) => m.DocsPage);
+const GuidesPage = page(() => import("@/pages/Guides"), (m) => m.GuidesPage);
 const LivePage = page(() => import("@/pages/Live"), (m) => m.LivePage);
 const TrendsPage = page(() => import("@/pages/Trends"), (m) => m.TrendsPage);
 const AlertsPage = page(() => import("@/pages/Alerts"), (m) => m.AlertsPage);
@@ -65,6 +66,7 @@ function routesFor(lang: Lang) {
     [P.transparency, <MetricsPage />],
     [P.howto, <HowToPage />],
     [P.docs, <DocsPage />],
+    [P.guides, <GuidesPage />],
     [P.reference, <ReferencePage />],
     ...(lang === "es" && AdminPage ? ([[PATHS.admin, <AdminPage />]] as [string, ReactNode][]) : []),
   ];
