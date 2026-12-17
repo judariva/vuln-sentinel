@@ -108,6 +108,19 @@ WHERE s.kind = 'kev_cisa'
         AND h.at < s.observed_at
   );
 
+-- name: misses_eligible
+-- N de V7 (`misses.eligible`): la misma población que `misses` sin la condición de alerta previa.
+-- Altas de KEV del día (observed_at, tras la carga inicial) en productos con categoría.
+SELECT s.cve_id, s.observed_at AS kev_observed_at
+FROM signal s
+WHERE s.kind = 'kev_cisa'
+  AND NOT s.baseline
+  AND s.observed_at >= CAST(:day AS date) AND s.observed_at < CAST(:day AS date) + 1
+  AND EXISTS (
+      SELECT 1 FROM affected_product p
+      WHERE p.cve_id = s.cve_id AND p.category IS NOT NULL
+  );
+
 -- name: kev_coherence_a
 -- V10 (VS-API-4), coherencia de A con KEV: de las A del día (la misma evaluación que
 -- funnel.alerted), cuántas tienen una señal kev_cisa guardada antes del final del día.

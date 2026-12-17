@@ -6,7 +6,7 @@
 import { config } from "@/config";
 import type { FlowInput } from "@/engine/adapter";
 import { isTodayFlow } from "@/engine/contract";
-import type { AlertsLatest, ChangeEntry, ChangesPage, MetricsDaily, VulnRecord } from "./types";
+import type { AlertsLatest, ChangeEntry, ChangesPage, CostDoc, MetricsDaily, VulnRecord } from "./types";
 
 /**
  * Por qué falló una lectura. Decide el texto que ve la persona (`components/States.tsx`):
@@ -225,6 +225,13 @@ export async function getTodayFlow(signal?: AbortSignal): Promise<FlowInput> {
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const isCost: Guard<CostDoc> = (d): d is CostDoc => isObject(d) && Array.isArray(d.months) && d.months.every((m) => isObject(m) && typeof m.month === "string");
+
+/** Coste real por mes (por defecto, los 12 meses que acaban en el actual). */
+export function getMetricsCost(signal?: AbortSignal) {
+  return getJson("/v1/metrics/cost.json", signal, undefined, isCost);
+}
 
 /** Métricas diarias. Sin rango, los últimos 30 días hasta ayer (lo decide la API); con rango, `from`–`to`. */
 export function getMetricsDaily(signal?: AbortSignal, range?: { from: string; to: string }) {

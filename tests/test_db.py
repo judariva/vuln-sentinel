@@ -569,6 +569,8 @@ def test_metric_queries_run_against_migrated_schema(migrated):
     assert float(lead[0]["lead_hours"]) == 3.0  # KEV 12:00, primera B/C 09:00
 
     assert [r["cve_id"] for r in results["misses"]] == ["CVE-2099-0004"]
+    # N de V7 (`misses.eligible`): las mismas altas de KEV, con o sin alerta B o A previa.
+    assert [r["cve_id"] for r in results["misses_eligible"]] == ["CVE-2099-0001", "CVE-2099-0004"]
 
     # V10: la única A del día (0004) está en KEV. Las dos altas de KEV del día no tienen A en el
     # historial (0001 llegó a B) y sus señales no traen `date_added`.
@@ -934,3 +936,24 @@ def test_repeating_current_revision_is_duplicate_for_vulnerability_and_products(
             text("SELECT count(*) FROM affected_product WHERE cve_id = :c"), {"c": cve_id}
         ).scalar()
     assert n == 1
+
+
+def test_compute_day_publishes_misses_eligible_as_denominator(migrated):
+    """`misses.eligible` (N de V7) sale siempre, también a 0, y nunca baja de `misses.count`."""
+    from sqlalchemy.orm import Session
+
+    from vs.metrics.daily import compute_day
+
+    with migrated.connect() as conn:
+        _seed_metrics(conn)
+        with Session(bind=conn) as session:
+            rows = {(r.metric, r.dimension): r.value for r in compute_day(session, DAY)}
+            empty = {
+                (r.metric, r.dimension): r.value
+                for r in compute_day(session, DAY + timedelta(days=30))
+            }
+        conn.rollback()
+    assert rows[("misses.count", "")] == 1.0
+    assert rows[("misses.eligible", "")] == 2.0
+    assert empty[("misses.count", "")] == 0.0
+    assert empty[("misses.eligible", "")] == 0.0

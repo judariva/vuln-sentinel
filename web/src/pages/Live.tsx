@@ -1,26 +1,25 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { getAlertsLatest, getAllChanges, getChangesHead, getTodayFlow, getVuln } from "@/api/client";
-import type { ChangeEntry, VulnRecord } from "@/api/types";
+import { getAlertsLatest, getAllChanges, getChangesHead, getTodayFlow } from "@/api/client";
+import type { ChangeEntry } from "@/api/types";
 import { FlowSection } from "@/charts/FlowSection";
 import { GLYPH, IsoScene, stateColor, type IsoSceneHandle } from "@/components/live/IsoScene";
 import { LoadError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { buildModel, type FlowInput, type HeadInput, type LogEvent, type Model } from "@/engine/adapter";
-import { AGENT_TOOLS, agentLimits, STATE_LONG, STATE_TEXT, STATIONS, type StationKey } from "@/engine/catalog";
+import { AGENT_TOOLS, STATE_LONG, STATE_TEXT, STATIONS, type StationKey } from "@/engine/catalog";
 import type { ControlState, TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
 import { fmtNum, ready, t as tr, tp, type PlainKey } from "@/i18n";
 import "@/i18n/live";
 import "@/i18n/shared";
-import { rt, type RichMap } from "@/i18n/rich";
+import { rt } from "@/i18n/rich";
 import { afterLoadIdle } from "@/lib/capabilities";
 import { scenesAllowed } from "@/home/useScenes";
 import { phaseAt, plan, type Plan } from "@/engine/sim";
 import { exampleFlow, type ExampleSolution } from "@/fixtures/todayFlow";
 import { useApi } from "@/hooks/useApi";
-import { INHERITED, liveText, solutionFromRecord, topItems, visibleTop, whyText, type Solution, type Tone, type TopItem } from "@/lib/live";
 import { flowLevels, summarizeToday, withdrawnIds, type TodaySummary } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { paths } from "@/routes";
@@ -32,7 +31,7 @@ import { DataTable } from "@/charts/DataTable";
 import { STAGE_WIDE } from "@/charts/fx";
 import { SourceBeat } from "@/charts/SourceBeat";
 import { formatCount } from "@/components/magicui/number-ticker";
-import { beatsFromFlow, beatsFromHead, clockFrom, funnelFromFeed, funnelFromFlow, funnelSimulated, type FunnelK as FunnelKData } from "@/lib/liveCharts";
+import { applyHeadState, beatsFromFlow, beatsFromHead, clockFrom, funnelFromFeed, funnelFromFlow, funnelSimulated, type FunnelK as FunnelKData } from "@/lib/liveCharts";
 import { pulseFromFeed, pulseFromFlow, type Pulse } from "@/lib/pulse";
 
 /**
@@ -163,12 +162,14 @@ export function LivePage() {
   // «Recorrido» está en la cabecera, que se pinta sin esperar a los datos (LCP, VS-FRONT-6); la vista
   // lo recibe como una petición numerada.
   const [tourAsk, setTourAsk] = useState(0);
+  // La estación y el paso del agente solo salen si el agente está activo (o es el ejemplo, rotulado).
+  const agentOn = useMemo(() => example || (state.status === "ok" && agentShown(buildModel(state.data.flow, state.data.head))), [example, state]);
   return (
     <section aria-labelledby="vivo-titulo" className="space-y-4">
-      <LiveHeader example={example} onTour={() => setTourAsk((n) => n + 1)} />
+      <LiveHeader example={example} steps={tourSteps(agentOn).length} onTour={() => setTourAsk((n) => n + 1)} />
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
-      {state.status === "ok" && <LiveView data={state.data} tourAsk={tourAsk} />}
+      {state.status === "ok" && <LiveView data={state.data} tourAsk={tourAsk} agentOn={agentOn} />}
       {state.status === "ok" && <LiveCharts data={state.data} />}
       {/* Fuentes, como sección (VS-NAV-1). Bloque aparte: no suma al presupuesto de En vivo. Se
           monta cuando En vivo ya tiene su contenido: antes, la escena llegaba después y empujaba la
@@ -191,7 +192,12 @@ const SourcesSection = lazy(() =>
   }),
 );
 
-function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void }) {
+/** El agente solo se pinta si el documento lo da activo: con el agente apagado no hay estación ni paso (V1). */
+function agentShown(model: Model): boolean {
+  return !!model.agentDay && model.stations.agent.st !== "planned";
+}
+
+function LiveHeader({ example, steps, onTour }: { example: boolean; steps: number; onTour: () => void }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
       <div>
@@ -199,11 +205,15 @@ function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void 
           {tr("live.title")}
         </h1>
         <PagePurpose k="purpose.live" />
-        <p className="max-w-[70ch] text-muted-foreground">{tr("live.lead")}</p>
+        <p className="max-w-[70ch] text-muted-foreground">
+          {tr("live.lead")}
+          {/* Con `?ejemplo` no hay actualización: no se promete (V5). */}
+          {example ? "" : ` ${tr("live.refresh", { min: String(REFRESH_MS / 60_000) })}`}
+        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={onTour}>
-          {tr("live.tour")}
+          {tr("live.tour", { n: String(steps) })}
         </Button>
         {example ? null : (
           <Button variant="outline" size="sm" asChild>
@@ -333,12 +343,14 @@ const hhmmUtc = (iso: string) => `${iso.slice(11, 16)} UTC`;
 
 function LiveCharts({ data }: { data: LiveData }) {
   const example = !!data.example;
+  // El estado de cada fuente es el de la cabeza del feed (CTL-012); el documento da las lecturas.
   const beat = data.flowDoc
-    ? beatsFromFlow(data.flowDoc)
+    ? applyHeadState(beatsFromFlow(data.flowDoc), data.head.status === "ok" ? data.head.sources : null)
     : data.head.status === "ok" && data.head.sources
       ? beatsFromHead(data.head.generatedAt, data.head.sources)
       : null;
-  const clock = data.pulse ? clockFrom(data.pulse, data.flowDoc) : null;
+  const pulse = data.pulse;
+  const clock = pulse ? clockFrom(pulse, data.flowDoc) : null;
   return (
     <div className="grid gap-10" data-testid="live-charts">
       <ChartFrame
@@ -347,7 +359,7 @@ function LiveCharts({ data }: { data: LiveData }) {
         title={tr("live.beat.title")}
         data={beat?.via === "flow" ? (beat.simulatedRuns ? tr("live.beat.caption.sim") : tr("live.beat.caption")) : tr("live.beat.caption.head")}
         source={example ? "fixtures/todayFlow.ts" : beat?.via === "flow" ? "/v1/today/flow.json" : tr("live.src.head")}
-        status={example ? "example" : "real"}
+        status={example ? "example" : beat?.simulatedRuns ? "simulated" : "real"}
         missing={beat?.simulatedRuns ? "source_runs" : undefined}
       >
         {beat ? (
@@ -379,8 +391,8 @@ function LiveCharts({ data }: { data: LiveData }) {
         id="pulso"
         className={FRAME_BARE}
         title={tr("live.pulse.title")}
-        data={data.pulse?.via === "flow" ? tr("live.pulse.caption") : tr("live.pulse.caption.feed")}
-        source={example ? "fixtures/todayFlow.ts" : (data.pulse?.source ?? (data.pulseMissing === "alerts" ? "/v1/feed/alerts/changes" : "/v1/feed/all/changes"))}
+        data={pulse?.via === "flow" ? tr("live.pulse.caption") : tr("live.pulse.caption.feed")}
+        source={example ? "fixtures/todayFlow.ts" : (pulse?.source ?? (data.pulseMissing === "alerts" ? "/v1/feed/alerts/changes" : "/v1/feed/all/changes"))}
         status={example ? "example" : "real"}
       >
         {clock ? (
@@ -390,6 +402,12 @@ function LiveCharts({ data }: { data: LiveData }) {
               {tr("live.pulse.summary", { n: formatCount(clock.total), a: upTo(clock.levels.A + clock.levels.B + clock.levels.C, clock.atMost), day: clock.day })}
               {clock.complete ? "" : ` ${tr("live.pulse.partial")}`}
             </p>
+            {/* V9: las CVE sin hora de hoy no se reparten por horas inventadas: se dice cuántas faltan. */}
+            {clock.unplaced ? (
+              <p className="text-xs text-muted-foreground" data-testid="pulse-unplaced">
+                {tr("live.pulse.unplaced", { n: formatCount(clock.unplaced) })}
+              </p>
+            ) : null}
             <DataTable
               caption={tr("live.pulse.table")}
               head={[tr("live.pulse.axis"), tr("live.pulse.col.n"), tr("live.pulse.col.alerts")]}
@@ -452,26 +470,11 @@ function Lv({ lv, className }: { lv: string; className?: string }) {
   );
 }
 
-const toneColor: Record<Tone, string> = { signal: "var(--signal)", muted: "var(--muted-foreground)", active: "var(--state-active)" };
 const hhmm = (iso: string) => iso.slice(11, 16);
 const clockOf = (model: Model, t: number) => hhmm(new Date(model.windowStart + t * 60_000).toISOString());
 const fmtUsd = (n: number) => fmtNum(n, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 /** Código en línea de los pasos y del detalle de estación. */
 const code = (c: string) => <code className="font-mono text-[11.5px]">{c}</code>;
-
-function SolutionLine({ sol, short }: { sol: Solution | "error" | undefined; short?: boolean }) {
-  if (sol === undefined) return <span className="text-muted-foreground">{tr("live.fix.loading")}</span>;
-  if (sol === "error") return <span className="text-muted-foreground">{tr("live.fix.error")}</span>;
-  if (sol.fix) {
-    return short ? (
-      <span>{sol.product ? rt("live.fix.short.product", {}, { product: sol.product, fix: sol.fix }) : rt("live.fix.short", {}, { fix: sol.fix })}</span>
-    ) : (
-      <span>{sol.product ? rt("live.fix.version.product", {}, { product: sol.product, fix: sol.fix }) : rt("live.fix.version.generic", {}, { fix: sol.fix })}</span>
-    );
-  }
-  if (sol.mitigation) return short ? <span>{rt("live.fix.mitigation.short", {})}</span> : <span>{tr("live.fix.mitigation", { measure: sol.mitigation })}</span>;
-  return <span className="text-muted-foreground">{tr("live.fix.none")}</span>;
-}
 
 // -- vista --------------------------------------------------------------------------------------
 
@@ -493,16 +496,13 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
+function LiveView({ data, tourAsk, agentOn }: { data: LiveData; tourAsk: number; agentOn: boolean }) {
   const model = useMemo(() => buildModel(data.flow, data.head), [data.flow, data.head]);
   const plans = useMemo(() => plan(model.tracks), [model]);
-  const planById = useMemo(() => new Map(plans.map((p) => [p.track.id, p])), [plans]);
-  const ranked = useMemo(() => topItems(model, data.summary, data.flowDoc ?? undefined), [model, data.summary, data.flowDoc]);
   const reduced = useReducedMotion();
   const animated = model.tracks.length > 0;
 
   const [selected, setSelected] = useState<StationKey | null>(null);
-  const [follow, setFollow] = useState<string | null>(null);
   const [tour, setTour] = useState<number>(() => {
     try {
       return window.localStorage.getItem(TOUR_KEY) === "1" ? -1 : 0;
@@ -516,7 +516,6 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
   if (tourAsk !== tourSeen) {
     setTourSeen(tourAsk);
     setSelected(null);
-    setFollow(null);
     setTour(0);
   }
 
@@ -535,31 +534,9 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
     onFrame,
   });
   const t = replay.t;
-  const top = useMemo(() => visibleTop(ranked, planById, t), [ranked, planById, t]);
-
-  // Soluciones: del registro firmado de cada una (ADR-0029); en el ejemplo, del fixture.
-  const ids = top.map((x) => x.id).join(",");
-  const records = useApi<Record<string, VulnRecord | "error">>(
-    `live-records:${data.example ? "ej" : ids}`,
-    async (signal) => {
-      if (data.example || !ids) return {};
-      const got = await Promise.allSettled(top.map((x) => getVuln(x.id, signal)));
-      return Object.fromEntries(top.map((x, i) => [x.id, got[i].status === "fulfilled" ? (got[i] as PromiseFulfilledResult<VulnRecord>).value : "error"]));
-    },
-  );
-  const solutionOf = (id: string): Solution | "error" | undefined => {
-    if (data.example) {
-      const s = data.example[id];
-      return s ? { product: s.product, fix: s.fix, mitigation: s.mitigation } : "error";
-    }
-    if (records.status !== "ok") return records.status === "error" ? "error" : undefined;
-    const r = records.data[id];
-    return r === undefined ? undefined : r === "error" ? "error" : solutionFromRecord(r);
-  };
-
+  const steps = tourSteps(agentOn);
   const openStation = (k: StationKey) => {
     setSelected((s) => (s === k ? null : k));
-    setFollow(null);
     setTour(-1);
   };
   const endTour = () => {
@@ -605,26 +582,20 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
             </span>
           </div>
           <div ref={box} className="overflow-x-auto pt-2 sm:pt-10">
-            <IsoScene ref={scene} model={model} plans={plans} selected={selected} follow={follow} onOpen={openStation} reduced={reduced} />
+            <IsoScene ref={scene} model={model} plans={plans} selected={selected} follow={null} onOpen={openStation} reduced={reduced} />
           </div>
           <Legend />
         </Card>
 
-        <Card aria-labelledby="top-h" className={cn("grid gap-2.5 px-4 py-3.5", tour >= 0 && "border-signal")} data-testid="top-panel">
-          <h2 id="top-h" className="flex items-center justify-between gap-2 text-sm font-semibold">
-            {tr("live.top.title")} <span className="text-xs font-normal text-muted-foreground">{tr("live.top.caption")}</span>
+        <Card aria-labelledby="top-h" className={cn("grid content-start gap-2.5 px-4 py-3.5", tour >= 0 && "border-signal")} data-testid="top-panel">
+          <h2 id="top-h" className="text-sm font-semibold">
+            {tr("live.panel.title")}
           </h2>
-          <TopList model={model} items={top} planById={planById} t={t} follow={follow} summaryOk={data.flow.status === "ok" || data.summary !== null} anyToday={ranked.length > 0}
-            cut={data.flow.status !== "ok" && !data.alertsComplete}
-            solutionOf={solutionOf}
-            onPick={(id) => { setFollow((f) => (f === id ? null : id)); setSelected(null); setTour(-1); }} />
-          <div className="grid gap-2 border-t pt-2.5 text-[13px]" aria-live="polite" data-testid="detail">
+          <div className="grid gap-2 text-[13px]" aria-live="polite" data-testid="detail">
             {tour >= 0 ? (
-              <Tour step={tour} onNext={() => (tour >= TOUR.length - 1 ? endTour() : setTour(tour + 1))} onSkip={endTour} />
+              <Tour steps={steps} step={tour} onNext={() => (tour >= steps.length - 1 ? endTour() : setTour(tour + 1))} onSkip={endTour} />
             ) : selected ? (
               <StationPanel k={selected} model={model} t={t} onClose={() => setSelected(null)} />
-            ) : follow ? (
-              <CveDetail item={top.find((x) => x.id === follow)} plan={planById.get(follow)} model={model} t={t} sol={solutionOf(follow)} record={records.status === "ok" ? records.data[follow] : undefined} />
             ) : (
               <p className="text-xs text-muted-foreground">{tr("live.hint")}</p>
             )}
@@ -635,7 +606,7 @@ function LiveView({ data, tourAsk }: { data: LiveData; tourAsk: number }) {
       <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1.5fr]">
         <InputBay model={model} data={data} />
         <DecisionsBay model={model} data={data} />
-        <AgentBay model={model} plans={plans} t={t} />
+        {agentOn ? <AgentBay model={model} plans={plans} t={t} /> : null}
         <LogBay model={model} t={t} />
       </div>
       <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -667,126 +638,6 @@ function Legend() {
       <span>{tr("live.legend.noData")}</span>
       <span>{tr("data.planned")}</span>
     </div>
-  );
-}
-
-function TopList({ model, items, planById, t, follow, onPick, solutionOf, summaryOk, anyToday, cut }: {
-  model: Model; items: TopItem[]; planById: Map<string, Plan>; t: number; follow: string | null; onPick: (id: string) => void;
-  solutionOf: (id: string) => Solution | "error" | undefined; summaryOk: boolean; anyToday: boolean;
-  /** Sin documento, el feed de alertas se leyó a medias: una lista vacía no es «ninguna». */
-  cut: boolean;
-}) {
-  const { pathname, search } = useLocation();
-  const from = `${pathname}${search}`;
-  if (!summaryOk) return <p className="text-xs text-muted-foreground">{tr("error.feedAlerts")}</p>;
-  if (!items.length) {
-    if (cut && !anyToday) return <p role="status" className="text-xs text-muted-foreground">{tr("live.top.cut")}</p>;
-    return <p className="text-xs text-muted-foreground">{anyToday ? tr("live.top.replayEmpty") : tr("live.top.empty")}</p>;
-  }
-  return (
-    <>
-    {/* Con el feed de alertas a medias, la lista no es «todo lo que importa hoy»: lo dice. */}
-    {cut ? <p role="status" className="text-xs text-muted-foreground" data-testid="top-cut">{tr("live.top.cutMore")}</p> : null}
-    <ol className="grid content-start gap-2" data-testid="top-list">
-      {items.map((it) => {
-        const [lt, tone] = liveText(model, planById.get(it.id), t, it);
-        return (
-          // El ID enlaza a la ficha (VS-FRONT-IA-1, cambio 3); debajo, el botón que sigue la CVE en
-          // la escena. Dos objetivos separados, sin anidar ni solapar (WCAG 2.5.8, tamaño mínimo).
-          <li
-            key={it.id}
-            className={cn("grid grid-cols-[30px_minmax(0,1fr)] gap-x-2.5 rounded-[10px] border bg-surface-2 px-2.5 py-2 text-[13px] hover:border-signal", follow === it.id && "border-signal shadow-[inset_3px_0_0_var(--signal)]")}
-          >
-            <Lv lv={it.level} className="row-span-2 size-[26px] text-[13px]" />
-            {model.example ? (
-              <span className="inline-flex min-h-6 items-center font-mono text-[12.5px] font-semibold">{it.id}</span>
-            ) : (
-              <Link to={`${paths().detail}/${encodeURIComponent(it.id)}`} state={{ from }} className="inline-flex min-h-6 items-center justify-self-start font-mono text-[12.5px] font-semibold underline underline-offset-4">
-                {it.id}
-                <span className="sr-only">{tr("live.top.record")}</span>
-              </Link>
-            )}
-            <button type="button" aria-pressed={follow === it.id} onClick={() => onPick(it.id)} className="col-start-2 grid w-full gap-y-1 text-left">
-              <span className="sr-only">{tr("live.top.follow", { id: it.id })}</span>
-              <span className="text-[12.5px]" style={{ color: toneColor[tone] }}>{lt}</span>
-              <SolutionLine sol={solutionOf(it.id)} short />
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-    </>
-  );
-}
-
-function CveDetail({ item, plan, model, t, sol, record }: { item?: TopItem; plan?: Plan; model: Model; t: number; sol: Solution | "error" | undefined; record?: VulnRecord | "error" }) {
-  if (!item) return null;
-  const steps: [string, ReactNode, boolean][] = [];
-  const lvTag = (level: string): RichMap => ({ lv: () => <Lv lv={level} />, code });
-  if (plan) {
-    const c = plan.track, a = c.agent, at = (x: number) => clockOf(model, x);
-    steps.push([at(c.tObs), <>{tr("live.step.in", { source: c.source })}{c.late ? ` ${tr("source.late")}` : ""}</>, c.tObs > t]);
-    steps.push([at(plan.tRules), rt("live.step.rules", lvTag(c.rulesLevel), { reason: c.reason[0] ?? "" }), plan.tRules > t]);
-    if (a && c.tStart !== null && c.tEnd !== null) {
-      const blocked = a.blocked_urls ? tr("live.step.agent.blocked", { n: String(a.blocked_urls) }) : "";
-      steps.push([
-        at(c.tStart),
-        rt("live.step.agent", { code }, { r: String(a.fetched.record), a: String(a.fetched.advisory), c: String(a.fetched.code), blocked, steps: String(a.steps), max: String(a.max_steps) }),
-        c.tStart > t,
-      ]);
-      if (c.outcome !== "humano") {
-        steps.push([at(c.tEnd), <>{tr("live.step.dossier", { ok: String(a.claims_accepted), total: String(a.claims_accepted + a.claims_rejected) })}</>, c.tEnd > t]);
-      }
-      steps.push([
-        at(c.tEnd),
-        c.outcome === "bloqueada"
-          ? a.proposed === null
-            ? rt("live.step.propose.unknown", lvTag(c.final))
-            : rt("live.step.propose", lvTag(c.final), { proposed: a.proposed })
-          : c.outcome === "sube"
-            ? rt("live.step.e5", lvTag(c.final))
-            : c.outcome === "humano"
-              ? <>{tr("live.step.human")}</>
-              : rt("live.step.confirm", lvTag(c.final)),
-        c.tEnd > t,
-      ]);
-    }
-    if (plan.pub !== null) steps.push([at(plan.pub), <>{tr("live.step.signed", { at: at(plan.pub) })}</>, plan.pub > t]);
-  } else if (record && record !== "error") {
-    // Sin documento del día: su historial de nivel, del registro firmado (hechos con hora).
-    for (const h of record.database_specific.vuln_sentinel.level_history) {
-      steps.push([hhmm(h.at), rt("live.step.history", lvTag(h.level), { from: h.from, reason: h.reason[0] ?? "", by: h.decided_by ? ` · ${h.decided_by}` : "" }), false]);
-    }
-  }
-  return (
-    <>
-      <h3 className="text-xs font-semibold text-muted-foreground">
-        {item.id}
-        {record && record !== "error" && record.database_specific.vuln_sentinel.disputed
-          ? <span className="ml-2 rounded border px-1 text-xs" data-testid="live-disputed">{tr("live.cve.disputed")}</span>
-          : null}
-      </h3>
-      <p><b>{tr("live.cve.what")}</b> <SolutionLine sol={sol} /></p>
-      <p><b>{tr("live.cve.why", { level: item.level })}</b> {whyText(item.level, item.reason.includes(INHERITED) ? item.reason : plan ? plan.track.reason : item.reason.length ? item.reason : record && record !== "error" ? record.database_specific.vuln_sentinel.level_reason : [], item.outcome)}</p>
-      {steps.length ? (
-        <>
-          <h3 className="text-xs font-semibold text-muted-foreground">{plan ? tr("live.cve.path") : tr("live.cve.history")}</h3>
-          <ol className="grid gap-1.5">
-            {steps.map(([tm, tx, future], i) => (
-              <li key={i} className={cn("grid grid-cols-[42px_minmax(0,1fr)] gap-2", future && "opacity-40")}>
-                <time className="font-mono text-[11.5px] text-muted-foreground tabular-nums">{tm}</time>
-                <span>{tx}</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : null}
-      {model.example ? null : (
-        <p>
-          <Link className="underline underline-offset-4" to={`${paths().detail}/${encodeURIComponent(item.id)}`} state={{ from: paths().live }}>{tr("live.cve.full")}</Link>
-        </p>
-      )}
-    </>
   );
 }
 
@@ -824,7 +675,7 @@ function StationPanel({ k, model, t, onClose }: { k: StationKey; model: Model; t
   );
 }
 
-/** Los cinco pasos del recorrido: título y texto (`live.tour.*`). */
+/** Los pasos del recorrido: título y texto (`live.tour.*`). El del agente solo si está activo (V1). */
 const TOUR: [PlainKey, PlainKey][] = [
   ["live.tour.1.title", "live.tour.1"],
   ["live.tour.2.title", "live.tour.2"],
@@ -833,17 +684,21 @@ const TOUR: [PlainKey, PlainKey][] = [
   ["live.tour.5.title", "data.planned"],
 ];
 
-function Tour({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
-  const [h, tx] = TOUR[step];
+function tourSteps(agentOn: boolean): [PlainKey, PlainKey][] {
+  return agentOn ? TOUR : TOUR.filter((_, i) => i !== 2);
+}
+
+function Tour({ steps, step, onNext, onSkip }: { steps: [PlainKey, PlainKey][]; step: number; onNext: () => void; onSkip: () => void }) {
+  const [h, tx] = steps[step];
   const next = useRef<HTMLButtonElement>(null);
   useEffect(() => next.current?.focus({ preventScroll: true }), [step]);
   return (
     <>
-      <h3 className="text-xs font-semibold text-muted-foreground">{tr("live.tour.step", { n: String(step + 1), total: String(TOUR.length) })}</h3>
+      <h3 className="text-xs font-semibold text-muted-foreground">{tr("live.tour.step", { n: String(step + 1), total: String(steps.length) })}</h3>
       <p className="text-[15px] font-semibold">{tr(h)}</p>
       <p>{tr(tx)}</p>
       <div className="flex gap-2">
-        <Button ref={next} variant="outline" size="sm" onClick={onNext}>{step === TOUR.length - 1 ? tr("live.tour.end") : tr("live.tour.next")}</Button>
+        <Button ref={next} variant="outline" size="sm" onClick={onNext}>{step === steps.length - 1 ? tr("live.tour.end") : tr("live.tour.next")}</Button>
         <Button variant="ghost" size="sm" onClick={onSkip}>{tr("live.tour.skip")}</Button>
       </div>
     </>
@@ -866,13 +721,17 @@ function Bay({ title, chip, children, id }: { title: string; chip?: ReactNode; c
 function InputBay({ model, data }: { model: Model; data: LiveData }) {
   const total = model.counts ? model.counts.ingested : data.dayLevels?.total ?? null;
   const complete = model.counts ? model.countsComplete : data.dayLevels?.complete ?? false;
+  // Un nombre por población: con documento, «revisadas» (`counts.ingested`); con el feed completo, «con cambios».
+  const name = tr(model.counts ? "live.in.reviewed" : "live.in.changed");
   const per = data.flowDoc ? model.sources.map((s) => data.flowDoc!.cves.filter((c) => c.source === s.name).length) : null;
+  // `cves` va recortado si el documento no está completo: cada recuento por fuente es «al menos» (V10).
+  const perCut = !!data.flowDoc && !data.flowDoc.complete;
   const mx = per ? Math.max(1, ...per) : 1;
   return (
     <Bay id="bay-in" title={tr("live.bay.in")} chip={model.asOf ? `${hhmm(model.asOf)} UTC` : undefined}>
       <div className="text-[34px] leading-none font-semibold tabular-nums" data-testid="bay-ingested">
         {total === null ? "—" : `${complete ? "" : tr("live.bay.atLeast")}${total}`}
-        <small className="ml-1 text-sm font-normal text-muted-foreground">{tr("live.bay.cveToday")}</small>
+        <small className="ml-1 text-sm font-normal text-muted-foreground">{name}</small>
       </div>
       {model.sources.length ? (
         <div className="grid grid-cols-[minmax(0,90px)_minmax(0,1fr)_minmax(34px,max-content)] items-center gap-x-2 gap-y-1.5 text-[12.5px]">
@@ -884,7 +743,7 @@ function InputBay({ model, data }: { model: Model; data: LiveData }) {
                 <span className="h-1.5 overflow-hidden rounded bg-surface-2">
                   {per ? <i className="block h-full rounded" style={{ width: `${((per[i] / mx) * 100).toFixed(0)}%`, background: down ? stateColor("degraded") : "var(--signal)" }} /> : null}
                 </span>
-                <span className="text-right whitespace-nowrap tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? (s.status.toLowerCase() === "partial" ? tr("live.bay.partial") : tr("source.unknown.short")) : per ? per[i] : "OK"}</span>
+                <span className="text-right whitespace-nowrap tabular-nums" style={down ? { color: stateColor("degraded") } : undefined}>{down ? (s.status.toLowerCase() === "partial" ? tr("live.bay.partial") : tr("source.unknown.short")) : per ? `${perCut ? tr("live.bay.atLeast") : ""}${per[i]}` : "OK"}</span>
               </span>
             );
           })}
@@ -953,7 +812,6 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
   // Con el agente apagado el documento del día trae `agent_day` a cero y sus controles «previsto»
   // (`agent_disabled`): ni «en espera» ni investigaciones de hoy, que dirían que está funcionando.
   if (!model.agentDay || st.st === "planned") {
-    const lim = agentLimits();
     return (
       <Bay id="bay-ag" title={tr("live.agent.title")}>
         <div>
@@ -962,7 +820,7 @@ function AgentBay({ model, plans, t }: { model: Model; plans: Plan[]; t: number 
         {/* Con documento, la evidencia de la estación es un código de la API, no una frase. */}
         {model.agentDay ? null : <p className="text-xs text-muted-foreground">{st.ev}</p>}
         <p className="text-xs text-muted-foreground">
-          {rt("live.agent.tools.label", { tools: () => AGENT_TOOLS.map((x, i) => <span key={x}>{i ? tr("live.agent.tools.and") : ""}<code className="font-mono">{x}</code></span>) }, { steps: lim.steps, usd: lim.usd })}
+          {rt("live.agent.tools.label", { tools: () => AGENT_TOOLS.map((x, i) => <span key={x}>{i ? tr("live.agent.tools.and") : ""}<code className="font-mono">{x}</code></span>) })}
         </p>
       </Bay>
     );

@@ -12,9 +12,9 @@ export default {
   "data.simulated.until": "Simulated until the API publishes this series.",
 
   // -- summary -------------------------------------------------------------------------------------------------
-  "trends.summary.empty": "No day with alerting evaluations yet up to {date}: the series will start with the first one.",
+  "trends.summary.empty": "No day with alerting evaluations yet up to {date} (UTC): the series will start with the first one.",
   "trends.summary.example": "Example: ",
-  "trends.summary.last": "Last 30 days, up to {date}: {alerts} (A {a} · B {b} · C {c}), over {days} with data.",
+  "trends.summary.last": "Last 30 days, up to {date} (UTC): {alerts} (A {a} · B {b} · C {c}), over {days} with data.",
   "trends.summary.prev.none": "No data for the previous 30 days to compare.",
   "trends.summary.prev": "Previous 30 days: {total}, over {days} with data ({diff}).",
   "trends.summary.same": "same",
@@ -43,9 +43,11 @@ export default {
   "trends.waves.demo": "the demo series",
 
   // -- N · a year -----------------------------------------------------------------------------------------------------
-  "trends.year.title": "A year of alerting evaluations",
+  "trends.year.title": "Alerting evaluations per day, last 12 months",
   "trends.year.caption": "Alerting evaluations per day over the last 12 months, and days with an A. Dashed: no data.",
   "trends.year.demo": "No day with data yet: this year is example data.",
+  "trends.year.few.one": "There is {n} day with data: the year chart appears from {min}.",
+  "trends.year.few.other": "There are {n} days with data: the year chart appears from {min}.",
   "trends.year.none": "No day with data yet: every square shows as “no data”.",
   "trends.year.summary": "{n} alerting evaluations over {days} days with data, since {from}; {a} days with level A.",
   "trends.year.withA": "Days with A",
@@ -63,8 +65,8 @@ export default {
   "trends.year.demoTag": "the demo year",
 
   // -- Q · vendor rank ------------------------------------------------------------------------------------------------
-  "trends.vendors.title": "Weekly vendor rank by alerting evaluations",
-  "trends.vendors.caption": "Alerting evaluations per vendor and week, last 8 weeks.",
+  "trends.vendors.title": "Weekly vendor rank by alerting evaluations, last 8 weeks",
+  "trends.vendors.caption": "Alerting evaluations per vendor and week. The 6 with the most are shown; the rest, and those with no vendor, are counted apart.",
   "trends.links.vendor": "View their alerts in Alerts",
   "trends.col.vendor": "Vendor",
   "trends.rank.cell": "{rank} ({score})",
@@ -74,13 +76,13 @@ export default {
   "trends.bump.week": "week −{n}",
   "trends.bump.axis": "Rank by alerting evaluations",
   "trends.bump.rank": "#{n}",
-  "trends.vendors.unattributed.one": "{n} alerting evaluation in these 8 weeks has no published vendor: it isn't ranked.",
-  "trends.vendors.unattributed.other": "{n} alerting evaluations in these 8 weeks have no published vendor: they aren't ranked.",
+  "trends.vendors.totals": "Of {total} alerting evaluations in these 8 weeks: {shown} in the ranking, {hidden} from other vendors outside the top 6 and {unattributed} with no published vendor.",
+  "trends.vendors.empty": "No alerting evaluation in these 8 weeks has a published vendor: there is no ranking to draw.",
   "trends.bump.missing": "alerting evaluations per vendor and week (alerts.by_vendor)",
   "trends.bump.demo": "demo vendors",
 
   // -- P · radar by device type -------------------------------------------------------------------------------------------
-  "trends.devices.title": "Alerting evaluations by device type",
+  "trends.devices.title": "Alerting evaluations by device type, last 30 days and the previous 30",
   "trends.devices.caption": "Last 30 days vs. the previous 30. Reviewed CVEs by type are simulated.",
   "trends.devices.caption.real": "Last 30 days vs. the previous 30, and reviewed CVEs by type over the last 30.",
   "trends.links.type": "View a type's alerts in Alerts",
