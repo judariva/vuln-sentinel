@@ -459,17 +459,15 @@ describe("CA-3: el título que pinta una cifra lleva su nombre del glosario", ()
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).join(" | ")).toMatch(/alertas? con novedad hoy/i);
   });
 
-  it("Inicio: las tarjetas, los tipos y la firma dicen «con novedad hoy»; la serie dice qué es la columna de hoy", async () => {
+  it("Inicio: las cifras, las tarjetas y la firma dicen «con novedad hoy»", async () => {
     await show("/");
     // El título de espera ya dice «con novedad hoy»: se espera al del día, con sus alertas.
     await waitFor(() => expect(document.getElementById("h-hoy")).toHaveTextContent("con novedad hoy, por urgencia"));
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Alertas con novedad hoy por tipo de equipo");
-    expect(text).toContain("Evaluaciones con alerta por día, últimos 30 días; hoy, alertas con novedad hoy");
+    expect(text).toContain("Alertas con novedad hoy, sin contar las retiradas.");
     expect(screen.getByTestId("signature")).toHaveTextContent("alertas con novedad hoy");
-    // El globo de la columna de hoy (la escena 3D no se monta en jsdom) no la llama «evaluaciones».
-    expect(DICT.es["home.days3d.todayAlerts"]).toContain("con novedad hoy");
-    expect(DICT.en["home.days3d.todayAlerts"]).toContain("new or changed today");
+    // Inicio ya no pinta la serie de 30 días («evaluaciones con alerta por día»): no mezcla poblaciones.
+    expect(text).not.toMatch(/evaluaciones con alerta/i);
   });
 
   it("Inicio sin ninguna alerta vigente: lo dice así y no que no haya nada que actuar", async () => {
@@ -478,7 +476,6 @@ describe("CA-3: el título que pinta una cifra lleva su nombre del glosario", ()
     const text = document.body.textContent ?? "";
     expect(text).toContain("El feed de alertas no tiene ninguna alerta vigente.");
     expect(text).not.toContain("nada que actuar");
-    expect(text).toContain("Las alertas sin tipo de equipo conocido salen en «Sin clasificar».");
   });
 
   it("En vivo: la cifra de «Decisiones» son alertas con novedad hoy", async () => {

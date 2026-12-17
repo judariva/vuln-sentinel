@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { funnel } from "@/api/metrics";
-import type { AlertsLatest, ChangeEntry, ChangesPage, MetricRow } from "@/api/types";
+import type { AlertsLatest, ChangeEntry, ChangesPage } from "@/api/types";
 import { App } from "@/App";
 import type { TodayFlow } from "@/engine/contract";
 import { openRows } from "@/hoy/data";
@@ -152,17 +152,21 @@ describe("D3-4 · today-flow 1.2.0: el portal resta las retiradas con nivel", ()
     expect(levels).not.toHaveTextContent("retirada");
   });
 
+  const level = async (lv: string) => {
+    const k = (await screen.findByTestId("kpis")).querySelectorAll(".vs-kpi");
+    return [...k].find((e) => e.querySelector("small")?.textContent?.startsWith(`Nivel ${lv}`))!.querySelector("[data-value]")!.getAttribute("data-value");
+  };
+
   it("Inicio con documento 1.2.0: hoy, 1 alerta (A), no 2; la B retirada no cuenta", async () => {
     stub({ "/v1/today/flow.json": flow12([B_ID]) });
     renderAt("/");
-    // El contador de las cifras anima desde 0 (en jsdom no arranca): se lee el texto accesible.
-    await waitFor(() => expect(screen.getByText(/Hoy, alertas con novedad hoy:/)).toHaveTextContent("Hoy, alertas con novedad hoy: 1: 1 A, 0 B y 0 C."));
+    expect([await level("A"), await level("B"), await level("C")]).toEqual(["1", "0", "0"]);
   });
 
   it("mutante: Inicio con documento 1.1.0, 2 alertas como hasta ahora", async () => {
     stub({ "/v1/today/flow.json": flow11 });
     renderAt("/");
-    await waitFor(() => expect(screen.getByText(/Hoy, alertas con novedad hoy:/)).toHaveTextContent("Hoy, alertas con novedad hoy: 2: 1 A, 1 B y 0 C."));
+    expect([await level("A"), await level("B"), await level("C")]).toEqual(["1", "1", "0"]);
   });
 });
 
@@ -232,70 +236,6 @@ describe("Inicio sin documento y feed de alertas a medias: ninguna cifra suena a
     stub(cutRoutes({ ...changes, has_more: false, next: null }, latest));
     renderAt("/");
     expect(await screen.findByRole("link", { name: "Ver las alertas con novedad hoy (7)" })).toBeInTheDocument();
-  });
-
-  it("el plano: «Al menos N equipos afectados»", async () => {
-    const { changes, latest } = sevenAlerts();
-    stub(cutRoutes(changes, latest));
-    renderAt("/");
-    await waitFor(() => expect(screen.getByTestId("plan-summary")).toHaveTextContent(/^Al menos \d+ equipos? afectados? hoy en el plano/));
-  });
-
-  it("mutante: con el feed entero, sin «Al menos»", async () => {
-    const { changes, latest } = sevenAlerts();
-    stub(cutRoutes({ ...changes, has_more: false, next: null }, latest));
-    renderAt("/");
-    await waitFor(() => expect(screen.getByTestId("plan-summary")).toHaveTextContent(/equipos? afectados? hoy en el plano/));
-    expect(screen.getByTestId("plan-summary")).not.toHaveTextContent("Al menos");
-  });
-
-  it("la nota de cada nivel suma hoy, que es un mínimo: «al menos»", async () => {
-    stub(cutRoutes());
-    renderAt("/");
-    const kpis = await screen.findByTestId("kpis");
-    await waitFor(() => expect(within(kpis).getByText("Nivel A hoy").closest(".vs-kpi")!.querySelector("em")).toHaveTextContent(/^al menos 1 en 1 día$/));
-  });
-
-  it("mutante: con el feed entero, la suma sin «al menos»", async () => {
-    stub(cutRoutes(CHANGES));
-    renderAt("/");
-    const kpis = await screen.findByTestId("kpis");
-    await waitFor(() => expect(within(kpis).getByText("Nivel A hoy").closest(".vs-kpi")!.querySelector("em")).toHaveTextContent(/^1 en 1 día$/));
-  });
-});
-
-describe("discSeries: sin el feed de alertas no se restan cuentas distintas", () => {
-  const row = (day: string, metric: string, dimension: string, value: number): MetricRow => ({ day, metric, dimension, value });
-  // Sin feed de alertas, Inicio fecha «hoy» con el reloj del navegador: el día anterior es ayer de verdad.
-  const before = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  const metrics = { from: before, to: before, rows: [row(before, "ingested.by_device_type", "server", 700), row(before, "funnel.alerted", "A", 3)] };
-  it("feed de alertas caído: «Descartados» no pinta línea (700 − 3 mezclaría revisadas con funnel.alerted)", async () => {
-    // Sin `/v1/feed/alerts/*`: el feed de alertas no se puede leer.
-    stub({ "/v1/feed/all/changes": { ...CHANGES, feed: "all" }, "/v1/metrics/daily.json": metrics });
-    renderAt("/");
-    const kpis = await screen.findByTestId("kpis");
-    // Espera a que lleguen las métricas: la serie empieza en el día anterior.
-    await screen.findByTestId("series-start");
-    const disc = within(kpis).getByText("Descartados con motivo").closest(".vs-kpi")!;
-    expect(disc.querySelector("svg")).toBeNull();
-  });
-});
-
-describe("Hero: la tabla oculta del plano simulado lleva la marca «Simulado»", () => {
-  it("documento sin tipo de equipo: plano simulado y su tabla lo dice", async () => {
-    const d = structuredClone(flow11) as unknown as TodayFlow;
-    for (const c of d.cves) delete c.device_type;
-    stub({ "/v1/today/flow.json": d });
-    renderAt("/");
-    const table = await openTable(/Equipos afectados hoy por tipo y fabricante/);
-    expect(within(table).getByTestId("table-simulated")).toHaveTextContent("Simulado: estas filas no son datos reales.");
-  });
-
-  it("mutante: con tipo de equipo, sin marca", async () => {
-    stub({ "/v1/today/flow.json": flow11 });
-    renderAt("/");
-    const table = await openTable(/Equipos afectados hoy por tipo y fabricante/);
-    expect(within(table).queryByTestId("table-simulated")).toBeNull();
   });
 });
 

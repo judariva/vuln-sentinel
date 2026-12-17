@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
@@ -6,7 +6,7 @@ import { buildModel } from "@/engine/adapter";
 import { isTodayFlow, withWithdrawn, type TodayFlow } from "@/engine/contract";
 import { Clock24 } from "@/charts/Clock24";
 import { cnt as funnelCnt, funnelKey } from "@/charts/FunnelK";
-import { dayFromFlow, riverFates } from "@/lib/day";
+import { dayFromFlow } from "@/lib/day";
 import { topItems } from "@/lib/live";
 import { clockFrom, funnelFromFlow } from "@/lib/liveCharts";
 import { pulseFromFlow } from "@/lib/pulse";
@@ -60,6 +60,9 @@ function truncated(d: TodayFlow): TodayFlow {
   return d;
 }
 
+/** La cifra (`<b>`) del KPI de Inicio con ese rótulo. */
+const kpiB = (label: string) => (screen.getByTestId("kpis").querySelectorAll(".vs-kpi") as NodeListOf<HTMLElement>).item([...screen.getByTestId("kpis").querySelectorAll(".vs-kpi small")].findIndex((e) => e.textContent === label)).querySelector("b")!;
+
 describe("1 · 1.2.0 recortado: las cifras del documento son un máximo, nunca exactas", () => {
   it("dayFromFlow: resta la retirada que ve y marca `atMost`", () => {
     const day = dayFromFlow(truncated(flow12([B_ID])));
@@ -86,15 +89,16 @@ describe("1 · 1.2.0 recortado: las cifras del documento son un máximo, nunca e
     renderAt("/");
     expect(await screen.findByTestId("home-atmost")).toHaveTextContent("pueden incluir CVE retiradas");
     expect(await screen.findByRole("heading", { name: "Como mucho 2 alertas con novedad hoy, por urgencia" })).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByText(/Hoy, alertas con novedad hoy:/)).toHaveTextContent("Hoy, alertas con novedad hoy: como mucho 2: como mucho 1 A, 0 B y como mucho 1 C."),
-    );
+    await waitFor(() => expect(kpiB("Nivel A hoy")).toHaveTextContent("como mucho 1"));
+    expect(kpiB("Nivel B hoy")).toHaveTextContent(/^B?0$/);
+    expect(kpiB("Nivel C hoy")).toHaveTextContent("como mucho 1");
   });
 
   it("mutante: Inicio con 1.2.0 entero, sin aviso ni «como mucho»", async () => {
     stub({ "/v1/today/flow.json": flow12([B_ID]) });
     renderAt("/");
-    await waitFor(() => expect(screen.getByText(/Hoy, alertas con novedad hoy:/)).toHaveTextContent("Hoy, alertas con novedad hoy: 1: 1 A, 0 B y 0 C."));
+    await waitFor(() => expect(kpiB("Nivel A hoy")).toHaveTextContent(/^A1$/));
+    expect(kpiB("Nivel A hoy")).not.toHaveTextContent("como mucho");
     expect(screen.queryByTestId("home-atmost")).toBeNull();
   });
 
@@ -134,29 +138,20 @@ describe("1 · 1.2.0 recortado: las cifras del documento son un máximo, nunca e
 });
 
 describe("1b · 1.2.0 recortado: el resto de cifras de alertas de Inicio, Hoy y En vivo (revisión)", () => {
-  it("Inicio: embudo sin cifras de alertas, río y firma con «como mucho», nota de descartadas", async () => {
+  it("Inicio: cifras con «como mucho» y enlace con cota", async () => {
     stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
     renderAt("/");
-    await waitFor(() => expect(screen.getByTestId("river-summary")).toHaveTextContent("A como mucho 1 · B 0 · C como mucho 1"));
-    const kpis = await screen.findByTestId("kpis");
-    expect(within(kpis).getByText("Descartados con motivo").closest(".vs-kpi")!.querySelector("em")).toHaveTextContent("un mínimo: la lista del documento del día va recortada");
+    await waitFor(() => expect(kpiB("Nivel A hoy")).toHaveTextContent("como mucho 1"));
     expect(await screen.findByRole("link", { name: "Ver las alertas con novedad hoy (como mucho 2)" })).toBeInTheDocument();
   });
 
-  it("Inicio: embudo «Sin datos» en las etapas de alertas; gravedad, firma, descartadas y río con su cota", async () => {
+  it("Inicio: embudo «Sin datos» en las etapas de alertas y firma con su cota", async () => {
     stub({ "/v1/today/flow.json": truncated(flow12([B_ID])) });
     renderAt("/");
     const funnel = await screen.findByTestId("funnel-steps");
     await waitFor(() => expect(funnel).toHaveTextContent(/Sin datos\s*con alerta: A, B o C/));
     expect(funnel).toHaveTextContent(/Sin datos\s*con explotación conocida \(A\)/);
-    expect(screen.getByText(/alertas con nota y EPSS/)).toHaveTextContent("de como mucho 2 alertas con nota y EPSS");
     expect(screen.getByText(/alertas con novedad hoy: como mucho 2\)/)).toBeInTheDocument();
-    const kpis = screen.getByTestId("kpis");
-    expect(within(kpis).getByText("Descartados con motivo").closest(".vs-kpi")!).toHaveTextContent("al menos 2");
-    const river = screen.getByTestId("river");
-    expect(river.querySelector('[data-cnt="A"]')).toHaveTextContent("como mucho 1");
-    expect(river.querySelector('[data-cnt="B"]')).toHaveTextContent(/^0$/);
-    expect(river.querySelector('[data-cnt="d1"]')).toHaveTextContent("al menos");
   });
 
   it("mutante: Inicio con 1.2.0 entero, embudo con cifras y firma exacta", async () => {
@@ -165,14 +160,13 @@ describe("1b · 1.2.0 recortado: el resto de cifras de alertas de Inicio, Hoy y 
     const funnel = await screen.findByTestId("funnel-steps");
     await waitFor(() => expect(funnel).not.toHaveTextContent("Sin datos"));
     expect(screen.getByText(/alertas con novedad hoy: 1\)/)).toBeInTheDocument();
-    expect(screen.getByTestId("river").querySelector('[data-cnt="A"]')).toHaveTextContent(/^1$/);
   });
 
-  it("mutante: Inicio con 1.2.0 entero, río con cifras exactas y enlace sin cota", async () => {
+  it("mutante: Inicio con 1.2.0 entero, cifras exactas y enlace sin cota", async () => {
     stub({ "/v1/today/flow.json": flow12([B_ID]) });
     renderAt("/");
-    await waitFor(() => expect(screen.getByTestId("river-summary")).toHaveTextContent("A 1 · B 0 · C 0"));
-    expect(screen.getByTestId("river-summary")).not.toHaveTextContent("como mucho");
+    await waitFor(() => expect(kpiB("Nivel A hoy")).toHaveTextContent(/^A1$/));
+    expect(screen.getByTestId("kpis")).not.toHaveTextContent("como mucho");
   });
 
   it("Hoy: el radar dice «como mucho» y no afirma «n de las total»", async () => {
@@ -246,16 +240,6 @@ describe("rótulos de los gráficos con la lista recortada (revisión de cobertu
     expect(funnelKey(k)).not.toBe(funnelKey({ ...k, atMost: undefined }));
   });
 
-  it("río: C con «como mucho», «no llegan a C» sin cota y «descartadas en la limpieza» como mínimo exacto", async () => {
-    const d = truncated(flow12([B_ID]));
-    stub({ "/v1/today/flow.json": d });
-    renderAt("/");
-    const river = await screen.findByTestId("river");
-    const fates = riverFates(dayFromFlow(d), { eligible: d.counts.eligible });
-    await waitFor(() => expect(river.querySelector('[data-cnt="C"]')).toHaveTextContent("como mucho 1"));
-    expect(river.querySelector('[data-cnt="d2"]')).toHaveTextContent(new RegExp(`^${fates.d2}$`));
-    expect(river.querySelector('[data-cnt="d1"]')).toHaveTextContent(new RegExp(`^al menos ${fates.d1}$`));
-  });
 });
 
 describe("puerta: casos límite (revisión de cobertura)", () => {
@@ -390,21 +374,20 @@ describe("4 · coherencia por nivel: ninguna cifra sale negativa ni exacta sin s
 describe("5 · Inicio con el feed de alertas cortado: «Sin datos», nunca «al menos 0»", () => {
   const CUT = { ...CHANGES, has_more: true, next: `${DAY}T13:05:00Z,VS-CVE-2099-1004` };
   const routes = (alerts: typeof CHANGES) => ({ "/v1/feed/all/changes": { ...CHANGES, feed: "all" }, "/v1/feed/alerts/changes": alerts, "/v1/feed/alerts/latest.json": LATEST });
-  const note = (kpis: HTMLElement, label: string) => within(kpis).getByText(label).closest(".vs-kpi")!.querySelector("em");
 
-  it("nivel B sin ninguna: la nota dice «Sin datos»", async () => {
+  it("nivel B sin ninguna: la cifra dice «Sin datos»", async () => {
     stub(routes(CUT));
     renderAt("/");
     const kpis = await screen.findByTestId("kpis");
-    await waitFor(() => expect(note(kpis, "Nivel B hoy")).toHaveTextContent(/^Sin datos$/));
+    await waitFor(() => expect(kpiB("Nivel B hoy")).toHaveTextContent(/^BSin datos$/));
     expect(kpis).not.toHaveTextContent("al menos 0");
   });
 
-  it("mutante: con el feed entero, «0 en 1 día»", async () => {
+  it("mutante: con el feed entero, un 0 es 0", async () => {
     stub(routes(CHANGES));
     renderAt("/");
-    const kpis = await screen.findByTestId("kpis");
-    await waitFor(() => expect(note(kpis, "Nivel B hoy")).toHaveTextContent(/^0 en 1 día$/));
+    await screen.findByTestId("kpis");
+    await waitFor(() => expect(kpiB("Nivel B hoy")).toHaveTextContent(/^B0$/));
   });
 });
 

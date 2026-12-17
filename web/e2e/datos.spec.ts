@@ -89,18 +89,30 @@ test("Inicio con el feed de alertas cortado: «Sin datos», nunca 0 ni «ningún
   await expect(page.getByTestId("feed-error")).toBeVisible();
   const kpis = page.getByTestId("kpis");
   for (const lv of ["A", "B", "C"]) await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("b")).toHaveText(`${lv}Sin datos`);
-  await expect(page.getByTestId("plan-summary")).not.toContainText("Ningún equipo afectado");
-  await expect(page.getByTestId("river-summary")).toContainText("sin datos");
+  await expect(page.getByTestId("alert-cards")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Ningún equipo afectado");
+  await expect(kpis.locator(".vs-kpi", { hasText: "CVE revisadas hoy" }).locator("b")).toHaveText("Sin datos");
+  await expect(page.locator('[data-chart="embudo"]')).toHaveAttribute("data-status", "unavailable");
+  await expect(page.getByTestId("river")).toHaveCount(0);
 });
 
-test("Inicio con el documento del día: A, B y C son los de flow.json (mutante de CA-1)", async ({ page, request }) => {
-  const flow = await api<Parameters<typeof levelsMinusWithdrawn>[0]>(request, "/v1/today/flow.json");
+test("Inicio con el documento del día: revisadas, A, B y C y el embudo son los de flow.json (mutante de CA-1)", async ({ page, request }) => {
+  const flow = await api<Parameters<typeof levelsMinusWithdrawn>[0] & { counts: Record<string, number> }>(request, "/v1/today/flow.json");
   const want = levelsMinusWithdrawn(flow);
   await page.goto("/");
   const kpis = page.getByTestId("kpis");
+  await expect(kpis.locator(".vs-kpi", { hasText: "CVE revisadas hoy" }).locator("[data-value]")).toHaveAttribute("data-value", String(flow.counts.ingested));
   for (const lv of ["A", "B", "C"]) {
     await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("[data-value]")).toHaveAttribute("data-value", String(want[lv]));
   }
+  // Un solo gráfico, real: su primera etapa son las revisadas y la última, las A.
+  await expect(page.locator("[data-chart]")).toHaveCount(1);
+  const embudo = page.locator('[data-chart="embudo"]');
+  await expect(embudo).toHaveAttribute("data-status", "real");
+  const steps = embudo.getByTestId("funnel-steps").locator("[data-value]");
+  await expect(steps.first()).toHaveAttribute("data-value", String(flow.counts.ingested));
+  await expect(steps.last()).toHaveAttribute("data-value", String(flow.counts.A));
+  await expect(page.locator('[data-status="simulated"]')).toHaveCount(0);
 });
 
 test("Hoy carga un documento con observed_at y since a null (CA-3)", async ({ page, request }) => {
@@ -162,7 +174,7 @@ test("Inicio y Hoy sin alertas del día: «siguen n alertas vigentes» con las d
   await page.route("**/v1/today/flow.json", (r) => r.fulfill({ json: doc }));
   await page.goto("/");
   await expect(page.getByTestId("cards-empty")).toContainText(`siguen ${n} alertas vigentes de días anteriores`);
-  await expect(page.getByTestId("plan-summary")).toContainText(`siguen ${n} alertas vigentes de días anteriores`);
+  await expect(page.getByTestId("plan-summary")).toHaveCount(0);
   await page.goto("/hoy");
   await expect(page.getByTestId("today-active")).toContainText(`Siguen ${n} alertas vigentes de días anteriores.`);
 });
@@ -223,18 +235,7 @@ test("En vivo sin documento ni latest.json: «Decisiones» no reparte por nivel 
   await expect(bay.getByTestId("bay-levels")).toHaveCount(0);
 });
 
-test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es la de /v1/metrics/daily.json (CA-1)", async ({ page, request }) => {
-  const m = await api<{ to: string; rows: Row[] }>(request, "/v1/metrics/daily.json");
-  // «Hoy» es el día siguiente al último con métricas: así hay días anteriores que promediar.
-  const today = new Date(Date.parse(`${m.to}T12:00:00Z`) + 86_400_000);
-  const day = today.toISOString().slice(0, 10);
-  const from = new Date(today.getTime() - 29 * 86_400_000).toISOString().slice(0, 10);
-  const rows = m.rows.filter((r) => (r.metric === "funnel.alerted" || r.metric === "funnel.ingested") && r.day >= from && r.day < day);
-  const n = new Set(rows.map((r) => r.day)).size;
-  expect(n).toBeGreaterThan(0);
-  const alerted = rows.filter((r) => r.metric === "funnel.alerted" && ["A", "B", "C"].includes(r.dimension)).reduce((s, r) => s + r.value, 0);
-  const avg = (alerted / n).toFixed(1).replace(".", ",");
-  await page.clock.setFixedTime(today);
+test("Inicio con el feed cortado: el embudo no da cifra de alertas y no mezcla la serie de 30 días (CA-1, I6)", async ({ page }) => {
   await page.route("**/v1/today/flow.json", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
   await page.route("**/v1/feed/alerts/**", (r) => r.abort());
   await page.goto("/");
@@ -243,7 +244,9 @@ test("Inicio con el feed cortado: el embudo no da cifra de alertas y la media es
   await expect(steps).toHaveCount(5);
   await expect(steps.nth(3)).toHaveText("Sin datos");
   await expect(steps.nth(4)).toHaveText("Sin datos");
-  await expect(page.locator("#cifras")).toContainText(`media de ${avg} evaluaciones con alerta al día. Hoy: sin datos`);
+  // La media de 30 días de /v1/metrics/daily.json ya no sale en Inicio (I6): nada mezcla fuentes.
+  await expect(page.locator("#cifras")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("media de");
 });
 
 // -- VS-DATA-3B ------------------------------------------------------------------------------------
@@ -273,6 +276,8 @@ test("Retirada con documento 1.2.0: Inicio y En vivo la restan de su nivel y lo 
   for (const lv of ["A", "B", "C"]) {
     await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("[data-value]")).toHaveAttribute("data-value", String(minus(lv)));
   }
+  // Las retiradas se publican aparte, con el rótulo de la cifra 1.
+  await expect(page.getByTestId("levels-note")).toContainText(`${gone.length} retirada${gone.length === 1 ? "" : "s"} (CVE Program)`);
   await page.goto(`${origin}/en-vivo`);
   const bay = page.locator("#bay-dec").locator("..");
   await expect(bay.getByTestId("bay-levels")).toContainText(`${gone.length} retirada`);
@@ -286,6 +291,7 @@ test("Retirada con documento 1.1.0 (sin withdrawn): los niveles, los de counts t
   await page.goto(`${origin}/`);
   const kpis = page.getByTestId("kpis");
   await expect(kpis.locator(".vs-kpi", { hasText: "Nivel C hoy" }).locator("[data-value]")).toHaveAttribute("data-value", String(flow.counts.C));
+  await expect(page.getByTestId("levels-note")).toContainText("sin comprobar retiradas");
   // Cifra 1: con 1.1.0 no se sabe cuáles están retiradas, y Hoy lo rotula.
   await page.goto(`${origin}/hoy`);
   await expect(page.getByTestId("today-withdrawn")).toContainText("sin comprobar retiradas");

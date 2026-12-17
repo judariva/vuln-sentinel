@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AlertsLatest, ChangesPage, MetricRow } from "@/api/types";
+import type { AlertsLatest, ChangesPage } from "@/api/types";
 import { App } from "@/App";
 import { openRows } from "@/hoy/data";
-import { dayFromFlow, type DayAlert } from "@/lib/day";
-import { realSeries } from "@/pages/Home";
+import { type DayAlert } from "@/lib/day";
 import type { TodayFlow } from "@/engine/contract";
 import { CHANGES, DAY, LATEST, RECORD, fakeFetch } from "./data";
 import flow11 from "./fixtures/today-flow-1.1.0.json";
@@ -169,46 +168,28 @@ describe("D3-5 · feed de alertas leído a medias: ni «ninguna» ni cifras exac
     const kpis = await screen.findByTestId("kpis");
     await waitFor(() => expect(within(kpis).getByText("Nivel A hoy").closest(".vs-kpi")).toHaveTextContent("al menos 1"));
     expect(within(kpis).getByText("Nivel B hoy").closest(".vs-kpi")).toHaveTextContent("Sin datos");
-    expect(screen.getByRole("heading", { level: 2, name: /^Al menos 2 alertas con novedad hoy/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 4, name: /^Al menos 2 alertas con novedad hoy/ })).toBeInTheDocument();
   });
 
-  it("Inicio sin documento: embudo, río y «Descartados» no dan cifras de alertas como exactas", async () => {
-    stub(feedRoutes(CUT));
-    renderAt("/");
-    const kpis = await screen.findByTestId("kpis");
-    await waitFor(() => expect(within(kpis).getByText("Descartados con motivo").closest(".vs-kpi")).toHaveTextContent("Sin datos"));
-    expect(within(kpis).getByText("Descartados con motivo").closest(".vs-kpi")).toHaveTextContent("el feed de alertas no se ha leído entero");
-    const steps = screen.getByTestId("funnel-steps").querySelectorAll(".vs-frow b");
-    expect(steps[3]).toHaveTextContent("Sin datos");
-    expect(steps[4]).toHaveTextContent("Sin datos");
-    expect(screen.getByTestId("river-summary")).toHaveTextContent("A, B y C: sin datos, el feed de alertas no se ha leído entero.");
+  it("Inicio sin documento: el embudo y las revisadas dicen «Sin datos», con el feed entero o a medias", async () => {
+    for (const changes of [CUT, CHANGES]) {
+      stub(feedRoutes(changes));
+      const { unmount } = renderAt("/");
+      const steps = [...(await screen.findByTestId("funnel-steps")).querySelectorAll(".vs-frow b")];
+      expect(steps).toHaveLength(5);
+      for (const b of steps) expect(b).toHaveTextContent("Sin datos");
+      expect(within(screen.getByTestId("kpis")).getByText("CVE revisadas hoy").closest(".vs-kpi")).toHaveTextContent("Sin datos");
+      unmount();
+    }
   });
 
-  it("mutante: con el feed entero, el embudo da la cifra", async () => {
-    stub(feedRoutes(CHANGES));
-    renderAt("/");
-    await screen.findByTestId("kpis");
-    const steps = (await screen.findByTestId("funnel-steps")).querySelectorAll(".vs-frow b");
-    expect(steps[3]).not.toHaveTextContent("Sin datos");
-  });
-
-  it("Inicio sin documento, barras por tipo: «al menos n», y sin dato donde no se ve ninguna", async () => {
-    stub(feedRoutes(CUT));
-    renderAt("/");
-    const el = await screen.findByTestId("type-bars");
-    const count = (label: string) => within(el).getByText(label).closest(".vs-trow")!.querySelector("b")!;
-    await waitFor(() => expect(count("Sin clasificar")).toHaveTextContent(/^al menos 2$/));
-    expect(count("Servidor")).toHaveTextContent(/^Sin datos$/);
-  });
-
-  it("Inicio sin documento y sin ninguna leída: ni título, ni tarjetas, ni plano afirman «ninguna»", async () => {
+  it("Inicio sin documento y sin ninguna leída: ni título ni tarjetas afirman «ninguna»", async () => {
     const quiet: ChangesPage = { ...CUT, entries: CUT.entries.filter((e) => !e.modified.startsWith(DAY)) };
     stub(feedRoutes(quiet));
     renderAt("/");
     expect(await screen.findByTestId("cards-empty")).toHaveTextContent("El feed de alertas no se ha leído entero: no sabemos si hay alertas con novedad hoy.");
-    expect(screen.getByRole("heading", { level: 2, name: /^Alertas con novedad hoy$/ })).toBeInTheDocument();
-    expect(screen.getByTestId("plan-summary")).toHaveTextContent("Equipos afectados hoy: sin datos, el feed de alertas no se ha leído entero.");
-    expect(screen.getByTestId("plan-summary")).not.toHaveTextContent(/Ningún equipo|Ninguna alerta/);
+    expect(screen.getByRole("heading", { level: 4, name: /^Alertas con novedad hoy$/ })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/Ningún equipo|Ninguna alerta/);
   });
 
   it("En vivo sin documento, feed a medias: el chip de «Decisiones» es un mínimo", async () => {
@@ -278,32 +259,5 @@ describe("D3-6 · nombres del glosario", () => {
     stub({ "/v1/feed/all/changes": { ...CHANGES, feed: "all" }, "/v1/feed/alerts/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST });
     renderAt("/en-vivo");
     expect(await screen.findByTestId("bay-levels")).not.toHaveTextContent("retirada");
-  });
-
-  it("Inicio: la tarjeta por tipo usa «alertas», no «avisos» (ya pasaba tras #82)", async () => {
-    stub({ "/v1/today/flow.json": flow11 });
-    renderAt("/");
-    const card = (await screen.findByTestId("type-bars")).closest(".vs-card")!;
-    expect(card).toHaveTextContent("Alertas con novedad hoy por tipo de equipo");
-    expect(card).not.toHaveTextContent(/avisos/i);
-  });
-});
-
-describe("D3-7 · Inicio no mezcla `funnel.ingested` con `counts.ingested`", () => {
-  const row = (day: string, metric: string, dimension: string, value: number): MetricRow => ({ day, metric, dimension, value });
-  const day = dayFromFlow(flow11 as unknown as TodayFlow);
-  const before = new Date(Date.parse(`${day.day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-
-  it("los días anteriores, revisadas = suma de ingested.by_device_type (lo mismo que counts.ingested)", () => {
-    const rows = [row(before, "funnel.ingested", "", 500), row(before, "ingested.by_device_type", "server", 700), row(before, "ingested.by_device_type", "unknown", 200)];
-    const s = realSeries(rows, day);
-    expect(s.ingested).toEqual([900, day.total]);
-  });
-
-  it("sin ingested.by_device_type ese día, no hay dato: nunca el funnel.ingested", () => {
-    const rows = [row(before, "funnel.ingested", "", 500), row(before, "funnel.alerted", "A", 1)];
-    const s = realSeries(rows, day);
-    expect(s.cols.map((c) => c.day)).toEqual([before, day.day]);
-    expect(s.ingested).toEqual([null, day.total]);
   });
 });
