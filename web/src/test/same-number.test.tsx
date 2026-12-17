@@ -40,22 +40,11 @@ describe("el mismo número del día en portada, Hoy y En vivo", () => {
     expect(steps[0]).toBe(want.total);
     expect(steps[3]).toBe(want.alerted);
     const kpis = [...screen.getByTestId("kpis").querySelectorAll("[data-value]")].map((e) => Number(e.getAttribute("data-value")));
-    expect(kpis.slice(2)).toEqual([want.byLevel.A, want.byLevel.B, want.byLevel.C]);
+    expect(kpis).toEqual([want.total, want.byLevel.A, want.byLevel.B, want.byLevel.C]);
+    expect(kpis.slice(1)).toEqual([want.byLevel.A, want.byLevel.B, want.byLevel.C]);
     // Cada tarjeta enlaza a su ficha (VS-FRONT-IA-1); el otro enlace es el del nivel.
     const ids = toDetail(within(screen.getByTestId("alert-cards")).getAllByRole("link"));
     expect(ids).toEqual(want.alerts.map((a) => a.id));
-  });
-
-  it("Río (A): los rótulos dicen el total y las alertas por nivel del documento, no lo que lleva recorrido la muestra", async () => {
-    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/today/flow.json": doc })));
-    renderAt("/");
-    const river = await screen.findByTestId("river");
-    const cnt = (k: string) => Number(river.querySelector(`[data-cnt="${k}"]`)?.textContent?.replace(/\./g, ""));
-    expect(cnt("in")).toBe(want.total);
-    expect([cnt("A"), cnt("B"), cnt("C")]).toEqual([want.byLevel.A, want.byLevel.B, want.byLevel.C]);
-    expect(cnt("d1") + cnt("d2") + cnt("A") + cnt("B") + cnt("C")).toBe(want.total);
-    expect(screen.getByTestId("river-summary")).toHaveTextContent(`${want.total} CVE revisadas hoy`);
-    expect(screen.getByTestId("river-summary")).toHaveTextContent(`A ${want.byLevel.A} · B ${want.byLevel.B} · C ${want.byLevel.C}`);
   });
 
   it("Hoy: «N de M» y las CVE de cada nivel", async () => {

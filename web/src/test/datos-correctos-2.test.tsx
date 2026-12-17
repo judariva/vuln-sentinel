@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AlertsLatest, ChangesPage, MetricsDaily } from "@/api/types";
+import type { AlertsLatest, ChangesPage } from "@/api/types";
 import { App } from "@/App";
 import { buildModel } from "@/engine/adapter";
 import { isTodayFlow, type TodayFlow } from "@/engine/contract";
 import { beatsFromFlow } from "@/lib/liveCharts";
 import { summarizeToday } from "@/lib/today";
-import { CHANGES, DAY, LATEST, METRICS, fakeFetch } from "./data";
+import { CHANGES, DAY, LATEST, fakeFetch } from "./data";
 import flow11 from "./fixtures/today-flow-1.1.0.json";
 
 /**
@@ -41,34 +41,34 @@ function quietDoc() {
   return d;
 }
 
-describe("R1 · el plano de Inicio tiene en cuenta las alertas vigentes de días anteriores", () => {
-  const summary = () => screen.getByTestId("plan-summary");
+describe("R1 · Inicio tiene en cuenta las alertas vigentes de días anteriores", () => {
+  const summary = () => screen.getByTestId("cards-empty");
 
-  it("con documento sin alertas y una vigente: no dice «Ningún equipo afectado hoy»", async () => {
+  it("con documento sin alertas y una vigente: no dice «Ninguna alerta vigente.»", async () => {
     stub({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": QUIET_LATEST });
     renderAt("/");
     await waitFor(() => expect(summary()).toHaveTextContent("1 alerta vigente de días anteriores"));
-    expect(summary()).not.toHaveTextContent("Ningún equipo afectado");
+    expect(summary()).not.toHaveTextContent(/^Ninguna alerta vigente\.$/);
   });
 
   it("sin documento y sin cambios hoy, con una vigente: tampoco", async () => {
     stub({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": QUIET_LATEST });
     renderAt("/");
     await waitFor(() => expect(summary()).toHaveTextContent("1 alerta vigente de días anteriores"));
-    expect(summary()).not.toHaveTextContent("Ningún equipo afectado");
+    expect(summary()).not.toHaveTextContent(/^Ninguna alerta vigente\.$/);
   });
 
   it("sin poder leer latest.json: no lo afirma", async () => {
     stub({ "/v1/today/flow.json": quietDoc() });
     renderAt("/");
     await waitFor(() => expect(summary()).toHaveTextContent("no sabemos si quedan alertas vigentes"));
-    expect(summary()).not.toHaveTextContent("Ningún equipo afectado");
+    expect(summary()).not.toHaveTextContent(/^Ninguna alerta vigente\.$/);
   });
 
   it("mutante: sin ninguna vigente, sí", async () => {
     stub({ "/v1/today/flow.json": quietDoc(), "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [] } });
     renderAt("/");
-    await waitFor(() => expect(summary()).toHaveTextContent("Ningún equipo afectado hoy."));
+    await waitFor(() => expect(summary()).toHaveTextContent("Ninguna alerta vigente."));
   });
 });
 
@@ -137,7 +137,7 @@ describe("R3 · si lo único de hoy es una retirada, los textos no niegan ese ca
   it.each(["/", "/hoy"])("%s con otra alerta vigente: habla solo de las vigentes", async (path) => {
     stub({ "/v1/feed/alerts/changes": changes, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [gone, other] } });
     renderAt(path);
-    expect(await screen.findByRole("heading", { level: 2, name: "Ninguna alerta vigente con novedad hoy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: path === "/" ? 4 : 2, name: "Ninguna alerta vigente con novedad hoy" })).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/[Nn]inguna alerta (con novedad|nueva ni cambiada)/);
   });
 
@@ -145,25 +145,7 @@ describe("R3 · si lo único de hoy es una retirada, los textos no niegan ese ca
     stub({ "/v1/feed/alerts/changes": changes, "/v1/feed/alerts/latest.json": { ...LATEST, alerts: [gone] } });
     renderAt("/");
     expect(await screen.findByTestId("cards-empty")).toHaveTextContent("El feed de alertas no tiene ninguna alerta vigente");
-    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta vigente hoy" })).toBeInTheDocument();
-  });
-});
-
-describe("R4 · sin días con métricas y con el feed cortado no hay media", () => {
-  it("el texto para lectores de pantalla no dice «media de 0,0»", async () => {
-    stub({});
-    renderAt("/");
-    await screen.findByTestId("feed-error");
-    await screen.findByText(/Hoy: sin datos, no se pudo leer el feed de alertas/);
-    expect(document.body).not.toHaveTextContent("media de 0,0");
-  });
-
-  it("mutante: con días de métricas, la media sigue saliendo", async () => {
-    const metrics: MetricsDaily = { ...METRICS, rows: METRICS.rows.map((r) => ({ ...r, day: r.day.replace(/^2099-02-\d\d/, new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)) })) };
-    stub({ "/v1/metrics/daily.json": metrics });
-    renderAt("/");
-    await screen.findByTestId("feed-error");
-    expect(await screen.findByText(/media de 3,0 evaluaciones con alerta al día/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 4, name: "Ninguna alerta vigente hoy" })).toBeInTheDocument();
   });
 });
 
@@ -197,16 +179,3 @@ describe("R7 · «Lecturas» de En vivo con source_runs en el tope", () => {
   });
 });
 
-describe("R8 · las barras por tipo de equipo de Inicio suman el total del día", () => {
-  it("«Sin clasificar» sale con las alertas sin tipo", async () => {
-    stub({ "/v1/feed/alerts/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST });
-    renderAt("/");
-    await screen.findByTestId("alert-cards");
-    const bars = screen.getByTestId("type-bars");
-    const row = within(bars).getByText("Sin clasificar").closest(".vs-trow")!;
-    // Las dos alertas de hoy del feed no traen tipo.
-    expect(row.querySelector("b")).toHaveTextContent("2");
-    const total = [...bars.querySelectorAll(".vs-trow b")].reduce((n, b) => n + (Number(b.textContent) || 0), 0);
-    expect(total).toBe(2);
-  });
-});

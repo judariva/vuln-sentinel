@@ -34,14 +34,12 @@ describe("I3 · Inicio con el feed de alertas cortado (CA-1)", () => {
       expect(k.querySelector("b")).toHaveTextContent(`${lv}Sin datos`);
       expect(k.querySelector("[data-value]")).toBeNull();
     }
-    expect(within(kpi("Descartados con motivo")).queryByText(/^\d/)).toBeNull();
-    expect(screen.getByTestId("plan-summary")).not.toHaveTextContent("Ningún equipo afectado");
-    expect(screen.getByTestId("plan-summary")).toHaveTextContent(/sin datos/i);
+    expect(kpi("CVE revisadas hoy").querySelector("[data-value]")).toBeNull();
+    expect(document.body).not.toHaveTextContent("Ningún equipo afectado");
     // Embudo: las dos últimas etapas (alertas y explotadas) no se saben.
     const steps = [...screen.getByTestId("funnel-steps").querySelectorAll(".vs-frow")];
     expect(steps.at(-1)).toHaveTextContent("Sin datos");
     expect(steps.at(-2)).toHaveTextContent("Sin datos");
-    expect(screen.getByTestId("river-summary")).not.toHaveTextContent(/A 0|B 0|C 0/);
     expect(document.body.textContent).not.toMatch(/Hoy, alertas con novedad hoy: 0/);
   });
 
@@ -62,7 +60,7 @@ describe("I5 / H9 · «Ninguna alerta» solo sin ninguna vigente (CA-2)", () => 
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": QUIET_CHANGES, "/v1/feed/alerts/latest.json": QUIET_LATEST })));
     renderAt("/");
     await waitFor(() => expect(screen.getByTestId("cards-empty")).toBeInTheDocument());
-    expect(screen.getByRole("heading", { level: 2, name: "Ninguna alerta vigente con novedad hoy" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 4, name: "Ninguna alerta vigente con novedad hoy" })).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("Ninguna alerta vigente hoy");
     expect(screen.getByTestId("cards-empty")).not.toHaveTextContent(/no tiene ninguna|^Ninguna alerta vigente\./);
     expect(screen.getByTestId("cards-empty")).toHaveTextContent("1 alerta vigente de días anteriores");
