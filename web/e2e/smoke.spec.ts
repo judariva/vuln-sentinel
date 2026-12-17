@@ -379,7 +379,7 @@ test("Alertas: un clic en cualquier punto de la fila abre la ficha; con Tab, foc
   await page.goto("/alertas");
   const row = page.locator('[data-alert="VS-CVE-2099-1001"]');
   await expect(row).toBeVisible();
-  // Clic en la celda de CVSS, que no es un enlace: lo recibe el `::after` del enlace del ID, que cubre
+  // Clic en la celda de la fecha límite de KEV, que no es un enlace: lo recibe el `::after` del enlace del ID, que cubre
   // la fila (por eso el clic va por coordenadas, como el de una persona).
   const cell = await row.locator("td").nth(3).boundingBox();
   await page.mouse.click(cell!.x + cell!.width / 2, cell!.y + cell!.height / 2);

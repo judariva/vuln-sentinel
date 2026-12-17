@@ -12,24 +12,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { config } from "@/config";
 import { useApi } from "@/hooks/useApi";
-import { alertDo, deviceAndVendor, levelStrip, productName } from "@/lib/alertDo";
+import { alertDo, deviceAndVendor, IMPACT_TEXT, levelReasonSentence, levelStrip, productName } from "@/lib/alertDo";
 import { normVendor } from "@/lib/alertsList";
 import { utc } from "@/lib/format";
 import { cveRecordUrl, osvRecordUrl } from "@/lib/refs";
 import { buildTimeline, describeEvents } from "@/lib/timeline";
-import { labels, t } from "@/i18n";
+import { fmtNum, t, tk } from "@/i18n";
 import "@/i18n/alerts";
 import { rt } from "@/i18n/rich";
 import { cveOf, paths, screenName } from "@/routes";
 import { PagePurpose } from "@/components/PagePurpose";
 import { levelClass, asLevel } from "@/theme/tokens";
-
-/** `impact_class` de la API → texto del glosario. Un valor sin traducción sale tal cual. */
-const IMPACT_LABEL: Record<string, string> = labels({
-  rce: "alert.impact.rce",
-  auth_bypass: "alert.impact.auth_bypass",
-  arbitrary_rw: "alert.impact.arbitrary_rw",
-});
 
 /**
  * «Volver» a la página de origen (VS-FRONT-IA-1, cambio 8). Las tarjetas y En vivo pasan la ruta de
@@ -44,6 +37,31 @@ function useBack(): { to: string; label: string } {
     if (name) return { to: from, label: t("alert.backTo", { name }) };
   }
   return { to: paths().today, label: t("alert.back") };
+}
+
+const SSVC_VALUES = { exploitation: ["none", "poc", "active"], automatable: ["yes", "no"], technical_impact: ["partial", "total"] };
+
+/** SSVC con sus valores explicados (A5); un valor que no conoce sale tal cual y el que falta, «Sin datos». */
+function ssvcText(ssvc: VulnRecord["database_specific"]["vuln_sentinel"]["signals"]["ssvc"]): string {
+  if (!ssvc) return t("alert.noData");
+  const v = (field: "exploitation" | "automatable" | "technical_impact"): string => {
+    const x = ssvc[field];
+    if (!x) return t("alert.noData");
+    return SSVC_VALUES[field].includes(x) ? tk(`alert.ssvc.${field}.${x}`) : x;
+  };
+  return t("alert.signals.ssvc", { exploitation: v("exploitation"), automatable: v("automatable"), impact: v("technical_impact") });
+}
+
+/** EPSS con su unidad (A13): probabilidad de 0 a 1 como porcentaje, percentil y, si hay, el cambio en 7 días. */
+function epssText(epss: VulnRecord["database_specific"]["vuln_sentinel"]["signals"]["epss"]): string {
+  if (!epss || epss.score === null || epss.score === undefined) return t("alert.noData");
+  const parts: string[] = [];
+  if (typeof epss.percentile === "number") parts.push(t("alert.epss.percentile", { n: fmtNum(epss.percentile * 100, { maximumFractionDigits: 0 }) }));
+  if (epss.date) parts.push(epss.date);
+  const detail = parts.length ? ` (${parts.join(", ")})` : "";
+  const main = t("alert.signals.epss", { score: fmtNum(epss.score * 100, { maximumFractionDigits: 2 }), detail });
+  if (typeof epss.delta_7d !== "number") return main;
+  return `${main} · ${t("alert.epss.delta", { n: fmtNum(epss.delta_7d * 100, { maximumFractionDigits: 1, signDisplay: "exceptZero" }) })}`;
 }
 
 export function AlertDetailPage() {
@@ -134,6 +152,10 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
   const todo = alertDo(record);
   const who = deviceAndVendor(record);
   const strip = levelStrip(record);
+  const cwe = ext.cwe ?? [];
+  const vectors = (record.severity ?? []).filter((v) => v.score);
+  const vendorExploited = sig.vendor_exploited ?? [];
+  const reasons = levelReasonSentence(ext.level_reason);
   const json = `${config.apiBaseUrl}/v1/vulns/${encodeURIComponent(record.id)}.json`;
   const P = paths();
   return (
@@ -175,20 +197,14 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
         <p className="text-sm text-muted-foreground">
           {t("alert.summary", {
             aliases: (record.aliases ?? []).join(", ") || "—",
-            impact: IMPACT_LABEL[ext.impact_class] ?? ext.impact_class,
+            impact: IMPACT_TEXT[ext.impact_class] ?? ext.impact_class,
             published: utc(record.published),
             modified: utc(record.modified),
           })}
         </p>
-        {ext.level_reason.length > 0 && (
-          <div className="flex flex-wrap gap-1" aria-label={t("alert.reasons.title")}>
-            {ext.level_reason.map((r) => (
-              <Badge key={r} variant="outline" className="font-mono">
-                {r}
-              </Badge>
-            ))}
-          </div>
-        )}
+        {reasons ? (
+          <p data-testid="alert-reasons">{reasons}</p>
+        ) : null}
       </header>
 
       <Card data-testid="alert-do">
@@ -294,25 +310,11 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]" data-testid="alert-signals">
             <dt className="text-muted-foreground">CISA KEV</dt>
             <dd>{sig.kev.cisa ? t("alert.signals.kev.yes", { at: utc(sig.kev.observed_at) }) : t("alert.signals.kev.no")}</dd>
             <dt className="text-muted-foreground">SSVC</dt>
-            <dd>
-              {sig.ssvc
-                ? t("alert.signals.ssvc", {
-                    exploitation: sig.ssvc.exploitation ?? "?",
-                    automatable: sig.ssvc.automatable ?? "?",
-                    impact: sig.ssvc.technical_impact ?? "?",
-                  })
-                : "—"}
-            </dd>
-            <dt className="text-muted-foreground">EPSS</dt>
-            <dd>
-              {sig.epss && sig.epss.score !== null
-                ? t("alert.signals.epss", { score: String(sig.epss.score), percentile: sig.epss.percentile === null || sig.epss.percentile === undefined ? "?" : String(sig.epss.percentile), date: sig.epss.date ?? "?" })
-                : "—"}
-            </dd>
+            <dd data-testid="alert-ssvc">{ssvcText(sig.ssvc)}</dd>
             <dt className="text-muted-foreground">{t("alert.signals.exploits")}</dt>
             <dd>
               {sig.exploits.length === 0 ? (
@@ -331,6 +333,35 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
             <dt className="text-muted-foreground">{t("alert.signals.fix")}</dt>
             <dd>{sig.fix.available ? sig.fix.versions.join(", ") : t("alert.signals.fix.none")}</dd>
           </dl>
+          <details className="mt-4" data-testid="alert-technical">
+            <summary className="cursor-pointer text-sm font-medium">{t("alert.technical.title")}</summary>
+            <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+              <dt className="text-muted-foreground">EPSS</dt>
+              <dd data-testid="alert-epss">{epssText(sig.epss)}</dd>
+              <dt className="text-muted-foreground">{t("alert.technical.cwe")}</dt>
+              <dd data-testid="alert-cwe" className="font-mono">
+                {cwe.length ? cwe.join(", ") : <span className="font-sans">{t("alert.noData")}</span>}
+              </dd>
+              <dt className="text-muted-foreground">{t("alert.technical.vector")}</dt>
+              <dd data-testid="alert-vector" className="font-mono break-all">
+                {vectors.length ? vectors.map((v) => v.score).join(" · ") : <span className="font-sans">{t("alert.noData")}</span>}
+              </dd>
+              {vendorExploited.length > 0 ? (
+                <>
+                  <dt className="text-muted-foreground">{t("alert.technical.vendorExploited")}</dt>
+                  <dd>
+                    <ul className="space-y-1">
+                      {vendorExploited.map((v, i) => (
+                        <li key={i}>
+                          <ExternalLink href={v.url} /> · {utc(v.observed_at)}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+          </details>
         </CardContent>
       </Card>
 
@@ -401,6 +432,7 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
             </ul>
           </CardContent>
         </Card>
+        {ext.ai.used ? (
         <Card>
           <CardHeader>
             <CardTitle>
@@ -408,10 +440,10 @@ export function AlertDetailView({ record, signature }: { record: VulnRecord; sig
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground">{ext.ai.used ? t("alert.ai.done") : t("alert.ai.none")}
-            </p>
+            <p className="text-muted-foreground">{t("alert.ai.done")}</p>
           </CardContent>
         </Card>
+        ) : null}
       </div>
     </>
   );

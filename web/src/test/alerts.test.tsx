@@ -141,7 +141,6 @@ describe("página /alertas", () => {
       "Nivel",
       "Tipo de equipo",
       "Fabricante y producto",
-      "CVSS",
       "Fecha límite de KEV",
       "Primera alerta (UTC)",
       "Último cambio (UTC)",
@@ -149,7 +148,7 @@ describe("página /alertas", () => {
     expect(within(table).getAllByRole("rowheader")).toHaveLength(3);
     const withdrawn = table.querySelector('[data-alert="VS-CVE-2099-1013"]')!;
     expect(withdrawn).toHaveTextContent("Retirada el 01-03-2099");
-    expect(withdrawn).toHaveTextContent("sin dato"); // CVSS null: nunca 0
+    expect(table).not.toHaveTextContent("9.8"); // la nota CVSS ya no es columna (A2)
     // A9 (VS-DATA-2): la retirada sale en la tabla, marcada, pero no suma en «vigentes».
     expect(screen.getByTestId("alerts-count")).toHaveTextContent("2 alertas vigentes. Y 1 retirada, marcada en la tabla.");
   });
@@ -214,6 +213,7 @@ describe("enlaces hacia Alertas", () => {
   it("la ficha enlaza su tipo y su fabricante a la lista filtrada", async () => {
     const rec = structuredClone(RECORD);
     rec.database_specific.vuln_sentinel.device_type = "server";
+    (rec.database_specific.vuln_sentinel as { vendor?: string }).vendor = "examplesoft";
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/vulns/VS-CVE-2099-1001.json": rec })));
     renderAt("/alertas/VS-CVE-2099-1001");
     const line = await screen.findByTestId("alert-device");
