@@ -169,10 +169,15 @@ def health_now(settings: Settings, now: datetime) -> list[SourceHealth]:
 
     La misma cuenta que lee el feed (`publish`): `source_run` de la ventana, con la racha final.
     """
+    instance = settings.instance()
     engine = connect(settings.require_db())
     try:
         with Session(engine) as session:
-            return source_health(recent_runs(session, now - HEALTH_WINDOW))
+            return source_health(
+                recent_runs(session, now - HEALTH_WINDOW),
+                expected=(connector.name for connector in instance.connectors),
+                now=now,
+            )
     finally:
         engine.dispose()
 

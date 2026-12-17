@@ -385,7 +385,14 @@ def run(
         save_feed(session, published, new_entries, horizon)
         pub.prune(now)
         status = FeedStatus(
-            modified=now, sources=tuple(source_health(recent_runs(session, now - HEALTH_WINDOW)))
+            modified=now,
+            sources=tuple(
+                source_health(
+                    recent_runs(session, now - HEALTH_WINDOW),
+                    expected=(connector.name for connector in instance.connectors),
+                    now=now,
+                )
+            ),
         )
         pub.set_status(status)
         # ADR-0026: las firmas entran en la misma transacción que el feed y que el cambio de
