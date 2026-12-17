@@ -376,7 +376,9 @@ paths:
       description: |
         Filas de `metric_daily` entre `from` y `to` (ambos incluidos), como mucho 366 días. Por
         defecto, los 30 días que terminan ayer. Las definiciones de cada métrica están en
-        `docs/metrics/` del repositorio.
+        `docs/metrics/` del repositorio. `misses.count` (altas en CISA KEV sin alerta A o B
+        previa) lleva su denominador, `misses.eligible`: las altas en CISA KEV del día, tras la
+        carga inicial y en un producto con categoría. Sale todos los días, también a 0.
       parameters:
         - name: from
           in: query
