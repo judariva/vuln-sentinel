@@ -11,9 +11,11 @@ Cualquier error aquí (timeout, HTTP distinto de 2xx, JSON roto, cuerpo demasiad
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -65,8 +67,21 @@ class Transport(Protocol):
     ) -> Response: ...
 
 
+class _SameHostHttpsRedirect(urllib.request.HTTPRedirectHandler):
+    max_redirections = 3
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        current = urllib.parse.urlsplit(req.full_url)
+        target = urllib.parse.urlsplit(newurl)
+        origin = (current.hostname, current.port or 443)
+        same_origin = (target.hostname, target.port or 443) == origin
+        if target.scheme != "https" or not same_origin:
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class UrllibTransport:
-    """GET por HTTPS con timeout y tamaño máximo. Sin redirecciones a otros esquemas.
+    """GET por HTTPS con timeout y tamaño máximo. Redirige solo a HTTPS en el mismo host.
 
     Un 502, 503 o 504, un timeout o un fallo de conexión o de TLS se reintentan como mucho
     `retries` veces, con espera creciente (T13): la carga inicial de cvelistV5 u OSV son miles de
@@ -90,6 +105,7 @@ class UrllibTransport:
         self.retries = retries
         self.backoff = backoff
         self._sleep = sleep
+        self._opener = urllib.request.build_opener(_SameHostHttpsRedirect)
 
     def get(
         self, url: str, *, headers: Mapping[str, str] | None = None, timeout: float | None = None
@@ -116,7 +132,7 @@ class UrllibTransport:
             url, headers={"User-Agent": USER_AGENT, **dict(headers or {})}, method="GET"
         )
         try:
-            with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:  # noqa: S310
+            with self._opener.open(req, timeout=timeout or self.timeout) as resp:
                 body = resp.read(self.max_bytes + 1)
                 status = resp.status
                 hdrs = dict(resp.headers.items())
@@ -165,13 +181,17 @@ def get_json(transport: Transport, url: str, **kwargs: Any) -> Any:
     return parse_json(get_ok(transport, url, **kwargs).body, url)
 
 
-def maybe_gunzip(body: bytes, url: str) -> bytes:
+def maybe_gunzip(body: bytes, url: str, *, max_bytes: int = DEFAULT_MAX_BYTES) -> bytes:
     if body[:2] != b"\x1f\x8b":
         return body
     try:
-        return gzip.decompress(body)
+        with gzip.GzipFile(fileobj=io.BytesIO(body)) as compressed:
+            data = compressed.read(max_bytes + 1)
     except (OSError, EOFError) as exc:
         raise SourceError(f"gzip no válido en {url}: {exc}") from exc
+    if len(data) > max_bytes:
+        raise SourceError(f"contenido descomprimido de más de {max_bytes} bytes: {url}")
+    return data
 
 
 def parse_ts(value: Any, what: str) -> datetime:
