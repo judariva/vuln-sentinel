@@ -30,7 +30,7 @@ const MAP = {
   es: [
     { path: "/", h1: "Exploited vulnerabilities", purpose: "purpose.home" },
     { path: "/como-funciona", h1: "Cómo funciona", purpose: "purpose.howto" },
-    { path: "/en-vivo", h1: "Hoy en vivo", purpose: "purpose.live" },
+    { path: "/en-vivo", h1: "En vivo", purpose: "purpose.live" },
     { path: "/transparencia", h1: "Transparencia", purpose: "purpose.transparency" },
     { path: "/hoy", h1: "Hoy", purpose: "purpose.today" },
     { path: "/alertas", h1: "Alertas", purpose: "purpose.alerts" },
@@ -41,7 +41,7 @@ const MAP = {
   en: [
     { path: "/en", h1: "Exploited vulnerabilities", purpose: "purpose.home" },
     { path: "/en/how-it-works", h1: "How it works", purpose: "purpose.howto" },
-    { path: "/en/live", h1: "Today, live", purpose: "purpose.live" },
+    { path: "/en/live", h1: "Live", purpose: "purpose.live" },
     { path: "/en/transparency", h1: "Transparency", purpose: "purpose.transparency" },
     { path: "/en/today", h1: "Today", purpose: "purpose.today" },
     { path: "/en/alerts", h1: "Alerts", purpose: "purpose.alerts" },
