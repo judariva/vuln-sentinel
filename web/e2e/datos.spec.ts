@@ -205,7 +205,7 @@ test("Ficha que la API no tiene: el texto dice que no está en el feed (CA-6)", 
 test("Hoy con las fichas caídas: «sin ficha», nunca «hay versión corregida» (D3-1)", async ({ page }) => {
   await page.route("**/v1/vulns/**", (r) => r.abort());
   await page.goto("/hoy");
-  const table = await openData(page, "Cuánto llevan abiertas las alertas con novedad hoy");
+  const table = await openData(page, "Días desde la publicación");
   await expect(table).toContainText("sin ficha: no se sabe si hay versión corregida");
   await expect(table).not.toContainText("hay versión corregida; fecha desconocida");
 });

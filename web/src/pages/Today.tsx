@@ -372,7 +372,7 @@ function TodayView({
         </div>
       </section>
 
-      {/* H · Cuánto llevan abiertas */}
+      {/* H · Días desde la publicación */}
       <section aria-labelledby="hoy-abiertas" className="vs-section">
         <p className="vs-eyebrow">{t("today.age.title")}</p>
         <h2 id="hoy-abiertas" className="vs-h2">
