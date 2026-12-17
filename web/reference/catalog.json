@@ -265,8 +265,8 @@
    "en": "Daily metrics"
   },
   "op.getMetricsDaily.description": {
-   "src": "9fe0597e12dd",
-   "en": "Rows of `metric_daily` between `from` and `to` (both included), 366 days at most. By default, the 30 days ending yesterday. The definition of each metric is in `docs/metrics/` in the repository. `misses.count` (additions to CISA KEV with no prior A or B alert) carries its denominator, `misses.eligible`: the CISA KEV additions of the day, after the initial load and in a product with a category. It is published every day, also at 0."
+   "src": "8652f17faa3e",
+   "en": "Rows of `metric_daily` between `from` and `to` (both included), 366 days at most. By default, the 30 days ending yesterday. The definition of each metric is in `docs/metrics/` in the repository. `misses.count` (additions to CISA's catalog of exploited vulnerabilities with no prior A or B alert) carries its denominator, `misses.eligible`: the additions to that catalog on the day, after the initial load and in a product with a category. It is published every day, also at 0."
   },
   "op.getMetricsCost.summary": {
    "src": "3fb7e284ee5a",
