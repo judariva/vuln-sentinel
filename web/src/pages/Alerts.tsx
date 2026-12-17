@@ -103,20 +103,24 @@ function AlertsView({ alerts, generatedAt }: { alerts: LatestAlert[]; generatedA
       ) : (
         <AlertsTable alerts={shown} search={search} />
       )}
-      <p className="text-xs text-muted-foreground">
-        {t("alerts.foot.source")}{" "}
-        {rt(
-          "alerts.foot",
-          {
-            src: () => (
-              <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
-                /v1/feed/alerts/latest.json
-              </a>
-            ),
-          },
-          { when: when(generatedAt) },
-        )}
-      </p>
+      <div className="space-y-1 text-xs text-muted-foreground" data-testid="alerts-foot">
+        <p>
+          {t("alerts.foot.source")}{" "}
+          {rt(
+            "alerts.foot",
+            {
+              src: () => (
+                <a className="underline underline-offset-4" href={`${config.apiBaseUrl}/v1/feed/alerts/latest.json`}>
+                  /v1/feed/alerts/latest.json
+                </a>
+              ),
+            },
+            { when: when(generatedAt) },
+          )}
+        </p>
+        <p>{t("alerts.foot.kev")}</p>
+        <p>{t("alerts.foot.nodate")}</p>
+      </div>
     </>
   );
 }
@@ -210,7 +214,6 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
           <TableHead scope="col">{t("alerts.col.level")}</TableHead>
           <TableHead scope="col">{t("alerts.col.type")}</TableHead>
           <TableHead scope="col">{t("alerts.col.product")}</TableHead>
-          <TableHead scope="col">{t("alerts.col.cvss")}</TableHead>
           <TableHead scope="col">{t("alerts.col.kevDue")}</TableHead>
           <TableHead scope="col">{t("alerts.col.first")}</TableHead>
           <TableHead scope="col">{t("alerts.col.last")}</TableHead>
@@ -263,7 +266,6 @@ function AlertsTable({ alerts, search }: { alerts: LatestAlert[]; search: string
                 )}
                 {a.product ? <span className="text-muted-foreground"> · {a.product}</span> : null}
               </TableCell>
-              <TableCell className="font-mono">{typeof a.cvss_score === "number" ? a.cvss_score.toFixed(1) : <span className="font-sans text-muted-foreground">{t("alerts.noData")}</span>}</TableCell>
               <TableCell className="font-mono">{a.kev_due_date ? fmtDay(a.kev_due_date) : <span className="font-sans text-muted-foreground">{t("alerts.kev.none")}</span>}</TableCell>
               <TableCell className="font-mono">{when(a.first_alerted_at)}</TableCell>
               <TableCell className="font-mono">

@@ -25,7 +25,7 @@ La columna **No usar** lista los sinónimos que confunden o suenan a marketing.
 | PoC sin verificar | **PoC sin verificar** | **Unverified PoC** | Repositorio que no cumple E1–E5. Se muestra, no sube el nivel. | `signals.exploits[].status: "poc_unverified"` | falso, fake |
 | PoC sospechoso | **PoC sospechoso** | **Suspicious PoC** | Con señales de malware u ofuscación. Excluido y con aviso. | `signals.exploits[].status: "poc_suspicious"` | malicioso (sin prueba) |
 | Impacto | **ejecución remota de código** · **salto de autenticación** · **lectura o escritura arbitraria** · **solo DoS** | **remote code execution** · **authentication bypass** · **arbitrary read/write** · **DoS only** | La clase de impacto que calculan las reglas con CWE, CVSS y SSVC. | `impact_class`: `rce`, `auth_bypass`, `arbitrary_rw`, `other` | hackeo, compromiso total |
-| Nota CVSS | **nota CVSS** | **CVSS score** | De 0 a 10. Se muestra; no decide el nivel. | `cvss_score` (flow.json) | gravedad (como sinónimo), criticidad |
+| Nota CVSS | **nota CVSS** | **CVSS score** | De 0 a 10. No decide el nivel ni ordena la lista: se muestra su vector en el detalle técnico de la ficha (brief 9, A2). | `cvss_score` (flow.json) | gravedad (como sinónimo), criticidad |
 | Vector CVSS | **vector CVSS** | **CVSS vector** | Cómo se ataca (red, credenciales, interacción). Sí lo usan las reglas. | `severity[]` (OSV) | — |
 | EPSS | **probabilidad EPSS** | **EPSS probability** | Probabilidad de explotación en 30 días, de FIRST. Contexto, no decide. | `signals.epss.score` | riesgo, predicción |
 

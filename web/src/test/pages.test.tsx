@@ -137,6 +137,8 @@ describe("Detalle de alerta", () => {
     const rec = structuredClone(RECORD);
     rec.database_specific.vuln_sentinel.signals.kev.due_date = "2099-03-22";
     rec.database_specific.vuln_sentinel.device_type = "firewall_vpn";
+    // El fabricante de la ficha es `vuln_sentinel.vendor`, el mismo campo que la lista (A11).
+    (rec.database_specific.vuln_sentinel as { vendor?: string }).vendor = "Examplesoft";
     render(
       <MemoryRouter>
         <AlertDetailView record={rec} />
