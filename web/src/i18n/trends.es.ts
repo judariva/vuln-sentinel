@@ -10,9 +10,9 @@ export default {
   "data.simulated.until": "Simulado hasta que la API publique esta serie.",
 
   // -- resumen --------------------------------------------------------------------------------------------
-  "trends.summary.empty": "Todavía no hay ningún día con evaluaciones con alerta hasta el {date}: la serie empezará con el primero.",
+  "trends.summary.empty": "Todavía no hay ningún día con evaluaciones con alerta hasta el {date} (UTC): la serie empezará con el primero.",
   "trends.summary.example": "Ejemplo: ",
-  "trends.summary.last": "Últimos 30 días, hasta el {date}: {alerts} (A {a} · B {b} · C {c}), en {days} con dato.",
+  "trends.summary.last": "Últimos 30 días, hasta el {date} (UTC): {alerts} (A {a} · B {b} · C {c}), en {days} con dato.",
   "trends.summary.prev.none": "De los 30 anteriores no hay dato para comparar.",
   "trends.summary.prev": "Los 30 anteriores: {total}, en {days} con dato ({diff}).",
   "trends.summary.same": "igual",
@@ -41,9 +41,11 @@ export default {
   "trends.waves.demo": "la serie de la demo",
 
   // -- N · un año ---------------------------------------------------------------------------------------------
-  "trends.year.title": "Un año de evaluaciones con alerta",
+  "trends.year.title": "Evaluaciones con alerta por día, últimos 12 meses",
   "trends.year.caption": "Evaluaciones con alerta por día de los últimos 12 meses, y días con alguna A. Discontinuo: sin dato.",
   "trends.year.demo": "Aún no hay ningún día con dato: el año es de ejemplo.",
+  "trends.year.few.one": "Hay {n} día con dato: el gráfico del año sale a partir de {min}.",
+  "trends.year.few.other": "Hay {n} días con dato: el gráfico del año sale a partir de {min}.",
   "trends.year.none": "Todavía no hay ningún día con dato: cada cuadro sale como «sin dato».",
   "trends.year.summary": "{n} evaluaciones con alerta en {days} días con dato, desde el {from}; {a} días con nivel A.",
   "trends.year.withA": "Días con A",
@@ -61,8 +63,8 @@ export default {
   "trends.year.demoTag": "el año de la demo",
 
   // -- Q · ranking de fabricantes --------------------------------------------------------------------------------
-  "trends.vendors.title": "Puesto semanal de cada fabricante por evaluaciones con alerta",
-  "trends.vendors.caption": "Evaluaciones con alerta por fabricante y semana, las 8 últimas.",
+  "trends.vendors.title": "Puesto semanal de cada fabricante por evaluaciones con alerta, últimas 8 semanas",
+  "trends.vendors.caption": "Evaluaciones con alerta por fabricante y semana. Se muestran los 6 con más; el resto y las que no traen fabricante se cuentan aparte.",
   "trends.links.vendor": "Ver sus alertas en Alertas",
   "trends.col.vendor": "Fabricante",
   "trends.rank.cell": "{rank} ({score})",
@@ -72,13 +74,13 @@ export default {
   "trends.bump.week": "semana −{n}",
   "trends.bump.axis": "Puesto por evaluaciones con alerta",
   "trends.bump.rank": "{n}.º",
-  "trends.vendors.unattributed.one": "{n} evaluación con alerta de estas 8 semanas no tiene fabricante publicado: no entra en el ranking.",
-  "trends.vendors.unattributed.other": "{n} evaluaciones con alerta de estas 8 semanas no tienen fabricante publicado: no entran en el ranking.",
+  "trends.vendors.totals": "De {total} evaluaciones con alerta de estas 8 semanas: {shown} en el ranking, {hidden} de otros fabricantes fuera de los 6 primeros y {unattributed} sin fabricante publicado.",
+  "trends.vendors.empty": "Ninguna evaluación con alerta de estas 8 semanas trae fabricante publicado: no hay ranking que dibujar.",
   "trends.bump.missing": "evaluaciones con alerta por fabricante y semana (alerts.by_vendor)",
   "trends.bump.demo": "fabricantes de la demo",
 
   // -- P · radar por tipo de equipo ----------------------------------------------------------------------------------
-  "trends.devices.title": "Evaluaciones con alerta por tipo de equipo",
+  "trends.devices.title": "Evaluaciones con alerta por tipo de equipo, últimos 30 días y los 30 anteriores",
   "trends.devices.caption": "Últimos 30 días frente a los 30 anteriores. Las CVE revisadas por tipo, simuladas.",
   "trends.devices.caption.real": "Últimos 30 días frente a los 30 anteriores, y las CVE revisadas por tipo en los últimos 30.",
   "trends.links.type": "Ver las alertas de un tipo en Alertas",

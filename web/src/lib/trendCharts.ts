@@ -67,6 +67,12 @@ export interface YearDay {
   A: number;
 }
 
+/** Días con dato que hacen falta para dibujar el gráfico de un año (decisión de Juan, 17-12). */
+export const YEAR_MIN_DAYS = 90;
+
+/** Días con dato de un año (`v` distinto de `null`). */
+export const daysWithData = (y: Year) => y.days.filter((d) => d.v !== null).length;
+
 export interface Year {
   /** Desde el lunes de hace 52 semanas hasta `to`. */
   days: YearDay[];
@@ -113,6 +119,13 @@ export interface Bump {
    * se cuentan y la página lo dice: antes se descartaban en silencio (T6).
    */
   unattributed: number;
+  /** Alertas de las 8 semanas con fabricante, de los que salen en el ranking (los 6 primeros). */
+  shown: number;
+  /** Alertas de las 8 semanas de fabricantes que no caben en el ranking (más allá de los 6 primeros). */
+  hidden: number;
+  /** `shown + hidden + unattributed`: todas las evaluaciones con alerta de `alerts.by_vendor` en las 8 semanas. */
+  total: number;
+  /** Solo si la API no publica ninguna fila `alerts.by_vendor`: la demo, rotulada. Nunca con la API sana. */
   simulated: boolean;
 }
 
@@ -136,10 +149,12 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
   const start = addDays(to, -WEEKS * 7 + 1);
   const tot = new Map<string, number[]>();
   let unattributed = 0;
+  let published = false;
   for (const r of rows) {
     if (r.metric !== BY_VENDOR || r.day < start || r.day > to) continue;
     const [lv, vendor] = levelSplit(r.dimension);
     if (!lv) continue;
+    published = true;
     if (vendor === "unknown") {
       unattributed += r.value;
       continue;
@@ -149,10 +164,17 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
     v[wk] += r.value;
     tot.set(vendor, v);
   }
-  if (tot.size >= 2) {
-    const vendors = [...tot.entries()].sort((a, b) => b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0) || a[0].localeCompare(b[0])).slice(0, 6).map(([v]) => v);
-    const score = vendors.map((v) => tot.get(v)!);
-    return { vendors, score, rank: ranks(score, vendors), unattributed, simulated: false };
+  // Con la API sana, el ranking es el que hay: un fabricante, ninguno (solo «unknown») o todos los
+  // que quepan. Solo sin ninguna fila de la métrica se recurre a la demo rotulada (T6).
+  if (published) {
+    const sorted = [...tot.entries()].sort((a, b) => b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0) || a[0].localeCompare(b[0]));
+    const top = sorted.slice(0, 6);
+    const sumOf = (e: [string, number[]][]) => e.reduce((n, [, w]) => n + w.reduce((x, y) => x + y, 0), 0);
+    const shown = sumOf(top);
+    const hidden = sumOf(sorted.slice(6));
+    const vendors = top.map(([v]) => v);
+    const score = top.map(([, w]) => w);
+    return { vendors, score, rank: ranks(score, vendors), unattributed, shown, hidden, total: shown + hidden + unattributed, simulated: false };
   }
   // La demo: seis fabricantes que suben y bajan, con nombres ficticios propios (no los de la demo).
   const rnd = seeded(29);
@@ -161,7 +183,7 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
     let v = 5 + rnd() * 5;
     return Array.from({ length: WEEKS }, () => (v = Math.max(0, v + (rnd() - 0.5) * 6)));
   });
-  return { vendors, score, rank: ranks(score, vendors), unattributed: 0, simulated: true };
+  return { vendors, score, rank: ranks(score, vendors), unattributed: 0, shown: 0, hidden: 0, total: 0, simulated: true };
 }
 
 // -- P · radar por tipo de equipo -----------------------------------------------------------------------

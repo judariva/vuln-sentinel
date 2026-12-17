@@ -65,7 +65,7 @@ export default function MetricsChart({ spec, label }: { spec: ChartSpec; label: 
         <ChartContainer config={funnelConfig} className={box} role="img" aria-label={label}>
           <BarChart data={spec.data} layout="vertical" margin={{ left: 24 }}>
             <CartesianGrid horizontal={false} />
-            <XAxis type="number" scale="sqrt" />
+            <XAxis type="number" />
             <YAxis type="category" dataKey="step" width={90} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Bar isAnimationActive={false} dataKey="value" fill="var(--color-value)" radius={4} />
@@ -118,7 +118,7 @@ export default function MetricsChart({ spec, label }: { spec: ChartSpec; label: 
         <ChartContainer config={typesConfig} className={box} role="img" aria-label={label}>
           <BarChart data={spec.data} layout="vertical" margin={{ left: 24 }}>
             <CartesianGrid horizontal={false} />
-            <XAxis type="number" scale="sqrt" />
+            <XAxis type="number" />
             <YAxis type="category" dataKey="label" width={120} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Bar isAnimationActive={false} dataKey="value" fill="var(--color-value)" radius={4} />

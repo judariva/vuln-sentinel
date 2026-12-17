@@ -41,12 +41,12 @@ const SCREENS = [
   { name: "Página no encontrada", path: "/no-existe", ready: (p: Page) => expect(p.getByTestId("not-found")).toBeVisible() },
   // `/fuentes` redirige a la sección Fuentes de En vivo (VS-NAV-1). Gestión ya no está en el build
   // público: su 404 lo comprueba `navegacion.spec.ts`.
-  { name: "Fuentes", h1: "Hoy en vivo", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
+  { name: "Fuentes", h1: "En vivo", path: "/fuentes", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
   { name: "Documentación", path: "/docs", ready: (p: Page) => expect(p.getByTestId("docs-status")).toBeVisible() },
-  { name: "En vivo", h1: "Hoy en vivo", path: "/en-vivo", ready: (p: Page) => expect(p.getByTestId("flow-notice")).toBeVisible() },
+  { name: "En vivo", h1: "En vivo", path: "/en-vivo", ready: (p: Page) => expect(p.getByTestId("flow-notice")).toBeVisible() },
   {
     name: "En vivo (ejemplo)",
-    h1: "Hoy en vivo",
+    h1: "En vivo",
     path: "/en-vivo?ejemplo",
     ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible(),
   },
@@ -55,11 +55,11 @@ const SCREENS = [
   { name: "Today (en)", h1: "Today", path: "/en/today", ready: (p: Page) => expect(p.getByTestId("level-A").getByRole("link", { name: "VS-CVE-2099-1001" })).toBeVisible() },
   { name: "Alerts (en)", h1: "Alerts", path: "/en/alerts", ready: (p: Page) => expect(p.getByTestId("alerts-table")).toBeVisible() },
   { name: "Alert record (en)", h1: "VS-CVE-2099-1001", path: "/en/alerts/VS-CVE-2099-1001", ready: (p: Page) => expect(p.getByTestId("timeline")).toBeVisible() },
-  { name: "Live (en)", h1: "Today, live", path: "/en/live?ejemplo", ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible() },
+  { name: "Live (en)", h1: "Live", path: "/en/live?ejemplo", ready: (p: Page) => expect(p.getByTestId("example-tag")).toBeVisible() },
   { name: "Trends (en)", h1: "Trends", path: "/en/trends", ready: (p: Page) => expect(p.getByTestId("year-summary")).toBeVisible() },
   { name: "Transparency (en)", h1: "Transparency", path: "/en/transparency", ready: firstChart },
   { name: "How it works (en)", h1: "How it works", path: "/en/how-it-works", ready: (p: Page) => expect(p.getByTestId("howto")).toBeVisible() },
-  { name: "Sources (en)", h1: "Today, live", path: "/en/sources", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
+  { name: "Sources (en)", h1: "Live", path: "/en/sources", ready: (p: Page) => expect(p.getByTestId("sources-table")).toBeVisible() },
   { name: "Documentation (en)", h1: "Documentation", path: "/en/docs", ready: (p: Page) => expect(p.getByTestId("docs-status")).toBeVisible() },
 ];
 
@@ -230,11 +230,8 @@ test("En vivo sin documento del día: ninguna estación que dependa de él sale 
   for (const k of ["agent", "sign", "watch"]) {
     await expect(page.locator(`[data-station="${k}"]`)).toHaveAttribute("data-state", "planned");
   }
-  // Lo que importa hoy sale del feed de alertas real, con la solución de su registro firmado.
-  const top = page.getByTestId("top-list");
-  // El ID es un enlace a la ficha (VS-FRONT-IA-1, cambio 3).
-  await expect(top.getByRole("link", { name: /VS-CVE-2099-1001/ })).toHaveAttribute("href", "/alertas/VS-CVE-2099-1001");
-  await expect(top.getByText("1.4.2, 1.5.3").first()).toBeVisible();
+  // En vivo enseña el motor y sus controles, no una lista de alertas (brief 12): esa lista vive en Hoy.
+  await expect(page.getByTestId("top-list")).toHaveCount(0);
 });
 
 test("En vivo (ejemplo): la vuelta entera sin errores y las estaciones se abren con el teclado", async ({ page }) => {
@@ -583,7 +580,8 @@ test("En vivo: latido de las fuentes de la cabeza del índice y pulso del feed c
   await page.goto("/en-vivo");
   const latido = page.locator('[data-chart="latido"]');
   const pulso = page.locator('[data-chart="pulso"]');
-  await expect(latido).toHaveAttribute("data-status", "real");
+  // La cabeza da el estado pero no las lecturas: el latido las dibuja simuladas y lo dice (V7).
+  await expect(latido).toHaveAttribute("data-status", "simulated");
   await expect(latido.getByText("/v1/feed/all/changes (cabeza)")).toBeVisible();
   if (Array.isArray(head.sources)) {
     // Cada fuente de la API, con su estado en texto (sr-only) y nunca «OK» si no lo está. El estado
@@ -654,7 +652,12 @@ test("Tendencias: E y N con las métricas de la API (el «ayer» de la API, no d
   // Q y P reales: sus fabricantes y tipos enlazan a Alertas filtrada.
   if (has("alerts.by_vendor")) await expect(page.getByTestId("ranking-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?fabricante=/);
   if (has("alerts.by_device_type")) await expect(page.getByTestId("radar-links").getByRole("link").first()).toHaveAttribute("href", /^\/alertas\?tipo=/);
-  for (const id of ["waves", "year-grid", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
+  for (const id of ["waves", "ranking-q", "radar-p"]) await expect(page.getByTestId(id)).toBeVisible();
+  // El año solo se pinta con 90 días con dato o más; antes, el resumen dice cuántos hay (decisión 17-12).
+  await expect(page.getByTestId("year-summary")).toBeVisible();
+  if ((await page.getByTestId("year-grid").count()) === 0) {
+    await expect(page.getByTestId("year-summary")).toContainText(/90/);
+  }
   // En En vivo, el flujo sin documento del día sale como en la demo, «ejemplo» (nunca vacío).
   await page.goto("/en-vivo");
   await expect(page.locator('[data-chart="flujo"]')).toHaveAttribute("data-status", "example");

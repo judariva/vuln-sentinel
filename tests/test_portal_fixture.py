@@ -111,6 +111,10 @@ def test_fixture_metrics_are_coherent_for_the_preview():
     # V7: todos los días, con algún día con fallos.
     assert by["misses.count"] == 30
     assert sum(value[(d, "misses.count", "")] for d in days) > 0
+    # N de V7: todos los días y nunca por debajo de los fallos.
+    assert by["misses.eligible"] == 30
+    for day in days:
+        assert value[(day, "misses.eligible", "")] >= value[(day, "misses.count", "")]
     # V10: las partes cuadran y hay casos de los dos lados.
     for day in days:
         a_total = value[(day, "kev_coherence.a_total", "")]

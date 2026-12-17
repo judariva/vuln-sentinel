@@ -82,13 +82,11 @@ describe("S2 · En vivo: la lista vacía habla solo de lo nuevo o cambiado hoy",
     "/v1/feed/alerts/latest.json": { ...LATEST, alerts: LATEST.alerts.filter((a) => !a.modified.startsWith(DAY)) },
   };
 
-  it.each([
-    ["/en-vivo", "Ninguna alerta vigente con novedad hoy."],
-    ["/en/live", "No current alerts new or changed today."],
-  ])("%s, con una vigente de ayer", async (path, text) => {
+  it.each(["/en-vivo", "/en/live"])("%s, con una vigente de ayer: no hay lista que diga «ninguna»", async (path) => {
     stub(routes);
     renderAt(path);
     const panel = await screen.findByTestId("top-panel");
-    await waitFor(() => expect(panel).toHaveTextContent(text));
+    expect(panel).not.toHaveTextContent(/Ninguna alerta|No current alerts/);
+    expect(screen.queryByTestId("top-list")).toBeNull();
   });
 });

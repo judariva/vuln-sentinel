@@ -164,6 +164,20 @@ export interface MetricRow {
   value: number;
 }
 
+/** `/v1/metrics/cost.json`: coste real por mes (`schema/openapi.yaml`, «Cost»). */
+export interface CostMonth {
+  month: string;
+  cost_eur: number;
+  /** `false`: no hubo ninguna medición en el mes; `cost_eur` es 0 y no es un coste medido. */
+  cost_observed?: boolean;
+  cost_by_provider: Record<string, number>;
+}
+export interface CostDoc {
+  from: string;
+  to: string;
+  months: CostMonth[];
+}
+
 export interface MetricsDaily {
   from: string;
   to: string;

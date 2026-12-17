@@ -136,11 +136,11 @@ describe("D3-4 · today-flow 1.2.0: el portal resta las retiradas con nivel", ()
     expect(document.getElementById("bay-dec")).toHaveTextContent("1 alerta con novedad hoy");
   });
 
-  it("En vivo con documento 1.2.0: «Lo que importa hoy» no lista la retirada", async () => {
+  it("En vivo con documento 1.2.0: sin lista de alertas, la retirada no sale en el panel", async () => {
     stub({ "/v1/today/flow.json": flow12([B_ID]) });
     renderAt("/en-vivo");
     const panel = await screen.findByTestId("top-panel");
-    await waitFor(() => expect(within(panel).getByText("VS-CVE-2099-0100")).toBeInTheDocument());
+    expect(within(panel).queryByTestId("top-list")).toBeNull();
     expect(panel).not.toHaveTextContent(B_ID);
   });
 
@@ -202,7 +202,7 @@ describe("funnelOf: el embudo del feed cortado no da sus cifras como total", () 
     renderAt("/en-vivo");
     expect(await screen.findByTestId("funnel-partial")).toHaveTextContent("El feed completo no se ha leído entero: las cifras son un mínimo.");
     const table = await openTable(/Recuento por etapa del embudo del día/);
-    expect(table).toHaveTextContent("CVE entranal menos 2");
+    expect(table).toHaveTextContent("CVE con cambios hoyal menos 2");
     expect(table).toHaveTextContent("Nivel BSin datos");
   });
 
@@ -211,24 +211,6 @@ describe("funnelOf: el embudo del feed cortado no da sus cifras como total", () 
     renderAt("/en-vivo");
     await screen.findByTestId("bay-levels");
     expect(screen.queryByTestId("funnel-partial")).toBeNull();
-  });
-});
-
-describe("TopList: con la lista no vacía y el feed de alertas a medias, lo dice", () => {
-  it("«Lo que importa hoy» avisa de que puede haber más", async () => {
-    stub(cutRoutes());
-    renderAt("/en-vivo");
-    const panel = await screen.findByTestId("top-panel");
-    await waitFor(() => expect(within(panel).getByTestId("top-list")).toBeInTheDocument());
-    expect(within(panel).getByTestId("top-cut")).toHaveTextContent("puede haber alertas con novedad hoy que no salen aquí");
-  });
-
-  it("mutante: con el feed entero, sin aviso", async () => {
-    stub(cutRoutes(CHANGES));
-    renderAt("/en-vivo");
-    const panel = await screen.findByTestId("top-panel");
-    await waitFor(() => expect(within(panel).getByTestId("top-list")).toBeInTheDocument());
-    expect(within(panel).queryByTestId("top-cut")).toBeNull();
   });
 });
 

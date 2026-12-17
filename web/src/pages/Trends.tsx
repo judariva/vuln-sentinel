@@ -17,7 +17,7 @@ import { fmtDay, t as tr, tp } from "@/i18n";
 import "@/i18n/trends";
 import { rt } from "@/i18n/rich";
 import { normVendor } from "@/lib/alertsList";
-import { bumpOf, radarOf, RADAR_AXES, waves30, wavesExample, yearExample, yearOf } from "@/lib/trendCharts";
+import { bumpOf, daysWithData, radarOf, RADAR_AXES, waves30, wavesExample, yearExample, yearOf, YEAR_MIN_DAYS } from "@/lib/trendCharts";
 import { addDays, trendSummary } from "@/lib/trends";
 import { PeriodCards } from "@/pages/Metrics";
 import { paths } from "@/routes";
@@ -232,6 +232,8 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
   const eDays = e.days.filter((d) => d.v);
   const sum = (lv: "A" | "B" | "C") => eDays.reduce((n, d) => n + d.v![lv], 0);
   const yData = y.days.filter((d) => d.v !== null);
+  // N: el año solo se dibuja con YEAR_MIN_DAYS días con dato; antes, se dice cuántos hay.
+  const yearShown = daysWithData(y) >= YEAR_MIN_DAYS;
   const window0 = addDays(t.to, -29);
   const P = paths();
   return (
@@ -264,18 +266,20 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         />
       </ChartFrame>
       <ChartFrame {...frame("anio", source)} status={y.simulated || example ? "example" : "real"}>
-        <YearN data={y} />
+        {yearShown ? <YearN data={y} /> : null}
         <p className="text-xs text-muted-foreground" data-testid="year-summary">
           {y.simulated
             ? tr("trends.year.demo")
             : !yData.length
               ? tr("trends.year.none")
-              : tr("trends.year.summary", {
-                  n: formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0)),
-                  days: String(yData.length),
-                  from: yData[0]?.day ?? "",
-                  a: String(y.days.filter((d) => d.A).length),
-                })}
+              : !yearShown
+                ? tp("trends.year.few", yData.length, { min: String(YEAR_MIN_DAYS) })
+                : tr("trends.year.summary", {
+                    n: formatCount(yData.reduce((n, d) => n + (d.v ?? 0), 0)),
+                    days: String(yData.length),
+                    from: yData[0]?.day ?? "",
+                    a: String(y.days.filter((d) => d.A).length),
+                  })}
         </p>
         <DataTable
           caption={tr("trends.months.caption")}
@@ -284,12 +288,18 @@ function Series({ t, source, example }: { t: Trend; source: string; example: boo
         />
       </ChartFrame>
       <ChartFrame {...frame("ranking", source)} status={st(q.simulated, example)}>
-        <BumpQ data={q} />
+        {q.vendors.length ? (
+          <BumpQ data={q} />
+        ) : (
+          <p className="text-sm text-muted-foreground" data-testid="ranking-empty">
+            {tr("trends.vendors.empty")}
+          </p>
+        )}
         {q.simulated ? <PendingNote metric="alerts.by_vendor" /> : null}
-        {/* Sin fabricante no hay puesto, pero se cuentan (T6): el ranking no las esconde en silencio. */}
-        {!q.simulated && q.unattributed > 0 ? (
-          <p className="text-xs text-muted-foreground" data-testid="ranking-unattributed">
-            {tp("trends.vendors.unattributed", q.unattributed)}
+        {/* Total, ranking, fuera del ranking y sin fabricante (T6): nada se esconde en silencio. */}
+        {!q.simulated ? (
+          <p className="text-xs text-muted-foreground" data-testid="ranking-totals">
+            {tr("trends.vendors.totals", { total: formatCount(q.total), shown: formatCount(q.shown), hidden: formatCount(q.hidden), unattributed: formatCount(q.unattributed) })}
           </p>
         ) : null}
         {!q.simulated && !example ? (

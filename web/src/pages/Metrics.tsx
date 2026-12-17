@@ -1,7 +1,7 @@
 import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { getMetricsDaily } from "@/api/client";
+import { getMetricsCost, getMetricsDaily } from "@/api/client";
 import { alertsPerDay, changesByType, detection, funnel, kevLead } from "@/api/metrics";
-import type { MetricsDaily } from "@/api/types";
+import type { CostDoc, MetricsDaily } from "@/api/types";
 import { LoadError, Loading } from "@/components/States";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,7 +17,7 @@ import { Link } from "react-router";
 import { paths } from "@/routes";
 import { SignatureNote } from "@/components/SignatureNote";
 import { getAlertsLatestSigned } from "@/lib/signed";
-import { casos, cost, detectionCases, kevCoherence, kevLeadCases, kevLeadDays, misses } from "@/lib/transparency";
+import { casos, detectionCases, kevCoherence, kevLeadCases, kevLeadDays, misses, MISSES_MIN_FOR_PERCENT, monthCost } from "@/lib/transparency";
 import { PagePurpose } from "@/components/PagePurpose";
 
 // Recharts va en su propio bloque (T8b): los textos y las tablas con las cifras se pintan antes.
@@ -25,6 +25,8 @@ const MetricsChart = lazy(() => import("@/pages/MetricsCharts"));
 
 export function MetricsPage() {
   const state = useApi("metrics", (signal) => getMetricsDaily(signal));
+  // R9: el coste sale del documento mensual. Si no llega, la tarjeta dice «Sin datos»; el resto sigue.
+  const costState = useApi("metrics-cost", (signal) => getMetricsCost(signal));
   // V9: la firma de la lista de alertas, comprobada aquí sobre los bytes que llegan.
   const signed = useApi("transparency-sig", getAlertsLatestSigned);
   const signature =
@@ -43,7 +45,7 @@ export function MetricsPage() {
       <PagePurpose k="purpose.transparency" />
       {state.status === "loading" && <Loading />}
       {state.status === "error" && <LoadError error={state.error} onRetry={state.retry} />}
-      {state.status === "ok" && <MetricsView doc={state.data} signature={signature} />}
+      {state.status === "ok" && <MetricsView doc={state.data} signature={signature} cost={costState.status === "ok" ? costState.data : null} />}
     </section>
   );
 }
@@ -158,7 +160,7 @@ export function PeriodCards({ doc }: { doc: MetricsDaily }) {
 
 const eurFmt = (n: number) => fmtNum(n, { maximumFractionDigits: 2 });
 
-export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?: ReactNode }) {
+export function MetricsView({ doc, signature, cost }: { doc: MetricsDaily; signature?: ReactNode; cost?: CostDoc | null }) {
   const perDay = alertsPerDay(doc.rows);
   const det = detection(doc.rows);
   const lead = kevLead(doc.rows);
@@ -167,8 +169,10 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
   const leadCases = kevLeadCases(doc.rows); // null si la API no publica `kev_lead.n`
   const miss = misses(doc.rows);
   const coh = kevCoherence(doc.rows);
-  const eur = cost(doc.rows);
+  const month = doc.to.slice(0, 7);
+  const eur = monthCost(cost, month);
   const mono = (c: string) => <b className="font-mono">{c}</b>;
+  const bigMono = (c: string) => <b className="font-mono text-2xl font-semibold">{c}</b>;
   return (
     <>
       <p className="text-muted-foreground">
@@ -190,10 +194,17 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
           <div data-testid="v7">
             {miss === null ? (
               <p className="text-sm">{t("transparency.kevMissed.none")}</p>
+            ) : miss.eligible === 0 && miss.total === 0 ? (
+              // N = 0: no hubo altas que evaluar. No es un 0 de fallos.
+              <p className="text-sm">{t("transparency.kevMissed.zero")}</p>
+            ) : miss.eligible === null || miss.eligible === 0 ? (
+              // Sin denominador publicado no se inventa N: se dice lo que hay y lo que falta.
+              <p className="text-sm">{rt(miss.total === 1 ? "transparency.kevMissed.noN.one" : "transparency.kevMissed.noN.other", { b: bigMono }, { x: fmtNum(miss.total) })}</p>
             ) : (
               <p className="text-sm">
-                <b className="font-mono text-2xl font-semibold">{fmtNum(miss.total)}</b>{" "}
-                {miss.total === 0 ? tp("transparency.kevMissed.zero", miss.days) : tp("transparency.kevMissed.days", miss.days)}
+                {rt(miss.eligible === 1 ? "transparency.kevMissed.of.one" : "transparency.kevMissed.of.other", { b: bigMono }, { x: fmtNum(miss.total), n: fmtNum(miss.eligible) })}
+                {/* Con pocos casos, un porcentaje engaña: solo desde N ≥ 10. */}
+                {miss.eligible >= MISSES_MIN_FOR_PERCENT ? <> {t("transparency.kevMissed.pct", { pct: fmtNum((miss.total / miss.eligible) * 100, { maximumFractionDigits: 0 }) })}</> : null}
               </p>
             )}
           </div>
@@ -286,13 +297,13 @@ export function MetricsView({ doc, signature }: { doc: MetricsDaily; signature?:
           )}
         </ChartCard>
 
-        <ChartCard title={t("transparency.cost.title")} description={t("transparency.cost.desc")}>
+        <ChartCard title={t("transparency.cost.title")} description={t("transparency.cost.desc", { month })}>
           <div data-testid="v8" className="text-sm">
             {eur === null ? (
-              <p>{t("transparency.cost.none")}</p>
+              <p>{t("transparency.cost.none", { month })}</p>
             ) : (
               <p>
-                <b className="font-mono text-2xl font-semibold">{eurFmt(eur.total)} €</b>{" "}
+                <b className="font-mono text-2xl font-semibold">{eurFmt(eur.total)} €</b> <span className="text-muted-foreground">{month}</span>{" "}
                 {eur.byProvider.map((p) => `${p.provider} ${eurFmt(p.eur)} €`).join(" · ")}
               </p>
             )}
