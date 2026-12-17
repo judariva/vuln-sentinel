@@ -869,7 +869,7 @@ def test_osv_withdrawn_emits_empty_ranges():
         "id": "RUSTSEC-2022-0001",
         "published": "2026-11-20T10:00:00Z",
         "modified": "2026-11-25T10:00:00Z",
-        "withdrawn_at": "2026-11-26T10:00:00Z",
+        "withdrawn": "2026-11-26T10:00:00Z",
         "aliases": ["CVE-2099-0500"],
         "affected": [
             {

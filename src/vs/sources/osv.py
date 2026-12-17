@@ -167,10 +167,10 @@ class OsvConnector(Connector):
             self.count("sin_cve")
             return
         published = parse_ts(raw.get("published") or raw.get("modified"), f"OSV {osv_id}")
-        withdrawn = raw.get("withdrawn_at")
+        withdrawn = raw.get("withdrawn")
         if withdrawn:
             self.count("retirados")
-            withdrawn_at = parse_ts(withdrawn, f"OSV {osv_id} withdrawn_at")
+            withdrawn_at = parse_ts(withdrawn, f"OSV {osv_id} withdrawn")
             for cve in cves:
                 yield Record(
                     source=self.name,
