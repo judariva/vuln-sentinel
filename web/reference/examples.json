@@ -28,7 +28,7 @@
   "truncated": true
  },
  "getAlertsLatestSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..ulgplcyRWAfhoKQ4Jhud2NgkRNWY2cnLCxk3Y1C9CNw0tKi900r6Fy-0bg7Ab2FrmzcWGx47JGZI0clcH8mbeA",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..4fKpGXnbbQSicbOxwwRO6qS-qa21-dPY5MMyOLqYofAcFJo8CLxUoiqWygsRzHYoEUj6dlal-BuCX5W4-ntBdg",
   "contentType": "application/jose",
   "request": "/v1/feed/alerts/latest.json.jws",
   "truncated": false
@@ -68,7 +68,7 @@
   "truncated": true
  },
  "getChangesSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..MfsrRTASTkI0u8DLYyU7Q47CmH5CdrFWuVYJHuxMxBzMC02fcJnG3SVnhV7m6srIeR2W88J7Am8TBYncbm29rA",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..TnG-mU_oKj8AOcsDApIW0ofiJfF-E__0vvYyubWv-9QJLAHrdOVfS3VmfoWx6Ly7m9P2lLT5ol_HJubhKvUV1w",
   "contentType": "application/jose",
   "request": "/v1/feed/all/changes.jws",
   "truncated": false
@@ -191,7 +191,7 @@
   "truncated": true
  },
  "getDayFlowSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..ElplDaQm8WoqnJ-IDH-KrAPfBCphDurExFXhwuVxjNRKwy26qgpw6EEcPOlOqQ6Z50QNQQtAENwMLDOTcGaf1w",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..XEDt29jCMYoH4KoCXeAoijuaEh29DvF7szNofuZkT5EfWi4HLoeRs1dJ_I69fW5hB2pHoLeuEafJUCRzGew9dg",
   "contentType": "application/jose",
   "request": "/v1/days/2099-03-01/flow.json.jws",
   "truncated": false
@@ -225,7 +225,7 @@
   "truncated": true
  },
  "getDigestSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..3jNTfVjb9C2--xcX1UI6ZTMYfYJhYUcCI2-fQDMa6RNNE4Xm4W4Xvl6uPIDUqmzpt3DsaaEer8ldta4yx_jY1w",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..f03TShQ8CEHPA0bdC40HYqDjsw7QlrNQQUwa0lAbfd5wHlQWdVeIV1rxnna7c_ixrRT9AXLZ1PKiVyu07r_S_g",
   "contentType": "application/jose",
   "request": "/v1/digest/2099-03-01.json.jws",
   "truncated": false
@@ -239,8 +239,8 @@
      "kid": "example-2026-01",
      "kty": "EC",
      "use": "sig",
-     "x": "Qb4GXGXTfjxJmJxTPpbwFq0VeTuuHhsFmKCzwnFlaWw",
-     "y": "0EePxv4DxBZyHiPVHcvOQo6WPxTYkQosV3YBEqqaROg"
+     "x": "ylUFWbkC7cSJeq0cG2viq4eO3i6whQMLM7miEVt-K5M",
+     "y": "09oB1A6D6geKCrkx9MAwCA-9QWUTl6vCi9K7gK6Itnc"
     }
    ]
   },
@@ -260,6 +260,7 @@
       "cloudflare": 5.6
      },
      "cost_eur": 77.0,
+     "cost_observed": true,
      "month": "2099-02"
     }
    ],
@@ -314,7 +315,7 @@
   "truncated": true
  },
  "getSealedHourSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..5VvzLo-HBO9GqACIZd2rB-Knk5r3_ZJtHsCeNxBEbGzVFH7PYRmD6E0czatxHDJkK9PT-CexGX49sGeC7GXaFQ",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..YUuvPxYxcfa7FJ9gRU6ZTmWdSYj1XGOWI08TnIxFYLIhPviT5ynNcQPTpQI7fZD4IXybnDNmjKJjjTlIVH0KHg",
   "contentType": "application/jose",
   "request": "/v1/feed/all/changes/2099-03-01T13.json.jws",
   "truncated": false
@@ -437,7 +438,7 @@
   "truncated": true
  },
  "getTodayFlowSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..-qpH8CqIeP-39H4sFLZR_Tn3rQodtJ07vT5_I6-ieOIp6pHnFaB6HEAWPE8bLXtg3CNPMVXTMj06tqxP959T-Q",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..6aHi_v8GBvcy8-KsOv3eExBemyvDJbm9YRkFxmGDnQvnJU2Bac8sHdVUw2lAsFlwtLJdR5h14NdL5xQxNsa5Ew",
   "contentType": "application/jose",
   "request": "/v1/today/flow.json.jws",
   "truncated": false
@@ -576,7 +577,7 @@
   "truncated": true
  },
  "getVulnSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..kpawSW0gAgJajJ3XiorUdhvkRLspu8Wg5lD_758ARFasTPNQYQVNfvEkwD0h6g3hSwo0j4lxwkGKpmH2Ecf7wQ",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..uPsKJeOQC0PB_YbydzIvsJw2a1TmMrHW-O0PtlQJryPkPyJsb2Avj7EroPgO2FSTHATfwanWVfpOjzD9WuPJZg",
   "contentType": "application/jose",
   "request": "/v1/vulns/VS-CVE-2099-1001.json.jws",
   "truncated": false

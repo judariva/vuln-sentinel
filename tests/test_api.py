@@ -355,7 +355,8 @@ def test_cost_without_donations(client):
     doc = body(client.get("/v1/metrics/cost.json", params={"from": "2099-02", "to": "2099-03"}))
     feb, mar = doc["months"]
     assert feb == {"month": "2099-02", "cost_eur": 2.75,
-                   "cost_by_provider": {"azure": 2.5, "cloudflare": 0.25}, "cost_observed": True}  # fmt: skip
+                   "cost_by_provider": {"azure": 2.5, "cloudflare": 0.25},
+                   "cost_observed": True}  # fmt: skip
     assert mar["cost_eur"] == 3.0
     assert mar["cost_observed"] is True
 
@@ -375,6 +376,7 @@ def test_cost_observed_flag(client):
     # Un mes con cost_eur explícitamente 0 también debe ser observed
     # Para probarlo, usamos un reader personalizado con una fila de coste de 0.0
     from tests.test_api import make_app as _make_app
+
     zero_cost_row = MetricRow(date(2099, 5, 1), "cost.eur", "azure", 0.0)
     all_rows = list(metric_rows()) + [zero_cost_row]
     cl2, _ = _make_app(metrics=MemoryMetricsReader(all_rows))
@@ -401,7 +403,9 @@ def test_donations_disabled_no_donation_data_anywhere(client, pub):
     assert client.get("/v1/metrics/daily.json", params={"metric": "donations.sats"}).status_code \
         == 404  # fmt: skip
     cost = body(client.get("/v1/metrics/cost.json"))
-    assert all(set(m) == {"month", "cost_eur", "cost_by_provider", "cost_observed"} for m in cost["months"])
+    assert all(
+        set(m) == {"month", "cost_eur", "cost_by_provider", "cost_observed"} for m in cost["months"]
+    )
 
 
 def test_sql_metrics_reader_only_selects():

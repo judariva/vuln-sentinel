@@ -233,8 +233,12 @@ def cost_document(
     m = start
     while m <= end:
         key = m.strftime("%Y-%m")
-        item: dict[str, Any] = {"month": key, "cost_eur": 0.0, "cost_by_provider": {},
-                                "cost_observed": False}
+        item: dict[str, Any] = {
+            "month": key,
+            "cost_eur": 0.0,
+            "cost_by_provider": {},
+            "cost_observed": False,
+        }
         if donations_enabled:
             item.update(donations_sats=0, donations_count=0, donations_by_channel={})
         months[key] = item
