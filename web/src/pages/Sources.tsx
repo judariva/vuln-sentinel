@@ -129,6 +129,11 @@ function SourcesView({ rows, withRuns, runsCut, modified }: { rows: SourceRow[];
                         {st.mark}
                       </span>
                       {t(st.label)}
+                      {r.conflict ? (
+                        <span className="mt-1 block font-sans text-xs font-normal text-muted-foreground" data-testid="source-conflict">
+                          {t("sources.conflict")}
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {r.ok || !r.since ? utc(r.since) : <span data-testid="failing-since">{r.status === "partial" ? utc(r.since) : t("sources.failingSince", { date: utc(r.since) })}</span>}

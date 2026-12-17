@@ -48,6 +48,11 @@ export interface SourceRow extends SourceState {
   lastOk: string | null;
   /** Lecturas del día (de `source_runs`); `null` sin documento. Con `runsCut`, un mínimo. */
   runs: number | null;
+  /**
+   * F3: el estado sale de la cabecera del feed y las lecturas del documento del día, dos instantes
+   * distintos. `true` si el documento dice otro estado para esta fuente: manda la cabecera y la fila lo avisa.
+   */
+  conflict: boolean;
 }
 
 export interface SourcesPageData {
@@ -75,9 +80,11 @@ interface RunLike {
 const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
 
 /** Une el estado de cada fuente con su última lectura correcta. Puro. */
-export function sourceRows(states: SourceState[], runs: RunLike[] | null): SourceRow[] {
+export function sourceRows(states: SourceState[], runs: RunLike[] | null, docStatus: ReadonlyMap<string, string> | null = null): SourceRow[] {
   return states.map((s) => {
-    if (!runs) return { ...s, lastOk: null, runs: null };
+    const other = docStatus?.get(s.name.toLowerCase());
+    const conflict = other !== undefined && other.toLowerCase() !== s.status;
+    if (!runs) return { ...s, lastOk: null, runs: null, conflict };
     const mine = runs.filter((r) => r.source === s.name);
     // Una lectura correcta sin `finished_at` (lo permite el esquema) cuenta, con su hora de inicio.
     const oks = mine
@@ -85,7 +92,7 @@ export function sourceRows(states: SourceState[], runs: RunLike[] | null): Sourc
       .map((r) => (isIso(r.finished_at) ? r.finished_at : isIso(r.started_at) ? r.started_at : null))
       .filter((at): at is string => at !== null)
       .sort((a, b) => Date.parse(a) - Date.parse(b));
-    return { ...s, lastOk: oks.at(-1) ?? null, runs: mine.length };
+    return { ...s, lastOk: oks.at(-1) ?? null, runs: mine.length, conflict };
   });
 }
 
@@ -98,5 +105,7 @@ export async function loadSourcesPage(signal: AbortSignal): Promise<SourcesPageD
   // Una cabeza con `sources: []` no dice nada de las fuentes: manda el documento del día (F4).
   const raw: RawSource[] = head.sources?.length ? head.sources : (docSources ?? head.sources ?? []);
   const runs = Array.isArray(doc?.source_runs) ? (doc.source_runs as RunLike[]) : null;
-  return { rows: sourceRows(toStates(raw), runs), withRuns: runs !== null, runsCut: runs !== null && runs.length >= SOURCE_RUNS_MAX, modified: head.modified };
+  // Solo hay discrepancia que avisar si la cabecera trajo estados propios: sin ella manda el documento.
+  const docStatus = head.sources?.length && docSources ? new Map(docSources.map((d) => [d.name.toLowerCase(), d.status])) : null;
+  return { rows: sourceRows(toStates(raw), runs, docStatus), withRuns: runs !== null, runsCut: runs !== null && runs.length >= SOURCE_RUNS_MAX, modified: head.modified };
 }

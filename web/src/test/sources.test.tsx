@@ -100,3 +100,39 @@ describe("Fuentes, sección pública de En vivo (VS-NAV-1)", () => {
     expect(within(table).getAllByText("sin datos").length).toBeGreaterThan(0);
   });
 });
+
+describe("UI-VS-P6 · Fuentes: de dónde sale cada hora y cada estado", () => {
+  // `modified` de la cabeza, `generated_at` del documento y última lectura: tres horas distintas.
+  const head = { ...HEAD_OK, modified: `${DAY}T17:46:00Z` };
+  const doc = { ...flow11, generated_at: "2099-01-15T12:00:00Z", source_runs: FLOW_RUNS.filter((r) => r.status === "ok") };
+
+  it("«Última publicación» es `modified` de la cabeza, no `generated_at` ni la última lectura", async () => {
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": head, "/v1/today/flow.json": doc })));
+    renderAt("/fuentes");
+    const summary = await screen.findByTestId("sources-summary", {}, { timeout: 15_000 });
+    expect(summary).toHaveTextContent("Última publicación del feed: 2099-03-01 17:46 UTC.");
+    expect(summary).not.toHaveTextContent("12:00");
+    expect(summary).not.toHaveTextContent("17:45");
+  });
+
+  it("el estado es el de la cabeza; si el documento dice otra cosa, la fila lo avisa", async () => {
+    // La cabeza dice que ghsa no responde; el documento (flow 1.1.0) lo trae «ok».
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": HEAD_DOWN, "/v1/today/flow.json": doc })));
+    renderAt("/fuentes");
+    const table = await screen.findByTestId("sources-table", {}, { timeout: 15_000 });
+    const ghsa = table.querySelector('[data-status="unknown"]') as HTMLElement;
+    expect(ghsa).toHaveTextContent("Sin datos");
+    expect(within(ghsa).getByTestId("source-conflict")).toHaveTextContent("El documento del día dice otro estado");
+    // cvelistv5 coincide en los dos: sin aviso.
+    expect(table.querySelector('[data-status="ok"] [data-testid="source-conflict"]')).toBeNull();
+  });
+
+  it("el título del bloque de rayos ya no usa «núcleo»", async () => {
+    vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/all/changes": HEAD_OK })));
+    renderAt("/fuentes");
+    await screen.findByTestId("sources-table", {}, { timeout: 15_000 });
+    expect(screen.queryByRole("heading", { name: /núcleo/i })).toBeNull();
+    expect(screen.getByRole("heading", { level: 3, name: "Fuentes conectadas" })).toBeInTheDocument();
+  });
+});
+
