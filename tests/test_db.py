@@ -717,3 +717,108 @@ def test_withdrawn_advisory_replaces_affected_products_atomically(migrated):
     assert len(rows3) == 2
     sources3 = {(r.source, r.range_source) for r in rows3}
     assert sources3 == {("cvelist", "cna:acme"), ("osv", "osv:OSV-0001")}
+
+
+# -- R3: deduplicación contra la revisión vigente ----------------------------------------------
+
+
+def test_vulnerability_dedup_against_current_value_not_historical_fingerprint(migrated):
+    """R3: mismo CVE sin disputed, con disputed, otra vez sin → la BD refleja la
+    última; repetir la última no crea cambio."""
+    from sqlalchemy.orm import Session
+
+    from vs.instance import load_instance
+    from vs.feed.rights import PUBLIC
+    from vs.rules.lists import EMPTY_LISTS
+    from vs.sources.base import LicenseClass, Record
+    from vs.sources.run import RunStatus, SourceRunResult
+    from vs.store import Ingestor, IngestStats, fact_key, vuln_record
+
+    inst = load_instance(ROOT / "config" / "instance.public.yaml")
+    ingestor = Ingestor(
+        migrated, instance=inst, audience=PUBLIC, lists=EMPTY_LISTS,
+    )
+
+    with migrated.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO source (name, freshness_threshold, license_class)"
+                " VALUES ('cvelist', interval '1 hour', 'open')"
+            )
+        )
+
+    def _vuln(cve_id, disputed, observed_at=None):
+        return Record(
+            source="cvelist",
+            cve_id=cve_id,
+            kind="vulnerability",
+            license_class=LicenseClass.OPEN,
+            entity=Entity.VULNERABILITY,
+            value={
+                "cna": "test",
+                "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                "cvss_source": "cna",
+                "cwe": ["CWE-123"],
+                "vendor": "acme",
+                "product": "test",
+                "disputed": disputed,
+                "withdrawn_at": None,
+            },
+            observed_at=_at(9),
+            source_published_at=_at(8),
+        )
+
+    cve_id = "CVE-2099-R301"
+    now = _at(9)
+
+    # 1. Sin disputed
+    rec_no_disp = _vuln(cve_id, False)
+    run1 = SourceRunResult("cvelist", now, now, RunStatus.OK, records=(rec_no_disp,))
+    with Session(migrated) as session, session.begin():
+        ingestor._ingest(session, run1, ingestor._insert_run(session, run1), [rec_no_disp], IngestStats())
+
+    with Session(migrated) as session:
+        row = session.execute(
+            text("SELECT disputed FROM vulnerability WHERE cve_id = :cve"), {"cve": cve_id}
+        ).scalar()
+    assert row is False
+
+    key_no_disp = fact_key(rec_no_disp)
+
+    # 2. Con disputed (A→B)
+    rec_disp = _vuln(cve_id, True)
+    run2 = SourceRunResult("cvelist", _at(10), _at(10), RunStatus.OK, records=(rec_disp,))
+    with Session(migrated) as session, session.begin():
+        stats2 = IngestStats()
+        ingestor._ingest(session, run2, ingestor._insert_run(session, run2), [rec_disp], stats2)
+
+    with Session(migrated) as session:
+        row = session.execute(
+            text("SELECT disputed FROM vulnerability WHERE cve_id = :cve"), {"cve": cve_id}
+        ).scalar()
+    assert row is True
+
+    # 3. Sin disputed otra vez (B→A, misma huella que el paso 1)
+    rec_no_disp2 = _vuln(cve_id, False)
+    assert fact_key(rec_no_disp2) == key_no_disp  # misma huella que el paso 1
+    run3 = SourceRunResult("cvelist", _at(11), _at(11), RunStatus.OK, records=(rec_no_disp2,))
+    with Session(migrated) as session, session.begin():
+        stats3 = IngestStats()
+        ingestor._ingest(session, run3, ingestor._insert_run(session, run3), [rec_no_disp2], stats3)
+        # No debe ser duplicado: el valor vigente (disputed=True) difiere de la huella.
+        assert stats3.duplicates == 0
+        assert stats3.stored == 1
+
+    with Session(migrated) as session:
+        row = session.execute(
+            text("SELECT disputed FROM vulnerability WHERE cve_id = :cve"), {"cve": cve_id}
+        ).scalar()
+    assert row is False  # vuelve a sin disputed
+
+    # 4. Repetir sin disputed: idempotente
+    run4 = SourceRunResult("cvelist", _at(12), _at(12), RunStatus.OK, records=(rec_no_disp2,))
+    with Session(migrated) as session, session.begin():
+        stats4 = IngestStats()
+        ingestor._ingest(session, run4, ingestor._insert_run(session, run4), [rec_no_disp2], stats4)
+        assert stats4.duplicates == 1
+        assert stats4.stored == 0

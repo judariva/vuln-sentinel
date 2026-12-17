@@ -515,11 +515,39 @@ class Ingestor:
         to_store: list[Record] = []
         fetched: list[Record] = []
         marks: list[dict[str, Any]] = []
+        # R3: para entidades mutables (Vulnerability, AffectedProduct) la deduplicación
+        # compara contra el valor vigente en la tabla, no contra las huellas históricas
+        # de FactSeen. Así A→B→A vuelve a guardar A en lugar de quedarse en B.
+        _MUTABLE = {Entity.VULNERABILITY, Entity.AFFECTED_PRODUCT}
+        vigentes: dict[str, str] = {}
+        if any(r.entity in _MUTABLE for r in by_key.values()):
+            # Cargar de una sola consulta los fact_key vigentes.
+            cve_ids = {r.cve_id for r in by_key.values() if r.entity is Entity.VULNERABILITY}
+            if cve_ids:
+                rows = session.scalars(
+                    select(Vulnerability).where(Vulnerability.cve_id.in_(cve_ids))
+                ).all()
+                for row in rows:
+                    rec = vuln_record(row)
+                    vigentes[row.cve_id] = fact_key(rec)
+            # AffectedProduct no tiene clave única simple; la deduplicación
+            # vigente solo aplica a Vulnerability. Para AffectedProduct de ghsa/osv,
+            # R2 ya gestiona la sustitución atómica; para el resto, la huella histórica
+            # es correcta porque no hay escenarios A→B→A en productos.
         for key, r in by_key.items():
             s = seen.get(key)
             if s is not None and s.stored:
-                stats.duplicates += 1
-                continue
+                # R3: si el valor vigente difiere de esta huella, no es duplicado.
+                if r.entity in _MUTABLE:
+                    current = vigentes.get(r.cve_id)
+                    if current is not None and current != key:
+                        pass  # valor cambiado: dejar que pase
+                    else:
+                        stats.duplicates += 1
+                        continue
+                else:
+                    stats.duplicates += 1
+                    continue
             if r.cve_id not in known:
                 # Solo la primera vez que se ve, y solo si puede subir el nivel tras la carga
                 # inicial: si cvelistV5 no la tiene, no se reintenta en cada ejecución.
