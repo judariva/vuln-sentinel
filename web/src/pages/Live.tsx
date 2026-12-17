@@ -11,7 +11,7 @@ import { AGENT_TOOLS, agentLimits, STATE_LONG, STATE_TEXT, STATIONS, type Statio
 import type { ControlState, TodayFlow } from "@/engine/contract";
 import { isSourceOk } from "@/engine/contract";
 import { useReplay } from "@/engine/player";
-import { fmtNum, t as tr, tp, type PlainKey } from "@/i18n";
+import { fmtNum, ready, t as tr, tp, type PlainKey } from "@/i18n";
 import "@/i18n/live";
 import "@/i18n/shared";
 import { rt, type RichMap } from "@/i18n/rich";
@@ -182,7 +182,14 @@ export function LivePage() {
   );
 }
 
-const SourcesSection = lazy(() => import("@/pages/Sources").then((m) => ({ default: m.SourcesSection })));
+// Como las pantallas de App.tsx: el módulo registra «sources» al evaluarse y el inglés llega aparte,
+// así que se espera a `ready()` antes de pintar (si no, en /en/live faltaban sus claves).
+const SourcesSection = lazy(() =>
+  import("@/pages/Sources").then(async (m) => {
+    await ready();
+    return { default: m.SourcesSection };
+  }),
+);
 
 function LiveHeader({ example, onTour }: { example: boolean; onTour: () => void }) {
   return (
