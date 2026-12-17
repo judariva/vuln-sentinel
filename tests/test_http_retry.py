@@ -1,12 +1,22 @@
-"""Reintentos acotados de `UrllibTransport` (T13) y fechas de las fuentes (`parse_ts`).
+"""Transporte HTTP sin red: reintentos, redirecciones, gzip acotado y fechas."""
 
-Sin red: `_get_once` simulado."""
-
+import gzip
+import io
+import urllib.request
 from datetime import UTC
+from email.message import Message
 
 import pytest
 
-from vs.sources.http import NetworkError, Response, SourceError, UrllibTransport, parse_ts
+from vs.sources.http import (
+    NetworkError,
+    Response,
+    SourceError,
+    UrllibTransport,
+    get_ok,
+    maybe_gunzip,
+    parse_ts,
+)
 
 
 def transport(statuses: list[int]) -> tuple[UrllibTransport, list[float], list[str]]:
@@ -68,6 +78,95 @@ def test_rate_limits_are_not_retried():
         t, sleeps, calls = transport([status])
         assert t.get("https://example.invalid/x").status == status
         assert len(calls) == 1 and not sleeps
+
+
+class _FakeHttpResponse(io.BytesIO):
+    def __init__(self, url, status, headers):
+        super().__init__(b"" if status >= 300 else b"ok")
+        self.url = url
+        self.status = status
+        self.code = status
+        self.msg = "stub"
+        self.headers = Message()
+        for name, value in headers.items():
+            self.headers[name] = value
+
+    def info(self):
+        return self.headers
+
+    def close(self):
+        # urllib cierra la respuesta antes de construir algunos HTTPError; el transporte aún la lee.
+        pass
+
+
+def _stub_http(monkeypatch, routes):
+    """Simula la capa de conexión de urllib; cualquier URL no prevista hace fallar el test."""
+    requests = []
+
+    def do_open(_self, _http_class, req, **_http_conn_args):
+        requests.append(req)
+        status, headers = routes[req.full_url]
+        return _FakeHttpResponse(req.full_url, status, headers)
+
+    monkeypatch.setattr(urllib.request.AbstractHTTPHandler, "do_open", do_open)
+    return requests
+
+
+def test_https_redirect_to_same_host_is_followed(monkeypatch):
+    start = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
+    end = "https://epss.empiricalsecurity.com/epss_scores-2026-12-17.csv.gz"
+    requests = _stub_http(monkeypatch, {start: (302, {"Location": end}), end: (200, {})})
+
+    response = get_ok(UrllibTransport(), start)
+
+    assert response.body == b"ok"
+    assert [req.full_url for req in requests] == [start, end]
+
+
+def test_http_redirect_to_same_host_is_rejected_after_one_request(monkeypatch):
+    start = "https://example.invalid/current"
+    requests = _stub_http(monkeypatch, {start: (302, {"Location": "http://example.invalid/next"})})
+
+    with pytest.raises(SourceError, match="HTTP 302"):
+        get_ok(UrllibTransport(), start)
+
+    assert [req.full_url for req in requests] == [start]
+
+
+def test_https_redirect_to_another_host_does_not_leak_authorization(monkeypatch):
+    start = "https://api.example.invalid/current"
+    other = "https://other.example.invalid/next"
+    requests = _stub_http(monkeypatch, {start: (302, {"Location": other}), other: (200, {})})
+
+    with pytest.raises(SourceError, match="HTTP 302"):
+        get_ok(UrllibTransport(), start, headers={"Authorization": "Bearer test-token"})
+
+    assert [(req.full_url, req.get_header("Authorization")) for req in requests] == [
+        (start, "Bearer test-token")
+    ]
+
+
+def test_four_same_host_https_redirects_are_rejected(monkeypatch):
+    urls = [f"https://example.invalid/{n}" for n in range(5)]
+    routes = {url: (302, {"Location": urls[n + 1]}) for n, url in enumerate(urls[:-1])}
+    routes[urls[-1]] = (200, {})
+    requests = _stub_http(monkeypatch, routes)
+
+    with pytest.raises(SourceError, match="HTTP 302"):
+        get_ok(UrllibTransport(), urls[0])
+
+    assert [req.full_url for req in requests] == urls[:-1]
+
+
+def test_valid_gzip_exactly_at_decompressed_limit_is_returned():
+    body = b"x" * 64
+    assert maybe_gunzip(gzip.compress(body), "https://example.invalid/x", max_bytes=64) == body
+
+
+def test_gzip_one_byte_over_decompressed_limit_raises_source_error():
+    body = b"x" * 65
+    with pytest.raises(SourceError, match="64 bytes"):
+        maybe_gunzip(gzip.compress(body), "https://example.invalid/x", max_bytes=64)
 
 
 @pytest.mark.parametrize(
