@@ -104,6 +104,25 @@ class GhsaConnector(Connector):
         published = parse_ts(raw.get("published_at"), f"GHSA {ghsa_id} published_at")
         if raw.get("withdrawn_at"):
             self.count("retirados")
+            withdrawn_at = parse_ts(raw["withdrawn_at"], f"GHSA {ghsa_id} withdrawn_at")
+            yield Record(
+                source=self.name,
+                cve_id=cve,
+                kind="affected_product",
+                license_class=self.license_class,
+                entity=Entity.AFFECTED_PRODUCT,
+                value={
+                    "vendor": None,
+                    "product": None,
+                    "cpe": None,
+                    "purl": None,
+                    "ecosystem": None,
+                    "ranges": [],
+                    "range_source": f"ghsa:{ghsa_id}",
+                },
+                source_published_at=withdrawn_at,
+                url=raw.get("html_url"),
+            )
             return
         for v in raw.get("vulnerabilities") or []:
             pkg = (v or {}).get("package") or {}

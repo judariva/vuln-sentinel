@@ -13,6 +13,7 @@ import json
 import os
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -24,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from tests.test_metrics_sql import queries
 from vs.model import metadata
 from vs.model.migrate import downgrade, normalize_url, upgrade
+from vs.sources.base import Entity
 
 URL = os.environ.get("VS_TEST_DATABASE_URL")
 
@@ -34,6 +36,7 @@ pytestmark = [
 
 ENUM_TYPES = {"alert_level", "impact_class", "run_status", "license_class"}
 DAY = date(2026, 11, 18)
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _at(hour: int, minute: int = 0, day: date = DAY) -> datetime:
@@ -580,3 +583,137 @@ def test_metric_queries_run_against_migrated_schema(migrated):
     assert cost[0]["donations"] == 1
 
     assert results["ai_blocked_downgrades"][0]["blocked"] == 1
+
+
+# -- R2: sustitución atómica de AffectedProduct en fuentes que emiten retiradas ------------------
+
+
+_S = Entity  # alias corto
+
+
+def test_withdrawn_advisory_replaces_affected_products_atomically(migrated):
+    """R2: al retirar un aviso GHSA (y otro OSV), desaparecen solo sus rangos;
+    repetir la retirada no crea cambio; un rango de otra fuente permanece."""
+    from sqlalchemy.orm import Session
+
+    from vs.instance import load_instance
+    from vs.feed.rights import PUBLIC
+    from vs.rules.lists import EMPTY_LISTS
+    from vs.sources.base import LicenseClass, Record
+    from vs.sources.run import RunStatus, SourceRunResult
+    from vs.store import Ingestor, IngestStats
+
+    inst = load_instance(ROOT / "config" / "instance.public.yaml")
+    with migrated.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO source (name, freshness_threshold, license_class)"
+                " VALUES ('cvelist', interval '1 hour', 'open'),"
+                " ('ghsa', interval '1 hour', 'open'),"
+                " ('osv', interval '1 hour', 'open')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO vulnerability (cve_id, impact_class, source_published_at,"
+                " observed_at, baseline, source, license_class)"
+                " VALUES (:cve, 'rce', :at, :at, false, 'cvelist', 'open')"
+            ),
+            {"cve": "CVE-2099-R201", "at": _at(8)},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO vulnerability (cve_id, impact_class, source_published_at,"
+                " observed_at, baseline, source, license_class)"
+                " VALUES (:cve, 'rce', :at, :at, false, 'cvelist', 'open')"
+            ),
+            {"cve": "CVE-2099-R202", "at": _at(8)},
+        )
+    ingestor = Ingestor(
+        migrated,
+        instance=inst,
+        audience=PUBLIC,
+        lists=EMPTY_LISTS,
+    )
+
+    def _affected(source, cve_id, range_source, ranges):
+        return Record(
+            source=source,
+            cve_id=cve_id,
+            kind="affected_product",
+            license_class=LicenseClass.OPEN,
+            entity=Entity.AFFECTED_PRODUCT,
+            value={
+                "vendor": None,
+                "product": "test-pkg",
+                "cpe": None,
+                "purl": None,
+                "ecosystem": "npm",
+                "ranges": ranges,
+                "range_source": range_source,
+            },
+            observed_at=_at(9),
+            source_published_at=_at(8),
+        )
+
+    # 1. Publicar rangos de GHSA, OSV y cvelist
+    ghsa_rec = _affected("ghsa", "CVE-2099-R201", "ghsa:GHSA-0001", [{"type": "ghsa", "v": "<1.0"}])
+    osv_rec = _affected("osv", "CVE-2099-R202", "osv:OSV-0001", [{"type": "semver", "v": "<2.0"}])
+    cve_rec = _affected("cvelist", "CVE-2099-R201", "cna:acme", [{"type": "cve5", "v": "1.0"}])
+
+    run1 = SourceRunResult("ghsa", _at(9), _at(9), RunStatus.OK, records=(ghsa_rec,))
+    run2 = SourceRunResult("osv", _at(9), _at(9), RunStatus.OK, records=(osv_rec,))
+    run3 = SourceRunResult("cvelist", _at(9), _at(9), RunStatus.OK, records=(cve_rec,))
+
+    with Session(migrated) as session, session.begin():
+        for run in (run1, run2, run3):
+            ingestor._ingest(session, run, ingestor._insert_run(session, run), list(run.records), IngestStats())
+
+    with Session(migrated) as session:
+        rows = session.execute(
+            text(
+                "SELECT source, range_source, ranges FROM affected_product"
+                " WHERE cve_id IN ('CVE-2099-R201', 'CVE-2099-R202')"
+                " ORDER BY source, range_source"
+            )
+        ).all()
+    assert len(rows) == 3
+    sources = {(r.source, r.range_source) for r in rows}
+    assert sources == {("cvelist", "cna:acme"), ("ghsa", "ghsa:GHSA-0001"), ("osv", "osv:OSV-0001")}
+
+    # 2. Retirar GHSA-0001 (ranges vacío)
+    ghsa_withdrawn = _affected("ghsa", "CVE-2099-R201", "ghsa:GHSA-0001", [])
+    run4 = SourceRunResult("ghsa", _at(10), _at(10), RunStatus.OK, records=(ghsa_withdrawn,))
+    with Session(migrated) as session, session.begin():
+        ingestor._ingest(session, run4, ingestor._insert_run(session, run4), [ghsa_withdrawn], IngestStats())
+
+    with Session(migrated) as session:
+        rows2 = session.execute(
+            text(
+                "SELECT source, range_source, ranges FROM affected_product"
+                " WHERE cve_id IN ('CVE-2099-R201', 'CVE-2099-R202')"
+                " ORDER BY source, range_source"
+            )
+        ).all()
+    assert len(rows2) == 2
+    sources2 = {(r.source, r.range_source) for r in rows2}
+    assert sources2 == {("cvelist", "cna:acme"), ("osv", "osv:OSV-0001")}, (
+        "GHSA retirado debe desaparecer; cvelist y OSV permanecen"
+    )
+
+    # 3. Repetir retirada: sin cambios
+    run5 = SourceRunResult("ghsa", _at(11), _at(11), RunStatus.OK, records=(ghsa_withdrawn,))
+    with Session(migrated) as session, session.begin():
+        ingestor._ingest(session, run5, ingestor._insert_run(session, run5), [ghsa_withdrawn], IngestStats())
+
+    with Session(migrated) as session:
+        rows3 = session.execute(
+            text(
+                "SELECT source, range_source, ranges FROM affected_product"
+                " WHERE cve_id IN ('CVE-2099-R201', 'CVE-2099-R202')"
+                " ORDER BY source, range_source"
+            )
+        ).all()
+    assert len(rows3) == 2
+    sources3 = {(r.source, r.range_source) for r in rows3}
+    assert sources3 == {("cvelist", "cna:acme"), ("osv", "osv:OSV-0001")}

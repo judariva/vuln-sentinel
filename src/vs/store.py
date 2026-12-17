@@ -573,6 +573,32 @@ class Ingestor:
 
         # Primero las CVE (claves foráneas), luego productos y señales.
         order = {Entity.VULNERABILITY: 0, Entity.AFFECTED_PRODUCT: 1, Entity.SIGNAL: 2}
+        # R2: sustitución atómica de AffectedProduct para fuentes que emiten retiradas.
+        # Cada par (source, range_source) es el conjunto completo de un aviso; la
+        # retirada se representa con ranges=[] y se traduce en un conjunto vacío.
+        _WITHDRAWABLE = frozenset({"ghsa", "osv"})
+        replaced: set[tuple[str, str]] = set()
+        dropped: list[Record] = []
+        for r in to_store:
+            if r.entity is not Entity.AFFECTED_PRODUCT or r.source not in _WITHDRAWABLE:
+                continue
+            rs = r.value.get("range_source", "")
+            if not rs:
+                continue
+            key = (r.source, rs)
+            if key in replaced:
+                continue
+            replaced.add(key)
+            session.execute(
+                delete(AffectedProduct).where(
+                    AffectedProduct.source == r.source,
+                    AffectedProduct.range_source == rs,
+                )
+            )
+            # ranges vacío = retirada: no se inserta nada.
+            if not r.value.get("ranges"):
+                dropped.append(r)
+        to_store = [r for r in to_store if r not in dropped]
         signal_ids: dict[int, int] = {}
         for r in sorted(to_store, key=lambda x: order[x.entity]):
             sid = self._store(session, r)
