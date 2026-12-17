@@ -115,7 +115,7 @@ describe("bloque en Hoy", () => {
     const empty: ChangesPage = { ...CHANGES, entries: [] };
     vi.stubGlobal("fetch", vi.fn(fakeFetch({ "/v1/feed/alerts/changes": empty })));
     renderBlock();
-    expect(await screen.findByTestId("changes-since-empty")).toHaveTextContent("Ningún cambio desde ayer.");
+    expect(await screen.findByTestId("changes-since-empty")).toHaveTextContent("Ningún cambio en las últimas 24 horas.");
   });
 
   it("si el índice falla, «no sabemos», nunca «sin cambios»", async () => {

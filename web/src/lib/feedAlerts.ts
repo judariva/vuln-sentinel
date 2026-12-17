@@ -58,6 +58,7 @@ export async function loadFeedAlerts(signal: AbortSignal): Promise<FeedAlerts> {
         device: isDevice(l?.device_type) ? l.device_type : null,
         cvss: typeof l?.cvss_score === "number" ? l.cvss_score : null,
         epss: null,
+        kevDue: typeof l?.kev_due_date === "string" ? l.kev_due_date : l ? null : undefined,
       };
     }),
   );
@@ -67,11 +68,13 @@ export async function loadFeedAlerts(signal: AbortSignal): Promise<FeedAlerts> {
 /** Completa una alerta del feed con su registro: fabricante, producto y tipo (si el registro lo trae). */
 export function withRecord(a: DayAlert, rec: VulnRecord | "error" | undefined): DayAlert {
   if (!rec || rec === "error") return a;
+  const kev = rec.database_specific.vuln_sentinel.signals.kev;
+  const kevDue = kev.cisa && typeof kev.due_date === "string" ? kev.due_date : null;
   const named = rec.affected?.find((x) => x.database_specific?.vendor || x.database_specific?.product)?.database_specific;
   const dt = rec.database_specific.vuln_sentinel.device_type;
   const device = isDevice(dt) ? dt : a.device;
   // El nombre del registro manda: `latest.json` lo trae normalizado (minúsculas) y la tarjeta lo enseña.
-  return { ...a, vendor: named?.vendor ?? a.vendor ?? null, product: named?.product ?? a.product ?? null, device, publishedAt: a.publishedAt ?? rec.published };
+  return { ...a, vendor: named?.vendor ?? a.vendor ?? null, product: named?.product ?? a.product ?? null, device, publishedAt: a.publishedAt ?? rec.published, kevDue: a.kevDue ?? kevDue };
 }
 
 /** Lo que dicen las tarjetas de su registro firmado: arreglo, mientras tanto y resumen. */

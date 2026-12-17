@@ -98,26 +98,26 @@ describe("D3-2 · alertas sin fecha de publicación: se cuentan y se dice", () =
     await waitFor(() => expect(foot).toHaveTextContent("1 alerta sin fecha de publicación: no sale en la línea de tiempo."));
   });
 
-  it("todas sin fecha (gráfico simulado), en plural y en inglés: también lo dice", async () => {
+  it("todas sin fecha (sin gráfico: «Sin datos», H11), en plural y en inglés: también lo dice", async () => {
     const d = structuredClone(flow11) as unknown as TodayFlow;
     for (const c of d.cves) c.source_published_at = null;
     const n = d.cves.filter((c) => c.level_final !== "none").length;
     expect(n).toBeGreaterThan(1);
     stub({ "/v1/today/flow.json": d });
     renderAt("/en/today");
-    const foot = (await screen.findByTestId("open-age")).closest("section")!;
+    const foot = (await screen.findByTestId("today-open-empty")).closest("section")!;
     await waitFor(() => expect(foot).toHaveTextContent(`${n} alerts without a publication date: they aren't on the timeline.`));
   });
 });
 
 describe("D3-3 · la tabla oculta de Hoy dice «simulado» si lo es", () => {
-  it("sin filas reales, la tabla lleva la marca", async () => {
+  it("sin filas reales (H11): «Sin datos», ni gráfico ni tabla simulados", async () => {
     // Sin documento y sin fichas: las alertas del feed no traen fecha y no hay filas reales.
     stub({ "/v1/feed/all/changes": { ...CHANGES, feed: "all" }, "/v1/feed/alerts/changes": CHANGES, "/v1/feed/alerts/latest.json": LATEST });
     renderAt("/hoy");
-    const table = await openTable(/Cuánto llevan abiertas/);
-    await waitFor(() => expect(table).toHaveTextContent(/simulado/i));
-    expect(within(table).getByTestId("table-simulated")).toBeInTheDocument();
+    expect(await screen.findByTestId("today-open-empty")).toHaveTextContent("Sin datos");
+    expect(screen.queryByRole("table", { name: /Cuánto llevan abiertas/, hidden: true })).toBeNull();
+    expect(document.querySelector('[data-chart="abiertas"]')).toBeNull();
   });
 
   it("el mapa de bloques simulado, igual", async () => {

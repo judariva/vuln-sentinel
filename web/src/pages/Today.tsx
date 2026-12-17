@@ -12,7 +12,7 @@ import type { FlowInput } from "@/engine/adapter";
 import { exampleFlow11 } from "@/fixtures/todayFlow11";
 import { BlockTree } from "@/hoy/BlockTree";
 import { ChangesSinceBlock } from "@/hoy/ChangesSince";
-import { blockTree, fTabs, openRows, simulatedOpen, simulatedTabs, simulatedTree, type OpenRow } from "@/hoy/data";
+import { blockTree, fTabs, openRows, simulatedTabs, simulatedTree, type OpenRow } from "@/hoy/data";
 import { OpenLines } from "@/hoy/OpenLines";
 import { Radar, type RadarTab } from "@/hoy/Radar";
 import { simulatedDay } from "@/home/simulated";
@@ -23,7 +23,7 @@ import "@/i18n/shared";
 import "@/i18n/today";
 import { rt } from "@/i18n/rich";
 import { parseFilters, withFilter, type AlertFilters } from "@/lib/alertsList";
-import { DEVICE_KIND_LABEL, LEVEL_ACTION, LEVEL_TEXT, dayFromFlow, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
+import { DEVICE_KIND_LABEL, LEVEL_ACTION, LEVEL_TEXT, dayFromFlow, sortByUrgency, type AlertLevel, type Day, type DayAlert } from "@/lib/day";
 import { detailOf, loadFeedAlerts, withRecord } from "@/lib/feedAlerts";
 import { utcTime } from "@/lib/format";
 import { loadRecords, MAX_RECORDS } from "@/lib/records";
@@ -181,7 +181,20 @@ function TodayView({
   const filtered = Boolean(filters.nivel || filters.tipo);
   const setFilter = (key: "nivel" | "tipo", value: string | null) => navigate({ search: withFilter(search, key, value) }, { replace: true });
   const shownLevels = filters.nivel ? [filters.nivel] : LEVELS;
-  const shownAlerts = useMemo(() => day.alerts.filter((a) => (!filters.nivel || a.level === filters.nivel) && (!filters.tipo || a.device === filters.tipo)), [day, filters]);
+  // H7: por nivel y, dentro de cada uno, la fecha límite de KEV más próxima (la de la ficha firmada).
+  const ordered = useMemo(
+    () =>
+      sortByUrgency(
+        day.alerts.map((a) => {
+          const rec = recs?.get(a.id);
+          if (!rec || rec === "error") return a;
+          const kev = rec.database_specific.vuln_sentinel.signals.kev;
+          return { ...a, kevDue: a.kevDue ?? (kev.cisa && typeof kev.due_date === "string" ? kev.due_date : null) };
+        }),
+      ),
+    [day.alerts, recs],
+  );
+  const shownAlerts = useMemo(() => ordered.filter((a) => (!filters.nivel || a.level === filters.nivel) && (!filters.tipo || a.device === filters.tipo)), [day, filters]);
   // Con documento, el número del día; sin él, las del feed (no hay otro número).
   const count = fromDoc ? day.alerted : day.alerts.length;
   // Ninguna del día no es «ninguna alerta»: con documento, se mira cuántas siguen activas (I5 / H9).
@@ -227,11 +240,10 @@ function TodayView({
   const now = Date.parse(day.generatedAt);
   const open = useMemo(() => {
     if (mode === "example") return { rows: exampleOpen(day.alerts), simulated: false };
-    const r = openRows(day.alerts, recs, now, !!recsError);
-    return r.rows.length
-      ? { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord, noPubDate: r.noPubDate }
-      : { rows: simulatedOpen(), simulated: true, noPubDate: r.noPubDate };
-  }, [day, recs, mode, now, recsError]);
+    // H11: sin filas no se pinta una serie simulada: «Sin datos».
+    const r = openRows(ordered, recs, now, !!recsError);
+    return { rows: r.rows.slice(0, 10), simulated: false, withFixDate: r.withFixDate, withRecord: r.withRecord, noPubDate: r.noPubDate };
+  }, [day, ordered, recs, mode, now, recsError]);
   const tree = useMemo(() => {
     const bt = fromDoc ? blockTree(day) : null;
     return bt ? { tree: bt.tree, of: bt.of, simulated: false } : { tree: simulatedTree(), of: 1180, simulated: true };
@@ -250,6 +262,15 @@ function TodayView({
         <p role="status" className="mt-3 text-sm" data-testid="today-atmost">
           <span aria-hidden="true">! </span>
           {t("today.alerts.atMost")}
+        </p>
+      ) : null}
+
+      {/* Cifra 1: las retiradas ya están restadas de las cifras de alertas; se publican aparte. */}
+      {fromDoc ? (
+        <p className="mt-3 text-sm text-muted-foreground" data-testid="today-withdrawn">
+          {day.withdrawn === null || day.withdrawn === undefined
+            ? t("today.withdrawn.unchecked")
+            : tp(atMost ? "today.withdrawn.min" : "today.withdrawn", day.withdrawn)}
         </p>
       ) : null}
 
@@ -358,19 +379,24 @@ function TodayView({
           {t("today.age.h2")}
         </h2>
         <p className="vs-lead">{t("today.age.lead")}</p>
-        <div className="relative mt-6" data-chart="abiertas" data-status={open.simulated ? "simulated" : mode === "example" ? "example" : "real"}>
-          <OpenLines rows={open.rows} />
-          {open.simulated ? <Simulated missing={t("today.age.missing")}>{t("today.age.simulated")}</Simulated> : null}
-        </div>
+        {open.rows.length === 0 ? (
+          <p className="mt-6 text-sm" data-testid="today-open-empty">
+            <b>{t("today.age.noData")}</b> · {t("today.age.empty")}
+          </p>
+        ) : (
+          <div className="relative mt-6" data-chart="abiertas" data-status={mode === "example" ? "example" : "real"}>
+            <OpenLines rows={open.rows} />
+          </div>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">
-          {open.simulated
-            ? t("today.age.foot.simulated")
+          {open.rows.length === 0
+            ? ""
             : mode === "example"
               ? t("today.age.foot.example")
               : `${t("today.age.foot.real", { id: "{id}" })} ${"withFixDate" in open && open.withFixDate === 0 && open.withRecord ? t("today.age.foot.noFixDate") : ""}`}
           {"noPubDate" in open && open.noPubDate ? ` ${tp("today.age.foot.noPub", open.noPubDate)}` : ""}
         </p>
-        <OpenTable rows={open.rows} simulated={open.simulated} />
+        {open.rows.length ? <OpenTable rows={open.rows} simulated={false} /> : null}
       </section>
 
       {/* L · Avisos por tipo de equipo (`today.blocks.title`) */}

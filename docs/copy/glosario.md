@@ -98,7 +98,7 @@ Tres cifras distintas, con un nombre cada una. No tienen por qué cuadrar entre 
 | Cifra | es | en | Qué cuenta | API | No usar |
 |---|---|---|---|---|---|
 | Lista | **alertas vigentes** | **current alerts** | Vigente = con nivel A, B o C y no retirada, según `latest.json`, sea de hoy o de días anteriores. Una retirada se puede listar, marcada, pero no cuenta. | `/v1/feed/alerts/latest.json` → `alerts[]` | alertas activas |
-| Documento del día | **alertas con novedad hoy** | **alerts new or changed today** | CVE con un hecho nuevo hoy que acaban con nivel A, B o C. | `/v1/today/flow.json` → `discard_counts.alerted` | alertas activas (para esta cifra), alertas de hoy, alerta de hoy, alertas del día, alerta del día |
+| Documento del día | **alertas con novedad hoy** | **alerts new or changed today** | CVE con un hecho nuevo hoy que acaban con nivel A, B o C, **sin contar las retiradas** / **not counting withdrawn ones**. Las retiradas se publican aparte: «N retiradas (CVE Program)» / «N withdrawn (CVE Program)». Con un documento anterior a 1.2.0 no se sabe cuáles son: «sin comprobar retiradas» / «withdrawals not checked». | `/v1/today/flow.json` → `discard_counts.alerted` | alertas activas (para esta cifra), alertas de hoy, alerta de hoy, alertas del día, alerta del día |
 | Métricas | **evaluaciones con alerta por día** | **alerting evaluations per day** | Suma, día a día, de las evaluaciones que acaban en A, B o C. Una CVE puede contar varios días: no son alertas distintas. | `/v1/metrics/daily.json` → `funnel.alerted` | alertas por día |
 
 ## Datos que no son reales
