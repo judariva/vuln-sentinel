@@ -52,6 +52,7 @@ export default {
   "docs.guides": "Guides",
   "docs.start": "Get started: check your first download",
   "docs.setup": "You need the clone with its Python environment, curl and the local fixture running. To start it from the root of the clone, run this command in another terminal:",
+  "docs.setup.cmd": "Command to start the local setup",
   "docs.steps": "From the root of the clone, copy the three blocks in order into the same terminal.",
   "docs.fetch": "Download the current alerts without reformatting the file. You should see 200.",
   "docs.proof": "Download the fixture’s signature and public key.",

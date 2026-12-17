@@ -25,12 +25,12 @@ export function DocsPage() {
       <section className="space-y-3" aria-labelledby="start">
         <h2 id="start" className="vs-h2">{t("docs.start")}</h2>
         <p>{t("docs.setup")}</p>
-        <pre className="overflow-x-auto"><code>.venv/bin/python -m tests.portal_fixture --port 8790 --flow</code></pre>
+        <pre className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("docs.setup.cmd")}><code>.venv/bin/python -m tests.portal_fixture --port 8790 --flow</code></pre>
         <p>{t("docs.steps")}</p>
         <ol className="list-decimal space-y-4 pl-6">
           {steps.map(([label, command]) => <li key={label}>
             <p>{t(label)}</p>
-            <pre className="overflow-x-auto rounded-lg border p-3 text-sm"><code>{command}</code></pre>
+            <pre className="overflow-x-auto rounded-lg border p-3 text-sm" tabIndex={0} role="region" aria-label={t(label)}><code>{command}</code></pre>
           </li>)}
         </ol>
       </section>

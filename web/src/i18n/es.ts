@@ -55,6 +55,7 @@ export default {
   "docs.guides": "Guías",
   "docs.start": "Empezar: comprueba tu primera descarga",
   "docs.setup": "Necesitas el clon con su entorno Python, curl y el montaje local en marcha. Para arrancarlo desde la raíz del clon, ejecuta este comando en otra terminal:",
+  "docs.setup.cmd": "Comando para arrancar el montaje local",
   "docs.steps": "Desde la raíz del clon, copia los tres bloques en orden en la misma terminal.",
   "docs.fetch": "Descarga las alertas vigentes sin reformatear el archivo. Debes ver 200.",
   "docs.proof": "Descarga la firma y la clave pública del montaje.",
