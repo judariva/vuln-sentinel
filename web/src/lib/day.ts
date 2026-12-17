@@ -70,6 +70,11 @@ export interface DayAlert {
   device: FlowDeviceType | null;
   cvss: number | null;
   epss: number | null;
+  /**
+   * Fecha límite de KEV (`AAAA-MM-DD`, `signals.kev.due_date`). `undefined`: aún no se sabe (el
+   * documento del día no la trae; se completa con la ficha o `latest.json`); `null`: no está en KEV.
+   */
+  kevDue?: string | null;
 }
 
 export interface DaySource {
@@ -122,6 +127,28 @@ const VENDOR_RE = /^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$/;
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 
+const DUE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Orden de urgencia de las alertas (H7): primero el nivel (A, B, C); dentro de cada nivel, la fecha
+ * límite de KEV más próxima (las vencidas, primero); las que no la tienen o no se sabe, después, y
+ * entre ellas la más reciente. Devuelve una copia.
+ */
+export function sortByUrgency<T extends Pick<DayAlert, "id" | "level" | "observedAt" | "kevDue">>(alerts: readonly T[]): T[] {
+  const due = (a: T) => (typeof a.kevDue === "string" && DUE_RE.test(a.kevDue) ? a.kevDue : null);
+  return [...alerts].sort((a, b) => {
+    const da = due(a);
+    const db = due(b);
+    return (
+      RANK[a.level] - RANK[b.level] ||
+      (da === null ? 1 : 0) - (db === null ? 1 : 0) ||
+      (da && db ? da.localeCompare(db) : 0) ||
+      (b.observedAt ?? "").localeCompare(a.observedAt ?? "") ||
+      a.id.localeCompare(b.id)
+    );
+  });
+}
+
 /** Recuentos con TODAS las claves del contrato y que suman `total`; si no, `null`. */
 function counts<K extends string>(raw: Partial<Record<K, number>> | undefined, keys: readonly K[], total: number): Record<K, number> | null {
   if (!raw || typeof raw !== "object") return null;
@@ -164,11 +191,12 @@ export function dayFromFlow(doc: TodayFlow): Day {
   // Un `alerted` menor que las retiradas con nivel no cuadra: sin desglose (nunca un negativo).
   const discards = raw && w ? (raw.alerted >= w.total ? { ...raw, alerted: raw.alerted - w.total, rejected: raw.rejected + w.total } : null) : raw;
   const byLevel = w ? { A: c.A - w.byLevel.A, B: c.B - w.byLevel.B, C: c.C - w.byLevel.C } : { A: c.A, B: c.B, C: c.C };
-  const alerts = doc.cves
-    .filter((x) => !w?.ids.has(x.id))
-    .map(dayAlert)
-    .filter((a): a is DayAlert => a !== null)
-    .sort((a, b) => RANK[a.level] - RANK[b.level] || (b.observedAt ?? "").localeCompare(a.observedAt ?? "") || a.id.localeCompare(b.id));
+  const alerts = sortByUrgency(
+    doc.cves
+      .filter((x) => !w?.ids.has(x.id))
+      .map(dayAlert)
+      .filter((a): a is DayAlert => a !== null),
+  );
   const listedBy = new Map<string, number>();
   for (const x of doc.cves) listedBy.set(x.source, (listedBy.get(x.source) ?? 0) + 1);
   const names = [...new Set([...doc.sources.map((s) => s.name), ...listedBy.keys()])];

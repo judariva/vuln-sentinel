@@ -71,6 +71,17 @@ test("Fuentes: una lectura correcta con finished_at: null cuenta como última le
   await expect(row).toContainText(utc(late));
 });
 
+/**
+ * Alertas por nivel tras restar las retiradas (CVE Program), como las publica el portal (cifra 1).
+ * Un documento anterior a 1.2.0 no dice cuáles son: `counts` tal cual.
+ */
+function levelsMinusWithdrawn(flow: { schema_version?: string; counts: Record<string, number>; cves?: { level_final: string; withdrawn?: boolean }[] }): Record<string, number> {
+  const withdrawnAware = !["1.0.0", "1.1.0"].includes(flow.schema_version ?? "1.0.0");
+  const out: Record<string, number> = { A: flow.counts.A, B: flow.counts.B, C: flow.counts.C };
+  if (withdrawnAware) for (const c of flow.cves ?? []) if (c.withdrawn === true && c.level_final in out) out[c.level_final]--;
+  return out;
+}
+
 test("Inicio con el feed de alertas cortado: «Sin datos», nunca 0 ni «ningún equipo afectado» (CA-1)", async ({ page }) => {
   await page.route("**/v1/today/flow.json", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
   await page.route("**/v1/feed/alerts/**", (r) => r.abort());
@@ -83,11 +94,12 @@ test("Inicio con el feed de alertas cortado: «Sin datos», nunca 0 ni «ningún
 });
 
 test("Inicio con el documento del día: A, B y C son los de flow.json (mutante de CA-1)", async ({ page, request }) => {
-  const flow = await api<{ counts: Record<string, number> }>(request, "/v1/today/flow.json");
+  const flow = await api<Parameters<typeof levelsMinusWithdrawn>[0]>(request, "/v1/today/flow.json");
+  const want = levelsMinusWithdrawn(flow);
   await page.goto("/");
   const kpis = page.getByTestId("kpis");
   for (const lv of ["A", "B", "C"]) {
-    await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("[data-value]")).toHaveAttribute("data-value", String(flow.counts[lv]));
+    await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("[data-value]")).toHaveAttribute("data-value", String(want[lv]));
   }
 });
 
@@ -123,8 +135,9 @@ test("Tendencias: revisados por tipo y «Sin clasificar», los de /v1/metrics/da
 });
 
 test("En vivo: «Decisiones» con el número de flow.json y en singular si es una (es y en)", async ({ page, request }) => {
-  const flow = await api<{ counts: Record<string, number> }>(request, "/v1/today/flow.json");
-  const n = flow.counts.A + flow.counts.B + flow.counts.C;
+  const flow = await api<Parameters<typeof levelsMinusWithdrawn>[0] & { counts: Record<string, number> }>(request, "/v1/today/flow.json");
+  const lv = levelsMinusWithdrawn(flow);
+  const n = lv.A + lv.B + lv.C;
   await page.goto("/en-vivo");
   await expect(page.locator("#bay-dec")).toContainText(n === 1 ? /(^|\D)1 alerta(?!s)/ : `${n} alertas`);
   const one = { ...flow, counts: { ...flow.counts, A: 1, B: 0, C: 0, none: flow.counts.none + n - 1, candidates: 0 } };
@@ -273,6 +286,9 @@ test("Retirada con documento 1.1.0 (sin withdrawn): los niveles, los de counts t
   await page.goto(`${origin}/`);
   const kpis = page.getByTestId("kpis");
   await expect(kpis.locator(".vs-kpi", { hasText: "Nivel C hoy" }).locator("[data-value]")).toHaveAttribute("data-value", String(flow.counts.C));
+  // Cifra 1: con 1.1.0 no se sabe cuáles están retiradas, y Hoy lo rotula.
+  await page.goto(`${origin}/hoy`);
+  await expect(page.getByTestId("today-withdrawn")).toContainText("sin comprobar retiradas");
 });
 
 test("En vivo sin documento y con el feed completo cortado: «Decisiones» da mínimos, nunca cifra exacta (VS-DATA-3B)", async ({ page, request }) => {
