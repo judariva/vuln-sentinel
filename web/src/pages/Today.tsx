@@ -571,7 +571,7 @@ function OpenTable({ rows, simulated }: { rows: OpenRow[]; simulated: boolean })
     <details className="mt-2 text-sm">
       <summary className="cursor-pointer text-muted-foreground">{t("chart.showData")}</summary>
       <table className="mt-2 w-full text-left font-mono text-xs">
-        <caption className="sr-only">{t("today.open.table")}</caption>
+        <caption className="sr-only">{t("today.age.title")}</caption>
         <thead>
           <tr>
             <th scope="col">{t("today.open.col.alert")}</th>

@@ -45,7 +45,7 @@ function groups(): NavGroup[] {
 }
 
 /**
- * Pie: los tres bloques con sus páginas (Inicio en Producto; «Feed y API» en el bloque técnico hasta
+ * Pie: los tres bloques con sus páginas (Inicio en Producto; «Guías» en el bloque técnico hasta
  * que lo absorba Documentación) y, aparte, Claves de firma y Código.
  */
 type FootLink = { label: string; to?: string; href?: string };
@@ -56,7 +56,7 @@ function footGroups(): NavGroup[] {
     { ...product, items: [{ to: P.home, label: t("nav.home") }, ...product.items] },
     panel,
     // El ancla no puede parecer un color hexadecimal: lo vigila test/units.test.tsx.
-    { ...tech, items: [...tech.items, { to: `${P.guides}#usar-el-feed`, label: t("foot.feed") }] },
+    { ...tech, items: [...tech.items, { to: `${P.guides}#usar-el-feed`, label: t("docs.guides") }] },
   ];
 }
 function footMore(): FootLink[] {

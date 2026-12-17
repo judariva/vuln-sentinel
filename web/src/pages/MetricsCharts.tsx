@@ -26,7 +26,15 @@ const levelsConfig = {
 } satisfies ChartConfig;
 // Las series son una rampa de un solo tono (tokens.css): una serie usa el paso central; p50 y p95,
 // que son la misma medida, dos pasos separados (claro y oscuro).
-const funnelConfig = { value: { label: "CVE", color: chartColor[2] } } satisfies ChartConfig;
+// Cada etapa suma evaluaciones día a día: una CVE puede contar varios días, así que el rótulo no es «CVE».
+const funnelConfig = {
+  value: {
+    get label() {
+      return t("transparency.funnel.unit");
+    },
+    color: chartColor[2],
+  },
+} satisfies ChartConfig;
 const detectionConfig = {
   p50: { label: "p50 (min)", color: chartColor[1] },
   p95: { label: "p95 (min)", color: chartColor[3] },

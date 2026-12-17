@@ -103,7 +103,7 @@ describe("menú y pie en 3 bloques (VS-NAV-1)", () => {
     expect(blocks(foot)).toEqual({
       Producto: ["Inicio", "Cómo funciona", "En vivo", "Transparencia"],
       "Panel ejecutivo": ["Hoy", "Alertas", "Tendencias"],
-      "Para equipos técnicos": ["Documentación", "Feed y API"],
+      "Para equipos técnicos": ["Documentación", "Guías"],
       Más: ["Claves de firma", ...(config.repoUrl ? ["Código"] : [])],
     });
     expect(within(foot).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
