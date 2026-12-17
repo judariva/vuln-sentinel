@@ -596,8 +596,8 @@ def test_withdrawn_advisory_replaces_affected_products_atomically(migrated):
     repetir la retirada no crea cambio; un rango de otra fuente permanece."""
     from sqlalchemy.orm import Session
 
-    from vs.instance import load_instance
     from vs.feed.rights import PUBLIC
+    from vs.instance import load_instance
     from vs.rules.lists import EMPTY_LISTS
     from vs.sources.base import LicenseClass, Record
     from vs.sources.run import RunStatus, SourceRunResult
@@ -667,7 +667,13 @@ def test_withdrawn_advisory_replaces_affected_products_atomically(migrated):
 
     with Session(migrated) as session, session.begin():
         for run in (run1, run2, run3):
-            ingestor._ingest(session, run, ingestor._insert_run(session, run), list(run.records), IngestStats())
+            ingestor._ingest(
+                session,
+                run,
+                ingestor._insert_run(session, run),
+                list(run.records),
+                IngestStats(),
+            )
 
     with Session(migrated) as session:
         rows = session.execute(
@@ -685,7 +691,13 @@ def test_withdrawn_advisory_replaces_affected_products_atomically(migrated):
     ghsa_withdrawn = _affected("ghsa", "CVE-2099-R201", "ghsa:GHSA-0001", [])
     run4 = SourceRunResult("ghsa", _at(10), _at(10), RunStatus.OK, records=(ghsa_withdrawn,))
     with Session(migrated) as session, session.begin():
-        ingestor._ingest(session, run4, ingestor._insert_run(session, run4), [ghsa_withdrawn], IngestStats())
+        ingestor._ingest(
+            session,
+            run4,
+            ingestor._insert_run(session, run4),
+            [ghsa_withdrawn],
+            IngestStats(),
+        )
 
     with Session(migrated) as session:
         rows2 = session.execute(
@@ -704,7 +716,13 @@ def test_withdrawn_advisory_replaces_affected_products_atomically(migrated):
     # 3. Repetir retirada: sin cambios
     run5 = SourceRunResult("ghsa", _at(11), _at(11), RunStatus.OK, records=(ghsa_withdrawn,))
     with Session(migrated) as session, session.begin():
-        ingestor._ingest(session, run5, ingestor._insert_run(session, run5), [ghsa_withdrawn], IngestStats())
+        ingestor._ingest(
+            session,
+            run5,
+            ingestor._insert_run(session, run5),
+            [ghsa_withdrawn],
+            IngestStats(),
+        )
 
     with Session(migrated) as session:
         rows3 = session.execute(
@@ -727,16 +745,19 @@ def test_vulnerability_dedup_against_current_value_not_historical_fingerprint(mi
     última; repetir la última no crea cambio."""
     from sqlalchemy.orm import Session
 
-    from vs.instance import load_instance
     from vs.feed.rights import PUBLIC
+    from vs.instance import load_instance
     from vs.rules.lists import EMPTY_LISTS
     from vs.sources.base import LicenseClass, Record
     from vs.sources.run import RunStatus, SourceRunResult
-    from vs.store import Ingestor, IngestStats, fact_key, vuln_record
+    from vs.store import Ingestor, IngestStats, fact_key
 
     inst = load_instance(ROOT / "config" / "instance.public.yaml")
     ingestor = Ingestor(
-        migrated, instance=inst, audience=PUBLIC, lists=EMPTY_LISTS,
+        migrated,
+        instance=inst,
+        audience=PUBLIC,
+        lists=EMPTY_LISTS,
     )
 
     with migrated.begin() as conn:
@@ -775,7 +796,13 @@ def test_vulnerability_dedup_against_current_value_not_historical_fingerprint(mi
     rec_no_disp = _vuln(cve_id, False)
     run1 = SourceRunResult("cvelist", now, now, RunStatus.OK, records=(rec_no_disp,))
     with Session(migrated) as session, session.begin():
-        ingestor._ingest(session, run1, ingestor._insert_run(session, run1), [rec_no_disp], IngestStats())
+        ingestor._ingest(
+            session,
+            run1,
+            ingestor._insert_run(session, run1),
+            [rec_no_disp],
+            IngestStats(),
+        )
 
     with Session(migrated) as session:
         row = session.execute(

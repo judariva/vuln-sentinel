@@ -443,8 +443,6 @@ def test_stale_threshold_is_configurable(name):
 
 def test_future_data_as_of_is_unknown():
     """data_as_of más de 10 minutos en el futuro → UNKNOWN; dentro de la tolerancia → OK."""
-    from vs.sources.run import FUTURE_TOLERANCE
-
     # KEV tiene data_as_of = 2026-11-25T19:48:12 (≈13 h antes de NOW)
     # Para forzar un futuro, usamos un conector con data_as_of muy posterior.
     s = kev_setup()
