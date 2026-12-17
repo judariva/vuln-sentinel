@@ -97,7 +97,7 @@ export function funnelFromFlow(doc: TodayFlow): FunnelK {
     return bound(finish("flow", [ingested, withProduct, exposed, d.alerted], stageLabels(), out, []));
   }
   const alerted = out.A + out.B + out.C;
-  return bound(finish("flow", [c.ingested, c.eligible, c.eligible, alerted], [t("live.funnel.in"), t("live.funnel.eligible"), "", t("live.funnel.act")], out, [], [2]));
+  return bound(finish("flow", [c.ingested, c.eligible, c.eligible, alerted], [t("live.in.reviewed"), t("live.funnel.eligible"), "", t("live.funnel.act")], out, [], [2]));
 }
 
 /**
@@ -113,6 +113,7 @@ export function funnelFromFeed(total: number, levels: Record<Lv, number>, comple
   const mid1 = Math.max(leveled, Math.round((total * DEMO_STAGES[1]) / DEMO_STAGES[0]));
   const mid2 = Math.max(leveled, Math.min(mid1, Math.round((total * DEMO_STAGES[2]) / DEMO_STAGES[0])));
   const labels = stageLabels();
+  labels[0] = t("live.in.changed");
   labels[3] = t("live.funnel.leveled");
   const out = finish("feed", [total, mid1, mid2, leveled], labels, levels, [1, 2]);
   return complete ? out : { ...out, partial: true };
@@ -125,7 +126,7 @@ export function funnelSimulated(): FunnelK {
 
 /** Rótulos de los cuatro anillos, en el idioma activo. */
 function stageLabels(): string[] {
-  return [t("live.funnel.in"), t("live.funnel.product"), t("live.funnel.exposed"), t("live.funnel.act")];
+  return [t("live.in.reviewed"), t("live.funnel.product"), t("live.funnel.exposed"), t("live.funnel.act")];
 }
 
 // -- J · latido de las fuentes ---------------------------------------------------------------------
@@ -210,6 +211,24 @@ export function beatsFromFlow(doc: TodayFlow): BeatData {
   return { via: "flow", startMs, spanMin, rows, simulatedRuns: rows.some((r) => r.runs === null), runsCut };
 }
 
+/**
+ * El estado de cada fuente es el de la cabeza del feed (CTL-012), también con documento del día: el
+ * documento da las lecturas, la cabeza el estado actual. Si discrepan, manda la cabeza.
+ */
+export function applyHeadState(beat: BeatData, head: { name: string; status: string; since: string | null }[] | null): BeatData {
+  if (!head?.length) return beat;
+  const rows = beat.rows.map((r) => {
+    const h = head.find((x) => x.name.toLowerCase() === r.name.toLowerCase());
+    if (!h) return r;
+    const ok = isSourceOk(h.status);
+    if (ok === r.ok && h.status === r.status) return r;
+    // Sin respuesta: tramo abierto desde `since` (o todo el bucle, fail-closed). Con respuesta, fuera los tramos abiertos.
+    const down: [number, number][] = ok ? r.down.filter(([, b]) => b < 1) : [...r.down, [h.since ? frac(Date.parse(h.since), beat.startMs, beat.spanMin) : 0, 1]];
+    return { ...r, ok, status: h.status, down: merge(down), downSince: ok ? null : h.since };
+  });
+  return { ...beat, rows };
+}
+
 /** De la cabeza del índice: solo el estado actual y desde cuándo. Las lecturas, con el ritmo de la demo. */
 export function beatsFromHead(generatedAt: string, sources: { name: string; status: string; since: string | null }[]): BeatData {
   const end = Date.parse(generatedAt);
@@ -256,6 +275,11 @@ export interface ClockData {
   complete: boolean;
   /** VS-DATA-3C: documento 1.2.0 con la lista recortada; `levels` es una cota superior. */
   atMost?: boolean;
+  /**
+   * V9: CVE del día que no caen en ninguna hora de hoy (vistas otro día, sin hora, o fuera de una
+   * lista recortada). No se les inventa hora: se cuentan aparte.
+   */
+  unplaced: number;
 }
 
 export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
@@ -283,5 +307,6 @@ export function clockFrom(pulse: Pulse, doc: TodayFlow | null): ClockData {
     levels: fl ? { A: fl.counts.A, B: fl.counts.B, C: fl.counts.C } : pulse.levels,
     complete: doc ? doc.complete : pulse.complete,
     atMost: fl ? !fl.exact : false,
+    unplaced: doc ? Math.max(0, doc.counts.ingested - (pulse.via === "flow" ? pulse.hours.reduce((a, h) => a + h.n, 0) : pulse.total)) : 0,
   };
 }
