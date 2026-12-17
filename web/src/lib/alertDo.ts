@@ -1,6 +1,7 @@
 import type { Affected, LevelLabel, VulnRecord } from "@/api/types";
 import { FLOW_DEVICE_TYPES, type FlowDeviceType } from "@/engine/contract";
-import { fmtDay, t } from "@/i18n";
+import { fmtDay, labels, t, tk } from "@/i18n";
+import "@/i18n/alerts";
 import "@/i18n/shared";
 import { DEVICE_KIND_LABEL, LEVEL_ACTION } from "@/lib/day";
 
@@ -71,8 +72,46 @@ export function alertDo(rec: VulnRecord): AlertDo {
 export function deviceAndVendor(rec: VulnRecord): { device: string; vendor: string; type: FlowDeviceType | null; vendorRaw: string | null } {
   const dt = rec.database_specific.vuln_sentinel.device_type;
   const type = (FLOW_DEVICE_TYPES as readonly string[]).includes(dt ?? "") ? (dt as FlowDeviceType) : null;
-  const vendor = rec.affected?.map((a) => a.database_specific?.vendor).find(Boolean) ?? null;
-  return { device: DEVICE_KIND_LABEL[type ?? "unknown"], vendor: vendor ?? t("alert.vendor.missing"), type, vendorRaw: vendor };
+  // Mismo origen que la lista (`docs/feed/alerts-latest-1.x.md`): `database_specific.vuln_sentinel.vendor`,
+  // el fabricante canónico del registro. No se cae al del primer producto: la lista no lo hace.
+  const vendor = (rec.database_specific.vuln_sentinel as { vendor?: string | null }).vendor || null;
+  return { device: DEVICE_KIND_LABEL[type ?? "unknown"], vendor: vendor ?? t("alert.noData"), type, vendorRaw: vendor };
+}
+
+/** Motivo del nivel en una frase (A4): cada código de `level_reason` pasa a su texto; el que no se conoce sale tal cual. */
+const REASON_KEYS: Record<string, string> = {
+  "A.kev_cisa": "alert.reason.kev",
+  "A.vendor_exploited": "alert.reason.vendor",
+  "A.ssvc_exploitation:active": "alert.reason.ssvc",
+  "A.ai_cited_official_exploited": "alert.reason.official",
+  "C.rce_unauth": "alert.reason.unauth",
+  "B.exploit:E1": "alert.reason.e1",
+  "B.exploit:E2": "alert.reason.e2",
+  "B.exploit:E3": "alert.reason.e3",
+  "B.exploit:E4": "alert.reason.e4",
+  "B.exploit:E5": "alert.reason.e5",
+};
+
+function reasonPhrase(code: string): string {
+  const fixed = REASON_KEYS[code];
+  if (fixed) return tk(fixed);
+  const m = /^[BC]\.(exposed_product|impact):(.+)$/.exec(code);
+  if (m?.[1] === "exposed_product") return tk("alert.reason.exposed", { category: m[2] });
+  if (m?.[1] === "impact") return tk("alert.reason.impact", { impact: IMPACT_TEXT[m[2]] ?? m[2] });
+  return code;
+}
+
+/** `impact_class` de la API → texto del glosario. */
+export const IMPACT_TEXT: Record<string, string> = labels({
+  rce: "alert.impact.rce",
+  auth_bypass: "alert.impact.auth_bypass",
+  arbitrary_rw: "alert.impact.arbitrary_rw",
+});
+
+/** La frase entera («Por qué tiene este nivel: …»), o `null` si el registro no trae motivos. */
+export function levelReasonSentence(reasons: string[]): string | null {
+  const phrases = reasons.filter(Boolean).map(reasonPhrase);
+  return phrases.length ? t("alert.reasons.lead", { reasons: phrases.join("; ") }) : null;
 }
 
 /** Tira de historia del nivel: `C → B → A`, de la más antigua a la actual, sin repetir seguidas. */
