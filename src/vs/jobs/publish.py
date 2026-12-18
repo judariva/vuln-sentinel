@@ -26,6 +26,7 @@ from collections.abc import Callable, Iterable
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from time import monotonic
 from typing import Protocol
 
 from sqlalchemy.orm import Session
@@ -84,6 +85,13 @@ from vs.store import (
 STATE = "publish"
 JOB = "publish"  # nombre en el latido
 BACKFILL_LIMIT = 500
+# CVE con hechos nuevos que publica una ejecución. Todo lo de una ejecución vive en memoria (los
+# registros, sus documentos y firmas) y se firma una a una en Key Vault: con la ingesta parada
+# unos días o tras una carga inicial, «todo lo pendiente» pasaba de los 0,5 GiB del job (código
+# 137, sin salida). Lo que sobra queda para el lote siguiente (cursor en `job_state`).
+PUBLISH_BATCH = 1000
+# Tiempo máximo (s) que `main` sigue con más lotes en la misma ejecución; el job corta a los 580.
+BATCH_BUDGET = 360.0
 # Lo que la API no puede reconstruir igual (depende del reloj del job o de la clave): va entero.
 STORED_BODIES = frozenset({LATEST_PATH, KEYS_PATH})
 # Ejecuciones de publish que se recuerdan en `job_state` para `publish_runs` (hoy y ayer).
@@ -330,7 +338,23 @@ def run(
     writer: FeedWriter | None = None,
     signer: Signer | None = None,
     clock: Callable[[], datetime] = _utcnow,
+    batch: int = PUBLISH_BATCH,
 ) -> int:
+    """Un lote: como mucho `batch` CVE con hechos nuevos. 0 si va bien (haya más o no)."""
+    run_batch(settings, writer=writer, signer=signer, clock=clock, batch=batch)
+    return 0
+
+
+def run_batch(
+    settings: Settings,
+    *,
+    writer: FeedWriter | None = None,
+    signer: Signer | None = None,
+    clock: Callable[[], datetime] = _utcnow,
+    batch: int = PUBLISH_BATCH,
+) -> bool:
+    """Publica un lote. Devuelve si quedan CVE con hechos nuevos para otro."""
+    log("publish_start", batch=batch)
     instance = settings.instance()
     lists: RuleLists = settings.lists()
     feed_cfg: FeedConfig = settings.feed_config()
@@ -344,8 +368,13 @@ def run(
     with Session(engine) as session, session.begin():
         state = get_state(session, STATE)
         max_run, max_hist = max_ids(session)
-        touched = touched_since(
-            session, int(state.get("run_id", 0)), max_run, int(state.get("history_id", 0))
+        touched, cursor = touched_since(
+            session,
+            int(state.get("run_id", 0)),
+            max_run,
+            int(state.get("history_id", 0)),
+            after_cve=state.get("run_cve"),
+            limit=batch,
         )
         alerting = alerting_ids(session)
         device_table = device_table_digest(settings.config_dir / "device-types.yaml")
@@ -418,7 +447,9 @@ def run(
             session,
             STATE,
             {
-                "run_id": max_run,
+                # Lote cortado: la marca queda en la última CVE publicada y `run_cve` la reanuda.
+                "run_id": max_run if cursor is None else cursor[0],
+                "run_cve": None if cursor is None else cursor[1],
                 "history_id": max_hist,
                 **status.to_json(),
                 "day_runs": [[ts(at), n] for at, n in day_runs],
@@ -449,12 +480,18 @@ def run(
         reformat_changed=len({alert_id(c) for c in reformat} & changed),
         modified=ts(now),
         unknown_sources=[s.source for s in status.sources if s.unknown],
+        more=cursor is not None,
     )
+    return cursor is not None
+
+
+def main(settings: Settings, *, budget: float = BATCH_BUDGET) -> int:
+    """Lotes seguidos mientras queden CVE pendientes y quede tiempo; el resto, a la ejecución
+    siguiente (cada 10 min). Cada lote es una transacción completa (feed + firmas + marca)."""
+    deadline = monotonic() + budget
+    while run_batch(settings) and monotonic() < deadline:
+        pass
     return 0
-
-
-def main(settings: Settings) -> int:
-    return run(settings)
 
 
 if __name__ == "__main__":

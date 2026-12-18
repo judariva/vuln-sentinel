@@ -128,7 +128,7 @@ def test_publish_marks_stale_and_never_run_sources_unknown(job_settings, tmp_pat
     for name, fake in {
         "get_state": empty_dict,
         "max_ids": lambda *_args: (0, 0),
-        "touched_since": lambda *_args: set(),
+        "touched_since": lambda *_args, **_kw: (set(), None),
         "alerting_ids": lambda *_args: set(),
         "unsigned_record_ids": empty,
         "load_feed_records": lambda *_args: iter(()),

@@ -85,7 +85,10 @@ ALERT_STATUS = "active"
 def connect(url: str | None = None) -> Engine:
     """Motor de SQLAlchemy desde la URL dada o la del entorno (`VS_DATABASE_URL` o Entra, ver
     `vs.model.migrate`). Nunca escribe la URL en logs."""
-    return create_db_engine(require_url(url), pool_pre_ping=True)
+    # `connect_timeout`: sin él, libpq espera sin límite y un servidor mudo cuelga el job.
+    return create_db_engine(
+        require_url(url), pool_pre_ping=True, connect_args={"connect_timeout": 15}
+    )
 
 
 def fact_key(record: Record) -> str:
@@ -671,15 +674,39 @@ def set_state(session: Session, name: str, value: Mapping[str, Any], at: datetim
     )
 
 
-def touched_since(session: Session, run_id: int, max_run_id: int, history_id: int) -> set[str]:
-    """CVE con hechos guardados por ejecuciones posteriores a la marca o con cambios de nivel."""
-    cves = set(
-        session.scalars(
-            select(FactSeen.cve_id)
-            .where(FactSeen.stored, FactSeen.run_id > run_id, FactSeen.run_id <= max_run_id)
-            .distinct()
-        )
+def touched_since(
+    session: Session,
+    run_id: int,
+    max_run_id: int,
+    history_id: int,
+    *,
+    after_cve: str | None = None,
+    limit: int | None = None,
+) -> tuple[set[str], tuple[int, str] | None]:
+    """CVE con hechos guardados por ejecuciones posteriores a la marca o con cambios de nivel.
+
+    Con `limit`, como mucho esas CVE de hechos, en orden `(run_id, cve_id)`: devuelve además el
+    cursor `(run_id, cve_id)` de la última si quedaba más (si no, `None`). `after_cve` reanuda un
+    lote cortado: hechos del propio `run_id` con `cve_id` posterior, y los de ejecuciones
+    posteriores. Sin `after_cve`, `run_id` ya está entero publicado.
+    """
+    after = FactSeen.run_id > run_id
+    if after_cve is not None:
+        after = after | ((FactSeen.run_id == run_id) & (FactSeen.cve_id > after_cve))
+    stmt = (
+        select(FactSeen.run_id, FactSeen.cve_id)
+        .where(FactSeen.stored, after, FactSeen.run_id <= max_run_id)
+        .group_by(FactSeen.run_id, FactSeen.cve_id)
+        .order_by(FactSeen.run_id, FactSeen.cve_id)
     )
+    if limit is not None:
+        stmt = stmt.limit(limit + 1)  # una de más para saber si queda algo
+    rows = [(int(r), str(c)) for r, c in session.execute(stmt)]
+    cursor: tuple[int, str] | None = None
+    if limit is not None and len(rows) > limit:
+        rows = rows[:limit]
+        cursor = rows[-1]
+    cves = {c for _r, c in rows}
     cves |= set(
         session.scalars(
             select(Alert.cve_id)
@@ -688,7 +715,7 @@ def touched_since(session: Session, run_id: int, max_run_id: int, history_id: in
             .distinct()
         )
     )
-    return cves
+    return cves, cursor
 
 
 def max_ids(session: Session) -> tuple[int, int]:

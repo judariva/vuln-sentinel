@@ -605,6 +605,46 @@ def test_failed_static_write_is_retried_by_the_next_publish(fresh_db_url, tmp_pa
 
 
 @pytest.mark.db
+def test_publish_works_in_bounded_batches_and_resumes(fresh_db_url, tmp_path, capsys):
+    """Incidente 137 (OOM): un lote publica como mucho `batch` CVE y el siguiente sigue donde
+    quedó el cursor, sin repetir ni perder ninguna. Antes, todo lo pendiente iba en una ejecución.
+    """
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    # Lotes = pares (ejecución, CVE): una CVE en dos ejecuciones se repite (es idempotente).
+    total = scalar(
+        fresh_db_url,
+        "SELECT count(*) FROM (SELECT DISTINCT run_id, cve_id FROM fact_seen WHERE stored) t",
+    )
+    assert total >= 4
+    records = "SELECT count(*) FROM feed_record"
+    seen = []
+    for i in range(1, total + 1):
+        more = publish.run_batch(s, batch=1, clock=lambda i=i: T1 + timedelta(minutes=i))
+        seen.append(scalar(fresh_db_url, records))
+        assert more == (i < total)
+    assert seen[0] == 1  # el primer lote publica una sola CVE
+    assert seen == sorted(seen) and seen[-1] == 4  # sin perder ninguna
+    state = scalar(fresh_db_url, "SELECT value FROM job_state WHERE name = 'publish'")
+    assert state["run_cve"] is None  # sin pendientes: la marca es la ejecución entera
+    # Nada pendiente: otro lote no publica nada nuevo.
+    assert publish.run_batch(s, batch=1, clock=lambda: T2) is False
+    assert scalar(fresh_db_url, records) == 4
+    assert '"event": "publish_start"' in capsys.readouterr().out  # salida desde el primer momento
+
+
+@pytest.mark.db
+def test_publish_main_drains_batches_within_budget(fresh_db_url, tmp_path, monkeypatch):
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    monkeypatch.setattr(publish, "PUBLISH_BATCH", 1)
+    real = publish.run_batch
+    monkeypatch.setattr(publish, "run_batch", lambda st, **kw: real(st, **{**kw, "batch": 1}))
+    assert publish.main(s) == 0
+    assert scalar(fresh_db_url, "SELECT count(*) FROM feed_record") == 4
+
+
+@pytest.mark.db
 def test_new_record_format_republishes_untouched_alerts_once(fresh_db_url, tmp_path):
     """VS-RULES-2: una A que nadie toca recibe los campos nuevos del registro una sola vez.
 
