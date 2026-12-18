@@ -813,3 +813,30 @@ def test_keys_document_has_no_private_material(tmp_path):
     signer = s.signer(s.feed_config())
     doc = jwks([signer])
     assert "d" not in doc["keys"][0]
+
+
+def test_build_app_wires_access_config_into_the_api(tmp_path, fresh_db_url):
+    """R10: la configuración de Access del entorno llega a la API real, no solo a `AccessConfig`.
+
+    Sin este cableado el flag existía pero la API construía siempre `AccessConfig()` por defecto.
+    """
+    from vs.api.serve import build_app
+
+    on = {
+        "VS_ACCESS_TEAM_DOMAIN": "https://equipo.example.invalid",
+        "VS_ACCESS_AUDIENCE": "aud0example",
+        "VS_ACCESS_REQUIRE_ON_READ": "true",
+    }
+    with TestClient(build_app(settings(tmp_path, fresh_db_url), env=on)) as client:
+        for path in (
+            "/v1/feed/alerts/latest.json",
+            "/v1/feed/alerts/changes",
+            "/v1/vulns/VS-CVE-2026-0001.json",
+            "/v1/metrics/daily.json",
+            "/v1/metrics/cost.json",
+        ):
+            assert client.get(path).status_code == 401, path
+        assert client.get("/healthz").status_code == 200
+        assert client.get("/.well-known/vuln-sentinel/keys.json").status_code != 401
+    with TestClient(build_app(settings(tmp_path, fresh_db_url), env={})) as client:
+        assert client.get("/v1/feed/alerts/latest.json").status_code != 401

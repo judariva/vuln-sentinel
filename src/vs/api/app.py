@@ -295,19 +295,6 @@ def create_app(cfg: ApiConfig) -> FastAPI:
         # llega lo que no tiene firma guardada de esos bytes (la cabeza del índice o lo pendiente).
         return error(503, "signing_unavailable", "este documento no tiene firma en este origen")
 
-    @app.middleware("http")
-    async def common_headers(request: Request, call_next):
-        if request.method not in READ_METHODS and not request.url.path.startswith("/admin"):
-            response = error(405, "method_not_allowed", "API de solo lectura: solo GET")
-            response.headers["Allow"] = "GET"
-        else:
-            response = await call_next(request)
-        response.headers.setdefault("X-VS-Schema", FEED_SCHEMA_VERSION)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        return response
-
-    # -- feed ----------------------------------------------------------------------------------
-
     def _check_read_access(request: Request) -> Response | None:
         """Si `require_on_read` está activo, exige el JWT de Access en las rutas de lectura."""
         if not cfg.access.config.require_on_read:
@@ -318,6 +305,26 @@ def create_app(cfg: ApiConfig) -> FastAPI:
             return error(
                 exc.status, "unauthorized" if exc.status == 401 else "forbidden", exc.detail
             )
+
+    @app.middleware("http")
+    async def common_headers(request: Request, call_next):
+        if request.method not in READ_METHODS and not request.url.path.startswith("/admin"):
+            response = error(405, "method_not_allowed", "API de solo lectura: solo GET")
+            response.headers["Allow"] = "GET"
+        elif (
+            request.url.path.startswith("/v1/")
+            and (denied := _check_read_access(request)) is not None
+        ):
+            # R10: con `require_on_read`, toda la lectura de `/v1/` (feed, fichas, resumen, días,
+            # métricas) exige el JWT de Access; `/healthz` y las claves públicas quedan fuera.
+            response = denied
+        else:
+            response = await call_next(request)
+        response.headers.setdefault("X-VS-Schema", FEED_SCHEMA_VERSION)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+    # -- feed ----------------------------------------------------------------------------------
 
     def changes_doc(feed: str, since: str | None, limit: str | None) -> Document | Response:
         if feed not in FEEDS:
