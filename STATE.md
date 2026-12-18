@@ -1,6 +1,6 @@
 # Estado · vuln-sentinel
 
-Actualizado: 2026-11-28.
+Actualizado: 2026-12-18.
 
 ## Fase actual: F1b en vivo, privado; siguiente, verificación en vivo de F2 y F3
 
@@ -10,6 +10,20 @@ imagen, en el mismo origen que la API (ADR-0027). Última versión: **v0.1.6** (
 
 Lo que dice «según la sesión directora» lo comprobó la sesión directora el 2026-11-28; esta sesión
 solo comprobó el repo.
+
+## 2026-12-17/18 · cierre de la revisión de seguridad y capa de presentación
+
+- **Revisión de seguridad cerrada**: R1–R10 arreglados, cada uno con su test (PR #99, #102, #105). Activar
+  `require_on_read` (R10) y la configuración de Access es del gate de plataforma.
+- **Portal**: paquetes P1–P6 y P0 fase 1 fusionados (#103, #104, #106–#112): Inicio en cuatro secciones,
+  Hoy, Alertas y ficha, En vivo, Transparencia y Tendencias con métricas de consenso («X de N altas en
+  CISA KEV», retiradas aparte), vocabulario único y catálogos de textos al día. P0 fase 2 (Inicio y
+  ficha) en curso. Siguiente versión: un solo estilo de gráficos.
+- **CI**: Lighthouse calibra la CPU por `benchmarkIndex` (mediana de tres lecturas; suelo 3× móvil,
+  1× escritorio); los umbrales no cambian.
+- **Regla 9**: la sesión directora fusiona tras verificar y con `ci-ok` en verde.
+- **Despliegue**: la imagen firmada de `main` está en GHCR; en Azure sigue v0.1.6 hasta que la
+  plataforma despliegue por digest.
 
 ## Fases
 
