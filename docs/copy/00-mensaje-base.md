@@ -103,7 +103,7 @@ Puedes comprobar la firma, el nivel y la evidencia de cada ficha. Las mediciones
 |---|---|---|
 | **La publicación es nuestra y está intacta** | Cualquiera puede verificar la firma con openssl o Python. En la validación del 29-11-2026: 165/165 firmas válidas `[FUENTE?]`. | El navegador verifica la firma de cada documento que carga y la web enseña el resultado `[V9]`. **No existe**: tarea del front. |
 | **El nivel A coincide con KEV y SSVC** | Validación del 29-11-2026: 88 CVE, 0 discrepancias `[FUENTE?]`. | Cada día, el job diario compara las CVE en KEV y SSVC `active` con las A del feed y publica las discrepancias `[V10]`. **No existe**: métrica nueva. |
-| **Qué se le escapa** | Métrica ya calculada: altas en KEV de productos expuestos sin una alerta A o B previa `[V7]`. | Igual, en la portada, también cuando es 0. |
+| **Qué se le escapa** | Métrica ya calculada: altas en KEV de productos con categoría sin una alerta A o B previa `[V7]`. | Igual, en la portada, también cuando es 0. |
 | **Cuánto tarda** | Métricas ya calculadas: tiempo de detección `[V5]` y ventaja sobre KEV `[V6]`. | Igual, con el número de casos detrás. |
 | **Por qué una CVE tiene su nivel** | Regla y evidencia en la ficha, con enlace a cada fuente. | — |
 | **Las reglas** | Código, pruebas y decisiones (ADR) públicos, licencia Apache-2.0. | — |
