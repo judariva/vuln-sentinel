@@ -123,7 +123,7 @@ export default {
   "alert.timeline.col.published": "Publicado en la fuente",
   "alert.timeline.col.observed": "Visto por {brand}",
   "alert.sources.title": "Fuentes",
-  "alert.ai.title": "Investigación con IA",
+  "alert.ai.title": "El agente de IA",
   "alert.ai.done": "El agente de IA todavía no está activo: esta marca no es una investigación real. Cuando lo esté, cada cita se comprobará y la IA nunca bajará el nivel.",
 
   // -- línea de tiempo (lib/timeline) --------------------------------------------------------------
