@@ -178,6 +178,7 @@ términos escritos en mayúsculas; `*` al final admite cualquier terminación.
 | `sello` · `certificado` | `seal` · `certificate` | Firma y clave pública |
 | `analizad*` · `procesad*` · `escanead*` | `analyzed` · `processed` · `scanned` | Revisadas |
 | `alertas por día` | `alerts per day` | Evaluaciones con alerta por día |
+| `agente investigador` · `agente acotado` · `investigación con IA` | `research agent` · `bounded agent` · `AI research` | Nombres antiguos del agente de IA |
 | `alertas de hoy` · `alerta de hoy` · `alertas del día` · `alerta del día` | `today's alert*` · `today’s alert*` · `alerts of the day` · `no alert today` · `alert pages for today` | Alertas con novedad hoy |
 
 ### Excepciones: dependen del contexto y no las comprueba el test
@@ -202,4 +203,3 @@ términos escritos en mayúsculas; `*` al final admite cualquier terminación.
 | `API` | Solo está prohibido como sinónimo de feed. |
 | `boletín` | Prohibido para la ficha; los boletines de los fabricantes son otra cosa. |
 | `verificado` | Prohibido a secas para la firma; «citas verificadas» es otra cosa. |
-| `agente investigador` · `agente acotado` · `investigación con IA` | Nombres antiguos del agente de IA. Los vigila `web/src/test/p0-coherencia.test.tsx` en En vivo y Cómo funciona; «Investigación con IA» sigue en la ficha hasta que se unifique (fase 2). |

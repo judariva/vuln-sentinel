@@ -163,7 +163,7 @@ Versión solo con openssl: [`examples/verify/`](../../examples/verify/README.md)
 | Por qué no alerta | Cuántas CVE se quedan en cada motivo de descarte | `discard_counts` |
 | Tiempo de detección | Desde que la fuente publica el hecho hasta que lo vemos (mediana y p95, por nivel) | `detection.*` |
 | Ventaja sobre KEV | Cuánto antes alertamos una B o C que después entró en KEV | `kev_lead.p50_minutes` |
-| Lo que se escapa | Altas en KEV de productos expuestos sin una alerta A o B previa | `misses.count` |
+| Lo que se escapa | Altas en KEV de productos con categoría sin una alerta A o B previa | `misses.count` |
 | Bajadas de la IA bloqueadas | Intentos de bajar un nivel | `ai.blocked_downgrades` |
 
 Las métricas salen de la base de datos del producto, no de la telemetría. Consultas:

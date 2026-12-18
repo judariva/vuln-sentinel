@@ -454,7 +454,7 @@ Se calculan sobre la BD y se precalculan cada día en `metric_daily`. Las consul
 | | **Ventaja sobre KEV** (R4) | `observed_at` de la señal `kev_cisa` menos la primera alerta B o C de la CVE. **Precisión: ±15 min** (sondeo); `dateAdded` de KEV es solo una fecha y no se usa para restar |
 | | Escalado | De C a B o A, frente al `observed_at` de la señal que lo provocó |
 | Qué tan bien | Precisión | Según el veredicto |
-| | **Fallos** | Altas de KEV (posteriores a la carga inicial) en productos expuestos sin alerta B o A previa |
+| | **Fallos** | Altas de KEV (posteriores a la carga inicial) en productos con categoría sin alerta B o A previa |
 | | IA | Confirmaciones e intentos de bajar el nivel bloqueados |
 | Salud | Fuentes | Estado y antigüedad de cada fuente; latido; coste de IA por día; publicaciones pendientes |
 | **Transparencia** | **Coste del proyecto** | Coste mensual real (Azure Cost Management por API sobre el RG y facturación de Cloudflare por API, en `cost_daily`) frente a lo recibido en donaciones (`donation_received`: importe en sats, fecha y canal, **sin datos del donante**, leído de la cadena o del servidor de pagos). Con las donaciones desactivadas, solo el coste |

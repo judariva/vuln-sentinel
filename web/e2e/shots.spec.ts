@@ -38,15 +38,18 @@ const SCREENS = [
   { slug: "en-en-vivo-ejemplo", path: "/en/live?ejemplo", ready: "live-scene" },
 ].filter((s) => ONLY.test(s.slug));
 
-const VIEWPORTS = [
+// `only`: tamaños que valen solo para algunas pantallas. Hoy se mira también a 1280×800, el de un
+// portátil (UI-VS-P0b, tarea 8): el panel tiene que caber en esa pantalla.
+const VIEWPORTS: { name: string; width: number; height: number; only?: RegExp }[] = [
   { name: "escritorio", width: 1280, height: 900 },
   { name: "390", width: 390, height: 844 },
+  { name: "1280x800", width: 1280, height: 800, only: /^hoy$/ },
 ];
 
 for (const theme of ["dark", "light"] as const) {
   for (const vp of VIEWPORTS) {
     for (const motion of MOTIONS) {
-      for (const s of SCREENS) {
+      for (const s of SCREENS.filter((x) => !vp.only || vp.only.test(x.slug))) {
         test(`${s.slug} ${theme} ${vp.name} ${motion}`, async ({ page }) => {
           test.setTimeout(60_000);
           await page.setViewportSize({ width: vp.width, height: vp.height });

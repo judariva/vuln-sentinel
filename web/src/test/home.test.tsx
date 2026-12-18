@@ -87,7 +87,7 @@ describe("portada", () => {
     expect(charts[0]).toHaveAttribute("data-status", "real");
     expect(document.querySelectorAll("canvas")).toHaveLength(0);
     expect(document.querySelectorAll("article > section")).toHaveLength(4);
-    expect(document.body.textContent).not.toMatch(/Concepto|datos inventados|equipos afectados|\d+ %|últimos 30 días/i);
+    expect(document.body.textContent).not.toMatch(/Concepto|datos inventados|equipos afectados|productos afectados|\d+ %|últimos 30 días/i);
     // Hoy sale solo del documento del día: ni se pide `daily.json` ni se mezcla con él.
     expect(calls.some((u) => u.includes("/v1/metrics/daily"))).toBe(false);
   });

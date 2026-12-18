@@ -182,7 +182,7 @@ Todas existen ya en la API. Ninguna pide un dato nuevo.
 | Fuentes que responden | Fuentes con última lectura correcta, de las que hay | Cabeza de `/v1/feed/all/changes` → `sources` | Ahora |
 | Próxima fecha límite de KEV | La más cercana entre las A vigentes | `latest.json` → `alerts[].kev_due_date` | Ahora |
 | Cambios desde ayer | Cambios por tipo en las últimas 24 horas | `/v1/feed/alerts/changes?since=` → `types[]` | 24 horas |
-| En CISA KEV sin alerta A o B previa | Altas en KEV de productos expuestos sin alerta previa | `/v1/metrics/daily.json` → `misses.count` | 30 días |
+| En CISA KEV sin alerta A o B previa | Altas en KEV de productos con categoría sin alerta previa | `/v1/metrics/daily.json` → `misses.count` | 30 días |
 | Tiempo de detección | Mediana y p95 desde que la fuente publica hasta la alerta, con casos | `detection.p50_minutes`, `detection.p95_minutes` | 30 días |
 | Ventaja sobre KEV | Mediana de la primera B o C frente a la señal de KEV, con casos | `kev_lead.p50_minutes`, `kev_lead.n` | 30 días |
 | Coherencia de A con KEV | A que están en KEV y altas de KEV que no son A | `kev_coherence.*` | 30 días |

@@ -319,9 +319,9 @@ y 1.
 
 **Regla para el front: usa solo `flow.json`** para lo de hoy.
 
-- «Avisos de hoy» (total del día) = `counts.ingested`; su desglose, `discard_counts`, que suma lo
+- «CVE revisadas hoy» (total del día) = `counts.ingested`; su desglose, `discard_counts`, que suma lo
   mismo.
-- «Piden actuar» = `discard_counts.alerted`, y la lista son las `cves[]` con `level_final` distinto
+- «Alertas con novedad hoy» = `discard_counts.alerted`, y la lista son las `cves[]` con `level_final` distinto
   de `none` (las primeras de la lista, que va ordenada por nivel; si `complete` es `false`, el
   número sigue siendo `discard_counts.alerted`, no la longitud de la lista).
 - No mezcles en la misma pantalla un número de `flow.json` con uno de `/v1/metrics/daily.json`.
