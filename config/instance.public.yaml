@@ -13,6 +13,9 @@ instance:
   # de entorno nombrada, nunca de este fichero. La EUVD no está: su licencia sigue SIN VERIFICAR.
   connectors:
     - name: cvelistv5
+      config:
+        # Token opcional hacia raw.githubusercontent.com (sin verificar que suba el límite).
+        token_env: VS_GITHUB_TOKEN
     - name: cisa_kev
     - name: epss
     - name: ghsa

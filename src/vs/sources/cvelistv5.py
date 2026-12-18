@@ -25,22 +25,48 @@ se puede fijar con `vendor_cnas_file` en la configuración del conector.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+import os
+import time
+import urllib.parse
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from vs.sources import vendor_cnas
 from vs.sources.base import Connector, Entity, LicenseClass, Record, is_cve_id, register
-from vs.sources.http import SourceError, SourceIncomplete, get_json, parse_ts
+from vs.sources.http import (
+    DEFAULT_TIMEOUT_S,
+    SourceError,
+    SourceIncomplete,
+    get_json,
+    parse_json,
+    parse_ts,
+)
 
 DEFAULT_DELTA_LOG_URL = (
     "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/deltaLog.json"
 )
 DEFAULT_RECORD_BASE_URL = "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/"
 CVE_ORG = "https://www.cve.org/CVERecord?id="
-DEFAULT_MAX_RECORDS = 20000  # pico medido: ~8.500 cambios en un día (ADR-0019)
 DEFAULT_LOOKBACK_HOURS = 24
+# El job `ingest` muere a los 280 s (infra): cvelistV5 se queda con la mitad y deja el resto a las
+# demás fuentes. Lo que no cabe queda pendiente para la ejecución siguiente (cursor parcial).
+DEFAULT_TIME_BUDGET_S = 120.0
+DEFAULT_MAX_FETCH_PER_RUN = 1500
+MAX_RETRY_WAIT_S = 15.0
+
+
+class RateLimited(SourceError):
+    """La fuente respondió 429 (o 403 de límite de uso). No se reintenta sin esperar."""
+
+
+def _retry_after(value: str | None) -> float | None:
+    try:
+        return max(0.0, float(value)) if value is not None else None
+    except ValueError:
+        return None
+
 
 # Preferencia de métricas: la versión más reciente de CVSS.
 CVSS_KEYS = ("cvssV4_0", "cvssV3_1", "cvssV3_0", "cvssV2_0")
@@ -111,6 +137,9 @@ class CveListV5Connector(Connector):
     # El deltaLog se regenera cada pocos minutos; dos horas sin cambios es una avería.
     freshness_threshold = timedelta(hours=2)
     _vendor_cnas: vendor_cnas.VendorCnas | None = None
+    # Inyectables en los tests.
+    _clock: Callable[[], float] = staticmethod(time.monotonic)
+    _sleep: Callable[[float], None] = staticmethod(time.sleep)
 
     @property
     def vendor_cnas(self) -> vendor_cnas.VendorCnas:
@@ -122,8 +151,7 @@ class CveListV5Connector(Connector):
     def fetch(self) -> Iterator[dict[str, Any]]:
         log_url = self.config.get("delta_log_url", DEFAULT_DELTA_LOG_URL)
         base = self.config.get("record_base_url", DEFAULT_RECORD_BASE_URL)
-        limit = int(self.config.get("max_records", DEFAULT_MAX_RECORDS))
-        log = get_json(self.transport, log_url)
+        log = get_json(self.transport, log_url, headers=self._auth_headers(log_url))
         if not isinstance(log, list) or not log:
             raise SourceError("cvelistV5: deltaLog vacío o sin formato de lista")
         deltas: list[tuple[datetime, dict[str, Any]]] = []
@@ -138,8 +166,9 @@ class CveListV5Connector(Connector):
             since = self.data_as_of - timedelta(hours=hours)
         elif min(t for t, _ in deltas) > since:
             raise SourceIncomplete(f"cvelistV5: el deltaLog no llega al cursor {since.isoformat()}")
-        # La entrada más reciente gana: un registro actualizado dos veces se lee una sola.
-        links: dict[str, str] = {}
+        # La entrada más reciente gana: un registro actualizado dos veces se lee una sola, en el
+        # grupo de su última entrada. Los grupos se leen por orden de `fetchTime`.
+        links: dict[str, tuple[datetime, str]] = {}
         for t, d in sorted(deltas, key=lambda x: x[0]):
             if t <= since:
                 continue
@@ -149,15 +178,75 @@ class CveListV5Connector(Connector):
                     raise SourceError(f"cvelistV5: cveId no válido: {cve!r}")
                 if not isinstance(link, str) or not link.startswith(base):
                     raise SourceError(f"cvelistV5: enlace fuera de {base}: {link!r}")
-                links[cve] = link
-        if len(links) > limit:
-            raise SourceError(f"cvelistV5: {len(links)} registros, más que max_records={limit}")
-        for cve, link in sorted(links.items()):
-            rec = get_json(self.transport, link)
+                links[cve] = (t, link)
+        # Sin tope total: tras una caída la cola legítima pasa de 20.000 (picos de ~10.000 al día,
+        # incidente 2026-12-08) y un tope que da UNKNOWN la deja atascada para siempre. Lo que acota
+        # el trabajo es `max_fetch_per_run` y el presupuesto de tiempo; el resto queda pendiente.
+        todo = sorted(links.items(), key=lambda kv: (kv[1][0], kv[0]))
+        budget = float(self.config.get("time_budget_s", DEFAULT_TIME_BUDGET_S))
+        per_run = int(self.config.get("max_fetch_per_run", DEFAULT_MAX_FETCH_PER_RUN))
+        headers = self._auth_headers(base)
+        deadline = self._clock() + budget
+        times = sorted({t for t, _ in deltas})
+        for n, (cve, (t, link)) in enumerate(todo):
+            stop = None
+            if n >= per_run:
+                stop = f"tope de {per_run} registros por ejecución"
+            elif self._clock() >= deadline:
+                stop = f"presupuesto de {budget:g} s agotado"
+            rec = None
+            if stop is None:
+                try:
+                    rec = self._get_record(link, headers, deadline)
+                except RateLimited as exc:
+                    stop = str(exc)
+            if stop is not None:
+                # Todo lo anterior al grupo de `t` está leído: el cursor no pasa de ahí.
+                mark = max((u for u in times if u < t), default=since)
+                if mark <= since:
+                    raise SourceIncomplete(f"cvelistV5: sin avance, {stop}")
+                self.data_as_of = mark
+                self.incomplete = f"cvelistV5: parada tras {n} de {len(todo)} registros, {stop}"
+                self.count("pending_records", len(todo) - n)
+                return
             got = (rec.get("cveMetadata") or {}).get("cveId") if isinstance(rec, dict) else None
             if got != cve:
                 raise SourceError(f"cvelistV5: {link} no contiene {cve} (trae {got!r})")
             yield rec
+
+    def _auth_headers(self, url: str) -> dict[str, str]:
+        """Token de GitHub solo hacia el host de los registros (nunca a otro host)."""
+        env = self.config.get("token_env")
+        token = os.environ.get(env) if env else None
+        host = urllib.parse.urlsplit(url).hostname
+        if token and host == "raw.githubusercontent.com":
+            return {"Authorization": f"Bearer {token}"}
+        return {}
+
+    def _get_record(self, link: str, headers: dict[str, str], deadline: float) -> Any:
+        """Un registro. Un 429 espera `Retry-After` solo si cabe en el presupuesto; si no, para."""
+        for attempt in (0, 1):
+            remaining = deadline - self._clock()
+            timeout = max(1.0, min(DEFAULT_TIMEOUT_S, remaining))
+            try:
+                resp = self.transport.get(link, headers=headers, timeout=timeout)
+            except SourceError:
+                raise
+            except OSError as exc:
+                raise SourceError(f"error de red en {link}: {exc}") from exc
+            if resp.status == 200:
+                return parse_json(resp.body, link)
+            if resp.status not in (403, 429):
+                raise SourceError(f"HTTP {resp.status} en {link}")
+            wait = _retry_after(resp.header("Retry-After"))
+            if attempt == 0 and wait is not None and wait <= min(MAX_RETRY_WAIT_S, remaining / 2):
+                self._sleep(wait)
+                continue
+            raise RateLimited(
+                f"HTTP {resp.status}"
+                + (f", Retry-After {wait:g} s" if wait is not None else ", sin Retry-After")
+            )
+        raise AssertionError("inalcanzable")
 
     def normalize(self, raw: dict[str, Any]) -> Iterable[Record]:
         meta = raw.get("cveMetadata") or {}

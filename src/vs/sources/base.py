@@ -227,6 +227,9 @@ class Connector(ABC):
         self.data_as_of: datetime | None = None
         # Contadores informativos del conector (excluidos por licencia, sin CVE, …).
         self.stats: dict[str, int] = {}
+        # Motivo por el que `fetch()` paró antes de leer todo lo nuevo (presupuesto de tiempo,
+        # límite de uso). Si lo fija, `data_as_of` es la marca hasta la que sí leyó todo.
+        self.incomplete: str | None = None
 
     @property
     def transport(self) -> Transport:
