@@ -22,8 +22,12 @@ solo comprobó el repo.
 - **CI**: Lighthouse calibra la CPU por `benchmarkIndex` (mediana de tres lecturas; suelo 3× móvil,
   1× escritorio); los umbrales no cambian.
 - **Regla 9**: la sesión directora fusiona tras verificar y con `ci-ok` en verde.
-- **Despliegue**: la imagen firmada de `main` está en GHCR; en Azure sigue v0.1.6 hasta que la
-  plataforma despliegue por digest.
+- **Despliegue (18-12)**: la plataforma desplegó `main` `707e833` por digest (apply con aprobación de Juan,
+  0 añadidos, 6 cambiados, 0 destruidos). Antes corría `4f93777` (13-12, entrega continua de la plataforma),
+  no v0.1.6.
+- **R10 corregido (#115)**: el flag no se podía activar y, activado, solo protegía `changes`. Ahora se
+  configura por entorno y por la variable `access` del módulo, y protege toda lectura de `/v1/`. Apagado;
+  activarlo pide tag del módulo, vendorizarlo y un plan nuevo.
 
 ## Fases
 
