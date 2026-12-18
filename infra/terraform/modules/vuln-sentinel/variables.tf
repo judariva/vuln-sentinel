@@ -296,6 +296,30 @@ variable "api" {
   }
 }
 
+variable "access" {
+  type = object({
+    # Cloudflare Access (R10): https://<equipo>.cloudflareaccess.com y etiqueta AUD de la aplicación.
+    team_domain = optional(string)
+    audience    = optional(string)
+    # true: también las rutas de lectura del feed exigen el JWT de Access. Por defecto, apagado.
+    require_on_read = optional(bool, false)
+  })
+  description = "Cloudflare Access en la API (solo env de la API). Sin valores, comportamiento por defecto."
+  default     = {}
+  validation {
+    condition     = var.access.team_domain == null || can(regex("^https://[a-z0-9.-]+$", var.access.team_domain))
+    error_message = "access.team_domain: https://<host>, sin ruta."
+  }
+  validation {
+    condition     = var.access.audience == null || can(regex("^[A-Za-z0-9]+$", var.access.audience))
+    error_message = "access.audience: la etiqueta AUD, alfanumérica."
+  }
+  validation {
+    condition     = !var.access.require_on_read || (var.access.team_domain != null && var.access.audience != null)
+    error_message = "access.require_on_read exige team_domain y audience (fail-closed)."
+  }
+}
+
 # ------------------------------------------------------------------------------- cloudflared
 
 variable "cloudflared" {
