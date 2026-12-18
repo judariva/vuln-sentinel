@@ -720,8 +720,11 @@ def test_cvelist_rejected_record_is_withdrawn():
     assert not [r for r in res.records if r.cve_id == "CVE-2026-131916" and r is not v]
 
 
-def test_cvelist_too_many_records_is_unknown():
-    _assert_unknown(run(cve_setup({"max_records": 1}).connector), "max_records")
+def test_cvelist_backlog_over_per_run_cap_is_partial_not_unknown():
+    # Una cola mayor que lo que cabe en una ejecución avanza por partes; nunca se atasca en UNKNOWN.
+    res = run(cve_setup({"max_fetch_per_run": 1}).connector)
+    assert res.status is RunStatus.PARTIAL
+    assert len({r.cve_id for r in res.records}) == 1
 
 
 # -- GHSA ------------------------------------------------------------------------------------------

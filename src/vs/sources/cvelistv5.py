@@ -49,7 +49,6 @@ DEFAULT_DELTA_LOG_URL = (
 )
 DEFAULT_RECORD_BASE_URL = "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/"
 CVE_ORG = "https://www.cve.org/CVERecord?id="
-DEFAULT_MAX_RECORDS = 20000  # pico medido: ~8.500 cambios en un día (ADR-0019)
 DEFAULT_LOOKBACK_HOURS = 24
 # El job `ingest` muere a los 280 s (infra): cvelistV5 se queda con la mitad y deja el resto a las
 # demás fuentes. Lo que no cabe queda pendiente para la ejecución siguiente (cursor parcial).
@@ -152,7 +151,6 @@ class CveListV5Connector(Connector):
     def fetch(self) -> Iterator[dict[str, Any]]:
         log_url = self.config.get("delta_log_url", DEFAULT_DELTA_LOG_URL)
         base = self.config.get("record_base_url", DEFAULT_RECORD_BASE_URL)
-        limit = int(self.config.get("max_records", DEFAULT_MAX_RECORDS))
         log = get_json(self.transport, log_url, headers=self._auth_headers(log_url))
         if not isinstance(log, list) or not log:
             raise SourceError("cvelistV5: deltaLog vacío o sin formato de lista")
@@ -181,8 +179,9 @@ class CveListV5Connector(Connector):
                 if not isinstance(link, str) or not link.startswith(base):
                     raise SourceError(f"cvelistV5: enlace fuera de {base}: {link!r}")
                 links[cve] = (t, link)
-        if len(links) > limit:
-            raise SourceError(f"cvelistV5: {len(links)} registros, más que max_records={limit}")
+        # Sin tope total: tras una caída la cola legítima pasa de 20.000 (picos de ~10.000 al día,
+        # incidente 2026-12-08) y un tope que da UNKNOWN la deja atascada para siempre. Lo que acota
+        # el trabajo es `max_fetch_per_run` y el presupuesto de tiempo; el resto queda pendiente.
         todo = sorted(links.items(), key=lambda kv: (kv[1][0], kv[0]))
         budget = float(self.config.get("time_budget_s", DEFAULT_TIME_BUDGET_S))
         per_run = int(self.config.get("max_fetch_per_run", DEFAULT_MAX_FETCH_PER_RUN))
