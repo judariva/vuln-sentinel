@@ -25,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals());
 const kpi = (label: string) => within(screen.getByTestId("kpis")).getByText(label).closest(".vs-kpi") as HTMLElement;
 
 describe("I3 · Inicio con el feed de alertas cortado (CA-1)", () => {
-  it("A, B y C dicen «Sin datos», nunca 0, y no hay «ningún equipo afectado»", async () => {
+  it("A, B y C dicen «Sin datos», nunca 0, y no hay «ningún producto afectado»", async () => {
     vi.stubGlobal("fetch", vi.fn(fakeFetch({})));
     renderAt("/");
     await screen.findByTestId("feed-error");
@@ -35,7 +35,7 @@ describe("I3 · Inicio con el feed de alertas cortado (CA-1)", () => {
       expect(k.querySelector("[data-value]")).toBeNull();
     }
     expect(kpi("CVE revisadas hoy").querySelector("[data-value]")).toBeNull();
-    expect(document.body).not.toHaveTextContent("Ningún equipo afectado");
+    expect(document.body).not.toHaveTextContent("Ningún producto afectado");
     // Embudo: las dos últimas etapas (alertas y explotadas) no se saben.
     const steps = [...screen.getByTestId("funnel-steps").querySelectorAll(".vs-frow")];
     expect(steps.at(-1)).toHaveTextContent("Sin datos");

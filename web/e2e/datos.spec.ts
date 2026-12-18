@@ -82,7 +82,7 @@ function levelsMinusWithdrawn(flow: { schema_version?: string; counts: Record<st
   return out;
 }
 
-test("Inicio con el feed de alertas cortado: «Sin datos», nunca 0 ni «ningún equipo afectado» (CA-1)", async ({ page }) => {
+test("Inicio con el feed de alertas cortado: «Sin datos», nunca 0 ni «ningún producto afectado» (CA-1)", async ({ page }) => {
   await page.route("**/v1/today/flow.json", (r) => r.fulfill({ status: 404, json: { error: "not_found" } }));
   await page.route("**/v1/feed/alerts/**", (r) => r.abort());
   await page.goto("/");
@@ -90,7 +90,7 @@ test("Inicio con el feed de alertas cortado: «Sin datos», nunca 0 ni «ningún
   const kpis = page.getByTestId("kpis");
   for (const lv of ["A", "B", "C"]) await expect(kpis.locator(".vs-kpi", { hasText: `Nivel ${lv} hoy` }).locator("b")).toHaveText(`${lv}Sin datos`);
   await expect(page.getByTestId("alert-cards")).toHaveCount(0);
-  await expect(page.locator("main")).not.toContainText("Ningún equipo afectado");
+  await expect(page.locator("main")).not.toContainText("Ningún producto afectado");
   await expect(kpis.locator(".vs-kpi", { hasText: "CVE revisadas hoy" }).locator("b")).toHaveText("Sin datos");
   await expect(page.locator('[data-chart="embudo"]')).toHaveAttribute("data-status", "unavailable");
   await expect(page.getByTestId("river")).toHaveCount(0);
