@@ -210,13 +210,11 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `alert.do.update` | Update {product} to {version} or later. {timeframe}. |
 | `alert.do.noFix` | No fixed version published yet. Follow the vendor advisory. |
 | `alert.do.kevDue` | KEV due date: {date} (CISA, US federal civilian agencies). |
-| `alert.reasons.title` | Why it has this level |
 | `alert.products.title` | Products and ranges |
 | `alert.products.caption` | Affected products and version ranges |
 | `alert.products.col.product` / `.eco` / `.ranges` / `.origin` | Product · Ecosystem / CPE · Affected versions · Range source |
 | `alert.products.empty` | No products yet. |
 | `alert.signals.title` | Evidence |
-| `alert.signals.kev` / `.ssvc` / `.epss` / `.exploits` | CISA KEV · SSVC · EPSS · Exploits |
 | `alert.signals.fix` | Fixed version |
 | `alert.signals.none` | None known |
 | `alert.timeline.title` | Timeline |
@@ -225,7 +223,6 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `alert.sources.title` | Sources |
 | `alert.ai.title` | AI case file |
 | `alert.ai.done` | The agent reviewed this alert. Every citation is verified and AI never lowers the level. |
-| `alert.ai.none` | No case file: the level is the one set by the rules. |
 
 ## Sources and Metrics
 
@@ -353,6 +350,9 @@ These keys must not be reused. The former `today.changes.*` keys belonged to a d
 
 | Retired key | Former value |
 |---|---|
+| `alert.reasons.title` | Why it has this level | Replaced by `alert.reasons.lead` |
+| `alert.signals.kev` | CISA KEV | Replaced by `alert.signals.kev.yes` and `.no` |
+| `alert.ai.none` | No case file: the level is the one set by the rules. | Unused: with no agent there is no card |
 | `today.changes.title` | Today's changes |
 | `today.changes.caption` | From the alerts feed, newest first. |
 | `today.changes.col.time` | Time (UTC) |
@@ -968,3 +968,291 @@ Keys that had no row. Values are the ones in `web/src/i18n/`.
 | `trends.year.weekdays` | Mon,,Wed,,Fri,,Sun |
 | `trends.year.withA` | Days with A |
 | `trends.year.withA.legend` | day with a level A evaluation |
+
+---
+
+## Home and alert page (UI-VS-P0b, 2026-12-18)
+
+`home.*` and `alert.*` keys that had no row. Context and max length are in the Spanish source. “Unused” marks keys no component reads today.
+
+### Home
+
+| Key | en |
+|---|---|
+| `home.unknown` | unknown _(unused)_ |
+| `home.noData` | No data |
+| `home.sim.vendor` | vendor {n} |
+| `home.sim.vpn` | vpn gateway |
+| `home.sim.mail` | mail server |
+| `home.sim.router` | office router |
+| `home.sim.db` | database |
+| `home.sim.agent` | remote management tool |
+| `home.sim.storage` | storage |
+| `home.sim.src.public` | Public database |
+| `home.sim.src.kev` | In CISA KEV |
+| `home.sim.src.vendors` | Vendors |
+| `home.simCount` | simulated count _(unused)_ |
+| `home.h1` | Exploited vulnerabilities: what to prioritize today |
+| `home.lead` | {brand} reviews every published CVE. It flags exploited vulnerabilities and public exploits affecting products that are usually internet-facing. Each alert page links to the evidence and gives a fixed version when the source provides one. The feed is free, signed and uses OSV format. |
+| `home.flow.error` | Couldn't read today's document: its status is unknown. |
+| `home.flow.absent` | The API hasn't published today's document yet. |
+| `home.flow.fromFeed` | Alerts come from the signed alerts feed. Today's count is simulated, with the density of a typical day, and each piece says so. _(unused)_ |
+| `home.cta.today` | See today |
+| `home.via.feed` | Simulated: the API hasn't published today's document yet. _(unused)_ |
+| `home.via.example` | Example data · {what} from fixtures/todayFlow11.ts |
+| `home.via.counts` | Counts for the whole day |
+| `home.via.fates` | Today's outcomes _(unused)_ |
+| `home.seriesStarts` | The series starts on {date}. _(unused)_ |
+| `home.hero.note` | Products by device type and vendor · in color, the ones affected today _(unused)_ |
+| `home.hero.missing` | each alert's device type and vendor _(unused)_ |
+| `home.hero.shown.one` | {n} product affected today on the map _(unused)_ |
+| `home.hero.shown.other` | {n} products affected today on the map _(unused)_ |
+| `home.hero.shown.min.one` | At least {n} product affected today on the map: the alerts feed wasn't read in full _(unused)_ |
+| `home.hero.shown.min.other` | At least {n} products affected today on the map: the alerts feed wasn't read in full _(unused)_ |
+| `home.table.simulated` | Simulated: these rows aren't real data. _(unused)_ |
+| `home.hero.noType` | No alert new or changed today includes its device type _(unused)_ |
+| `home.hero.none` | No products affected today _(unused)_ |
+| `home.hero.none.active.one` | No current alerts new or changed today on the map; {n} current alert from earlier days remains _(unused)_ |
+| `home.hero.none.active.other` | No current alerts new or changed today on the map; {n} current alerts from earlier days remain _(unused)_ |
+| `home.hero.none.unknown` | No current alerts new or changed today on the map; we don't know whether any alerts are still current _(unused)_ |
+| `home.hero.noData` | Products affected today: no data, couldn't read the alerts feed _(unused)_ |
+| `home.hero.cut` | Products affected today: no data, the alerts feed wasn't read in full _(unused)_ |
+| `home.hero.hidden` | {n} more alerts in the table (unknown type or slot taken) _(unused)_ |
+| `home.hero.table` | Products affected today by device type and vendor _(unused)_ |
+| `home.hero.col.type` | Device type _(unused)_ |
+| `home.hero.col.vendor` | Vendor _(unused)_ |
+| `home.hero.col.alert` | Alert _(unused)_ |
+| `home.prob.eyebrow` | The problem |
+| `home.prob.title` | Too many advisories, and what matters arrives late |
+| `home.prob.p1` | A security team gets advisories from many places: the public vulnerability database, each vendor's bulletins and the US cybersecurity agency's catalog of those already used in real attacks. |
+| `home.prob.p2` | Each source writes its own way and scores each vulnerability on its own scale. A high score doesn't mean anyone is exploiting it. And the part you really need, whether to update today and to which version, usually comes at the end of the advisory, if at all. |
+| `home.prob.p3` | The result is familiar: updating in order of arrival, time lost on what isn't urgent, and the urgent found out after something has already happened. |
+| `home.prob.card` | From the CVEs reviewed today to the ones with an alert |
+| `home.how.title` | We collect, classify, explain and sign _(unused)_ |
+| `home.how.lead` | Each object you see moving through the pipeline is a CVE in a specific product. Most drop out along the way, always with a reason. The ones that reach the end are the ones to look at today. _(unused)_ |
+| `home.how.reconnect` | Reconnect the source _(unused)_ |
+| `home.how.simulate` | Simulate a source with no data _(unused)_ |
+| `home.how.missing` | nothing: this is a diagram of the path; today's figures are in the river below _(unused)_ |
+| `home.how.tag` | diagram of the path _(unused)_ |
+| `home.how.kevDown` | Simulation: CISA KEV (the catalog of exploited vulnerabilities) isn't responding. Its CVEs have no data and what would be A isn't accepted. _(unused)_ |
+| `home.how.levels` | The three levels |
+| `home.how.src.n` | 1 · Collect _(unused)_ |
+| `home.how.src.title` | We read every source on a schedule _(unused)_ |
+| `home.how.src.text` | Public sources and vendor bulletins. If one doesn't respond, we say so plainly: we'd rather say “we don't know” than accept something unchecked. _(unused)_ |
+| `home.how.clas.n` | 2 · Classify _(unused)_ |
+| `home.how.clas.title` | By what is already happening _(unused)_ |
+| `home.how.clas.text` | We look at verifiable facts: whether someone is using it in attacks, whether an exploit is published, or whether it allows taking over the device. _(unused)_ |
+| `home.how.agent.n` | 3 · Explain _(unused)_ |
+| `home.how.agent.title` | A short record with what to do _(unused)_ |
+| `home.how.agent.text` | Which product and versions are affected, and the fixed version if the source gives it. Every fact links to its source. _(unused)_ |
+| `home.how.sign.n` | 4 · Sign and publish _(unused)_ |
+| `home.how.sign.title` | Anyone can verify it _(unused)_ |
+| `home.how.sign.text` | Every publication is signed. That's how you know the alert is ours and nobody changed it on the way. _(unused)_ |
+| `home.how.lv.A.title` | Exploited |
+| `home.how.lv.A.text` | Known exploitation: CISA KEV or SSVC confirms it. Act today. |
+| `home.how.lv.B.title` | Public exploit available |
+| `home.how.lv.B.text` | Anyone can use it. Act this week. |
+| `home.how.lv.C.title` | Allows takeover |
+| `home.how.lv.C.text` | No known exploit yet. Plan the update. |
+| `home.river.eyebrow` | From source to level _(unused)_ |
+| `home.river.title` | The whole day, compressed into {s} seconds _(unused)_ |
+| `home.river.lead` | Each dot is one of today's CVEs. It leaves its source; most turn off at cleaning or classification, and the few that reach the end split into A, B and C. _(unused)_ |
+| `home.river.summary` | {total} CVEs reviewed today · {d1} dropped in cleaning · {d2} don't reach C · A {a} · B {b} · C {c}. _(unused)_ |
+| `home.river.summary.noAlerts` | {total} CVEs reviewed today · {d1} dropped in cleaning · A, B and C: no data, couldn't read the alerts feed. _(unused)_ |
+| `home.river.v10` | (1.0.0 document: cleaning counts as “not eligible”) _(unused)_ |
+| `home.kpi.eyebrow` | Today in numbers _(unused)_ |
+| `home.kpi.eyebrow.sim` | today's count simulated _(unused)_ |
+| `home.kpi.eyebrow.example` | example data _(unused)_ |
+| `home.kpi.title` | What we reviewed today, and how the month is going _(unused)_ |
+| `home.kpi.in30` | in 30 days, adding day by day _(unused)_ |
+| `home.kpi.inDays.one` | in {n} day _(unused)_ |
+| `home.kpi.inDays.other` | in {n} days, adding day by day _(unused)_ |
+| `home.kpi.reviewed` | CVEs reviewed today |
+| `home.kpi.at` | at {at} UTC |
+| `home.kpi.discarded` | Dropped with a reason _(unused)_ |
+| `home.kpi.pct` | {pct} % of the total _(unused)_ |
+| `home.kpi.level` | Level {level} today |
+| `home.kpi.noFeed` | couldn't read the alerts feed _(unused)_ |
+| `home.kpi.cut` | the alerts feed wasn't read in full _(unused)_ |
+| `home.kpi.atMost` | a minimum: the day document's list is truncated _(unused)_ |
+| `home.river.summary.atMost` | {total} CVEs reviewed today · A {a} · B {b} · C {c}: the day document's list is truncated and they may include rejected CVEs. _(unused)_ |
+| `home.river.summary.cut` | {total} CVEs reviewed today · {d1} dropped in cleaning · A, B and C: no data, the alerts feed wasn't read in full. _(unused)_ |
+| `home.days.sr.noData.cut` | No data for earlier days. Today: no data, the alerts feed wasn't read in full. _(unused)_ |
+| `home.days.sr.cut` | {span}: an average of {avg} alerting evaluations a day. Today: no data, the alerts feed wasn't read in full. _(unused)_ |
+| `home.kpi.sources` | Sources responding |
+| `home.kpi.sources.value` | {ok} of {total} |
+| `home.kpi.sources.allOk` | all up |
+| `home.kpi.sources.unknown` | {n} with no data or partial data |
+| `home.kpi.linesNote` | The lines only plot days with data. Earlier days come from <code>/v1/metrics/daily.json</code>; today, when there is data, from today's document or, without it, from the alerts feed (A, B and C only) _(unused)_ |
+| `home.kpi.linesError` | ; the metrics couldn't be read, so only today shows _(unused)_ |
+| `home.days.title` | Alerting evaluations per day, last 30 days; today, alerts new or changed today _(unused)_ |
+| `home.days.sub` | Each column is a day, stacked by level. Hover to see the details. _(unused)_ |
+| `home.days.last30` | Last 30 days _(unused)_ |
+| `home.days.withData.one` | {n} day with data _(unused)_ |
+| `home.days.withData.other` | {n} days with data _(unused)_ |
+| `home.days.sr` | {span}: an average of {avg} a day, mixing alerting evaluations from earlier days and alerts new or changed today. Today, alerts new or changed today: {n}: {a} A, {b} B and {c} C. _(unused)_ |
+| `home.days.sr.noFeed` | {span}: an average of {avg} alerting evaluations a day. Today: no data, couldn't read the alerts feed. _(unused)_ |
+| `home.days.sr.noData` | No data for earlier days. Today: no data, couldn't read the alerts feed. _(unused)_ |
+| `home.types.title` | Alerts new or changed today by device type _(unused)_ |
+| `home.types.sub` | Alerts with no known device type show under “Unclassified”. _(unused)_ |
+| `home.types.atLeast` | at least {n} |
+| `home.sources.title.30` | Source status, last 30 days _(unused)_ |
+| `home.sources.title.today` | Source status today _(unused)_ |
+| `home.sources.sub.30` | Each mark is a day. In magenta, days with a partial response. Dashed marks are days when the source didn't respond and what depended on it stayed unknown. _(unused)_ |
+| `home.sources.sub.today` | The API doesn't publish each source's daily status yet: only today shows. In magenta, partial response. Dashed, the source didn't respond and what depended on it stayed unknown. _(unused)_ |
+| `home.sources.missing` | source status (it comes in today's document) _(unused)_ |
+| `home.month.unknown` | no response _(unused)_ |
+| `home.month.partial` | partial response _(unused)_ |
+| `home.month.ok` | up _(unused)_ |
+| `home.month.region` | Source status, 30 days (scrolls horizontally) _(unused)_ |
+| `home.month.days` | Daily source status over {n} days _(unused)_ |
+| `home.gravity.zone` | Likely attack zone |
+| `home.gravity.highScore` | High score, use unlikely |
+| `home.gravity.axisX` | CVSS score |
+| `home.gravity.axisY` | Probability of use in 30 days (EPSS) |
+| `home.river.simPrefix` | simulated ·  |
+| `home.river.clean` | Cleaning |
+| `home.river.classify` | Classification |
+| `home.river.d1` | dropped in cleaning |
+| `home.river.d2` | don't reach C |
+| `home.river.in` | CVEs |
+| `home.pipe.record` | Record |
+| `home.pipe.sign` | Signature |
+| `home.pipe.publish` | Publication |
+| `home.pipe.down` | not responding → no data |
+| `home.pipe.noKev` | no KEV: what would be A stays unknown |
+| `home.days3d.ago30` | 30 days ago |
+| `home.days3d.today` | today |
+| `home.days3d.avg` | average {avg} a day |
+| `home.days3d.alerts` | {n} alerting evaluations |
+| `home.days3d.todayAlerts` | Alerts new or changed today: {n} |
+| `home.gravity.eyebrow` | Why the score isn't enough _(unused)_ |
+| `home.gravity.title` | The score is not the same as real-world use _(unused)_ |
+| `home.gravity.lead` | The CVSS score measures how much damage a vulnerability could do. EPSS estimates the probability that it will be used in attacks in the next 30 days. Almost everything piles up at the bottom: lots of high scores with a very low probability of use. Each alert's level comes from neither: it comes from facts. _(unused)_ |
+| `home.gravity.missing` | the CVSS score and EPSS of each CVE today (cvss_score and epss in flow 1.1.0) _(unused)_ |
+| `home.gravity.tag.all` | cloud and alerts _(unused)_ |
+| `home.gravity.tag.cloud` | cloud of {n} CVEs _(unused)_ |
+| `home.gravity.cloudSim` | The cloud is from a typical day (simulated). _(unused)_ |
+| `home.gravity.cloud` | {n} CVEs without an alert that have a score and EPSS. _(unused)_ |
+| `home.gravity.cloud.cut` | {n} CVEs without an alert that have a score and EPSS, out of {total} today (the document is truncated). _(unused)_ |
+| `home.gravity.alertsSim` | The alerts are simulated too. _(unused)_ |
+| `home.gravity.alertsFeed` | Alerts from the feed have no score or EPSS: they don't appear in the cloud. _(unused)_ |
+| `home.gravity.alerts` | {n} of {total} alerts with a score and EPSS. _(unused)_ |
+| `home.gravity.table` | CVSS and EPSS of each alert _(unused)_ |
+| `home.gravity.col.level` | Level _(unused)_ |
+| `home.cards.eyebrow` | What matters today _(unused)_ |
+| `home.cards.title.unknown` | Alerts new or changed today |
+| `home.cards.title.min.one` | At least {n} alert new or changed today, by urgency _(unused)_ |
+| `home.cards.title.min.other` | At least {n} alerts new or changed today, by urgency _(unused)_ |
+| `home.cards.cut` | The alerts feed wasn't read in full: we don't know whether there are alerts new or changed today. |
+| `home.cards.title.none` | No current alerts today |
+| `home.cards.title.active` | No current alerts new or changed today |
+| `home.cards.words` | None,One alert,Two alerts,Three alerts,Four alerts,Five alerts,Six alerts |
+| `home.cards.n.one` | {n} alert _(unused)_ |
+| `home.cards.n.other` | {n} alerts _(unused)_ |
+| `home.cards.title` | {head} new or changed today, by urgency |
+| `home.cards.lead.feed` | From the alerts feed (no daily document). Most urgent first. Each card links to its signed alert page, with the fixed version if the source gives it. |
+| `home.cards.lead.example` | Fictitious vendors and products from the example document. |
+| `home.cards.lead.real` | Most urgent first. Each card links to its signed alert page, with the fixed version if the source gives it. |
+| `home.cards.feedError` | Couldn't read the alerts feed: we don't know which alerts there are today. That doesn't mean there are no alerts. |
+| `home.cards.empty.feed` | The alerts feed has no current alerts. |
+| `home.cards.empty` | No current alerts. |
+| `home.cards.empty.active.one` | No current alerts new or changed today, but {n} current alert remains from earlier days. _(unused)_ |
+| `home.cards.empty.active.other` | No current alerts new or changed today, but {n} current alerts remain from earlier days. _(unused)_ |
+| `home.cards.empty.activeLink` | See current alerts |
+| `home.cards.activeError` | No current alerts new or changed today. Couldn't read the alerts feed: we don't know whether current alerts remain from earlier days. |
+| `home.cards.all` | See the alerts new or changed today ({n}) |
+| `home.cards.all.min` | See the alerts new or changed today (at least {n}) |
+| `home.cards.all.max` | See the alerts new or changed today (at most {n}) |
+| `home.cards.title.max.one` | At most {n} alert new or changed today, by urgency _(unused)_ |
+| `home.cards.title.max.other` | At most {n} alerts new or changed today, by urgency _(unused)_ |
+| `home.types.atMost` | at most {n} |
+| `home.atMost` | The day document's list is truncated: the figures of alerts new or changed today are a maximum and may include rejected CVEs; "Dropped with a reason", a minimum. _(unused)_ |
+| `home.sig.eyebrow` | Trust _(unused)_ |
+| `home.sig.title` | How to know the alert is ours _(unused)_ |
+| `home.sig.p1` | Every publication is signed with a key only {brand} holds. The public key is out in the open. With it, anyone can check two things: that we published the alert and that nobody has changed a single comma since. |
+| `home.sig.p2` | If someone copies an alert and alters it, the check fails. This matters when an alert says “update to this version”: you need to be able to trust who's saying it. |
+| `home.sig.group` | How today's publication is signed |
+| `home.sig.valid` | Valid signature |
+| `home.sig.bad` | The signature doesn't match the document |
+| `home.sig.unchecked` | Signature not checked |
+| `home.sig.unreadable` | Signature not checked (couldn't be read) |
+| `home.sig.checking` | Checking the signature… |
+| `home.sig.signed` | Signed publication |
+| `home.sig.doc` | today's document, {at} UTC |
+| `home.sig.example` | the example isn't signed |
+| `home.sig.noDoc` | no daily document |
+| `home.sig.alg` | Algorithm |
+| `home.sig.alg.unknown` | unknown (couldn't read the key) |
+| `home.sig.key` | Key |
+| `home.sig.key.unknown` | unknown |
+| `home.sig.content` | Content |
+| `home.sig.content.v` | ({total} CVEs; alerts new or changed today: {n}) |
+| `home.sig.when` | Signed |
+| `home.sig.verify` | Verify |
+| `home.sig.verify.ok` | Checked here with the key in <keys>keys.json</keys>. To really trust it, pin the key fingerprint published outside this site. |
+| `home.sig.verify.todo` | Download the document and its signature and check them with the key in <keys>keys.json</keys>. To really trust it, pin the key fingerprint published outside this site. |
+
+### Alert page
+
+| Key | en |
+|---|---|
+| `alert.impact.rce` | remote code execution |
+| `alert.impact.auth_bypass` | authentication bypass |
+| `alert.impact.arbitrary_rw` | arbitrary read or write |
+| `alert.backTo` | ← Back to {name} |
+| `alert.notFound.cve` | {cve} has no alert page on {brand}: it isn't in the full feed. Every CVE in the full feed has an alert page, with or without an alert. It may not have arrived from any source yet, or the identifier may be wrong. |
+| `alert.notFound.other` | This address doesn't match any alert page: it isn't in the full feed. The identifier may be wrong. |
+| `alert.notFound.searchAny` | Search in Alerts |
+| `alert.notFound.today` | View alerts new or changed today |
+| `alert.level.meaning` | : what this level means |
+| `alert.device` | Device type: |
+| `alert.vendor` | · Vendor: |
+| `alert.do.meanwhile` | Until you can update: {measure} |
+| `alert.strip` | Level history: |
+| `alert.strip.none` | no alert |
+| `alert.strip.link` | (view the timeline) |
+| `alert.signed` | Signed record: <json>JSON</json> · <jws>JWS signature</jws> · <how>how to verify it</how> |
+| `alert.signature.what` | this record |
+| `alert.products.desc` | Affected versions according to each source. Fixed in: {versions}. |
+| `alert.products.noFix` | no known fixed version |
+| `alert.products.col.eco` | Ecosystem / CPE |
+| `alert.products.col.ranges` | Affected versions |
+| `alert.products.col.origin` | Range source |
+| `alert.noData` | No data |
+| `alert.signals.fix.none` | No fixed version published |
+| `alert.technical.title` | Technical detail |
+| `alert.technical.cwe` | CWE (weakness type) |
+| `alert.technical.vector` | CVSS vector |
+| `alert.technical.vendorExploited` | Exploitation confirmed by the vendor |
+| `alert.epss.percentile` | percentile {n} |
+| `alert.epss.delta` | {n} points in 7 days |
+| `alert.ssvc.exploitation.none` | none known _(unused)_ |
+| `alert.ssvc.exploitation.poc` | public PoC _(unused)_ |
+| `alert.ssvc.exploitation.active` | exploited _(unused)_ |
+| `alert.ssvc.automatable.yes` | yes _(unused)_ |
+| `alert.ssvc.automatable.no` | no _(unused)_ |
+| `alert.ssvc.technical_impact.partial` | partial _(unused)_ |
+| `alert.ssvc.technical_impact.total` | total _(unused)_ |
+| `alert.reason.kev` | it is in CISA KEV |
+| `alert.reason.vendor` | the vendor confirms it is being exploited |
+| `alert.reason.ssvc` | SSVC marks it as exploited |
+| `alert.reason.official` | a verified official advisory confirms exploitation |
+| `alert.reason.unauth` | it allows code execution without credentials |
+| `alert.reason.e1` | there is a public exploit (Metasploit module) |
+| `alert.reason.e2` | there is a public exploit (Exploit-DB) |
+| `alert.reason.e3` | SSVC says there is a public PoC |
+| `alert.reason.e4` | there is a public exploit (from a trusted author or linked as an exploit) |
+| `alert.reason.e5` | there is a public PoC whose code has been reviewed |
+| `alert.reason.exposed` | it is an internet-facing product ({category}) |
+| `alert.reason.impact` | its impact is {impact} |
+| `alert.signals.kev.no` | No |
+| `alert.signals.ssvc` | exploitation: {exploitation} · automatable: {automatable} · technical impact: {impact} |
+| `alert.signals.epss` | EPSS probability of exploitation in 30 days: {score}%{detail} |
+| `alert.signals.exploits` | Exploits |
+| `alert.timeline.table` | Alert timeline |
+| `alert.timeline.col.published` | Published by source |
+| `alert.timeline.col.observed` | Seen by {brand} |
+| `alert.do.theProduct` | the product |
+| `alert.do.updateMany` | Update {product} to a fixed version: {versions}, or later in its branch. |
+| `alert.vendor.missing` | not published _(unused)_ |

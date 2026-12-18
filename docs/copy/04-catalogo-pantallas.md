@@ -269,13 +269,11 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `alert.do.update` | Con versión | Actualiza {producto} a {versión} o posterior. {plazo}. | 120 | — |
 | `alert.do.noFix` | Sin versión | Sin versión corregida publicada. Sigue el aviso del fabricante. | 80 | sin versión corregida conocida |
 | `alert.do.kevDue` | Con fecha de KEV | Fecha límite de KEV: {fecha} (CISA, agencias federales civiles de EE. UU.). | 90 | — |
-| `alert.reasons.title` | Bloque | Por qué tiene este nivel | 30 | Motivos del nivel |
 | `alert.products.title` | Bloque | Productos y rangos | 30 | = |
 | `alert.products.caption` | Título de tabla | Productos afectados y rangos de versiones | 50 | = |
 | `alert.products.col.product` / `.eco` / `.ranges` / `.origin` | Columnas | Producto · Ecosistema / CPE · Versiones afectadas · Origen del rango | 22 | … Rangos afectados … |
 | `alert.products.empty` | Sin productos | Sin productos todavía. | 30 | = |
 | `alert.signals.title` | Bloque | Evidencia | 20 | Señales |
-| `alert.signals.kev` / `.ssvc` / `.epss` / `.exploits` | Filas | CISA KEV · SSVC · EPSS · Exploits | 16 | = |
 | `alert.signals.fix` | Fila | Versión corregida | 18 | Parche |
 | `alert.signals.none` | Sin exploits | Ninguno conocido | 20 | = |
 | `alert.timeline.title` | Bloque | Línea de tiempo | 24 | = |
@@ -284,7 +282,6 @@ Regla: cuando no hay dato, se dice **«no lo sabemos»**, nunca «no hay nada».
 | `alert.sources.title` | Bloque | Fuentes | 16 | = |
 | `alert.ai.title` | Bloque | Expediente de IA | 24 | = |
 | `alert.ai.done` | Con expediente | El agente revisó esta alerta. Cada cita está comprobada y la IA nunca baja el nivel. | 100 | El investigador revisó esta alerta. La IA nunca baja el nivel. |
-| `alert.ai.none` | Sin expediente | Sin expediente: el nivel es el de las reglas. | 60 | Sin expediente: el nivel es solo determinista. |
 
 ---
 
@@ -429,6 +426,9 @@ No se deben volver a usar las claves de esta tabla. Las antiguas `today.changes.
 
 | Clave retirada | Valor anterior | Motivo |
 |---|---|---|
+| `alert.reasons.title` | Por qué tiene este nivel | Sustituida por `alert.reasons.lead` |
+| `alert.signals.kev` | CISA KEV | Sustituida por `alert.signals.kev.yes` y `.no` |
+| `alert.ai.none` | Sin expediente: el nivel es el de las reglas. | Sin uso: sin agente no hay tarjeta |
 | `today.changes.title` | Cambios del día | Tabla sustituida |
 | `today.changes.caption` | Del feed de alertas, del más reciente al más antiguo. | Tabla sustituida |
 | `today.changes.col.time` | Hora (UTC) | Columna retirada |
@@ -1046,3 +1046,291 @@ Claves de la web que no tenían fila. El texto es el de `web/src/i18n/`; **Conte
 | `trends.year.weekdays` | Tendencias · `year` | lun,,mié,,vie,,dom | 20 | — |
 | `trends.year.withA` | Tendencias · `year` | Días con A | 20 | — |
 | `trends.year.withA.legend` | Tendencias · `year` | día con alguna evaluación de nivel A | 40 | — |
+
+---
+
+## Inicio y ficha de alerta (UI-VS-P0b, 18-12-2026)
+
+Claves `home.*` y `alert.*` que no tenían fila. El texto es el de `web/src/i18n/`; **Contexto** es el bloque de la clave. Máx.: largo con espacios, redondeado a 10 por arriba, y cabe el inglés. «Sin uso» marca claves que ningún componente lee hoy.
+
+### Inicio
+
+| Clave | Contexto | es | Máx. | Antes |
+|---|---|---|---|---|
+| `home.unknown` | Inicio · `unknown` · sin uso | desconocido | 20 | — |
+| `home.noData` | Inicio · `noData` | Sin datos | 10 | — |
+| `home.sim.vendor` | Inicio · `sim` | fabricante {n} | 20 | — |
+| `home.sim.vpn` | Inicio · `sim` | pasarela vpn | 20 | — |
+| `home.sim.mail` | Inicio · `sim` | servidor de correo | 20 | — |
+| `home.sim.router` | Inicio · `sim` | router de oficina | 20 | — |
+| `home.sim.db` | Inicio · `sim` | base de datos | 20 | — |
+| `home.sim.agent` | Inicio · `sim` | herramienta de gestión remota | 30 | — |
+| `home.sim.storage` | Inicio · `sim` | almacenamiento | 20 | — |
+| `home.sim.src.public` | Inicio · `sim` | Base pública | 20 | — |
+| `home.sim.src.kev` | Inicio · `sim` | En CISA KEV | 20 | — |
+| `home.sim.src.vendors` | Inicio · `sim` | Fabricantes | 20 | — |
+| `home.simCount` | Inicio · `simCount` · sin uso | recuento simulado | 20 | — |
+| `home.h1` | Inicio · `h1` | Vulnerabilidades explotadas: qué priorizar hoy | 60 | — |
+| `home.lead` | Inicio · `lead` | {brand} revisa cada CVE publicada. Señala las explotadas y las que tienen un exploit público en productos que suelen estar expuestos a Internet. En la ficha puedes ver la evidencia y, si la fuente la indica, la versión corregida. El feed es gratuito, está firmado y usa el formato OSV. | 290 | — |
+| `home.flow.error` | Inicio · `flow` | No se pudo leer el documento del día: su estado es desconocido. | 70 | — |
+| `home.flow.absent` | Inicio · `flow` | La API todavía no ha publicado el documento del día. | 60 | — |
+| `home.flow.fromFeed` | Inicio · `flow` · sin uso | Las alertas salen del feed de alertas firmado. El recuento del día es simulado, con la densidad de un día normal, y cada pieza lo rotula. | 140 | — |
+| `home.cta.today` | Inicio · `cta` | Ver lo de hoy | 20 | — |
+| `home.via.feed` | Inicio · `via` · sin uso | Simulado: la API todavía no ha publicado el documento del día. | 70 | — |
+| `home.via.example` | Inicio · `via` | Datos de ejemplo · {what} de fixtures/todayFlow11.ts | 60 | — |
+| `home.via.counts` | Inicio · `via` | Recuentos del día entero | 30 | — |
+| `home.via.fates` | Inicio · `via` · sin uso | Destinos del día | 20 | — |
+| `home.seriesStarts` | Inicio · `seriesStarts` · sin uso | La serie empieza el {date}. | 30 | — |
+| `home.hero.note` | Inicio · `hero` · sin uso | Productos por tipo de equipo y fabricante · en color, los afectados hoy | 80 | — |
+| `home.hero.missing` | Inicio · `hero` · sin uso | el tipo de equipo y el fabricante de cada alerta | 50 | — |
+| `home.hero.shown.one` | Inicio · `hero` · sin uso | {n} producto afectado hoy en el plano | 40 | — |
+| `home.hero.shown.other` | Inicio · `hero` · sin uso | {n} productos afectados hoy en el plano | 40 | — |
+| `home.hero.shown.min.one` | Inicio · `hero` · sin uso | Al menos {n} producto afectado hoy en el plano: el feed de alertas no se ha leído entero | 90 | — |
+| `home.hero.shown.min.other` | Inicio · `hero` · sin uso | Al menos {n} productos afectados hoy en el plano: el feed de alertas no se ha leído entero | 90 | — |
+| `home.table.simulated` | Inicio · `table` · sin uso | Simulado: estas filas no son datos reales. | 50 | — |
+| `home.hero.noType` | Inicio · `hero` · sin uso | Ninguna alerta con novedad hoy trae su tipo de equipo | 60 | — |
+| `home.hero.none` | Inicio · `hero` · sin uso | Ningún producto afectado hoy | 30 | — |
+| `home.hero.none.active.one` | Inicio · `hero` · sin uso | Ninguna alerta vigente con novedad hoy en el plano; sigue {n} alerta vigente de días anteriores | 100 | — |
+| `home.hero.none.active.other` | Inicio · `hero` · sin uso | Ninguna alerta vigente con novedad hoy en el plano; siguen {n} alertas vigentes de días anteriores | 100 | — |
+| `home.hero.none.unknown` | Inicio · `hero` · sin uso | Ninguna alerta vigente con novedad hoy en el plano; no sabemos si quedan alertas vigentes | 110 | — |
+| `home.hero.noData` | Inicio · `hero` · sin uso | Productos afectados hoy: sin datos, no se pudo leer el feed de alertas | 70 | — |
+| `home.hero.cut` | Inicio · `hero` · sin uso | Productos afectados hoy: sin datos, el feed de alertas no se ha leído entero | 80 | — |
+| `home.hero.hidden` | Inicio · `hero` · sin uso | {n} alertas más en la tabla (tipo desconocido o casilla ocupada) | 70 | — |
+| `home.hero.table` | Inicio · `hero` · sin uso | Productos afectados hoy por tipo de equipo y fabricante | 60 | — |
+| `home.hero.col.type` | Inicio · `hero` · sin uso | Tipo de equipo | 20 | — |
+| `home.hero.col.vendor` | Inicio · `hero` · sin uso | Fabricante | 10 | — |
+| `home.hero.col.alert` | Inicio · `hero` · sin uso | Alerta | 10 | — |
+| `home.prob.eyebrow` | Inicio · `prob` | El problema | 20 | — |
+| `home.prob.title` | Inicio · `prob` | Demasiados avisos, y lo importante llega tarde | 50 | — |
+| `home.prob.p1` | Inicio · `prob` | Un equipo de seguridad recibe avisos de muchos sitios: la base de datos pública de vulnerabilidades, los boletines de cada fabricante y el catálogo de la agencia de ciberseguridad de Estados Unidos con las que ya se están usando en ataques reales. | 250 | — |
+| `home.prob.p2` | Inicio · `prob` | Cada fuente escribe a su manera y puntúa cada vulnerabilidad con su propia escala. Una nota alta no quiere decir que alguien la esté aprovechando. Y la parte que de verdad hace falta, si hay que actualizar hoy y a qué versión, suele aparecer al final del aviso, si aparece. | 280 | — |
+| `home.prob.p3` | Inicio · `prob` | El resultado es conocido: se actualiza por orden de llegada, se pierde tiempo en lo que no corre prisa y lo urgente se descubre cuando ya ha pasado algo. | 160 | — |
+| `home.prob.card` | Inicio · `prob` | De las CVE revisadas hoy a las que tienen alerta | 60 | — |
+| `home.how.title` | Inicio · `how` · sin uso | Recogemos, clasificamos, explicamos y firmamos | 50 | — |
+| `home.how.lead` | Inicio · `how` · sin uso | Cada objeto que ves recorrer la tubería es una CVE de un producto concreto. La mayoría se queda por el camino, siempre con un motivo. Los que llegan al final son los que hay que mirar hoy. | 190 | — |
+| `home.how.reconnect` | Inicio · `how` · sin uso | Volver a conectar la fuente | 30 | — |
+| `home.how.simulate` | Inicio · `how` · sin uso | Simular que una fuente no responde | 40 | — |
+| `home.how.missing` | Inicio · `how` · sin uso | nada: es un esquema del recorrido; las cifras del día están en el río de abajo | 80 | — |
+| `home.how.tag` | Inicio · `how` · sin uso | esquema del recorrido | 30 | — |
+| `home.how.kevDown` | Inicio · `how` · sin uso | Simulación: CISA KEV (catálogo de vulnerabilidades explotadas) no responde. Sus CVE quedan sin datos y lo que sería A no se da por bueno. | 140 | — |
+| `home.how.levels` | Inicio · `how` | Los tres niveles | 20 | — |
+| `home.how.src.n` | Inicio · `how` · sin uso | 1 · Recogemos | 20 | — |
+| `home.how.src.title` | Inicio · `how` · sin uso | Leemos todas las fuentes, periódicamente | 40 | — |
+| `home.how.src.text` | Inicio · `how` · sin uso | Fuentes públicas y boletines de fabricantes. Si una no responde, lo decimos claramente: preferimos «no lo sabemos» a dar algo por bueno sin comprobarlo. | 160 | — |
+| `home.how.clas.n` | Inicio · `how` · sin uso | 2 · Clasificamos | 20 | — |
+| `home.how.clas.title` | Inicio · `how` · sin uso | Por lo que ya está pasando | 30 | — |
+| `home.how.clas.text` | Inicio · `how` · sin uso | Miramos hechos comprobables: si alguien la está usando en ataques, si hay un exploit publicado o si permite tomar el control del equipo. | 150 | — |
+| `home.how.agent.n` | Inicio · `how` · sin uso | 3 · Explicamos | 20 | — |
+| `home.how.agent.title` | Inicio · `how` · sin uso | Una ficha corta, con lo que hay que hacer | 50 | — |
+| `home.how.agent.text` | Inicio · `how` · sin uso | Qué producto y qué versiones están afectadas, y la versión corregida si la fuente la da. Cada dato lleva el enlace a su fuente. | 130 | — |
+| `home.how.sign.n` | Inicio · `how` · sin uso | 4 · Firmamos y publicamos | 30 | — |
+| `home.how.sign.title` | Inicio · `how` · sin uso | Cualquiera puede comprobarlo | 30 | — |
+| `home.how.sign.text` | Inicio · `how` · sin uso | Cada publicación va firmada. Así se sabe que la alerta es nuestra y que nadie la ha tocado por el camino. | 110 | — |
+| `home.how.lv.A.title` | Inicio · `how` | Explotada | 10 | — |
+| `home.how.lv.A.text` | Inicio · `how` | Explotación conocida: lo confirman CISA KEV o SSVC. Actúa hoy. | 70 | — |
+| `home.how.lv.B.title` | Inicio · `how` | Hay un exploit público | 30 | — |
+| `home.how.lv.B.text` | Inicio · `how` | Cualquiera puede usarlo. Actúa esta semana. | 50 | — |
+| `home.how.lv.C.title` | Inicio · `how` | Permite tomar el control | 30 | — |
+| `home.how.lv.C.text` | Inicio · `how` | Aún no hay exploit conocido. Planifica la actualización. | 60 | — |
+| `home.river.eyebrow` | Inicio · `river` · sin uso | De la fuente al nivel | 30 | — |
+| `home.river.title` | Inicio · `river` · sin uso | El día entero, comprimido en {s} segundos | 50 | — |
+| `home.river.lead` | Inicio · `river` · sin uso | Cada punto es una CVE de hoy. Sale de su fuente; la mayoría se desvía en la limpieza o en la clasificación, y los pocos que llegan al final se separan en A, B y C. | 170 | — |
+| `home.river.summary` | Inicio · `river` · sin uso | {total} CVE revisadas hoy · {d1} descartadas en la limpieza · {d2} no llegan a C · A {a} · B {b} · C {c}. | 110 | — |
+| `home.river.summary.noAlerts` | Inicio · `river` · sin uso | {total} CVE revisadas hoy · {d1} descartadas en la limpieza · A, B y C: sin datos, no se pudo leer el feed de alertas. | 120 | — |
+| `home.river.v10` | Inicio · `river` · sin uso | (documento 1.0.0: la limpieza se cuenta como «no elegibles») | 60 | — |
+| `home.kpi.eyebrow` | Inicio · `kpi` · sin uso | Hoy en cifras | 20 | — |
+| `home.kpi.eyebrow.sim` | Inicio · `kpi` · sin uso | recuento del día simulado | 30 | — |
+| `home.kpi.eyebrow.example` | Inicio · `kpi` · sin uso | datos de ejemplo | 20 | — |
+| `home.kpi.title` | Inicio · `kpi` · sin uso | Lo revisado hoy, y cómo va el mes | 50 | — |
+| `home.kpi.in30` | Inicio · `kpi` · sin uso | en 30 días, sumando día a día | 30 | — |
+| `home.kpi.inDays.one` | Inicio · `kpi` · sin uso | en {n} día | 10 | — |
+| `home.kpi.inDays.other` | Inicio · `kpi` · sin uso | en {n} días, sumando día a día | 30 | — |
+| `home.kpi.reviewed` | Inicio · `kpi` | CVE revisadas hoy | 20 | — |
+| `home.kpi.at` | Inicio · `kpi` | a las {at} UTC | 20 | — |
+| `home.kpi.discarded` | Inicio · `kpi` · sin uso | Descartados con motivo | 30 | — |
+| `home.kpi.pct` | Inicio · `kpi` · sin uso | {pct} % del total | 20 | — |
+| `home.kpi.level` | Inicio · `kpi` | Nivel {level} hoy | 20 | — |
+| `home.kpi.noFeed` | Inicio · `kpi` · sin uso | no se pudo leer el feed de alertas | 40 | — |
+| `home.kpi.cut` | Inicio · `kpi` · sin uso | el feed de alertas no se ha leído entero | 40 | — |
+| `home.kpi.atMost` | Inicio · `kpi` · sin uso | un mínimo: la lista del documento del día va recortada | 60 | — |
+| `home.river.summary.atMost` | Inicio · `river` · sin uso | {total} CVE revisadas hoy · A {a} · B {b} · C {c}: la lista del documento del día va recortada y pueden incluir CVE retiradas. | 130 | — |
+| `home.river.summary.cut` | Inicio · `river` · sin uso | {total} CVE revisadas hoy · {d1} descartadas en la limpieza · A, B y C: sin datos, el feed de alertas no se ha leído entero. | 130 | — |
+| `home.days.sr.noData.cut` | Inicio · `days` · sin uso | Sin datos de días anteriores. Hoy: sin datos, el feed de alertas no se ha leído entero. | 90 | — |
+| `home.days.sr.cut` | Inicio · `days` · sin uso | {span}: media de {avg} evaluaciones con alerta al día. Hoy: sin datos, el feed de alertas no se ha leído entero. | 120 | — |
+| `home.kpi.sources` | Inicio · `kpi` | Fuentes respondiendo | 20 | — |
+| `home.kpi.sources.value` | Inicio · `kpi` | {ok} de {total} | 20 | — |
+| `home.kpi.sources.allOk` | Inicio · `kpi` | todas responden | 20 | — |
+| `home.kpi.sources.unknown` | Inicio · `kpi` | {n} sin datos o con datos parciales | 40 | — |
+| `home.kpi.linesNote` | Inicio · `kpi` · sin uso | Las líneas solo pintan días con dato. Los anteriores salen de <code>/v1/metrics/daily.json</code>; hoy, si hay dato, del documento del día o, sin él, del feed de alertas (solo A, B y C) | 200 | — |
+| `home.kpi.linesError` | Inicio · `kpi` · sin uso | ; las métricas no se han podido leer, así que solo sale hoy | 60 | — |
+| `home.days.title` | Inicio · `days` · sin uso | Evaluaciones con alerta por día, últimos 30 días; hoy, alertas con novedad hoy | 80 | — |
+| `home.days.sub` | Inicio · `days` · sin uso | Cada columna es un día, apilada por nivel. Pasa el ratón por encima para ver el detalle. | 90 | — |
+| `home.days.last30` | Inicio · `days` · sin uso | Últimos 30 días | 20 | — |
+| `home.days.withData.one` | Inicio · `days` · sin uso | {n} día con dato | 20 | — |
+| `home.days.withData.other` | Inicio · `days` · sin uso | {n} días con dato | 20 | — |
+| `home.days.sr` | Inicio · `days` · sin uso | {span}: media de {avg} al día, juntando evaluaciones con alerta de días anteriores y alertas con novedad hoy. Hoy, alertas con novedad hoy: {n}: {a} A, {b} B y {c} C. | 180 | — |
+| `home.days.sr.noFeed` | Inicio · `days` · sin uso | {span}: media de {avg} evaluaciones con alerta al día. Hoy: sin datos, no se pudo leer el feed de alertas. | 110 | — |
+| `home.days.sr.noData` | Inicio · `days` · sin uso | Sin datos de días anteriores. Hoy: sin datos, no se pudo leer el feed de alertas. | 90 | — |
+| `home.types.title` | Inicio · `types` · sin uso | Alertas con novedad hoy por tipo de equipo | 50 | — |
+| `home.types.sub` | Inicio · `types` · sin uso | Las alertas sin tipo de equipo conocido salen en «Sin clasificar». | 70 | — |
+| `home.types.atLeast` | Inicio · `types` | al menos {n} | 20 | — |
+| `home.sources.title.30` | Inicio · `sources` · sin uso | Estado de las fuentes, últimos 30 días | 40 | — |
+| `home.sources.title.today` | Inicio · `sources` · sin uso | Estado de las fuentes hoy | 30 | — |
+| `home.sources.sub.30` | Inicio · `sources` · sin uso | Cada marca es un día. En magenta, días con respuesta parcial. Las discontinuas son días en los que la fuente no respondió y lo que dependía de ella quedó como desconocido. | 180 | — |
+| `home.sources.sub.today` | Inicio · `sources` · sin uso | La API todavía no publica el estado diario de cada fuente: solo sale hoy. En magenta, respuesta parcial. Discontinua, la fuente no respondió y lo que dependía de ella quedó como desconocido. | 190 | — |
+| `home.sources.missing` | Inicio · `sources` · sin uso | el estado de las fuentes (va en el documento del día) | 60 | — |
+| `home.month.unknown` | Inicio · `month` · sin uso | no respondió | 20 | — |
+| `home.month.partial` | Inicio · `month` · sin uso | respuesta parcial | 20 | — |
+| `home.month.ok` | Inicio · `month` · sin uso | responde | 10 | — |
+| `home.month.region` | Inicio · `month` · sin uso | Estado de las fuentes, 30 días (se desplaza a lo ancho) | 60 | — |
+| `home.month.days` | Inicio · `month` · sin uso | Estado diario de las fuentes en {n} días | 40 | — |
+| `home.gravity.zone` | Inicio · `gravity` | Zona de ataques probables | 30 | — |
+| `home.gravity.highScore` | Inicio · `gravity` | Nota alta, uso poco probable | 30 | — |
+| `home.gravity.axisX` | Inicio · `gravity` | Nota CVSS | 10 | — |
+| `home.gravity.axisY` | Inicio · `gravity` | Probabilidad de uso en 30 días (EPSS) | 40 | — |
+| `home.river.simPrefix` | Inicio · `river` | simulado ·  | 20 | — |
+| `home.river.clean` | Inicio · `river` | Limpieza | 10 | — |
+| `home.river.classify` | Inicio · `river` | Clasificación | 20 | — |
+| `home.river.d1` | Inicio · `river` | descartados en limpieza | 30 | — |
+| `home.river.d2` | Inicio · `river` | no llegan a C | 20 | — |
+| `home.river.in` | Inicio · `river` | CVE | 10 | — |
+| `home.pipe.record` | Inicio · `pipe` | Ficha | 10 | — |
+| `home.pipe.sign` | Inicio · `pipe` | Firma | 10 | — |
+| `home.pipe.publish` | Inicio · `pipe` | Publicación | 20 | — |
+| `home.pipe.down` | Inicio · `pipe` | no responde → sin datos | 30 | — |
+| `home.pipe.noKev` | Inicio · `pipe` | sin KEV: lo que sería A queda como desconocido | 50 | — |
+| `home.days3d.ago30` | Inicio · `days3d` | hace 30 días | 20 | — |
+| `home.days3d.today` | Inicio · `days3d` | hoy | 10 | — |
+| `home.days3d.avg` | Inicio · `days3d` | media {avg} al día | 20 | — |
+| `home.days3d.alerts` | Inicio · `days3d` | {n} evaluaciones con alerta | 30 | — |
+| `home.days3d.todayAlerts` | Inicio · `days3d` | Alertas con novedad hoy: {n} | 40 | — |
+| `home.gravity.eyebrow` | Inicio · `gravity` · sin uso | Por qué no basta con la nota | 30 | — |
+| `home.gravity.title` | Inicio · `gravity` · sin uso | La nota no es lo mismo que el uso real | 50 | — |
+| `home.gravity.lead` | Inicio · `gravity` · sin uso | La nota CVSS mide cuánto daño podría hacer una vulnerabilidad. EPSS estima la probabilidad de que se use en ataques en los próximos 30 días. Casi todo se amontona abajo: mucha nota alta con muy poca probabilidad de uso. El nivel de cada alerta no sale de ninguna de las dos: sale de hechos. | 310 | — |
+| `home.gravity.missing` | Inicio · `gravity` · sin uso | la nota CVSS y el EPSS de cada CVE del día (cvss_score y epss en flow 1.1.0) | 80 | — |
+| `home.gravity.tag.all` | Inicio · `gravity` · sin uso | nube y alertas | 20 | — |
+| `home.gravity.tag.cloud` | Inicio · `gravity` · sin uso | nube de {n} CVE | 20 | — |
+| `home.gravity.cloudSim` | Inicio · `gravity` · sin uso | La nube es la de un día normal (simulada). | 50 | — |
+| `home.gravity.cloud` | Inicio · `gravity` · sin uso | {n} CVE sin alerta con nota y EPSS. | 60 | — |
+| `home.gravity.cloud.cut` | Inicio · `gravity` · sin uso | {n} CVE sin alerta con nota y EPSS, de {total} del día (el documento va recortado). | 110 | — |
+| `home.gravity.alertsSim` | Inicio · `gravity` · sin uso | Las alertas también son simuladas. | 40 | — |
+| `home.gravity.alertsFeed` | Inicio · `gravity` · sin uso | Las alertas del feed no traen nota ni EPSS: no salen en la nube. | 80 | — |
+| `home.gravity.alerts` | Inicio · `gravity` · sin uso | {n} de {total} alertas con nota y EPSS. | 50 | — |
+| `home.gravity.table` | Inicio · `gravity` · sin uso | CVSS y EPSS de cada alerta | 30 | — |
+| `home.gravity.col.level` | Inicio · `gravity` · sin uso | Nivel | 10 | — |
+| `home.cards.eyebrow` | Inicio · `cards` · sin uso | Lo que importa hoy | 20 | — |
+| `home.cards.title.unknown` | Inicio · `cards` | Alertas con novedad hoy | 30 | — |
+| `home.cards.title.min.one` | Inicio · `cards` · sin uso | Al menos {n} alerta con novedad hoy, por urgencia | 60 | — |
+| `home.cards.title.min.other` | Inicio · `cards` · sin uso | Al menos {n} alertas con novedad hoy, por urgencia | 60 | — |
+| `home.cards.cut` | Inicio · `cards` | El feed de alertas no se ha leído entero: no sabemos si hay alertas con novedad hoy. | 100 | — |
+| `home.cards.title.none` | Inicio · `cards` | Ninguna alerta vigente hoy | 30 | — |
+| `home.cards.title.active` | Inicio · `cards` | Ninguna alerta vigente con novedad hoy | 40 | — |
+| `home.cards.words` | Inicio · `cards` | Ninguna,Una alerta,Dos alertas,Tres alertas,Cuatro alertas,Cinco alertas,Seis alertas | 90 | — |
+| `home.cards.n.one` | Inicio · `cards` · sin uso | {n} alerta | 10 | — |
+| `home.cards.n.other` | Inicio · `cards` · sin uso | {n} alertas | 20 | — |
+| `home.cards.title` | Inicio · `cards` | {head} con novedad hoy, por urgencia | 40 | — |
+| `home.cards.lead.feed` | Inicio · `cards` | Del feed de alertas (sin documento del día). Las más urgentes primero. Cada tarjeta enlaza a su ficha firmada, con la versión corregida si la fuente la da. | 160 | — |
+| `home.cards.lead.example` | Inicio · `cards` | Fabricantes y productos ficticios del documento de ejemplo. | 60 | — |
+| `home.cards.lead.real` | Inicio · `cards` | Las más urgentes primero. Cada tarjeta enlaza a su ficha firmada, con la versión corregida si la fuente la da. | 110 | — |
+| `home.cards.feedError` | Inicio · `cards` | No se pudo leer el feed de alertas: no sabemos qué alertas hay hoy. No significa que no haya alertas. | 120 | — |
+| `home.cards.empty.feed` | Inicio · `cards` | El feed de alertas no tiene ninguna alerta vigente. | 60 | — |
+| `home.cards.empty` | Inicio · `cards` | Ninguna alerta vigente. | 30 | — |
+| `home.cards.empty.active.one` | Inicio · `cards` · sin uso | Ninguna alerta vigente con novedad hoy, pero sigue {n} alerta vigente de días anteriores. | 90 | — |
+| `home.cards.empty.active.other` | Inicio · `cards` · sin uso | Ninguna alerta vigente con novedad hoy, pero siguen {n} alertas vigentes de días anteriores. | 100 | — |
+| `home.cards.empty.activeLink` | Inicio · `cards` | Ver las alertas vigentes | 30 | — |
+| `home.cards.activeError` | Inicio · `cards` | Ninguna alerta vigente con novedad hoy. No se pudo leer el feed de alertas: no sabemos si quedan alertas vigentes de días anteriores. | 140 | — |
+| `home.cards.all` | Inicio · `cards` | Ver las alertas con novedad hoy ({n}) | 50 | — |
+| `home.cards.all.min` | Inicio · `cards` | Ver las alertas con novedad hoy (al menos {n}) | 50 | — |
+| `home.cards.all.max` | Inicio · `cards` | Ver las alertas con novedad hoy (como mucho {n}) | 50 | — |
+| `home.cards.title.max.one` | Inicio · `cards` · sin uso | Como mucho {n} alerta con novedad hoy, por urgencia | 60 | — |
+| `home.cards.title.max.other` | Inicio · `cards` · sin uso | Como mucho {n} alertas con novedad hoy, por urgencia | 60 | — |
+| `home.types.atMost` | Inicio · `types` | como mucho {n} | 20 | — |
+| `home.atMost` | Inicio · `atMost` · sin uso | La lista del documento del día va recortada: las cifras de alertas con novedad hoy son un máximo y pueden incluir CVE retiradas; «Descartados con motivo», un mínimo. | 170 | — |
+| `home.sig.eyebrow` | Inicio · `sig` · sin uso | Confianza | 10 | — |
+| `home.sig.title` | Inicio · `sig` · sin uso | Cómo saber que la alerta es nuestra | 40 | — |
+| `home.sig.p1` | Inicio · `sig` | Cada publicación sale firmada con una clave que solo tiene {brand}. La clave pública está a la vista de todos. Con ella, cualquiera puede comprobar dos cosas: que la alerta la publicamos nosotros y que nadie ha cambiado ni una coma desde entonces. | 250 | — |
+| `home.sig.p2` | Inicio · `sig` | Si alguien copia una alerta y la altera, la comprobación falla. Esto importa cuando una alerta dice «actualiza a tal versión»: tienes que poder fiarte de quién lo dice. | 170 | — |
+| `home.sig.group` | Inicio · `sig` | Cómo se firma la publicación de hoy | 40 | — |
+| `home.sig.valid` | Inicio · `sig` | Firma válida | 20 | — |
+| `home.sig.bad` | Inicio · `sig` | La firma no cuadra con el documento | 40 | — |
+| `home.sig.unchecked` | Inicio · `sig` | Firma sin comprobar | 30 | — |
+| `home.sig.unreadable` | Inicio · `sig` | Firma sin comprobar (no se pudo leer) | 40 | — |
+| `home.sig.checking` | Inicio · `sig` | Comprobando la firma… | 30 | — |
+| `home.sig.signed` | Inicio · `sig` | Publicación firmada | 20 | — |
+| `home.sig.doc` | Inicio · `sig` | documento del día, {at} UTC | 30 | — |
+| `home.sig.example` | Inicio · `sig` | el ejemplo no lleva firma | 30 | — |
+| `home.sig.noDoc` | Inicio · `sig` | sin documento del día | 30 | — |
+| `home.sig.alg` | Inicio · `sig` | Algoritmo | 10 | — |
+| `home.sig.alg.unknown` | Inicio · `sig` | desconocido (no se pudo leer la clave) | 40 | — |
+| `home.sig.key` | Inicio · `sig` | Clave | 10 | — |
+| `home.sig.key.unknown` | Inicio · `sig` | desconocida | 20 | — |
+| `home.sig.content` | Inicio · `sig` | Contenido | 10 | — |
+| `home.sig.content.v` | Inicio · `sig` | ({total} CVE; alertas con novedad hoy: {n}) | 50 | — |
+| `home.sig.when` | Inicio · `sig` | Firmado | 10 | — |
+| `home.sig.verify` | Inicio · `sig` | Comprobar | 10 | — |
+| `home.sig.verify.ok` | Inicio · `sig` | Comprobada aquí con la clave de <keys>keys.json</keys>. Para fiarte de verdad, fija la huella de la clave publicada fuera de este sitio. | 140 | — |
+| `home.sig.verify.todo` | Inicio · `sig` | Descarga el documento y su firma y compruébalos con la clave de <keys>keys.json</keys>. Para fiarte de verdad, fija la huella de la clave publicada fuera de este sitio. | 170 | — |
+
+### Ficha de alerta
+
+| Clave | Contexto | es | Máx. | Antes |
+|---|---|---|---|---|
+| `alert.impact.rce` | Ficha de alerta · `impact` | ejecución remota de código | 30 | — |
+| `alert.impact.auth_bypass` | Ficha de alerta · `impact` | salto de autenticación | 30 | — |
+| `alert.impact.arbitrary_rw` | Ficha de alerta · `impact` | lectura o escritura arbitraria | 30 | — |
+| `alert.backTo` | Ficha de alerta · `backTo` | ← Volver a {name} | 20 | — |
+| `alert.notFound.cve` | Ficha de alerta · `notFound` | {cve} no tiene ficha en {brand}: no está en el feed completo. Toda CVE del feed completo tiene ficha, tenga alerta o no. Puede que todavía no haya llegado de ninguna fuente o que el identificador esté mal. | 220 | — |
+| `alert.notFound.other` | Ficha de alerta · `notFound` | Esta dirección no corresponde a ninguna ficha: no está en el feed completo. Puede que el identificador esté mal. | 120 | — |
+| `alert.notFound.searchAny` | Ficha de alerta · `notFound` | Buscar en Alertas | 20 | — |
+| `alert.notFound.today` | Ficha de alerta · `notFound` | Ver las alertas con novedad hoy | 40 | — |
+| `alert.level.meaning` | Ficha de alerta · `level` | : qué significa este nivel | 30 | — |
+| `alert.device` | Ficha de alerta · `device` | Tipo de equipo: | 20 | — |
+| `alert.vendor` | Ficha de alerta · `vendor` | · Fabricante: | 20 | — |
+| `alert.do.meanwhile` | Ficha de alerta · `do` | Mientras tanto: {measure} | 40 | — |
+| `alert.strip` | Ficha de alerta · `strip` | Historia del nivel: | 20 | — |
+| `alert.strip.none` | Ficha de alerta · `strip` | sin alerta | 10 | — |
+| `alert.strip.link` | Ficha de alerta · `strip` | (ver la línea de tiempo) | 30 | — |
+| `alert.signed` | Ficha de alerta · `signed` | Registro firmado: <json>JSON</json> · <jws>firma JWS</jws> · <how>cómo comprobarla</how> | 90 | — |
+| `alert.signature.what` | Ficha de alerta · `signature` | esta ficha | 20 | — |
+| `alert.products.desc` | Ficha de alerta · `products` | Versiones afectadas según cada fuente. Corregida en: {versions}. | 70 | — |
+| `alert.products.noFix` | Ficha de alerta · `products` | sin versión corregida conocida | 30 | — |
+| `alert.products.col.eco` | Ficha de alerta · `products` | Ecosistema / CPE | 20 | — |
+| `alert.products.col.ranges` | Ficha de alerta · `products` | Versiones afectadas | 20 | — |
+| `alert.products.col.origin` | Ficha de alerta · `products` | Origen del rango | 20 | — |
+| `alert.noData` | Ficha de alerta · `noData` | Sin datos | 10 | — |
+| `alert.signals.fix.none` | Ficha de alerta · `signals` | Sin versión corregida publicada | 40 | — |
+| `alert.technical.title` | Ficha de alerta · `technical` | Detalle técnico | 20 | — |
+| `alert.technical.cwe` | Ficha de alerta · `technical` | CWE (tipo de fallo) | 20 | — |
+| `alert.technical.vector` | Ficha de alerta · `technical` | Vector CVSS | 20 | — |
+| `alert.technical.vendorExploited` | Ficha de alerta · `technical` | Explotación confirmada por el fabricante | 40 | — |
+| `alert.epss.percentile` | Ficha de alerta · `epss` | percentil {n} | 20 | — |
+| `alert.epss.delta` | Ficha de alerta · `epss` | {n} puntos en 7 días | 20 | — |
+| `alert.ssvc.exploitation.none` | Ficha de alerta · `ssvc` · sin uso | ninguna conocida | 20 | — |
+| `alert.ssvc.exploitation.poc` | Ficha de alerta · `ssvc` · sin uso | PoC público | 20 | — |
+| `alert.ssvc.exploitation.active` | Ficha de alerta · `ssvc` · sin uso | explotada | 10 | — |
+| `alert.ssvc.automatable.yes` | Ficha de alerta · `ssvc` · sin uso | sí | 10 | — |
+| `alert.ssvc.automatable.no` | Ficha de alerta · `ssvc` · sin uso | no | 10 | — |
+| `alert.ssvc.technical_impact.partial` | Ficha de alerta · `ssvc` · sin uso | parcial | 10 | — |
+| `alert.ssvc.technical_impact.total` | Ficha de alerta · `ssvc` · sin uso | total | 10 | — |
+| `alert.reason.kev` | Ficha de alerta · `reason` | está en CISA KEV | 20 | — |
+| `alert.reason.vendor` | Ficha de alerta · `reason` | el fabricante confirma que se explota | 50 | — |
+| `alert.reason.ssvc` | Ficha de alerta · `reason` | SSVC la marca como explotada | 30 | — |
+| `alert.reason.official` | Ficha de alerta · `reason` | un aviso oficial comprobado confirma la explotación | 60 | — |
+| `alert.reason.unauth` | Ficha de alerta · `reason` | permite ejecutar código sin credenciales | 50 | — |
+| `alert.reason.e1` | Ficha de alerta · `reason` | hay un exploit público (módulo de Metasploit) | 50 | — |
+| `alert.reason.e2` | Ficha de alerta · `reason` | hay un exploit público (Exploit-DB) | 40 | — |
+| `alert.reason.e3` | Ficha de alerta · `reason` | SSVC indica que hay un PoC público | 40 | — |
+| `alert.reason.e4` | Ficha de alerta · `reason` | hay un exploit público (de un autor de confianza o enlazado como exploit) | 80 | — |
+| `alert.reason.e5` | Ficha de alerta · `reason` | hay un PoC público cuyo código se ha revisado | 50 | — |
+| `alert.reason.exposed` | Ficha de alerta · `reason` | es un producto que suele estar expuesto a Internet ({category}) | 70 | — |
+| `alert.reason.impact` | Ficha de alerta · `reason` | su impacto es {impact} | 30 | — |
+| `alert.signals.kev.no` | Ficha de alerta · `signals` | No | 10 | — |
+| `alert.signals.ssvc` | Ficha de alerta · `signals` | explotación: {exploitation} · automatizable: {automatable} · impacto técnico: {impact} | 90 | — |
+| `alert.signals.epss` | Ficha de alerta · `signals` | Probabilidad EPSS de explotación en 30 días: {score} %{detail} | 70 | — |
+| `alert.signals.exploits` | Ficha de alerta · `signals` | Exploits | 10 | — |
+| `alert.timeline.table` | Ficha de alerta · `timeline` | Línea de tiempo de la alerta | 30 | — |
+| `alert.timeline.col.published` | Ficha de alerta · `timeline` | Publicado en la fuente | 30 | — |
+| `alert.timeline.col.observed` | Ficha de alerta · `timeline` | Visto por {brand} | 20 | — |
+| `alert.do.theProduct` | Ficha de alerta · `do` | el producto | 20 | — |
+| `alert.do.updateMany` | Ficha de alerta · `do` | Actualiza {product} a una versión corregida: {versions}, o posterior en su rama. | 80 | — |
+| `alert.vendor.missing` | Ficha de alerta · `vendor` · sin uso | no publicado | 20 | — |
