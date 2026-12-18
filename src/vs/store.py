@@ -287,7 +287,10 @@ def source_state(session: Session, name: str) -> SourceState:
     done = session.scalar(select(Source.baseline_completed_at).where(Source.name == name))
     cursor = session.scalar(
         select(SourceRun.data_as_of)
-        .where(SourceRun.source == name, SourceRun.status == RunStatus.OK.value)
+        .where(
+            SourceRun.source == name,
+            SourceRun.status.in_((RunStatus.OK.value, RunStatus.PARTIAL.value)),
+        )
         .order_by(SourceRun.id.desc())
         .limit(1)
     )
@@ -468,7 +471,7 @@ class Ingestor:
         stats = IngestStats()
         with Session(self.engine) as session, session.begin():
             run_id = self._insert_run(session, result)
-            if result.status is not RunStatus.OK:
+            if result.status not in (RunStatus.OK, RunStatus.PARTIAL):
                 return run_id, stats
             records = []
             for r in result.records:

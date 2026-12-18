@@ -3,6 +3,8 @@
 Reglas:
 - Cualquier fallo (timeout, HTTP 5xx, JSON roto, lectura incompleta, error del conector) da
   `unknown` y **ningún registro**: no se guarda media ejecución como si fuera completa.
+  Excepción: un conector que para a propósito (`connector.incomplete`) y declara hasta dónde leyó
+  todo (`data_as_of`) da `partial`: guarda lo leído y el cursor no pasa de esa marca.
 - Si la fuente no dice de cuándo es su dato, o es más viejo que el umbral, también `unknown`.
   Nunca se publica «sin novedades» por una fuente caída o parada.
 - Carga inicial (ADR-0012): si la fuente aún no tiene `baseline_completed_at`, todos los registros
@@ -19,7 +21,7 @@ from enum import StrEnum
 from typing import Any
 
 from vs.sources.base import Connector, Record
-from vs.sources.http import SourceStale
+from vs.sources.http import SourceIncomplete, SourceStale
 
 MAX_ERROR_LEN = 500
 FUTURE_TOLERANCE = timedelta(minutes=10)
@@ -29,7 +31,9 @@ class RunStatus(StrEnum):
     """Valores del ENUM `run_status` del modelo."""
 
     OK = "ok"
-    PARTIAL = "partial"  # reservado; ningún conector de T3 lo usa: lo incompleto es UNKNOWN
+    # Lectura parada a medias (presupuesto de tiempo, límite de uso): se guardan los hechos leídos y
+    # el cursor avanza solo hasta donde se leyó todo. Para el feed y el latido cuenta como UNKNOWN.
+    PARTIAL = "partial"
     UNKNOWN = "unknown"
 
 
@@ -93,6 +97,7 @@ def run_source(
     connector.since = since
     connector.data_as_of = None
     connector.stats = {}
+    connector.incomplete = None
 
     def failed(exc: BaseException) -> SourceRunResult:
         return SourceRunResult(
@@ -111,8 +116,9 @@ def run_source(
         as_of = connector.data_as_of
         if as_of is None:
             raise SourceStale("la fuente no indica la fecha de su dato")
+        incomplete = connector.incomplete
         threshold = connector.threshold()
-        if threshold is not None and started - as_of > threshold:
+        if incomplete is None and threshold is not None and started - as_of > threshold:
             raise SourceStale(f"dato del {as_of.isoformat()}, más viejo que el umbral {threshold}")
         if as_of - started > FUTURE_TOLERANCE:
             raise SourceStale(
@@ -121,6 +127,7 @@ def run_source(
     except Exception as exc:  # fail-closed: cualquier fallo es UNKNOWN
         return failed(exc)
 
+    incomplete = connector.incomplete
     records = tuple(replace(r, observed_at=started, baseline=baseline) for r in raw_records)
     published = [r.source_published_at for r in records if r.source_published_at is not None]
     is_seen = seen or (lambda _r: False)
@@ -128,13 +135,14 @@ def run_source(
         source=connector.name,
         started_at=started,
         finished_at=clock(),
-        status=RunStatus.OK,
+        status=RunStatus.PARTIAL if incomplete else RunStatus.OK,
+        error=_error_text(SourceIncomplete(incomplete)) if incomplete else None,
         items_seen=len(records),
         items_new=sum(1 for r in records if not is_seen(r)),
         last_item_published_at=max(published) if published else None,
         data_as_of=as_of,
         baseline=baseline,
-        baseline_completed=baseline,
+        baseline_completed=baseline and not incomplete,
         records=records,
         stats=dict(connector.stats),
     )

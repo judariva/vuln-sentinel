@@ -37,7 +37,8 @@ class SourceHealth:
 
     @property
     def unknown(self) -> bool:
-        return self.status is RunStatus.UNKNOWN
+        # `partial` (lectura parada a medias) no es «sin novedades»: se declara como UNKNOWN.
+        return self.status is not RunStatus.OK
 
     def to_json(self) -> dict[str, Any]:
         """Entrada de `sources` en el índice «head» del feed (`schema/feed-1.1.0.json`)."""
