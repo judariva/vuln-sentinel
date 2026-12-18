@@ -109,3 +109,47 @@ run "rejects_garbage" {
   }
   expect_failures = [var.api]
 }
+
+# Cloudflare Access (R10): variables de entorno solo en la API; valores ficticios.
+
+run "access_default_sets_no_env" {
+  command = plan
+  assert {
+    condition     = length([for e in azurerm_container_app.api.template[0].container[0].env : e if startswith(e.name, "VS_ACCESS_")]) == 0
+    error_message = "sin access no hay VS_ACCESS_*"
+  }
+}
+
+run "access_require_on_read_sets_env" {
+  command = plan
+  variables {
+    access = {
+      team_domain     = "https://example-team.cloudflareaccess.com"
+      audience        = "0123456789abcdef"
+      require_on_read = true
+    }
+  }
+  assert {
+    condition = (
+      length([for e in azurerm_container_app.api.template[0].container[0].env : e if startswith(e.name, "VS_ACCESS_")]) == 3 &&
+      length([for e in azurerm_container_app.api.template[0].container[0].env : e if e.name == "VS_ACCESS_REQUIRE_ON_READ" && e.value == "true"]) == 1
+    )
+    error_message = "la API lleva las tres VS_ACCESS_*"
+  }
+}
+
+run "access_require_without_config_rejected" {
+  command = plan
+  variables {
+    access = { require_on_read = true }
+  }
+  expect_failures = [var.access]
+}
+
+run "access_rejects_http_domain" {
+  command = plan
+  variables {
+    access = { team_domain = "http://example-team.cloudflareaccess.com" }
+  }
+  expect_failures = [var.access]
+}

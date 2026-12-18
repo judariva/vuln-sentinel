@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -26,6 +26,7 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from vs.api.access import AccessConfig, AccessVerifier
 from vs.api.app import ApiConfig, api_audience, create_app, error
 from vs.feed.config import FeedConfig
 from vs.feed.publish import FeedPublisher, FeedStatus
@@ -147,13 +148,35 @@ def mount_portal(app: FastAPI, dist: Path) -> None:
         return FileResponse(target, headers={"Cache-Control": cache})
 
 
+def access_config_from_env(env: Mapping[str, str]) -> AccessConfig:
+    """`AccessConfig` desde `VS_ACCESS_TEAM_DOMAIN`, `VS_ACCESS_AUDIENCE` y
+    `VS_ACCESS_REQUIRE_ON_READ` ("true" o "false"). Sin variables, la de por defecto. Fail-closed:
+    un valor no válido, o `require_on_read` sin dominio y audiencia, impide arrancar."""
+    team = env.get("VS_ACCESS_TEAM_DOMAIN", "").strip() or None
+    aud = env.get("VS_ACCESS_AUDIENCE", "").strip() or None
+    raw = env.get("VS_ACCESS_REQUIRE_ON_READ", "").strip()
+    if raw not in ("", "true", "false"):
+        raise SettingsError(f"VS_ACCESS_REQUIRE_ON_READ debe ser 'true' o 'false': {raw!r}")
+    require = raw == "true"
+    if require and not (team and aud):
+        raise SettingsError(
+            "VS_ACCESS_REQUIRE_ON_READ=true exige VS_ACCESS_TEAM_DOMAIN y VS_ACCESS_AUDIENCE"
+        )
+    try:
+        return AccessConfig(team, aud, require_on_read=require)
+    except ValueError as exc:
+        raise SettingsError(f"VS_ACCESS_TEAM_DOMAIN no válido: {exc}") from exc
+
+
 def build_app(
     settings: Settings,
     engine: Engine | None = None,
     clock: Callable[[], datetime] | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> FastAPI:
     instance = settings.instance()
     feed_cfg = settings.feed_config()
+    access = access_config_from_env(os.environ if env is None else env)
     engine = engine or connect(settings.require_db())
     audience = api_audience(instance)
     feed = DbFeed(
@@ -168,6 +191,7 @@ def build_app(
         instance=instance,
         publisher=feed,  # type: ignore[arg-type] - mismo interfaz que FeedPublisher
         metrics=SqlMetricsReader(engine),
+        access=AccessVerifier(access),
         donations_enabled=False,
     )
     if clock is not None:  # tests: retención de /v1/days/{día} con días fijos

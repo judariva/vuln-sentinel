@@ -592,3 +592,66 @@ def test_api_has_no_hardcoded_hosts():
     for path in (ROOT / "src" / "vs" / "api").glob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert "example.org" not in text and "https://api." not in text, path
+
+
+# -- configuración de Access desde el entorno (R10) ---------------------------------------------
+
+
+def test_access_config_from_env_defaults_without_variables():
+    from vs.api.serve import access_config_from_env
+
+    assert access_config_from_env({}) == AccessConfig()
+
+
+def test_access_config_from_env_reads_variables():
+    from vs.api.serve import access_config_from_env
+
+    cfg = access_config_from_env(
+        {
+            "VS_ACCESS_TEAM_DOMAIN": "https://team.example.invalid/",
+            "VS_ACCESS_AUDIENCE": AUD,
+            "VS_ACCESS_REQUIRE_ON_READ": "true",
+        }
+    )
+    assert cfg == AccessConfig("https://team.example.invalid", AUD, require_on_read=True)
+
+
+@pytest.mark.parametrize("value", ["True", "1", "yes", "TRUE", "on"])
+def test_access_config_from_env_rejects_invalid_flag(value):
+    from vs.api.serve import access_config_from_env
+    from vs.jobs.settings import SettingsError
+
+    with pytest.raises(SettingsError):
+        access_config_from_env({"VS_ACCESS_REQUIRE_ON_READ": value})
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"VS_ACCESS_REQUIRE_ON_READ": "true"},
+        {"VS_ACCESS_REQUIRE_ON_READ": "true", "VS_ACCESS_AUDIENCE": "aud"},
+        {"VS_ACCESS_REQUIRE_ON_READ": "true", "VS_ACCESS_TEAM_DOMAIN": "https://t.example.invalid"},
+    ],
+)
+def test_access_config_from_env_require_on_read_needs_config(env):
+    from vs.api.serve import access_config_from_env
+    from vs.jobs.settings import SettingsError
+
+    with pytest.raises(SettingsError):
+        access_config_from_env(env)
+
+
+def test_access_config_from_env_rejects_bad_team_domain():
+    from vs.api.serve import access_config_from_env
+    from vs.jobs.settings import SettingsError
+
+    with pytest.raises(SettingsError):
+        access_config_from_env({"VS_ACCESS_TEAM_DOMAIN": "http://t.example.invalid"})
+
+
+def test_build_app_refuses_to_start_with_require_on_read_unconfigured():
+    from vs.api.serve import build_app
+    from vs.jobs.settings import Settings, SettingsError
+
+    with pytest.raises(SettingsError):
+        build_app(Settings.from_env({}), env={"VS_ACCESS_REQUIRE_ON_READ": "true"})

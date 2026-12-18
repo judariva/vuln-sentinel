@@ -78,6 +78,12 @@ locals {
   brand_env = {
     VS_BRAND = var.brand_file
   }
+  # Cloudflare Access (R10), solo en la API. Sin valores no se pone ninguna variable.
+  access_env = merge(
+    var.access.team_domain == null ? {} : { VS_ACCESS_TEAM_DOMAIN = var.access.team_domain },
+    var.access.audience == null ? {} : { VS_ACCESS_AUDIENCE = var.access.audience },
+    var.access.require_on_read ? { VS_ACCESS_REQUIRE_ON_READ = "true" } : {},
+  )
   # Latido: los tres valores de la plataforma, sin valores por defecto (el cliente exige los tres).
   heartbeat_env = var.heartbeat == null ? {} : {
     VS_HEARTBEAT_ENDPOINT = var.heartbeat.ingestion_endpoint
