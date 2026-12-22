@@ -1,7 +1,7 @@
 """Ingesta con memoria acotada (FIX-VS-2).
 
-Incidente 2026-12-22: el job `ingest` (0,5 GiB) moría con 137 al leer EPSS, con más de 430.000
-filas: el CSV entero en varias copias y los registros materializados dos veces.
+EPSS trae más de 430.000 filas: el CSV entero en varias copias y los registros materializados dos
+veces sumaban más de 350 MB, en un job de 0,5 GiB.
 """
 
 from __future__ import annotations

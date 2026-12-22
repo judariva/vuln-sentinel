@@ -56,7 +56,7 @@ class EpssConnector(Connector):
 
     def fetch(self) -> Iterator[dict[str, Any]]:
         url = self.config.get("url", DEFAULT_URL)
-        # Línea a línea: el CSV entero en memoria (bytes, texto y listas) agotaba el job (137).
+        # Línea a línea: el CSV entero en memoria (bytes, texto y listas) son cientos de MB.
         lines = iter_lines(get_ok(self.transport, url).body, url)
         first = next(lines, None)
         if first is None:
