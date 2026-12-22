@@ -17,7 +17,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping
+import zlib
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -192,6 +193,32 @@ def maybe_gunzip(body: bytes, url: str, *, max_bytes: int = DEFAULT_MAX_BYTES) -
     if len(data) > max_bytes:
         raise SourceError(f"contenido descomprimido de más de {max_bytes} bytes: {url}")
     return data
+
+
+def iter_lines(body: bytes, url: str, *, max_bytes: int = DEFAULT_MAX_BYTES) -> Iterator[str]:
+    """Líneas de un texto UTF-8 (con o sin gzip), una a una y con su fin de línea.
+
+    Descomprime y decodifica según se lee: nunca tiene el texto entero en memoria. Mantiene el tope
+    de `maybe_gunzip` sobre lo descomprimido. Un error a mitad es `SourceError` igual que al
+    principio: quien consume (`vs.sources.run`) descarta entonces todo lo leído.
+    """
+    raw = io.BytesIO(body)
+    stream = gzip.GzipFile(fileobj=raw) if body[:2] == b"\x1f\x8b" else raw
+    read = 0
+    while True:
+        try:
+            line = stream.readline(max_bytes - read + 1)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise SourceError(f"gzip no válido en {url}: {exc}") from exc
+        if not line:
+            return
+        read += len(line)
+        if read > max_bytes:
+            raise SourceError(f"contenido descomprimido de más de {max_bytes} bytes: {url}")
+        try:
+            yield line.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise SourceError(f"el texto no es UTF-8 en {url}: {exc}") from exc
 
 
 def parse_ts(value: Any, what: str) -> datetime:

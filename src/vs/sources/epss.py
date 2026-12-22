@@ -12,14 +12,13 @@ solo los saltos es trabajo de las reglas, no del conector.
 from __future__ import annotations
 
 import csv
-import io
 import math
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta
 from typing import Any
 
 from vs.sources.base import Connector, Entity, LicenseClass, Record, is_cve_id, register
-from vs.sources.http import SourceError, get_ok, maybe_gunzip, parse_ts
+from vs.sources.http import SourceError, get_ok, iter_lines, parse_ts
 
 DEFAULT_URL = "https://epss.empiricalsecurity.com/epss_scores-current.csv.gz"
 EPSS_PAGE = "https://www.first.org/epss/"
@@ -57,18 +56,15 @@ class EpssConnector(Connector):
 
     def fetch(self) -> Iterator[dict[str, Any]]:
         url = self.config.get("url", DEFAULT_URL)
-        body = maybe_gunzip(get_ok(self.transport, url).body, url)
-        try:
-            text = body.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise SourceError(f"EPSS: el CSV no es UTF-8: {exc}") from exc
-        lines = text.splitlines()
-        if len(lines) < 2:
+        # Línea a línea: el CSV entero en memoria (bytes, texto y listas) son cientos de MB.
+        lines = iter_lines(get_ok(self.transport, url).body, url)
+        first = next(lines, None)
+        if first is None:
             raise SourceError("EPSS: CSV vacío")
-        header = _parse_header(lines[0])
+        header = _parse_header(first)
         score_date = parse_ts(header["score_date"], "EPSS score_date")
         self.data_as_of = score_date
-        reader = csv.DictReader(io.StringIO("\n".join(lines[1:])))
+        reader = csv.DictReader(lines)
         if reader.fieldnames != ["cve", "epss", "percentile"]:
             raise SourceError(f"EPSS: columnas inesperadas: {reader.fieldnames}")
         had_rows = False
