@@ -10,21 +10,26 @@ Reglas:
 - Carga inicial (ADR-0012): si la fuente aún no tiene `baseline_completed_at`, todos los registros
   salen con `baseline = true`, y solo una ejecución `ok` la da por terminada.
 - `observed_at` lo sella aquí el ejecutor, con la hora de la ejecución.
+- Memoria acotada: los registros se sellan según llegan y se guardan comprimidos por bloques
+  (`RecordSpool`). Fail-closed no cambia: hasta leer la fuente entera no se devuelve ninguno.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import pickle
+import zlib
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from typing import Any
+from typing import Any, overload
 
 from vs.sources.base import Connector, Record
 from vs.sources.http import SourceIncomplete, SourceStale
 
 MAX_ERROR_LEN = 500
 FUTURE_TOLERANCE = timedelta(minutes=10)
+SPOOL_CHUNK = 5000
 
 
 class RunStatus(StrEnum):
@@ -35,6 +40,51 @@ class RunStatus(StrEnum):
     # el cursor avanza solo hasta donde se leyó todo. Para el feed y el latido cuenta como UNKNOWN.
     PARTIAL = "partial"
     UNKNOWN = "unknown"
+
+
+class RecordSpool(Sequence[Record]):
+    """Secuencia de registros que solo tiene un bloque sin comprimir a la vez.
+
+    EPSS son más de 430.000 registros: como objetos ocupan cientos de MB; comprimidos, unos pocos.
+    Se recorre las veces que haga falta. Las ejecuciones pequeñas (menos de un bloque) no se
+    comprimen. El pickle no sale de este proceso: nunca se lee uno de fuera.
+    """
+
+    def __init__(self, chunk: int = SPOOL_CHUNK) -> None:
+        self._chunk = chunk
+        self._packed: list[bytes] = []
+        self._tail: list[Record] = []
+
+    def append(self, record: Record) -> None:
+        self._tail.append(record)
+        if len(self._tail) >= self._chunk:
+            self._packed.append(zlib.compress(pickle.dumps(self._tail, protocol=5), level=1))
+            self._tail = []
+
+    @staticmethod
+    def _unpack(packed: bytes) -> list[Record]:
+        return pickle.loads(zlib.decompress(packed))  # noqa: S301 - escrito por `append`
+
+    def __len__(self) -> int:
+        return len(self._packed) * self._chunk + len(self._tail)
+
+    def __iter__(self) -> Iterator[Record]:
+        for packed in self._packed:
+            yield from self._unpack(packed)
+        yield from self._tail
+
+    @overload
+    def __getitem__(self, index: int) -> Record: ...
+    @overload
+    def __getitem__(self, index: slice) -> Sequence[Record]: ...
+    def __getitem__(self, index: int | slice) -> Record | Sequence[Record]:
+        if isinstance(index, slice):
+            return [self[i] for i in range(*index.indices(len(self)))]
+        i = index + len(self) if index < 0 else index
+        if not 0 <= i < len(self):
+            raise IndexError(index)
+        n, pos = divmod(i, self._chunk)
+        return (self._unpack(self._packed[n]) if n < len(self._packed) else self._tail)[pos]
 
 
 @dataclass(frozen=True)
@@ -52,7 +102,7 @@ class SourceRunResult:
     # True si esta ejecución cierra la carga inicial: quien guarda fija
     # `source.baseline_completed_at = finished_at`.
     baseline_completed: bool = False
-    records: tuple[Record, ...] = ()
+    records: Sequence[Record] = ()
     stats: dict[str, int] = field(default_factory=dict)
 
     def to_row(self) -> dict[str, Any]:
@@ -111,8 +161,18 @@ def run_source(
             stats=dict(connector.stats),
         )
 
+    records = RecordSpool()
+    items_new = 0
+    last_published: datetime | None = None
     try:
-        raw_records = list(connector.records())
+        for raw in connector.records():
+            record = replace(raw, observed_at=started, baseline=baseline)
+            at = record.source_published_at
+            if at is not None and (last_published is None or at > last_published):
+                last_published = at
+            if seen is None or not seen(record):
+                items_new += 1
+            records.append(record)
         as_of = connector.data_as_of
         if as_of is None:
             raise SourceStale("la fuente no indica la fecha de su dato")
@@ -128,9 +188,6 @@ def run_source(
         return failed(exc)
 
     incomplete = connector.incomplete
-    records = tuple(replace(r, observed_at=started, baseline=baseline) for r in raw_records)
-    published = [r.source_published_at for r in records if r.source_published_at is not None]
-    is_seen = seen or (lambda _r: False)
     return SourceRunResult(
         source=connector.name,
         started_at=started,
@@ -138,11 +195,11 @@ def run_source(
         status=RunStatus.PARTIAL if incomplete else RunStatus.OK,
         error=_error_text(SourceIncomplete(incomplete)) if incomplete else None,
         items_seen=len(records),
-        items_new=sum(1 for r in records if not is_seen(r)),
-        last_item_published_at=max(published) if published else None,
+        items_new=items_new,
+        last_item_published_at=last_published,
         data_as_of=as_of,
         baseline=baseline,
         baseline_completed=baseline and not incomplete,
-        records=records,
+        records=records if len(records) else (),
         stats=dict(connector.stats),
     )
