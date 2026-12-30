@@ -27,6 +27,10 @@ from typing import Protocol
 API_VERSION = "2019-08-01"
 REFRESH_MARGIN = 300  # segundos antes de caducar en los que se pide un token nuevo
 TIMEOUT = 10.0
+# El endpoint local a veces no responde al arrancar el contenedor (visto el 2026-12-30 en el job de
+# ingesta, que murió por ello). Pocos reintentos y cortos: 2 s de espera como mucho.
+RETRY_WAIT_S = (0.5, 1.5)
+RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 
 # Recursos de Entra que usa el producto (el `scope` OAuth es el recurso + `/.default`).
 POSTGRES_SCOPE = "https://ossrdbms-aad.database.windows.net/.default"
@@ -87,6 +91,7 @@ class ManagedIdentityCredential:
         transport: GetTransport | None = None,
         clock: Callable[[], float] = time.time,
         timeout: float = TIMEOUT,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not client_id:
             raise ValueError("client_id vacío")
@@ -98,6 +103,7 @@ class ManagedIdentityCredential:
         self.transport = transport or UrllibGetTransport()
         self.clock = clock
         self.timeout = timeout
+        self._sleep = sleep
         self._cache: dict[str, _Cached] = {}
         self._lock = threading.Lock()
 
@@ -124,21 +130,30 @@ class ManagedIdentityCredential:
             self._cache[resource] = fresh
             return fresh.token
 
+    def _get(self, url: str) -> tuple[int, bytes]:
+        """GET con reintentos ante un fallo de red o un error pasajero del endpoint."""
+        for wait in (*RETRY_WAIT_S, None):
+            try:
+                status, body = self.transport.get(
+                    url, headers={"X-IDENTITY-HEADER": self._header}, timeout=self.timeout
+                )
+            except OSError as exc:
+                if wait is None:
+                    raise IdentityError(
+                        f"error de red con el endpoint de identidad ({type(exc).__name__})"
+                    ) from None
+            else:
+                if wait is None or status not in RETRY_STATUS:
+                    return status, body
+            self._sleep(wait)
+        raise AssertionError("inalcanzable")  # pragma: no cover
+
     def _fetch(self, resource: str) -> _Cached:
         query = urllib.parse.urlencode(
             {"api-version": API_VERSION, "resource": resource, "client_id": self.client_id}
         )
         sep = "&" if "?" in self._endpoint else "?"
-        try:
-            status, body = self.transport.get(
-                f"{self._endpoint}{sep}{query}",
-                headers={"X-IDENTITY-HEADER": self._header},
-                timeout=self.timeout,
-            )
-        except OSError as exc:
-            raise IdentityError(
-                f"error de red con el endpoint de identidad ({type(exc).__name__})"
-            ) from None
+        status, body = self._get(f"{self._endpoint}{sep}{query}")
         if status != 200:
             raise IdentityError(f"el endpoint de identidad respondió HTTP {status}")
         try:

@@ -14,7 +14,8 @@ OSV agrega bases con licencias distintas (https://google.github.io/osv.dev/data/
 
 Lectura incremental con `modified_id.csv` («<iso modified date>,<ecosystem_dir>/<id>», del más
 reciente al más antiguo). Se pide solo el principio del fichero (cabecera `Range`). Si la ventana
-leída no llega al cursor, la ejecución es UNKNOWN (fail-closed). Los registros se leen varios a la
+leída no llega al cursor, se pide más larga (`HEAD_GROWTH`) hasta `max_head_bytes`; si ni así
+llega, la ejecución es UNKNOWN (fail-closed). Los registros se leen varios a la
 vez, con presupuesto de tiempo (`time_budget_s`) y tope (`max_records`): lo que no cabe queda
 pendiente con un cursor parcial.
 
@@ -25,6 +26,7 @@ Carga inicial: sin cursor, se leen solo los registros modificados en las última
 from __future__ import annotations
 
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing
 from datetime import datetime, timedelta
@@ -34,10 +36,12 @@ from urllib.parse import quote
 
 from vs.sources.base import Connector, Entity, LicenseClass, Record, is_cve_id, register
 from vs.sources.http import (
+    DEFAULT_MAX_BYTES,
     SourceError,
     SourceIncomplete,
     get_json,
     get_ok,
+    iter_lines,
     parse_ts,
     read_in_order,
 )
@@ -46,6 +50,9 @@ DEFAULT_MODIFIED_URL = "https://osv-vulnerabilities.storage.googleapis.com/modif
 DEFAULT_RECORD_BASE_URL = "https://osv-vulnerabilities.storage.googleapis.com/"
 OSV_VULN = "https://osv.dev/vulnerability/"
 DEFAULT_HEAD_BYTES = 2 * 1024 * 1024
+# Con atraso: medido el 2026-12-30, 27 días sin leer son 42 MB de índice. Es el tope del transporte.
+DEFAULT_MAX_HEAD_BYTES = DEFAULT_MAX_BYTES
+HEAD_GROWTH = 8
 DEFAULT_MAX_RECORDS = 5000
 DEFAULT_LOOKBACK_HOURS = 24
 # El job `ingest` muere a los 280 s (infra) y cvelistV5 puede gastar 120: OSV no pasa de 60 s.
@@ -57,6 +64,9 @@ class OsvPolicy(StrEnum):
     SHARE_ALIKE = "share_alike"
     EXCLUDED = "excluded"
 
+
+# (modificado, directorio del ecosistema, id, política)
+type _Entry = tuple[datetime, str, str, OsvPolicy]
 
 # Prefijo del id → política. Fuente: tabla de https://google.github.io/osv.dev/data/ (2026-11-26).
 PREFIX_POLICY: dict[str, OsvPolicy] = {
@@ -108,65 +118,89 @@ class OsvConnector(Connector):
     # Inyectable en los tests.
     _clock: Callable[[], float] = staticmethod(time.monotonic)
 
-    def _window(self) -> list[tuple[datetime, str, str]]:
+    def _window(self) -> tuple[datetime, datetime, list[_Entry]]:
+        """(fecha del dato, cursor, registros que hay que leer) de `modified_id.csv`.
+
+        Pide el principio del fichero. Si no llega al cursor (la fuente estuvo días sin leerse),
+        lo vuelve a pedir más largo, hasta `max_head_bytes`. Cada intento es una sola respuesta:
+        así nunca mezcla dos versiones de un fichero que cambia varias veces por hora.
+        """
         url = self.config.get("modified_url", DEFAULT_MODIFIED_URL)
         head = int(self.config.get("head_bytes", DEFAULT_HEAD_BYTES))
-        resp = get_ok(
-            self.transport, url, headers={"Range": f"bytes=0-{head - 1}"}, accept=(200, 206)
-        )
-        try:
-            text = resp.body.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise SourceError(f"OSV: modified_id.csv no es UTF-8: {exc}") from exc
-        truncated = resp.status == 206 or len(resp.body) >= head
-        lines = text.split("\n")
-        if truncated and lines:
-            lines = lines[:-1]  # la última línea puede estar cortada
-        out: list[tuple[datetime, str, str]] = []
-        for line in lines:
+        max_head = max(head, int(self.config.get("max_head_bytes", DEFAULT_MAX_HEAD_BYTES)))
+        while True:
+            resp = get_ok(
+                self.transport, url, headers={"Range": f"bytes=0-{head - 1}"}, accept=(200, 206)
+            )
+            truncated = resp.status == 206 or len(resp.body) >= head
+            as_of, since, oldest, todo, skipped = self._parse_window(resp.body, url, truncated)
+            if not truncated or oldest <= since:
+                break
+            if head >= max_head:
+                raise SourceIncomplete(
+                    f"OSV: la ventana de {head} bytes no llega al cursor {since.isoformat()}"
+                )
+            head = min(head * HEAD_GROWTH, max_head)
+        for reason, n in skipped.items():
+            self.count(reason, n)
+        return as_of, since, todo
+
+    def _parse_window(
+        self, body: bytes, url: str, truncated: bool
+    ) -> tuple[datetime, datetime, datetime, list[_Entry], Counter[str]]:
+        # Línea a línea y guardando solo lo que se va a leer: una ventana larga tiene cientos de
+        # miles de líneas, casi todas de fuentes que no se usan, y el job tiene 512 MB.
+        since = self.since
+        as_of: datetime | None = None
+        oldest: datetime | None = None
+        todo: list[_Entry] = []
+        skipped: Counter[str] = Counter()
+        for line in iter_lines(body, url):
+            if truncated and not line.endswith("\n"):
+                break  # la última línea puede estar cortada
             if not line.strip():
                 continue
             ts_text, sep, path = line.strip().partition(",")
             eco, sep2, osv_id = path.rpartition("/")
             if not sep or not sep2 or not osv_id:
                 raise SourceError(f"OSV: línea no válida en modified_id.csv: {line!r}")
-            out.append((parse_ts(ts_text, "OSV modified"), eco, osv_id))
-        if not out:
-            raise SourceError("OSV: modified_id.csv vacío")
-        if self.since is not None and truncated and min(t for t, _, _ in out) > self.since:
-            raise SourceIncomplete(
-                f"OSV: la ventana de {head} bytes no llega al cursor {self.since.isoformat()}"
-            )
-        return out
-
-    def fetch(self) -> Iterator[dict[str, Any]]:
-        base = self.config.get("record_base_url", DEFAULT_RECORD_BASE_URL)
-        limit = int(self.config.get("max_records", DEFAULT_MAX_RECORDS))
-        window = self._window()
-        self.data_as_of = max(t for t, _, _ in window)
-        since = self.since
-        if since is None:  # carga inicial: solo la ventana reciente (ver docstring del módulo)
-            hours = float(self.config.get("baseline_lookback_hours", DEFAULT_LOOKBACK_HOURS))
-            since = self.data_as_of - timedelta(hours=hours)
-        todo: list[tuple[datetime, str, str, OsvPolicy]] = []
-        for ts, eco, osv_id in window:
+            ts = parse_ts(ts_text, "OSV modified")
+            if as_of is None or oldest is None:
+                as_of = oldest = ts
+                if since is None:  # carga inicial: solo lo reciente (ver docstring del módulo)
+                    hours = float(
+                        self.config.get("baseline_lookback_hours", DEFAULT_LOOKBACK_HOURS)
+                    )
+                    since = ts - timedelta(hours=hours)
+            elif ts > oldest:
+                # Llegar al cursor solo significa «leído todo» si el fichero va en orden.
+                raise SourceError("OSV: modified_id.csv no está ordenado por fecha")
+            oldest = ts
             if ts <= since:
                 continue
             policy = policy_for(osv_id, eco)
             if policy is None:
-                self.count("sin_licencia_comprobada")
-                continue
-            if policy is OsvPolicy.EXCLUDED:
-                self.count("excluidos")
-                continue
-            todo.append((ts, eco, osv_id, policy))
+                skipped["sin_licencia_comprobada"] += 1
+            elif policy is OsvPolicy.EXCLUDED:
+                skipped["excluidos"] += 1
+            else:
+                todo.append((ts, eco, osv_id, policy))
+        if as_of is None or oldest is None or since is None:
+            raise SourceError("OSV: modified_id.csv vacío")
+        return as_of, since, oldest, todo, skipped
+
+    def fetch(self) -> Iterator[dict[str, Any]]:
+        base = self.config.get("record_base_url", DEFAULT_RECORD_BASE_URL)
+        limit = int(self.config.get("max_records", DEFAULT_MAX_RECORDS))
+        # El presupuesto incluye el índice: con atraso, bajarlo y leerlo son varios segundos.
+        budget = float(self.config.get("time_budget_s", DEFAULT_TIME_BUDGET_S))
+        deadline = self._clock() + budget
+        self.data_as_of, since, todo = self._window()
         # Del más antiguo al más reciente: si no cabe todo, el cursor avanza hasta lo leído y el
         # resto queda para la ejecución siguiente (igual que cvelistV5).
         todo.sort(key=lambda x: x[0])
-        budget = float(self.config.get("time_budget_s", DEFAULT_TIME_BUDGET_S))
-        deadline = self._clock() + budget
 
-        def read(entry: tuple[datetime, str, str, OsvPolicy]) -> dict[str, Any]:
+        def read(entry: _Entry) -> dict[str, Any]:
             _, eco, osv_id, policy = entry
             url = f"{base}{quote(eco)}/{quote(osv_id)}.json"
             rec = get_json(self.transport, url)
@@ -188,7 +222,7 @@ class OsvConnector(Connector):
                 else f"presupuesto de {budget:g} s agotado"
             )
             # Lo anterior al primero sin leer está leído entero: el cursor no pasa de ahí.
-            mark = max((t for t, _, _ in window if t < todo[done][0]), default=since)
+            mark = max((e[0] for e in todo[:done] if e[0] < todo[done][0]), default=since)
             if mark <= since:
                 raise SourceIncomplete(f"OSV: sin avance, {stop}")
             self.data_as_of = mark
