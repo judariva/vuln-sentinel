@@ -400,7 +400,7 @@ def test_entrypoints_end_to_end(db_url, tmp_path, monkeypatch):
     (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
     from vs.api.serve import build_app
 
-    with TestClient(build_app(settings(tmp_path, db_url, dist))) as client:
+    with TestClient(build_app(settings(tmp_path, db_url, dist), clock=lambda: T3)) as client:
         r = client.get("/v1/feed/alerts/latest.json")
         assert r.status_code == 200
         assert len(r.json()["alerts"]) == 2
@@ -778,6 +778,193 @@ def test_change_types_through_the_database(fresh_db_url, tmp_path, monkeypatch):
         assert head["schema_version"] == "1.1.0"
         by_id = [e for e in head["entries"] if e["id"] == ident]
         assert "types" not in by_id[0] and by_id[-1]["types"] == last
+
+
+@pytest.mark.db
+def test_api_feed_retention_follows_the_injected_clock(fresh_db_url, tmp_path):
+    """El reloj inyectado en `build_app` llega también a la carga del feed (`DbFeed`).
+
+    Datos fijos de 2026-11-26 y tres relojes de la API: +30 min, +29 días y +39 días desde la
+    publicación (26/11 a las 15:00). Dos relojes constantes separados —publicación y consulta— fijan
+    qué páginas están selladas y cuáles dentro de la retención.
+
+    A +30 min y +29 días se sirven las páginas selladas. Si la carga usa la hora real y su corte
+    excluye esos cambios, las páginas devuelven 404. El 410 a +39 días comprueba la caducidad
+    en HTTP, no qué reloj se usó en la carga.
+    """
+    from vs.api.serve import build_app
+
+    published = T1 + timedelta(hours=6)  # 15:00 fijo: selladas la 09 y la 11
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=1)) == 0  # hora 09
+    assert ingest.run(s, transport=transport(2), clock=lambda: T2) == 0  # hora 11
+    assert publish.run(s, clock=lambda: T1 + timedelta(hours=2, minutes=5)) == 0
+    assert publish.run(s, clock=lambda: published) == 0
+    pages = tmp_path / "feed" / "v1/feed/all/changes"
+    sealed = {h: (pages / f"2026-11-26T{h}.json").read_bytes() for h in ("09", "11")}
+    # Cursor del primer cambio de la hora 09, dentro de la retención a +30 min y +29 días.
+    head09 = json.loads(sealed["09"])["entries"][0]
+    first = f"{head09['modified']},{head09['id']}"
+
+    def check(clock: datetime, *, inside: bool) -> None:
+        with TestClient(build_app(settings(tmp_path, fresh_db_url), clock=lambda: clock)) as client:
+            for hour, body in sealed.items():
+                path = f"/v1/feed/all/changes/2026-11-26T{hour}.json"
+                doc = client.get(path)
+                jws = client.get(path + ".jws")
+                if inside:
+                    assert doc.status_code == 200, (path, doc.text)
+                    assert doc.content == body, path
+                    # La firma guardada por publish, no recalculada con el reloj del proceso.
+                    stored = (pages / f"2026-11-26T{hour}.json.jws").read_text(encoding="utf-8")
+                    assert jws.status_code == 200 and jws.text == stored, path
+                else:
+                    assert doc.status_code == 410, (path, doc.text)
+            head = client.get(f"/v1/feed/all/changes?since={first}")
+            if inside:
+                assert head.status_code == 200, head.text
+                assert head.json()["entries"], head.text
+            else:
+                assert head.status_code == 410, head.text
+
+    # Relojes relativos a la publicación (26/11 15:00): 15:30 del 26, 15:00 del 25/12 y del 4/1.
+    check(published + timedelta(minutes=30), inside=True)
+    check(published + timedelta(days=29), inside=True)
+    check(published + timedelta(days=39), inside=False)
+
+
+@pytest.mark.db
+def test_api_keeps_a_clock_with_false_boolean_value(fresh_db_url, tmp_path):
+    """`build_app` no descarta el reloj inyectado porque su valor booleano sea falso.
+
+    Datos fijos de 2026-11-26 y un reloj de consulta en el 27/11, envuelto para que `bool(reloj)`
+    sea falso y devuelva siempre el mismo instante (`__call__` delega). Si alguien descarta el reloj
+    porque su valor booleano es falso y usa el del proceso, el resultado depende de la fecha real
+    desde la que se lanza: en una fecha posterior a la retención la página sellada no existe (404) y
+    la cabecera no puede paginar; en una dentro de la ventana la página se sirve igual, pero la
+    cabecera solo trae las entradas que el horizonte real deja pasar. Con el reloj conservado, la
+    página es 200 con los bytes de publish y la cabecera trae entradas desde el cursor dado.
+
+    Reproductor del defecto en `serve.py`: `clock=clock or (lambda: datetime.now(UTC))` cuando la
+    carga se construye, y la misma elección al asignar el reloj de `ApiConfig`.
+    """
+    from vs.api.serve import build_app
+
+    class Clock:
+        """Reloj invocable con valor booleano falso; devuelve el instante que se le da."""
+
+        def __init__(self, at: datetime) -> None:
+            self.at = at
+            self.calls = 0
+
+        def __bool__(self) -> bool:
+            return False
+
+        def __call__(self) -> datetime:
+            self.calls += 1
+            return self.at
+
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert ingest.run(s, transport=transport(2), clock=lambda: T2) == 0
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=30)) == 0  # hora 09
+    assert publish.run(s, clock=lambda: T1 + timedelta(hours=6)) == 0  # 15:00: 09 y 11 cerradas
+    pages = tmp_path / "feed" / "v1/feed/all/changes"
+    body = (pages / "2026-11-26T09.json").read_bytes()
+    first = json.loads(body)["entries"][0]
+
+    clock = Clock(T1 + timedelta(days=1))
+    with TestClient(build_app(settings(tmp_path, fresh_db_url), clock=clock)) as client:
+        sealed = client.get("/v1/feed/all/changes/2026-11-26T09.json")
+        assert sealed.status_code == 200, sealed.text
+        assert sealed.content == body
+        head = client.get(f"/v1/feed/all/changes?since={first['modified']},{first['id']}")
+        assert head.status_code == 200, head.text
+        assert head.json()["entries"], head.text
+        assert clock.calls, "la API no llamó al reloj inyectado"
+
+
+@pytest.mark.db
+def test_api_and_feed_retention_share_the_injected_clock(fresh_db_url, tmp_path, monkeypatch):
+    """Comprueba el corte de la consulta, aunque dos cortes distintos devuelvan las mismas filas."""
+    from vs.api import serve
+
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert ingest.run(s, transport=transport(2), clock=lambda: T2) == 0
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=30)) == 0  # hora 09
+    assert publish.run(s, clock=lambda: T1 + timedelta(hours=2, minutes=5)) == 0  # hora 11
+    assert publish.run(s, clock=lambda: T1 + timedelta(hours=6)) == 0  # 15:00: 09 y 11 cerradas
+    pages = tmp_path / "feed" / "v1/feed/all/changes"
+    published = json.loads((pages / "2026-11-26T09.json").read_bytes())
+
+    load_entries = serve.load_feed_entries
+    horizons = []
+
+    def record_horizon(session, horizon):
+        horizons.append(horizon)
+        return load_entries(session, horizon)
+
+    monkeypatch.setattr(serve, "load_feed_entries", record_horizon)
+
+    def check(clock: datetime, *, entries: int) -> None:
+        horizons.clear()
+        with TestClient(serve.build_app(s, clock=lambda: clock)) as client:
+            page = client.get("/v1/feed/all/changes/2026-11-26T09.json")
+            assert set(horizons) == {clock - timedelta(days=s.feed_config().retention_days)}
+            if entries:
+                assert page.status_code == 200, (clock, page.text)
+                assert json.loads(page.content) == published, clock
+            else:
+                assert page.status_code == 410, (clock, page.text)
+            head = client.get("/v1/feed/all/changes")
+            assert head.status_code == 200, (clock, head.text)
+            assert len(head.json()["entries"]) == entries, (clock, head.text)
+
+    check(T1 + timedelta(days=2), entries=5)  # 28/11: el 26 no es «hoy» ni «ayer», en los 30 días
+    check(T1 + timedelta(days=29), entries=5)  # 25/12: 29 días, aún dentro de la retención
+
+
+@pytest.mark.db
+def test_api_paths_read_the_injected_clock(fresh_db_url, tmp_path):
+    """Día, página y resumen con tres relojes; `latest` es el documento guardado."""
+    from vs.api.serve import build_app
+
+    s = settings(tmp_path, fresh_db_url)
+    assert ingest.run(s, transport=transport(1), clock=lambda: T1) == 0
+    assert ingest.run(s, transport=transport(2), clock=lambda: T2) == 0  # dos alertas A
+    assert publish.run(s, clock=lambda: T1 + timedelta(minutes=30)) == 0
+    assert daily.run(s, ["2026-11-26"]) == 0
+    day = "/v1/days/2026-11-26/flow.json"
+    sealed = "/v1/feed/all/changes/2026-11-26T09.json"
+    digest = "/v1/digest/2026-11-26.json"
+    latest = "/v1/feed/alerts/latest.json"
+    paths = (day, sealed, digest, latest)
+
+    def check(clock: datetime, *, served: tuple[str, ...]) -> None:
+        with TestClient(build_app(settings(tmp_path, fresh_db_url), clock=lambda: clock)) as client:
+            for path in paths:
+                r = client.get(path)
+                if path in served:
+                    assert r.status_code == 200, (clock, path, r.text)
+                    if path in (day, sealed):
+                        assert client.get(path + ".jws").status_code == 200, (clock, path)
+                else:
+                    assert r.status_code == 404, (clock, path, r.status_code)
+            if latest in served:
+                doc = client.get(latest).json()
+                assert doc["alerts"], doc
+                # Es el documento que guardó `publish`, no uno recalculado al consultarlo.
+                assert doc["generated_at"] == "2026-11-26T09:30:00Z", doc
+
+    # 26/11 09:00: el 26 es «hoy». El resumen y la hora 09 aún no están cerrados.
+    check(T1, served=(day, latest))
+    # 27/11 09:00: el 26 es «ayer», dentro de la retención del índice, y ya está sellado.
+    check(T1 + timedelta(days=1), served=(day, sealed, digest, latest))
+    # 28/11 09:00: el 26 ya no es el día en curso ni el anterior, pero sigue dentro de los 30 días
+    # de retención del índice, de la página sellada y del resumen del día.
+    check(T1 + timedelta(days=2), served=(sealed, digest, latest))
 
 
 def test_jobs_fail_without_database(tmp_path, monkeypatch):
