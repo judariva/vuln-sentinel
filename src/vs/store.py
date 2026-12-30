@@ -677,16 +677,32 @@ class Ingestor:
                 dropped.append(r)
         to_store = [r for r in to_store if r not in dropped]
         signal_ids: dict[int, int] = {}
-        for r in sorted(to_store, key=lambda x: order[x.entity]):
-            sid = self._store(session, r)
-            if sid is not None:
-                signal_ids[id(r)] = sid
+        epss_batch = result.source == "epss" and all(r.entity is Entity.SIGNAL for r in to_store)
+        if epss_batch:
+            rows = [r.to_row() for r in to_store]
+            for row in rows:
+                row["value"] = _jsonable(row["value"])
+            stmt = insert(Signal.__table__).returning(Signal.id, sort_by_parameter_order=True)
+            ids = session.scalars(stmt, rows)
+            signal_ids = {id(r): sid for r, sid in zip(to_store, ids, strict=True)}
+        else:
+            for r in sorted(to_store, key=lambda x: order[x.entity]):
+                sid = self._store(session, r)
+                if sid is not None:
+                    signal_ids[id(r)] = sid
         stats.stored += len(to_store)
 
         batch = rules.ingest(to_store, now)
-        for ev in batch.evaluations:
-            trigger = signal_ids.get(id(ev.trigger)) if ev.trigger is not None else None
-            session.execute(insert(RuleEvaluation).values(**ev.to_row(trigger)))
+        if epss_batch:
+            if batch.evaluations:
+                session.execute(
+                    insert(RuleEvaluation.__table__).returning(RuleEvaluation.id),
+                    [ev.to_row(signal_ids.get(id(ev.trigger))) for ev in batch.evaluations],
+                )
+        else:
+            for ev in batch.evaluations:
+                trigger = signal_ids.get(id(ev.trigger)) if ev.trigger is not None else None
+                session.execute(insert(RuleEvaluation).values(**ev.to_row(trigger)))
         for change in batch.changes:
             self._save_change(session, change, signal_ids)
         return batch

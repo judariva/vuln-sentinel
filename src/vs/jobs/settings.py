@@ -13,6 +13,7 @@
 | `VS_WEB_DIST` | (vacío) | build del portal que sirve la API en el mismo origen |
 | `VS_CONNECTORS` | (todos) | lista separada por comas para limitar los conectores |
 | `VS_AGENT_ENABLED` | `0` | `1` activa el job de investigación |
+| `VS_INGEST_BUDGET_SECONDS` | `240` | presupuesto de una ingesta, en segundos (entero positivo) |
 | `VS_GITHUB_TOKEN` | (vacío) | token opcional; lo leen los conectores por su `token_env` |
 | `VS_HEARTBEAT_ENDPOINT` | (vacío = sin latido) | DCR de la plataforma (latido) |
 | `VS_HEARTBEAT_DCR_ID` | (vacío) | ídem; las tres o ninguna, sin valor por defecto |
@@ -95,6 +96,23 @@ def _path(env: Mapping[str, str], name: str, default: Path, base: Path | None = 
     return p if p.is_absolute() or base is None else base / p
 
 
+DEFAULT_INGEST_BUDGET_SECONDS = 240
+
+
+def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:
+    """Entero positivo de `name`; vacío, el valor por defecto. Otro valor, `SettingsError`."""
+    raw = env.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw, 10)
+    except ValueError:
+        raise SettingsError(f"{name} no es un entero: {raw!r}") from None
+    if value <= 0:
+        raise SettingsError(f"{name} tiene que ser un entero positivo: {value}")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str | None
@@ -111,6 +129,8 @@ class Settings:
     database_error: str = ""
     # False si `VS_BRAND` no estaba definida y la marca es la de por defecto (`default_brand`).
     brand_explicit: bool = True
+    # Presupuesto de una ejecución de la ingesta, en segundos (`VS_INGEST_BUDGET_SECONDS`).
+    ingest_budget_seconds: int = DEFAULT_INGEST_BUDGET_SECONDS
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -138,6 +158,9 @@ class Settings:
             web_dist=Path(dist) if dist else None,
             connectors=frozenset(n.strip() for n in names.split(",") if n.strip()) or None,
             agent_enabled=env.get("VS_AGENT_ENABLED", "0").strip() == "1",
+            ingest_budget_seconds=_positive_int(
+                env, "VS_INGEST_BUDGET_SECONDS", DEFAULT_INGEST_BUDGET_SECONDS
+            ),
         )
 
     def require_db(self) -> str:
