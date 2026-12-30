@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import copy
 import json
-import os
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -35,10 +34,10 @@ from vs.agent.investigator import AgentConfig
 from vs.agent.model import ModelResponse, ToolCall
 from vs.agent.tools import DomainPolicy
 from vs.feed import today as today_mod
-from vs.feed.devices import load_device_types
+from vs.feed.devices import DeviceTypes, load_device_types
 from vs.feed.osv import canonical_bytes
 from vs.feed.publish import HEAD, KEYS_PATH
-from vs.feed.sign import UnavailableSigner, verify_detached
+from vs.feed.sign import LocalDevSigner, UnavailableSigner, sign_detached, verify_detached
 from vs.feed.today import (
     MAX_CVES,
     TODAY_PATH,
@@ -57,9 +56,17 @@ from vs.sources.health import SourceHealth
 from vs.sources.run import RunStatus
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.2.0.json").read_text(encoding="utf-8"))
-SCHEMA_1_1 = json.loads((ROOT / "schema" / "today-flow-1.1.0.json").read_text(encoding="utf-8"))
-SCHEMA_1_0 = json.loads((ROOT / "schema" / "today-flow-1.0.0.json").read_text(encoding="utf-8"))
+
+
+def flow_schema(version):
+    return json.loads((ROOT / "schema" / f"today-flow-{version}.json").read_text(encoding="utf-8"))
+
+
+SCHEMA = flow_schema("1.3.0")
+SCHEMA_1_2 = flow_schema("1.2.0")
+SCHEMA_1_1 = flow_schema("1.1.0")
+SCHEMA_1_0 = flow_schema("1.0.0")
+NEW_TYPES = ("web_app", "library", "iot_ot", "os")
 # El fixture del front es 1.0.0 y lo lleva VS-FRONT-5 (esta rama no toca `web/`): se compara con
 # la proyección a 1.0.0 del documento. El 1.2.0 completo va en `tests/fixtures/today-flow/`.
 WEB_FIXTURE = ROOT / "web" / "src" / "test" / "fixtures" / "today-flow.json"
@@ -977,17 +984,15 @@ def test_web_fixture_is_the_generated_document_seen_as_1_0(config, policy):
     )
 
 
-def test_flow_fixture_1_2_is_the_generated_document(config, policy):
-    """Fixture 1.2.0 (VS-DATA-3B): el documento completo, tal cual lo genera publish."""
+def test_flow_fixture_1_2_matches_all_unchanged_fields(config, policy):
+    """La muestra histórica solo difiere en la versión y los cuatro contadores nuevos a cero."""
     doc = sample_document(config, policy)
     VALIDATOR.validate(doc)
-    text = _fixture_text(doc)
-    if os.environ.get("VS_UPDATE_FIXTURES") == "1":
-        FLOW_FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-        FLOW_FIXTURE.write_text(text, encoding="utf-8")
-    assert FLOW_FIXTURE.read_text(encoding="utf-8") == text, (
-        "fixture 1.2.0 desactualizada: VS_UPDATE_FIXTURES=1 uv run pytest tests/test_today_flow.py"
-    )
+    assert doc["schema_version"] == "1.3.0"
+    doc["schema_version"] = "1.2.0"
+    for kind in NEW_TYPES:
+        assert doc["device_type_counts"].pop(kind) == 0
+    assert FLOW_FIXTURE.read_text(encoding="utf-8") == _fixture_text(doc)
 
 
 def _only_adds(old_schema: dict, new_schema: dict, added: dict[str, set[str]],
@@ -1040,13 +1045,14 @@ def test_1_2_only_adds_withdrawn_to_1_1():
     Lo único que cambia además es la descripción de `complete` (también es `false` por el tope de
     bytes, no solo por el de número): el tipo es el mismo.
     """
-    _only_adds(SCHEMA_1_1, SCHEMA, {"#/$defs/cve": set(ADDED_1_2_CVE)}, frozenset({"complete"}))
-    assert SCHEMA["$defs"]["cve"]["properties"]["withdrawn"]["type"] == "boolean"
+    schema = SCHEMA_1_2
+    _only_adds(SCHEMA_1_1, schema, {"#/$defs/cve": set(ADDED_1_2_CVE)}, frozenset({"complete"}))
+    assert schema["$defs"]["cve"]["properties"]["withdrawn"]["type"] == "boolean"
     # La regla `alerted` ⇔ nivel sigue igual: una retirada con nivel es `alerted`.
     for key in ("if", "then", "else"):
-        assert SCHEMA["$defs"]["cve"][key] == SCHEMA_1_1["$defs"]["cve"][key]
-    assert SCHEMA["properties"]["schema_version"] == {"const": "1.2.0"}
-    assert "MAX_CVES_BYTES" in SCHEMA["properties"]["complete"]["description"]
+        assert schema["$defs"]["cve"][key] == SCHEMA_1_1["$defs"]["cve"][key]
+    assert schema["properties"]["schema_version"] == {"const": "1.2.0"}
+    assert "MAX_CVES_BYTES" in schema["properties"]["complete"]["description"]
 
 
 def test_1_1_required_is_1_0_required_plus_the_new_fields():
@@ -1059,7 +1065,7 @@ def test_1_1_required_is_1_0_required_plus_the_new_fields():
 
 
 def test_1_2_required_is_1_1_required_plus_withdrawn():
-    _required_adds(SCHEMA_1_1, SCHEMA, set(), set(ADDED_1_2_CVE))
+    _required_adds(SCHEMA_1_1, SCHEMA_1_2, set(), set(ADDED_1_2_CVE))
 
 
 def _tolerant_reader(base: dict) -> dict:
@@ -1092,10 +1098,10 @@ def test_older_readers_still_validate_1_2_documents(config, policy, base):
     reader = jsonschema.Draft202012Validator(
         _tolerant_reader(SCHEMA_1_0 if base == "1.0.0" else SCHEMA_1_1)
     )
-    doc = sample_document(config, policy)
+    doc = json.loads(FLOW_FIXTURE.read_bytes())
     assert doc["schema_version"] == "1.2.0" and doc["cves"]
     reader.validate(doc)
-    reader.validate(json.loads(FLOW_FIXTURE.read_text(encoding="utf-8")))
+    reader.validate(sample_document(config, policy))
     # Control: el lector sigue exigiendo lo suyo. Sin un campo obligatorio, falla.
     broken = copy.deepcopy(doc)
     del broken["cves"][0]["level_final"]
@@ -1115,7 +1121,7 @@ def test_withdrawn_is_emitted_and_keeps_level_counts_and_reason():
         inputs(cves=(cve(1, "B", withdrawn=True), cve(2, "C"), cve(3, withdrawn=True)))
     )
     VALIDATOR.validate(doc)
-    assert doc["schema_version"] == "1.2.0"
+    assert doc["schema_version"] == "1.3.0"
     rows = {c["id"]: c for c in doc["cves"]}
     assert rows["VS-CVE-2099-0001"]["withdrawn"] is True
     assert rows["VS-CVE-2099-0001"]["level_final"] == "B"
@@ -1131,6 +1137,42 @@ def test_withdrawn_is_emitted_and_keeps_level_counts_and_reason():
     assert not VALIDATOR.is_valid(bad)
     bad["cves"][0]["withdrawn"] = "yes"
     assert not VALIDATOR.is_valid(bad)
+
+
+@pytest.mark.parametrize("fixture", [WEB_FIXTURE, FLOW_FIXTURE], ids=["1.0.0", "1.2.0"])
+def test_signed_historical_flow_validates_by_version(fixture):
+    body = fixture.read_bytes()
+    signer = LocalDevSigner.generate()
+    jws = sign_detached(body, signer)
+    assert verify_detached(jws, body, {"keys": [signer.public_jwk()]}) == signer.kid
+    doc = json.loads(body)
+    jsonschema.Draft202012Validator(flow_schema(doc["schema_version"])).validate(doc)
+    assert not VALIDATOR.is_valid(doc)
+
+
+@pytest.mark.parametrize("limit", [2, 4])
+def test_new_types_count_the_whole_day(monkeypatch, limit):
+    devices = DeviceTypes(categories={kind: kind for kind in NEW_TYPES})
+    cves = [cve(i, category=kind) for i, kind in enumerate(NEW_TYPES, 1)]
+    cves.append(cve(5, cve_id="invalid", category="os"))
+    monkeypatch.setattr(today_mod, "MAX_CVES", limit)
+    doc = build_today_flow(inputs(cves=cves, devices=devices))
+    VALIDATOR.validate(doc)
+    counts = doc["device_type_counts"]
+    assert len(counts) == 12
+    assert sum(counts.values()) == doc["counts"]["ingested"] == 4
+    assert all(counts[kind] == 1 for kind in NEW_TYPES)
+    assert [row["device_type"] for row in doc["cves"]] == list(NEW_TYPES[:limit])
+    assert doc["complete"] == (limit == 4)
+
+
+def test_empty_day_has_twelve_zero_device_counts():
+    doc = build_today_flow(inputs(cves=()))
+    VALIDATOR.validate(doc)
+    counts = doc["device_type_counts"]
+    assert len(counts) == 12
+    assert set(counts.values()) == {0}
+    assert doc["counts"]["ingested"] == 0
 
 
 def test_level_parse_matches_schema_levels():

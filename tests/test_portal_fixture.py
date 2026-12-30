@@ -206,7 +206,7 @@ def test_volume_zero_is_the_base_fixture():
 # -- VS-API-2: lo que publica publish.py, también en el fixture ---------------------------------
 
 FEED_SCHEMA = json.loads((ROOT / "schema" / "feed-1.0.0.json").read_text("utf-8"))
-FLOW_SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.2.0.json").read_text("utf-8"))
+FLOW_SCHEMA = json.loads((ROOT / "schema" / "today-flow-1.3.0.json").read_text("utf-8"))
 CHANGES_SCHEMA = json.loads((ROOT / "schema" / "changes-1.1.0.json").read_text("utf-8"))
 
 
@@ -250,7 +250,7 @@ def test_with_flow_the_day_document_is_signed_and_matches_the_feed():
     assert client.get("/v1/days/2099-03-01/flow.json").content == body.content
     doc = body.json()
     jsonschema.Draft202012Validator(FLOW_SCHEMA).validate(doc)
-    assert doc["schema_version"] == "1.2.0" and doc["day"] == "2099-03-01"
+    assert doc["schema_version"] == "1.3.0" and doc["day"] == "2099-03-01"
     assert not any(c["withdrawn"] for c in doc["cves"])  # sin --withdrawn, ninguna retirada
 
     latest = json.loads(client.get("/v1/feed/alerts/latest.json").content)
@@ -274,7 +274,7 @@ def test_with_flow_the_day_document_is_signed_and_matches_the_feed():
 
 
 def test_withdrawn_flow_marks_the_rejected_cve_and_keeps_its_level():
-    """`--withdrawn` (VS-DATA-3B): CVE_C retirada con nivel, en latest.json y en el documento 1.2.0.
+    """`--withdrawn` (VS-DATA-3B): CVE_C retirada con nivel, en latest.json y en el flujo del día.
 
     Es lo que mira el e2e de «retiradas con documento»: el portal resta las retiradas con nivel.
     """

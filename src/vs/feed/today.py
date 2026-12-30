@@ -35,6 +35,9 @@ Esquema 1.2.0 (segunda enmienda, D3-4 de VS-DATA-3B): solo añade `cves[].withdr
 CVE retirada que ya se guarda (`CveOfDay.withdrawn`). `counts` y `discard_reason` no cambian: una
 retirada con nivel sigue contando en su nivel y como `alerted` (el esquema lo exige). El portal
 resta las retiradas con nivel con este campo.
+
+Esquema 1.3.0: amplía `device_type` y sus contadores a doce tipos, sin cambiar el nivel.
+El desglose incluye todas las CVE ingeridas, aunque se recorte la lista publicada.
 """
 
 from __future__ import annotations
@@ -53,7 +56,7 @@ from vs.feed.osv import ID_RE, alert_id, canonical_bytes, ts
 from vs.sources.base import is_cve_id
 from vs.sources.health import SourceHealth
 
-SCHEMA_VERSION = "1.2.0"
+SCHEMA_VERSION = "1.3.0"
 KIND = "today-flow"
 TODAY_PATH = "/v1/today/flow.json"
 DAY_PATH_RE = re.compile(r"/v1/days/(\d{4}-\d{2}-\d{2})/flow\.json")
@@ -207,6 +210,7 @@ class CveOfDay:
     product: str | None = None
     category: str | None = None  # del producto expuesto (`exposed-products.yaml`), si casa
     cpes: tuple[str, ...] = ()
+    classified_type: str | None = None  # voto de todos los productos abiertos, si se cargaron
 
 
 @dataclass(frozen=True)
@@ -305,7 +309,7 @@ def _source(name: object) -> str:
 
 def device_type(c: CveOfDay, devices: DeviceTypes) -> str:
     """`device_type` de una CVE del día: categoría del expuesto y, si no, la tabla."""
-    return devices.classify(c.category, [c.vendor], [c.product], c.cpes)
+    return c.classified_type or devices.classify(c.category, [c.vendor], [c.product], c.cpes)
 
 
 def device_type_counts(cves: Iterable[CveOfDay], devices: DeviceTypes) -> dict[str, int]:

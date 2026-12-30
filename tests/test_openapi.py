@@ -222,9 +222,13 @@ def test_bodies_reference_every_versioned_document_schema(spec):
     expected = {
         "changes-1.1.0.json",
         "feed-1.0.0.json",  # horas selladas anteriores a 1.1.0
-        "feed-1.1.0.json",
-        "alerts-latest-1.1.0.json",
+        "feed-1.2.0.json",
+        "alerts-latest-1.1.0.json",  # firmadas antes de 1.2.0: se sirven sin tocar
+        "alerts-latest-1.2.0.json",
+        "today-flow-1.0.0.json",  # días firmados antes de cada versión
+        "today-flow-1.1.0.json",
         "today-flow-1.2.0.json",
+        "today-flow-1.3.0.json",
     }
     assert targets == expected
 

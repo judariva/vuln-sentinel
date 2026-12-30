@@ -72,6 +72,10 @@ Formats: numbers `1,234`; dates `2026-11-29`; times in UTC, 24 h.
 | `device.endpoint` | Endpoint |
 | `device.mobile` | Mobile |
 | `device.cloud` | Cloud |
+| `device.web_app` | Web app |
+| `device.library` | Library |
+| `device.iot_ot` | IoT & industrial |
+| `device.os` | Operating system |
 | `device.unknown` | Unclassified |
 | `source.ok` | Up |
 | `source.partial` | Partial |
@@ -391,8 +395,8 @@ Keys that had no row. Values are the ones in `web/src/i18n/`.
 | `guide.sync` | Sync by changes |
 | `reference.changes` | Changes between versions |
 | `reference.changes.accept` | Accept any 1.x schema_version, not one exact version. |
-| `reference.changes.ignore` | Ignore the fields you do not know. |
-| `reference.changes.lead` | Within 1.x only fields are added: nothing is removed or renamed. For anyone reading the feed this means: |
+| `reference.changes.ignore` | Ignore the fields you do not know and accept new device types. |
+| `reference.changes.lead` | Within 1.x only fields and device types are added: nothing is removed or renamed. For anyone reading the feed this means: |
 | `reference.changes.old` | What is already sealed is not rewritten: an old hour may stay at 1.0.0, with its bytes and its signature. |
 | `reference.changes.strict` | Do not validate with a closed schema from an earlier version: the 1.0.0 one rejects new fields. |
 | `reference.col.always` | Always present |
@@ -435,6 +439,7 @@ Keys that had no row. Values are the ones in `web/src/i18n/`.
 | `reference.lead` | Routes, status codes, headers and fields of the public API, version {version} of the contract. Everything comes from the OpenAPI description and the schemas; what the schema does not describe, and the English text, is written by hand. |
 | `reference.no` | No |
 | `reference.older` | Hours with only entries older than 1.1.0 follow the {schema} schema. |
+| `reference.older.signed` | A document signed before this version follows its own schema; the previous one is {schema}. |
 | `reference.openapi` | Download the OpenAPI (YAML) |
 | `reference.params` | Parameters |
 | `reference.params.caption` | Parameters of {path} |

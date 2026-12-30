@@ -61,12 +61,14 @@ import re
 import statistics
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sqlalchemy import delete, insert, text
 from sqlalchemy.orm import Session
 
+from vs.feed.day_devices import open_device_types
 from vs.feed.devices import EMPTY_DEVICE_TYPES, DeviceTypes, normalize_name
 from vs.feed.today import CveOfDay, day_bounds, device_type_counts
 from vs.metrics.store import COST_EUR, DONATIONS_COUNT, DONATIONS_SATS, MetricRow
@@ -221,13 +223,19 @@ def compute_day(
         (r["cve_id"], r["level"]) for r in session.execute(text(q["alerted_cves"]), p).mappings()
     ]
     products = cve_products(session, [c for c, _lv in alerted], lists)
+    start, end = day_bounds(day)
+    cves = load_day(session, start, end, lists).cves
+    types = open_device_types(
+        session, {c for c, _ in alerted} | {c.cve_id for c in cves}, devices, lists
+    )
     items = []
     for cve, level in alerted:
-        vendor, product, category, cpes = products.get(cve, (None, None, None, ()))
-        items.append((level, vendor, devices.classify(category, [vendor], [product], cpes)))
+        vendor = products[cve][0] if cve in products else None
+        items.append((level, vendor, types[cve]))
     rows += alert_breakdown(day, items)
-    start, end = day_bounds(day)
-    rows += ingested_breakdown(day, load_day(session, start, end, lists).cves, devices)
+    rows += ingested_breakdown(
+        day, [replace(c, classified_type=types[c.cve_id]) for c in cves], devices
+    )
 
     for r in session.execute(text(q["detection_time_by_level"]), p).mappings():
         add("detection.p50_minutes", _minutes(r["p50_seconds"]), r["level"])

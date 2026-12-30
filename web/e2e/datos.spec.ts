@@ -261,10 +261,10 @@ function withdrawnOrigin(baseURL: string | undefined) {
 type FlowCve = { id: string; level_final: string; withdrawn?: boolean };
 type Flow = { schema_version: string; complete: boolean; counts: Record<string, number>; cves: FlowCve[] };
 
-test("Retirada con documento 1.2.0: Inicio y En vivo la restan de su nivel y lo dicen (D3-4)", async ({ page, request, baseURL }) => {
+test("Retirada con documento 1.3.0: Inicio y En vivo la restan de su nivel y lo dicen (D3-4)", async ({ page, request, baseURL }) => {
   const origin = withdrawnOrigin(baseURL);
   const flow = await api<Flow>(request, `${origin}/v1/today/flow.json`);
-  expect(flow.schema_version).toBe("1.2.0");
+  expect(flow.schema_version).toBe("1.3.0");
   expect(flow.complete).toBe(true);
   const gone = flow.cves.filter((c) => c.withdrawn === true && c.level_final !== "none");
   expect(gone.length).toBeGreaterThan(0);

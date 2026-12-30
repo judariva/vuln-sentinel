@@ -21,14 +21,14 @@
    "feed": "alerts",
    "generated_at": "2099-03-01T18:00:00Z",
    "kind": "alerts_latest",
-   "schema_version": "1.1.0"
+   "schema_version": "1.2.0"
   },
   "contentType": "application/json",
   "request": "/v1/feed/alerts/latest.json",
   "truncated": true
  },
  "getAlertsLatestSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..ulgplcyRWAfhoKQ4Jhud2NgkRNWY2cnLCxk3Y1C9CNw0tKi900r6Fy-0bg7Ab2FrmzcWGx47JGZI0clcH8mbeA",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..-Y68uAVmOz3zLWNoHfibOgyJMulxCZhs8VH1kavj5QLRt1qZD4AoT8zbBPc1Q3s1p2RX7vSOautOn3DGgJf2Qw",
   "contentType": "application/jose",
   "request": "/v1/feed/alerts/latest.json.jws",
   "truncated": false
@@ -68,7 +68,7 @@
   "truncated": true
  },
  "getChangesSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..MfsrRTASTkI0u8DLYyU7Q47CmH5CdrFWuVYJHuxMxBzMC02fcJnG3SVnhV7m6srIeR2W88J7Am8TBYncbm29rA",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..2HHnZ0mobyAIgZLzNXw14SRwwSTLrzjtQB9kao-1ISBfO1KzEtcAXWsMiE5RsEeIeCD1PZ1j6--97uA98x7Baw",
   "contentType": "application/jose",
   "request": "/v1/feed/all/changes.jws",
   "truncated": false
@@ -139,10 +139,14 @@
     "database": 0,
     "endpoint": 0,
     "firewall_vpn": 0,
+    "iot_ot": 0,
+    "library": 0,
     "mobile": 0,
+    "os": 0,
     "router": 0,
     "server": 3,
-    "unknown": 2
+    "unknown": 2,
+    "web_app": 0
    },
    "discard_counts": {
     "alerted": 3,
@@ -164,7 +168,7 @@
      "documents": 5
     }
    ],
-   "schema_version": "1.2.0",
+   "schema_version": "1.3.0",
    "source_runs": [
     {
      "error_class": null,
@@ -191,7 +195,7 @@
   "truncated": true
  },
  "getDayFlowSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..ElplDaQm8WoqnJ-IDH-KrAPfBCphDurExFXhwuVxjNRKwy26qgpw6EEcPOlOqQ6Z50QNQQtAENwMLDOTcGaf1w",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..xwRMt9WICOnm30xUhhTDOkX0cznzQJCX6PRm7wokWPv2NcjHXM5jJ7nRZdfbSwSdV46xQMc_bE50drY3UhyzWA",
   "contentType": "application/jose",
   "request": "/v1/days/2099-03-01/flow.json.jws",
   "truncated": false
@@ -218,14 +222,14 @@
    ],
    "feed": "all",
    "kind": "digest",
-   "schema_version": "1.1.0"
+   "schema_version": "1.2.0"
   },
   "contentType": "application/json",
   "request": "/v1/digest/2099-03-01.json",
   "truncated": true
  },
  "getDigestSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..3jNTfVjb9C2--xcX1UI6ZTMYfYJhYUcCI2-fQDMa6RNNE4Xm4W4Xvl6uPIDUqmzpt3DsaaEer8ldta4yx_jY1w",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..p588mOdKjUpMa0yZMg_66gBZUZSI4LDloV0TAF5w7s2dLMzpMKZCTs3WI64KEOifIxNsmLSYMLFPPiabI5iP-g",
   "contentType": "application/jose",
   "request": "/v1/digest/2099-03-01.json.jws",
   "truncated": false
@@ -239,8 +243,8 @@
      "kid": "example-2026-01",
      "kty": "EC",
      "use": "sig",
-     "x": "Qb4GXGXTfjxJmJxTPpbwFq0VeTuuHhsFmKCzwnFlaWw",
-     "y": "0EePxv4DxBZyHiPVHcvOQo6WPxTYkQosV3YBEqqaROg"
+     "x": "hJgMOJ4M8S6hb8gcROlWokeDwD4u6xij6XGoQy3jiwk",
+     "y": "kK0tmZ3Lv_k5d0mf14PbFLiiCUJpDe5C0Y5lM6mJCOY"
     }
    ]
   },
@@ -264,7 +268,7 @@
      "month": "2099-02"
     }
    ],
-   "schema_version": "1.1.0",
+   "schema_version": "1.2.0",
    "to": "2099-02"
   },
   "contentType": "application/json",
@@ -283,7 +287,7 @@
      "value": 0.0
     }
    ],
-   "schema_version": "1.1.0",
+   "schema_version": "1.2.0",
    "to": "2099-02-28"
   },
   "contentType": "application/json",
@@ -315,7 +319,7 @@
   "truncated": true
  },
  "getSealedHourSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..5VvzLo-HBO9GqACIZd2rB-Knk5r3_ZJtHsCeNxBEbGzVFH7PYRmD6E0czatxHDJkK9PT-CexGX49sGeC7GXaFQ",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..IM8kpCKku1pHUvi6awt-fpJ-f3jrkjCP-BtHB9cB6r6d8whC4ahWcUywYnMbyGqtNOVTlMKpaZkVqwmk3HJduQ",
   "contentType": "application/jose",
   "request": "/v1/feed/all/changes/2099-03-01T13.json.jws",
   "truncated": false
@@ -386,10 +390,14 @@
     "database": 0,
     "endpoint": 0,
     "firewall_vpn": 0,
+    "iot_ot": 0,
+    "library": 0,
     "mobile": 0,
+    "os": 0,
     "router": 0,
     "server": 3,
-    "unknown": 2
+    "unknown": 2,
+    "web_app": 0
    },
    "discard_counts": {
     "alerted": 3,
@@ -411,7 +419,7 @@
      "documents": 5
     }
    ],
-   "schema_version": "1.2.0",
+   "schema_version": "1.3.0",
    "source_runs": [
     {
      "error_class": null,
@@ -438,7 +446,7 @@
   "truncated": true
  },
  "getTodayFlowSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..-qpH8CqIeP-39H4sFLZR_Tn3rQodtJ07vT5_I6-ieOIp6pHnFaB6HEAWPE8bLXtg3CNPMVXTMj06tqxP959T-Q",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..-WvMVdhOURGLngbF3ejIs74iODPvJtmZt3HbG6p_nXjAa_mcM5HSSNvEn34-0KpeAA8ag9jXWhUgNwo034ErNw",
   "contentType": "application/jose",
   "request": "/v1/today/flow.json.jws",
   "truncated": false
@@ -577,7 +585,7 @@
   "truncated": true
  },
  "getVulnSignature": {
-  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..kpawSW0gAgJajJ3XiorUdhvkRLspu8Wg5lD_758ARFasTPNQYQVNfvEkwD0h6g3hSwo0j4lxwkGKpmH2Ecf7wQ",
+  "body": "eyJhbGciOiJFUzI1NiIsImI2NCI6ZmFsc2UsImNyaXQiOlsiYjY0Il0sImtpZCI6ImV4YW1wbGUtMjAyNi0wMSJ9..iCwTB1LQfJryPAQGq_BeBEnjjvlNydTz0ZULC40-74fdWj4WeQthAKOjOQusqQnXEoadB3dEHLP__VvMq9gFlg",
   "contentType": "application/jose",
   "request": "/v1/vulns/VS-CVE-2099-1001.json.jws",
   "truncated": false

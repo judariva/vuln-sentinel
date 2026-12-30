@@ -26,11 +26,11 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from vs.feed.config import OSV_SCHEMA_VERSION
-from vs.feed.devices import normalize_name
+from vs.feed.devices import DeviceTypes, classification_name, normalize_name
 from vs.rules.engine import LevelChange
 from vs.rules.exploit import EXPLOIT_KIND, exploit_rules, poc_status
 from vs.rules.levels import Level
-from vs.rules.lists import EMPTY_LISTS, RuleLists
+from vs.rules.lists import EMPTY_LISTS, ProductRef, RuleLists, producto_expuesto
 from vs.sources.base import Entity, Record, is_cve_id
 
 ID_PREFIX = "VS-"
@@ -581,6 +581,76 @@ def build_record(
         if normalize_name(name) is not None:
             ext[key] = normalize_name(name)
     return doc
+
+
+def _identifiers(value: Any) -> list[str]:
+    values = value if isinstance(value, list | tuple) else [value]
+    return [v for v in values if isinstance(v, str) and v.strip()]
+
+
+def product_items(records: Iterable[Record]) -> list[dict[str, Any]]:
+    """Productos en orden de entrada, cada uno con sus propios indicios de clasificación.
+
+    El resumen CVE suele repetir el primer afectado: solo se usa si faltan afectados
+    con datos útiles. En último término se usa el producto de KEV, nunca campos sueltos.
+    """
+    affected, summaries, kev = [], [], []
+    cwes: set[str] = set()  # el tipo de fallo es de la CVE: vale para todos sus productos
+    for r in records:
+        v = r.value
+        vendor = v.get("vendor")
+        if r.entity is Entity.VULNERABILITY or r.kind == "kev_cisa":
+            cwes.update(c for c in v.get("cwe") or v.get("cwes") or [] if isinstance(c, str))
+        if r.entity is Entity.AFFECTED_PRODUCT:
+            dest = affected
+        elif r.entity is Entity.VULNERABILITY:
+            dest = summaries
+        elif r.entity is Entity.SIGNAL and r.kind == "kev_cisa":
+            dest = kev
+            vendor = v.get("vendor_project")
+        else:
+            continue
+        product = v.get("product")
+        cpes, purls = _identifiers(v.get("cpe")), _identifiers(v.get("purl"))
+        category = v.get("category")
+        if normalize_name(vendor) or classification_name(product) or cpes or purls or category:
+            item = dict(vendor=vendor, product=product, cpes=cpes, purls=purls, category=category)
+            if dest is affected:
+                if not purls and (eco := osv_ecosystem(r)):
+                    item["ecosystem"] = eco.lower()
+                elif isinstance(v.get("ecosystem"), str):  # `collectionURL` de CVE 5
+                    item["collection"] = v["ecosystem"]
+                versions = {
+                    ver["version"]
+                    for rng in v.get("ranges") or []
+                    if isinstance(rng, Mapping) and rng.get("type") == "cve5"
+                    for ver in rng.get("versions") or []
+                    if isinstance(ver, Mapping)
+                    and ver.get("status") == "affected"
+                    and not ("lessThan" in ver or "lessThanOrEqual" in ver)
+                    and isinstance(ver.get("version"), str)
+                    and ver["version"]
+                }
+                if len(versions) > 1:
+                    item["version_count"] = len(versions)
+            dest.append(item)
+    items = affected or summaries or kev
+    if cwes:
+        for item in items:
+            item["cwes"] = sorted(cwes)
+    return items
+
+
+def records_device_type(records: Iterable[Record], devices: DeviceTypes, lists: RuleLists) -> str:
+    """Clasifica los productos de los hechos ya filtrados para la audiencia."""
+    items = product_items(records)
+    for item in items:
+        refs = [ProductRef(item["vendor"], item["product"])]
+        refs.extend(ProductRef(cpe=c) for c in item["cpes"])
+        refs.extend(ProductRef(purl=p) for p in item["purls"])
+        if exposed := producto_expuesto(refs, lists):
+            item["category"] = exposed.category
+    return devices.classify(items=items)
 
 
 def product_names(records: Iterable[Record]) -> tuple[list[Any], list[Any], list[str]]:

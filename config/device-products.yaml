@@ -1,0 +1,2426 @@
+# Tabla de productos y fabricantes para `device_type`: complemento de device-types.yaml, cuyas reglas
+# mandan sobre esta. Solo recoge lo que las reglas no resuelven.
+#
+# Procedencia (30-12-2026): los productos del catálogo KEV y de las CVE publicadas del 27 al 30 de
+# diciembre, etiquetados por dos modelos de familias distintas por separado. Entra solo lo que
+# coincide; las discrepancias del catálogo KEV se resolvieron a mano, y 260 productos más se
+# etiquetaron a mano desde el principio. En `vendors`, fabricantes
+# cuyos productos son todos de un tipo. Se edita como cualquier otra configuración: nombres en
+# minúsculas y normalizados (`vs.feed.devices.normalize_name`).
+
+version: 1
+products:
+  cloud:
+    aviatrix:
+    - controllers
+    devopspolis:
+    - secrets-replicator
+    esm-dev:
+    - esm.sh
+    foxit software inc.:
+    - account.foxit.com
+    - adminconsole.foxit.com
+    - pdfonline.foxit.com
+    google cloud:
+    - dataproc metastore
+    gpustack:
+    - gpustack
+    halo service solutions:
+    - halopsa
+    ibm:
+    - cloud pak for data
+    microsoft:
+    - application insights profiler
+    - copilot chat (microsoft edge)
+    - copilot cowork
+    - copilot web
+    - dynamics 365
+    - dynamics 365 customer voice
+    - entra
+    - entra device registration
+    - microsoft 365 admin center
+    - microsoft 365 word copilot
+    - microsoft bing images
+    - microsoft bookings
+    - microsoft clarity
+    - microsoft copilot
+    - microsoft cost management
+    - microsoft devices pricing program
+    - microsoft dynamics 365
+    - microsoft dynamics 365 (online)
+    - microsoft dynamics 365 business central 2024 release wave 2
+    - microsoft dynamics 365 business central 2026 release wave 1
+    - microsoft entra
+    - microsoft entra application proxy
+    - microsoft entra provisioning service
+    - microsoft global secure access (gsa)
+    - microsoft graph
+    - microsoft power pages
+    - microsoft power platform
+    - microsoft purview
+    - microsoft purview data governance
+    - microsoft purview ediscovery
+    - partner center
+    - payment orchestrator service
+    - power pages
+    - profile data roaming service (pdrs)
+    - service fabric
+    - surface management services
+    netskope inc.:
+    - netskope private access
+    optimizely:
+    - web experimentation
+    red hat:
+    - confidential compute attestation
+    - multicluster global hub
+    - red hat connectivity link 1.5
+    sap:
+    - commerce cloud
+    suse:
+    - kubewarden
+    vestel:
+    - smart life api
+  database:
+    adminer:
+    - adminer
+    apache:
+    - hugegraph-server
+    - kylin
+    - solr
+    claris:
+    - filemaker server
+    hexacluster:
+    - pg_dbms_job
+    ibm:
+    - infosphere biginsights
+    zaneris:
+    - passenger
+  endpoint:
+    aaronsb:
+    - obsidian-mcp-plugin
+    asus:
+    - live update
+    atari800:
+    - atari800
+    audinate:
+    - dante discovery
+    beautifulrem:
+    - tdl-next
+    bytedz:
+    - pclink
+    check point:
+    - smartconsole
+    codexu:
+    - notegen
+    cybertimon:
+    - rapidraw
+    dell:
+    - dbutil driver
+    dkratzert:
+    - finalcif
+    easybyte software:
+    - konga
+    epic games inc.:
+    - epic games psyonix rocket league
+    expresslrs:
+    - expresslrs-configurator
+    exterro:
+    - ftk imager
+    fortra:
+    - cobalt strike
+    fujifilm business innovation korea:
+    - simple scanner utility
+    gnome:
+    - evolution
+    gnu:
+    - emacs
+    gumengyu:
+    - music-you
+    horsicq:
+    - die-engine
+    icosa-foundation:
+    - open-brush
+    iflytek:
+    - astron-rpa
+    igel:
+    - igel os
+    - igel os 12
+    intel:
+    - active management technology (amt), small business technology (sbt), and standard manageability
+    justice av solutions:
+    - viewer
+    kde:
+    - ark
+    - calligra
+    - kdeconnect
+    - okular
+    kofax:
+    - power pdf
+    lakeside software, llc.:
+    - systrack agent
+    mcafee:
+    - mcafee total protection (mtp)
+    microsoft:
+    - age of empires ii definitive edition game
+    - ancillary function driver (afd.sys)
+    - app installer
+    - atm font driver
+    - azure iot explorer
+    - azure storage explorer
+    - defender
+    - directx
+    - directx graphics kernel (dxgkrnl)
+    - dwm core library
+    - graphics component
+    - graphics device interface (gdi)
+    - input method editor (ime) japanese
+    - internet key exchange (ike) service extensions
+    - malware protection engine
+    - microsoft autoupdate for mac
+    - microsoft defender antimalware platform
+    - microsoft defender for endpoint edr sensor
+    - microsoft defender for endpoint for linux
+    - microsoft lync 2013 service pack 1
+    - microsoft paint
+    - microsoft project 2010 service pack 2
+    - mpeg-2 video extension
+    - mshtml
+    - power automate agent for virtual desktops
+    - project
+    - publisher
+    - silverlight
+    - skype for business
+    - smartscreen prompt
+    - streaming service
+    - streaming service proxy
+    - sysinternals suite
+    - task scheduler
+    - update notification manager
+    - web media extensions
+    - webp image extension
+    - winverifytrust function
+    - xbox gaming services
+    - xml core services
+    motex:
+    - lanscope endpoint manager
+    multica-ai:
+    - multica
+    muse group:
+    - musehub
+    nt1m:
+    - livemarks
+    passmark software:
+    - performancetest
+    qianxin:
+    - qax security
+    qiyou:
+    - iyouinstaller
+    refresh-bio:
+    - kmc
+    rmalright:
+    - trcc
+    rustdesk:
+    - rustdesk
+    seagull software, llc.:
+    - bartender 2021
+    septeo it solutions:
+    - upsignon
+    siemens:
+    - software center
+    skysea:
+    - client view
+    srimax:
+    - output messenger
+    stellar cyber:
+    - agent sensor
+    teamt5:
+    - threatsonar anti-ransomware
+    trend micro:
+    - apex one
+    - apex one and apex one as a service
+    - apex one and officescan
+    - apex one and worry-free business security
+    - apex one, apex one as a service, and worry-free business security
+    - apex one, officescan and worry-free business security agents
+    - apex one, officescan, and worry-free business security
+    - officescan
+    trueconf:
+    - client
+    tubitak bilgem:
+    - pardus certificate manager
+    winfrigate:
+    - frigate 3 professional
+    xcitium (formerly comodo security solutions):
+    - comodo internet security
+    zaproxy:
+    - zap-extensions
+    zucchetti s.p.a.:
+    - firmacheck
+  firewall_vpn:
+    barracuda networks:
+    - multiple products
+    beyondtrust:
+    - privileged remote access (pra) and remote support (rs)
+    - remote support
+    - remote support (rs) and privileged remote access (pra)
+    check point:
+    - multiple products
+    - quantum security gateways
+    - security gateway
+    cisco:
+    - expressway series
+    eg secure solutions:
+    - siteguard server edition
+    fatpipe:
+    - warp, ipvpn, and mpvpn software
+    fortinet:
+    - fortisandbox
+    - multiple products
+    haproxy:
+    - haproxy
+    ivanti:
+    - endpoint manager cloud service appliance (epm csa)
+    - virtual traffic manager
+    microsoft:
+    - forefront threat management gateway (tmg)
+    panabit:
+    - smart application gateway
+    pangolin:
+    - pangolin
+    progress:
+    - kemp loadmaster
+    - loadmaster
+    secomea:
+    - gatemanager
+    sonicwall:
+    - secure remote access (sra)
+    sophos:
+    - cyberoamos
+    - sfos
+    - web appliance
+    systancia:
+    - cyberelements gate
+    tg123:
+    - sshpiper
+    zyxel:
+    - multiple products
+  iot_ot:
+    3cky:
+    - mbusd
+    apache software foundation:
+    - apache nimble
+    apple:
+    - homepod
+    arm:
+    - trusted firmware
+    d-link:
+    - dnr-322l
+    dassault systemes:
+    - delmia apriso
+    emqx:
+    - neuron
+    four-faith:
+    - f2a16
+    - water conservancy informatization platform
+    g4klx:
+    - dstarrepeater
+    gemmy industries:
+    - orchestra of lights indoor wifi hub
+    god-jason:
+    - iot-master
+    goyourlife:
+    - golife care x
+    grandstream:
+    - ucm6200
+    intelbras:
+    - im3 c
+    iotsharp:
+    - iotsharp
+    lantronix:
+    - eds5000
+    milesight:
+    - ncr/camera
+    mitel:
+    - sip phones
+    nasa:
+    - core flight system
+    osmocom:
+    - osmo-pcu
+    realtek:
+    - ap-router sdk
+    - jungle software development kit (sdk)
+    - sdk
+    riclolsen:
+    - oshmi
+    seiko epson:
+    - l6490
+    seiko epson corporation:
+    - web config
+    sony:
+    - xav-ax5500
+    sony electronics inc.:
+    - sony bravia digital signage
+    sunhillo:
+    - sureline
+    symetrix:
+    - edge audio dsp
+    tinycontrol:
+    - tinycontrol lan controller v
+    u-boot:
+    - u-boot
+    universidad de chile:
+    - suchai flight software
+    volumio:
+    - volumio
+    yealink:
+    - vcm36-w
+    - wpp30
+  library:
+    129tyc:
+    - istanbul-middleware-ts
+    3breadt:
+    - dd-plist
+    academysoftwarefoundation:
+    - openexr
+    acsone:
+    - msgraphfs
+    adobe:
+    - blazeds
+    aegra:
+    - aegra-cli
+    affaan-m:
+    - ecc
+    ahknight:
+    - httpsig
+    ai-action:
+    - code-ollama
+    ail-project:
+    - lacuscore
+    air-verse:
+    - air
+    akitaonrails:
+    - ai-jail
+    allenai:
+    - allennlp
+    alsa-project:
+    - alsa-lib
+    amazon:
+    - djl
+    andyyyy64:
+    - whichllm
+    anyscale, inc:
+    - ray
+    apache:
+    - axis
+    - shiro
+    apache software foundation:
+    - apache beam elasticsearchio
+    - apache calcite avatica
+    - apache camel
+    - apache httpcomponents core
+    - apache mina sshd
+    - apache skywalking python agent
+    appcircleio:
+    - appcircle-cache-push-component
+    appneta:
+    - tcpreplay
+    aquasecurity:
+    - trivy
+    arangodb:
+    - python-arango
+    - python-arango-async
+    artifex:
+    - ghostscript
+    artifex software:
+    - ghostscript
+    automattic:
+    - mongoose
+    axelor:
+    - axelor-open-platform
+    bellard:
+    - quickjs
+    benavlabs:
+    - fastapi-boilerplate
+    bentoml:
+    - bentoml
+    berriai:
+    - litellm
+    bioexcel:
+    - biobb_common
+    browser-use:
+    - browser-use
+    bufbuild:
+    - protoc-gen-validate
+    busybox:
+    - busybox
+    canner:
+    - wrenai
+    cardforest:
+    - key-path
+    chainguard:
+    - melange
+    charmbracelet:
+    - crush
+    christianhelle:
+    - refitter
+    claude-did-this:
+    - mcpcontrol
+    coding-solo:
+    - godot-mcp
+    cohere:
+    - cohere-terrarium
+    computationalphysiology:
+    - cardiac-geometries
+    convex:
+    - convex-auth
+    corydolphin:
+    - flask-cors
+    crystal shard:
+    - http-protection
+    curl:
+    - curl
+    cwalter-at:
+    - freemodbus
+    danielpalme:
+    - reportgenerator
+    dariol83:
+    - ccsds
+    davidmoreno:
+    - onion
+    deeplook:
+    - svglib
+    digitalbazaar:
+    - forge
+    djvu:
+    - djvulibre
+    dmg mori digital co., ltd. / nxtech co., ltd.:
+    - cente mqttc
+    dromara:
+    - warm-flow
+    elpheria:
+    - rpc-websockets
+    emilstenstrom:
+    - justhtml
+    eprosima:
+    - fast-dds
+    ericlbuehler:
+    - mistral.rs
+    eugeny:
+    - russh
+    fgmacedo:
+    - python-statemachine
+    filosottile:
+    - mkcert
+    frappe:
+    - frappe
+    freeswitch:
+    - sofia-sip
+    fujitsu research:
+    - onecompression
+    fuma-nama:
+    - fumadocs-openapi
+    gggeek:
+    - phpxmlrpc
+    gitleaks:
+    - gitleaks
+    giuliorossetti:
+    - ndlib
+    gnu:
+    - bourne-again shell (bash)
+    - gnu c library
+    gohugoio:
+    - hugo
+    google:
+    - brotli
+    - dawn
+    - skia
+    - tensorflow federated
+    gpac:
+    - gpac/gpac
+    gradio-app:
+    - gradio
+    - safehttpx
+    gurux:
+    - guruxdlms.c
+    horde:
+    - vfs
+    http-party:
+    - http-proxy
+    humanwhocodes:
+    - humanfs
+    ianare:
+    - exifread
+    imerica:
+    - dj-rest-auth
+    imohitmayank:
+    - jaal
+    inverz solutions:
+    - inverz/shield
+    itfoxtec:
+    - itfoxtec.identity.saml2
+    izhaorui:
+    - zr.admin.net
+    j9t:
+    - html-minifier
+    jackc:
+    - pgx
+    jacobtims:
+    - filament-breezy
+    jbest84:
+    - nuglify
+    jelmer:
+    - dulwich
+    jenkins:
+    - jenkins stapler web framework
+    jgravelle:
+    - jcodemunch-mcp
+    jianshuo:
+    - ccglass
+    kellyselden:
+    - rfc6902-ordered
+    kitware:
+    - metaio
+    kludex:
+    - starlette
+    laughingman7743:
+    - pyathena
+    live networks, inc.:
+    - live555
+    localdevices:
+    - pyorc
+    lookyloo:
+    - lookyloo-models
+    - playwrightcapture
+    lucee:
+    - lucee
+    lunar:
+    - lunarphp/core
+    markokr:
+    - rarfile
+    masterkale:
+    - simplewebauthn
+    meta:
+    - react server components
+    meta platforms, inc:
+    - roxygen
+    mganss:
+    - htmlsanitizer
+    michaelrsweet:
+    - pdfio
+    microsoft:
+    - aspire.cli
+    - aspire.hosting
+    - aspnetcore.odata
+    - azure core shared client library for python
+    - azure mcp server tools 1.0.0 (npm)
+    - azure sdk for java
+    - azure storage blobs client library for .net
+    - azure/msal-node
+    - dotnet-debug
+    - enhanced cryptographic provider
+    - github copilot cli
+    - mcp-gateway
+    - microsoft gdk
+    - microsoft identity client for nodejs
+    - microsoft.aspnetcore.grpc.jsontranscoding
+    - microsoft.aspnetcore.mvc.newtonsoftjson
+    - microsoft.aspnetcore.webutilities
+    - microsoft.data.sqlclient 6.1
+    - microsoft.dotnet-scaffold version 10.0
+    - microsoft.powershell.archive 1.2.2.0
+    - microsoft.powershell.platyps 1.0
+    - mscomctl.ocx
+    - powershell core 6.0
+    - python extension for visual studio code
+    - skiasharp
+    - system.formats.cbor
+    - system.net.http.winhttphandler
+    - system.security.cryptography.cose
+    - visual basic for applications (vba)
+    - visual studio code - live preview extension
+    - visual studio code - mssql extension
+    - windows sdk
+    mistralai:
+    - mistral-vibe
+    modelscope:
+    - modelscope
+    mozman:
+    - ezdxf
+    nasa:
+    - fprime
+    nerves-project:
+    - uboot_env
+    nic13gamer:
+    - better-upload
+    nodemailer:
+    - nodemailer
+    nottelabs:
+    - notte
+    nousresearch:
+    - hermes agent
+    ntlk:
+    - ntlk
+    only-cli:
+    - oc
+    openeebus project:
+    - openeebus
+    oracle:
+    - adf faces
+    osgeo:
+    - gdal
+    - jai-ext
+    oumi-ai:
+    - oumi
+    overblog:
+    - graphqlbundle
+    owasp:
+    - cve-lite-cli
+    paragonie:
+    - easydb
+    patriksimek:
+    - vm2
+    perryts:
+    - perry
+    peterdsharpe:
+    - aerosandbox
+    philfitters:
+    - kafe2
+    pierreinglebert:
+    - json-merge-patch
+    pinterest:
+    - pymemcache
+    plank:
+    - laravel-mediable
+    postalsys:
+    - imapflow
+    prefecthq:
+    - fastmcp
+    progress:
+    - asp.net ajax and sitefinity
+    - telerik ui for asp.net ajax
+    project monai:
+    - monai label
+    pwwang:
+    - liquidpy
+    pydantic:
+    - pydantic-ai-harness
+    python software foundation:
+    - cpython
+    qchateau:
+    - cbitstruct
+    quantizor:
+    - markdown-to-jsx
+    rasahq:
+    - rasa
+    ratal:
+    - mdfreader
+    red hat:
+    - jboss richfaces framework
+    - jboss seam 2
+    rembish:
+    - textatanycost
+    robrichards:
+    - xmlseclibs
+    rogerbinns:
+    - apsw
+    rti:
+    - connext professional
+    ruslandoga:
+    - mua
+    samba:
+    - talloc
+    seldomqa:
+    - lounger
+    sentientwaffle:
+    - feed-read
+    sh0ji:
+    - git-tags-remote
+    siemens:
+    - jt open
+    - mendix runtime v10
+    simoncropp:
+    - replicant
+    smbwain:
+    - checkeasy
+    smenikdov:
+    - smenikdov/libreoffice-convert
+    smithyhq:
+    - sqladmin
+    smodels:
+    - smodels
+    snyk:
+    - sweater-comb
+    soxoj:
+    - maigret
+    spatie:
+    - laravel-medialibrary
+    stevermeister:
+    - ngx-cookie-service-ssr
+    strukto-ai:
+    - mirage
+    sunng87:
+    - pgwire
+    tabatkins:
+    - railroad-diagrams
+    tedeh:
+    - jayson
+    tefra:
+    - xsdata
+    tencent:
+    - apijson
+    - ncnn
+    the hdf group:
+    - hdf5
+    tomas:
+    - needle
+    tomojitakasu:
+    - rtklib
+    topoteretes:
+    - cognee
+    tornadoweb:
+    - tornado
+    trycua:
+    - cua
+    tryghost:
+    - ghost-cli
+    twig:
+    - twig/twig
+    ueberdosis:
+    - tiptap-php
+    validator:
+    - validator
+    vercel-labs:
+    - wterm
+    vitroid:
+    - cif2ice
+    vmware:
+    - spring cloud gateway
+    - spring framework
+    vmware tanzu:
+    - spring cloud
+    - spring data commons
+    wpengine:
+    - faustjs
+    wummel:
+    - patool
+    yob:
+    - pdf-reader
+  mobile:
+    arm:
+    - mali gpu kernel driver
+    - mali graphics processing unit (gpu)
+    bimser cozum yaz l m ticaret a.s.:
+    - eba mobil uygulama
+    code aurora:
+    - acdb audio driver
+    hangzhou shandong information service:
+    - shandong school app
+    kfintech:
+    - kfinkart application
+    microsoft:
+    - microsoft teams
+    qualcomm:
+    - snapdragon auto, snapdragon compute, snapdragon connectivity, snapdragon consumer iot, snapdragon
+      industrial iot, snapdragon mobile, snapdragon voice & music, snapdragon wearables
+    rocket.chat:
+    - mobile
+    samsung mobile:
+    - smart switch
+    simalliance:
+    - toolbox browser
+    telemessage:
+    - tm sgnl
+    twilio:
+    - authy
+    ubiquiti labs:
+    - vn photo & video editor
+  os:
+    gnu:
+    - gnu bash
+    microsoft:
+    - azl3 kernel 6.6.161.1-1
+    - linux kernel - microsoft mana network driver
+    netbsd:
+    - src
+    openbsd:
+    - src
+    oracle:
+    - solaris
+    - solaris and zettabyte file system (zfs)
+    red hat:
+    - automatic bug reporting tool
+    - polkit
+    - red hat hardened images
+    sudo:
+    - sudo
+  router:
+    asus:
+    - routers
+    - rt-ax55 routers
+    belden:
+    - garrettcom magnum 6k and 10k managed switches
+    - hirschmann hilcos
+    broadcom:
+    - brocade fabric os
+    cisco:
+    - catalyst sd-wan
+    - catalyst sd-wan controller and manager
+    - catalyst sd-wan manager
+    - rv series routers
+    - sd-wan
+    - small business rv series routers
+    - small business rv160, rv260, rv340, and rv345 series routers
+    - small business rv320 and rv325 dual gigabit wan vpn routers
+    - small business rv320 and rv325 routers
+    - vpn routers
+    citrix:
+    - netscaler sd-wan enterprise, cloudbridge virtual wan, and xenmobile server
+    - sd-wan and netscaler
+    d-link:
+    - routers
+    d-link and trendnet:
+    - multiple devices
+    edimax technology co., ltd.:
+    - edimax gs-5008pl
+    extreme networks:
+    - aerohive hiveos
+    gl.inet:
+    - ar150
+    netis:
+    - nc63
+    - wf2419 devices
+    - wf2419e
+    sierra wireless:
+    - airlink aleos
+    tp-link systems inc.:
+    - deco be11000 v2
+    - deco w8100 v1.6
+    - deco x50-5g v1
+    - m8200 (eu) v1.0
+    trendnet:
+    - tew-632brp
+    - tew-673gru
+    ubiquiti:
+    - airos
+    - unifi os
+    vantiva:
+    - sbg10
+    versa:
+    - concerto
+    - director
+    vmware:
+    - sd-wan edge
+    zyxel:
+    - emg2926 routers
+    - gs1900 series switches
+    - p660hn-t1a routers
+  server:
+    acronis:
+    - cyber infrastructure (aci)
+    adguardteam:
+    - adguardhome
+    alcatel:
+    - omnipcx enterprise
+    amir20:
+    - dozzle
+    apache:
+    - apisix
+    - flink
+    - rocketmq
+    - spark
+    appleboy:
+    - gorush
+    argo project:
+    - argo cd
+    arkeep-io:
+    - arkeep
+    atlassian:
+    - crowd and crowd data center
+    aviatrix:
+    - aviatrix controller
+    barracuda networks:
+    - barracuda email security gateway (esg)
+    - email security gateway (esg)
+    - email security gateway (esg) appliance
+    binwiederhier:
+    - ntfy
+    bluenviron:
+    - mediamtx
+    bravura security:
+    - bravura security fabric
+    broadcom:
+    - vmware aria operations
+    - vmware aria operations and vmware tools
+    camunda:
+    - camunda 8
+    cartography-cncf:
+    - cartography
+    cisco:
+    - broadworks
+    - hyperflex hx
+    - prime data center network manager (dcnm)
+    - secure access control system (acs)
+    - smart licensing utility
+    citrix:
+    - content collaboration
+    - session recording
+    - sharefile
+    coder:
+    - coder
+    concordium:
+    - concordium-node
+    connectwise:
+    - screenconnect
+    convertigo:
+    - convertigo
+    cube-js:
+    - cube
+    cyberpersons:
+    - cyberpanel
+    d-link:
+    - multiple nas devices
+    dagu-org:
+    - dagu
+    datahub-project:
+    - datahub
+    declaration software:
+    - powersyncpro
+    dell:
+    - idrac service module for windows
+    - openmanage ansible modules
+    - recoverpoint for virtual machines (rp4vms)
+    - unisphere for powermax
+    docusnap:
+    - docusnap
+    draytek:
+    - vigorconnect
+    eclipse foundation:
+    - eclipse ditto
+    embedthis:
+    - goahead
+    entrust corporation:
+    - instant financial issuance (if)
+    f4fxl:
+    - dstargateway
+    f5:
+    - ai guardrails and red team
+    forgerock:
+    - access management (am)
+    fortra:
+    - goanywhere mft
+    gaul:
+    - s3proxy
+    geopython:
+    - pygeoapi
+    gnu:
+    - inetutils
+    go-vela:
+    - vela
+    greenbone:
+    - gvmd
+    haivision:
+    - streamhub
+    hcl software:
+    - bigfix patch management
+    hewlett packard (hp):
+    - openview network node manager
+    - procurve manager (pcm), pcm+, identity driven manager (idm), and application lifecycle management
+    hewlett packard enterprise (hpe):
+    - oneview
+    hitachi:
+    - ha monitor option
+    - hitachi replication manager
+    - hitachi volume replication driver for linux
+    hitachi vantara llc:
+    - hcp
+    ibm:
+    - control center
+    - data risk manager
+    - devops deploy
+    - security verify bridge directory sync
+    - sterling b2b integrator standard edition
+    ignite realtime:
+    - openfire
+    ivanti:
+    - mobileiron multiple products
+    jenkins:
+    - matrix project plugin
+    - script security plugin
+    jhuckaby:
+    - cronicle
+    kamailio:
+    - kamailio
+    kestra-io:
+    - kestra
+    lg:
+    - n1a1 nas
+    litespeed:
+    - cpanel plugin
+    louislam:
+    - uptime-kuma
+    mar10:
+    - wsgidav
+    marcpope:
+    - borgbackupserver
+    maximhq:
+    - bifrost
+    micro focus:
+    - micro focus access manager
+    - operation bridge reporter (obr)
+    microsoft:
+    - azure connected machine agent
+    - configuration manager
+    - http protocol stack
+    - http.sys
+    - hyper-v remotefx
+    - kerberos key distribution center (kdc)
+    - microsoft
+    - microsoft configuration manager
+    - microsoft configuration manager 2603
+    - microsoft dynamics nav 2017
+    - microsoft entra connect
+    - microsoft hpc pack 2016
+    - netlogon
+    - open management infrastructure (omi)
+    - remote desktop services
+    - smbv1
+    - smbv3
+    - windows admin center
+    miko:
+    - mikopbx
+    mitel:
+    - micollab and mivoice
+    - micollab, mivoice business express
+    mkj:
+    - dropbear
+    nec platforms, ltd:
+    - uc suite contact center, uc suite incontrol
+    netgear:
+    - prosafe network management system
+    netwrix:
+    - auditor
+    nextgen healthcare:
+    - mirth connect
+    nokia:
+    - cloud operations manager
+    north grid:
+    - proself
+    nsqio:
+    - nsq
+    nvidia:
+    - ufm enterprise - ga
+    octelium:
+    - octelium
+    omnissa:
+    - workspace one uem
+    openairinterface:
+    - oai-cn5g-smf
+    - oai-cn5g-udr
+    openstatushq:
+    - openstatus
+    openwave messaging limited:
+    - webtop media transcoder
+    oracle:
+    - bi publisher (formerly xml publisher)
+    - fusion middleware
+    - multiple products
+    - virtualbox
+    palo alto networks:
+    - expedition
+    papercut:
+    - mf/ng
+    - papercut ng, papercut mf
+    pegaprox:
+    - project-pegaprox
+    perforce:
+    - helix authentication service
+    - puppet enterprise
+    phaag:
+    - nfdump
+    phpipam:
+    - phpipam
+    ping identity:
+    - pingam
+    polterguy:
+    - mcp
+    pouzor:
+    - homelable
+    projectnessie:
+    - nessie
+    qnap systems:
+    - helpdesk
+    quantum:
+    - catdv
+    quest:
+    - kace system management appliance
+    - kace systems management appliance (sma)
+    rapid7:
+    - velociraptor
+    raylabshq:
+    - gitea-mirror
+    red hat:
+    - amq broker 7.14 for rhel 9
+    - ebpf manager 0.6.1
+    - openshift api for data protection
+    - red hat openshift container platform 4.22
+    - rhel-9 based middleware containers
+    - service telemetry framework 1.5
+    rsa:
+    - authentication manager
+    samugit83:
+    - redamon
+    sangoma:
+    - switchvox
+    sap:
+    - multiple products
+    - netweaver
+    - netweaver as abap and abap platform
+    - solution manager
+    senseunit:
+    - dumbproxy
+    skyhook-io:
+    - radar
+    skyline communications:
+    - dataminer
+    smartertools:
+    - smartermail
+    solarwinds:
+    - orion
+    - virtualization manager
+    soliton systems k.k:
+    - filezen
+    sonicwall:
+    - sonicwall email security
+    splunk:
+    - enterprise
+    svarshavchik:
+    - courier imap
+    symantec:
+    - symantec messaging gateway
+    synacor:
+    - zimbra collaborate suite (zcs)
+    terramaster:
+    - terramaster os
+    thoas:
+    - picfit
+    thomaspoignant:
+    - go-feature-flag
+    tibco:
+    - jasperreports
+    trend micro:
+    - apex central
+    trueconf:
+    - server
+    ubiquiti inc:
+    - unifi network application
+    ubiquiti, inc.:
+    - aircontrol
+    unraid:
+    - unraid
+    valeriansaliou:
+    - vigil
+    veraison:
+    - services
+    vms software:
+    - tcp/ip services
+    vmware:
+    - aria operations for networks
+    - multiple products
+    - tools
+    - vrealize operations manager api
+    - workspace one access and identity manager
+    wangwanjie:
+    - gately
+    webpros:
+    - cpanel
+    woodpecker-ci:
+    - woodpecker
+    yealink:
+    - device management
+    yusing:
+    - godoxy
+    zoho:
+    - desktop central
+  web_app:
+    0xjacky:
+    - nginx-ui
+    acclaim systems:
+    - usaherds
+    adastracrypto:
+    - cryptocurrency donation box bitcoin & crypto donations
+    ademcan:
+    - cansnippet
+    adobe:
+    - adobe experience manager 6.5 lts
+    - adobe experience manager forms 6.5 (osgi)
+    - experience manager
+    - experience manager (aem) forms
+    advantive:
+    - veracore
+    aguila technologies:
+    - wp customer area
+    ahmad:
+    - js help desk
+    - wp job portal
+    aitangbao:
+    - springboot-manager
+    akhilrex:
+    - podgrab
+    alchemy:
+    - phraseanet
+    alex tselegidis:
+    - easy appointments
+    alextselegidis:
+    - alextselegidis/easyappointments
+    amauri.io:
+    - wpmobile.app
+    anasty17:
+    - mirror-leech-telegram-bot
+    anil-matcha:
+    - open-generative-ai
+    apache:
+    - airflow
+    - airflow's experimental api
+    - roller
+    - superset
+    apache software foundation:
+    - apache answer
+    - apache roller
+    arajajyothibabu:
+    - college-management-system
+    archetyped:
+    - favicon rotator
+    artbees:
+    - sellkit
+    atlasaidev:
+    - text to speech tts accessibility
+    atlassian:
+    - confluence
+    - multiple products
+    avitorio:
+    - outstatic
+    baiyuetribe:
+    - kamifaka
+    baptistearno:
+    - typebot
+    basecamp:
+    - writebook
+    basketikun:
+    - infinite-canvas
+    benjaminjonard:
+    - koillection
+    bestpractical:
+    - rt
+    biolend83:
+    - tubehaus
+    bknd-io:
+    - bknd
+    blackholll:
+    - loonflow
+    bleutzinn:
+    - editable with contenttools
+    blubrry podcasting:
+    - powerpress podcasting
+    bonfire-networks:
+    - bonfire-app
+    bookorbit:
+    - bookorbit
+    bookstackapp:
+    - bookstack
+    bozdoz:
+    - leaflet map
+    bpatrik:
+    - pigallery2
+    bqe:
+    - billquick web suite
+    brodygaudel:
+    - bank
+    budibase:
+    - server
+    bwyxy:
+    - xy-service-out
+    canner:
+    - wrenai genbi classic
+    caoyongqi912:
+    - case_auto_hub
+    cdevroe:
+    - unmark
+    checkbox:
+    - checkbox survey
+    chevere spa:
+    - chevereto
+    chrisvel:
+    - tududi
+    cifi:
+    - geo plugin by squirrly seo
+    cloudways:
+    - breeze
+    code for recovery:
+    - 12 step meeting list
+    code-projects:
+    - car rental
+    - shoes store in php
+    coderaiser:
+    - cloudcmd
+    creatives_planet:
+    - emphires
+    crocodilestick:
+    - calibre-web-automated
+    cwp:
+    - control web panel
+    datasolution:
+    - acymailing smtp newsletter
+    david lingren:
+    - media library assistant
+    daydreamdev:
+    - meetingfilm
+    dedicatedcode:
+    - reitti
+    deenuu1:
+    - property-aggregator
+    dfpc-coe:
+    - cloudtak
+    dgtlmoon:
+    - changedetection.io
+    didi:
+    - xiaoju-survey
+    directus:
+    - directus
+    djwoms:
+    - blog_fastapi
+    dominik-developer:
+    - corelyphp
+    easyvista-otrs gmbh (former otrs ag):
+    - otrs
+    eikek:
+    - docspell
+    eitchtee:
+    - wygiwyh
+    elastic:
+    - kibana
+    elfsight:
+    - elfsight whatsapp chat cc
+    ellite:
+    - wallos
+    ellucian:
+    - banner self-service
+    enricoros:
+    - big-agi
+    evergreen-it-dev:
+    - folio
+    everydaythingssoftware:
+    - citadel
+    fabio rinaldi:
+    - crelly slider
+    fahad mahmood:
+    - keep backup daily
+    fantasticit:
+    - think
+    fesomia:
+    - fsm custom featured image caption
+    fisharebest:
+    - webtrees
+    flow:
+    - flow payment
+    flowiseai:
+    - flowise
+    fosowl:
+    - agenticseek
+    fossasia:
+    - eventyay
+    fredrikburmester:
+    - streamystats
+    freika:
+    - dawarich
+    geekape:
+    - geek-navigation
+    getlago:
+    - lago
+    getnamingo:
+    - registrar
+    getsitecontrol:
+    - getsitecontrol email marketing plugin popup maker, automations &amp newsletters
+    go-eagle:
+    - eagle
+    goblinmine:
+    - homelab-diagram
+    goposta:
+    - posta
+    gothinkster:
+    - spring-boot-realworld-example-app
+    grimmory-tools:
+    - grimmory
+    growilabs:
+    - growi
+    grunfink:
+    - snac2
+    hamastar technology:
+    - meetinghub
+    hametuha:
+    - gianism
+    haptiq:
+    - picu
+    hascheksolutions:
+    - opentrashmail
+    hastehealth:
+    - hastehealth
+    hbss technologies:
+    - maio the new ai geo / seo tool
+    hcl software:
+    - digital experience
+    heshengtao:
+    - super-agent-party
+    hkuds:
+    - deeptutor
+    hoppscotch:
+    - hoppscotch
+    horde:
+    - imp
+    hupe13:
+    - dsgvo snippet for leaflet map and its extensions
+    ibm:
+    - openpages
+    - planning analytics
+    ignisda:
+    - ryot
+    igor funa:
+    - ad inserter
+    ikaros-dev:
+    - ikaros
+    ikhsan3adi:
+    - absensi-karyawan-gps-barcode
+    infiniflow:
+    - ragflow
+    infomaniak network:
+    - vod infomaniak
+    inspireui:
+    - mstore api
+    intri-in:
+    - manage-my-damn-life-nextjs
+    iqss:
+    - dataverse
+    itwanger:
+    - paicoding
+    jo-duchan:
+    - tapflow
+    jongmyoung kim:
+    - korea sns
+    jovandeginste:
+    - workout-tracker
+    jules colle:
+    - conditional fields for contact form 7
+    kanbn:
+    - kan
+    karolina vyskocilova:
+    - form enhancer
+    kestra:
+    - kestra oss
+    kl-psychological-methodology:
+    - esmira-web
+    kovah:
+    - linkace
+    labredescefetrj:
+    - wegia
+    landray:
+    - oa
+    leadconnector:
+    - leadconnector
+    leafen-org:
+    - leafen
+    leemangold:
+    - opengrc
+    leemonade:
+    - leemons
+    leepeuker:
+    - movary
+    lg:
+    - simple editor
+    lingdojo:
+    - kana-dojo
+    link software llc:
+    - wp terms popup
+    linuxserver:
+    - heimdall
+    livebook-dev:
+    - livebook
+    llaoj:
+    - gcopy
+    logtivity:
+    - activity logs, user activity tracking, multisite activity log from publishpress
+    looking glass:
+    - multi-router looking glass (mrlg)
+    lowcoder-org:
+    - lowcoder
+    lvaudore:
+    - the moneytizer
+    maathimself:
+    - mailflow
+    madong-code:
+    - madong-admin-saas
+    marimo:
+    - marimo
+    massiveshift:
+    - ai workflow automation
+    mehul gohil:
+    - aculect ai companion
+    memtly:
+    - memtly.community
+    mescon:
+    - muximux
+    metasfresh:
+    - metasfresh
+    mewinter:
+    - eventin plugin
+    mezonai:
+    - mezon
+    michalc:
+    - pdw file browser
+    mickael-kerjean:
+    - filestash
+    microsoft:
+    - microsoft confluence saml sso plugin
+    - microsoft dynamics 365 (on-premises) version 8
+    minimus:
+    - special text boxes
+    miniorange:
+    - miniorange otp verification
+    modelflare-ai:
+    - anymodelbot
+    mohammed kaludi:
+    - amp for wp
+    morpheus65535:
+    - bazarr
+    motov.net:
+    - ebook store
+    moyasar:
+    - moyasar payments
+    msrbuilds:
+    - emcp tools
+    muralidharan ramasamy:
+    - push notification for post and buddypress
+    n squared:
+    - simple client dashboard
+    nasa-ammos:
+    - mmgis
+    nemerald-voip:
+    - fs pbx
+    ngzxing:
+    - intellectkindergarten_managamenet_system
+    nocobase:
+    - nocobase
+    noor alam:
+    - magical shop builder
+    ocelot-collab:
+    - ocelot
+    onlyoffice:
+    - docs
+    - workspace
+    open-hand:
+    - hzero
+    openenergydashboard:
+    - oed
+    operately:
+    - operately
+    oracle:
+    - agile product lifecycle management (plm)
+    - e-business suite
+    - intelligence enterprise edition
+    owncloud:
+    - owncloud
+    - owncloud graphapi
+    padloc:
+    - padloc
+    pb integracoes:
+    - pb integracoes (antigo pagbank connect)
+    pear:
+    - pearweb
+    pentamis:
+    - mis-final-project
+    pglombardo:
+    - passwordpusher
+    phitux:
+    - dailytxt
+    phpcrm:
+    - php hr
+    pi-hole:
+    - adminlte
+    pickles4evaaaa:
+    - mybibliotheca
+    podigee:
+    - podigee
+    prasathmani:
+    - tinyfilemanager
+    prasunsen:
+    - watu quiz
+    progress software:
+    - sitefinity
+    psi-4ward:
+    - psitransfer
+    ptc:
+    - windchill and flexplm
+    publify:
+    - publify_core
+    qinggan:
+    - phpok
+    qualitia:
+    - active mail
+    richardbarran:
+    - django-photologue
+    ridafkih:
+    - keeper.sh
+    rihef yaz l m ve dan smanl k ltd. sti.:
+    - oxyfitclub
+    - oxymenu
+    rocket software:
+    - rocket terminal emulator
+    rolandbaer.ch:
+    - list last changes
+    s1t5:
+    - mail-archiver
+    samuelclay:
+    - newsblur
+    sapientorius:
+    - nebulynk
+    sc0ttkclark:
+    - pods custom content types and fields
+    scott paterson:
+    - easy-paypal-events-tickets
+    scottpaterson:
+    - easy paypal events & tickets
+    securo-finance:
+    - securo
+    shaongitbd:
+    - doory
+    shimosyan:
+    - phpuploader
+    shortpixel:
+    - shortpixel image optimizer
+    shrikantkale:
+    - izooto
+    shuyudao:
+    - sadfile
+    simplyrets:
+    - simplyrets real estate idx
+    simpma:
+    - embed calendly
+    siping jiuzhou yitong technology:
+    - cmseasy
+    sitecore:
+    - multiple products
+    - xp
+    smackcoders:
+    - wp ultimate exporter
+    softaculous:
+    - rapidchat
+    softlink education:
+    - oliver library server
+    solarwinds:
+    - web help desk
+    station mesh:
+    - maillon mesh
+    stevenweathers:
+    - thunderdome-planning-poker
+    stick-i:
+    - scblogs
+    stonith404:
+    - pingvin share
+    strelov1:
+    - freehire
+    sukhchain singh:
+    - auto poster
+    syed balkhi:
+    - contact form by wpforms
+    sysaid:
+    - sysaid on-prem
+    takashi kitajima:
+    - snow monkey forms
+    tanq16:
+    - local-content-share
+    taskosaur:
+    - taskosaur
+    tastsong:
+    - crazycar
+    teclib:
+    - glpi
+    telepathy:
+    - hello bar popup builder
+    textmetrics:
+    - textmetrics
+    the-book-group_admin:
+    - edu_mall_java_api
+    themify:
+    - themify event post
+    tms:
+    - amelia
+    trimble:
+    - cityworks
+    twobirdsfly:
+    - hentai-park
+    usememos:
+    - memos
+    uvdesk:
+    - core-framework
+    validator:
+    - nu.validator
+    vanderbilt university:
+    - redcap
+    - research electronic data capture (redcap)
+    videowhisper.com:
+    - paid videochat turnkey site
+    vkuznecovas:
+    - mouthful
+    wasiliy strecker:
+    - contest gallery
+    weaver network co., ltd.:
+    - e-cology
+    - e-office
+    webkul:
+    - bagisto
+    webmin:
+    - webmin
+    wintermeyer:
+    - vutuv
+    wordlift srl:
+    - wordlift
+    wpdebuglog:
+    - file upload plugin
+    wpindeed development:
+    - ultimate membership pro
+    wpmu dev:
+    - defender security
+    - smartcrawl
+    xenocrat:
+    - chyrp-lite
+    yalla ya:
+    - simple payment
+    yangzongzhuan:
+    - ruoyi
+    zammad:
+    - zammad
+    zanborpanel:
+    - zanborpanel
+    zer0tonin:
+    - mikochi
+    zkteco:
+    - biotime
+    zoho:
+    - manageengine servicedesk plus (sdp)
+    - manageengine servicedesk plus (sdp) / supportcenter plus
+    zyx0814:
+    - dzzoffice
+vendors:
+  cloud:
+  - argo project
+  - argoproj
+  - coralogix
+  - creliohealth inc.
+  - dokploy
+  - kyverno
+  - openstack
+  - portainer
+  - servicenow
+  - stackit
+  - yunion
+  database:
+  - arangodb
+  - electricsql
+  - milvus-io
+  - risingwavelabs
+  - sqlite
+  endpoint:
+  - 7-zip
+  - ashlar-vellum
+  - cellprofiler
+  - daemon
+  - iina
+  - input-leap
+  - iterm2
+  - keepass
+  - ladybirdbrowser
+  - logseq
+  - mozilla
+  - notepad++
+  - rarlab
+  - tanium
+  - teraterm project
+  - tex live
+  - vim
+  - violentmonkey
+  - wireshark foundation
+  - yaagl
+  firewall_vpn:
+  - array networks
+  - deciso b.v.
+  - pulse secure
+  - sagernet
+  - strongswan
+  iot_ot:
+  - ajcloud
+  - amcrest
+  - ami
+  - carel
+  - contec co.,ltd.
+  - copa-data
+  - copeland
+  - coros
+  - crestron
+  - dahua
+  - danfoss
+  - delta electronics
+  - digiever
+  - domoticz
+  - ewon
+  - frangoteam
+  - gardyn
+  - geovision
+  - hikvision
+  - home-assistant
+  - indusoft
+  - inim electronics s.r.l.
+  - kiloview
+  - knx association
+  - nice
+  - nuuo
+  - openplc
+  - ptzoptics
+  - pyscada
+  - reolink
+  - rifatron co., ltd.
+  - rockwell
+  - scadabr
+  - schneider electric
+  - simplight
+  - smart gateways b.v.
+  - smartbedded
+  - solarview
+  - spacelabs healthcare
+  - starling home
+  - sunell
+  - tektronix
+  - trihedral
+  - tvt
+  - universidad de chile spel lab
+  - wago
+  - yosmart
+  - zkteco
+  library:
+  - agno-agi
+  - ajax.net professional
+  - allauth
+  - asdf-vm
+  - ash-project
+  - chainlit
+  - chakracore
+  - cmusphinx
+  - contributte
+  - cthackers
+  - django-import-export
+  - docutils
+  - elixir-mint
+  - erlang
+  - espnet
+  - eventsource
+  - expr-lang
+  - faisalman
+  - fastschema
+  - fb55
+  - ffmpeg
+  - freetype
+  - ggml-org
+  - gin-gonic
+  - git
+  - gitoxide
+  - grocerycrud
+  - grpc
+  - hdwallet-io
+  - imagemagick
+  - james-heinrich
+  - jazzband
+  - jeecg
+  - jimp-dev
+  - keras-team
+  - kirschbaum-development
+  - knplabs
+  - koxudaxi
+  - langroid
+  - laravel
+  - libarchive
+  - libcoap
+  - libical
+  - libjxl
+  - libyang
+  - lxsmnsyc
+  - magnitudedev
+  - marimo
+  - marimo-team
+  - meteor
+  - milkdown
+  - mockoon
+  - modelcontextprotocol
+  - mongoosejs
+  - montferret
+  - mqttjs
+  - musl-libc
+  - mustache
+  - mysql-net
+  - nanoid_project
+  - nette
+  - node-fetch
+  - nodeca
+  - nunit
+  - nushell
+  - nx
+  - open-telemetry
+  - opensc
+  - opensolon
+  - openspout
+  - openssl
+  - openssl projects
+  - orphan-oss
+  - pallets
+  - pb33f
+  - pdm-project
+  - pear
+  - pebbletemplates
+  - perl
+  - php
+  - php group
+  - phpunit
+  - pikepdf
+  - preferredai
+  - primetek
+  - privatenumber
+  - psycopg
+  - qpdf
+  - qt
+  - radareorg
+  - rails
+  - ray-project
+  - react native community
+  - repomix
+  - reviewdog
+  - ruby
+  - scalar
+  - scikit-hep
+  - sergiodxa
+  - sheredom
+  - slidevjs
+  - smallvec
+  - socketio
+  - speechbrain
+  - spreadsheet parseexcel
+  - storybookjs
+  - tanstack
+  - team-charls
+  - teammsgextractor
+  - telerik
+  - the gnu c library
+  - the jpeg xl authors
+  - thephpleague
+  - thinkphp
+  - three.js
+  - tj-actions
+  - treck tcp/ip stack
+  - twigphp
+  - uriparser project
+  - ux4g
+  - versatica
+  - vite
+  - voidzero-dev
+  - webkitgtk
+  - webrtc
+  - websockets
+  - wolfssl
+  - zaproxy
+  mobile:
+  - android
+  router:
+  - arcadyan
+  - arista
+  - dasan
+  - draytek
+  - draytek corporation
+  - ecessa corporation
+  - fxc
+  - linksys
+  - mercury
+  - mikrotik
+  - netcomm wireless pty ltd
+  - netcore
+  - netgear
+  - openwrt
+  - ruckus
+  - ruckus wireless
+  - shenzhen cudy technology co., ltd.
+  - totolink
+  - zbtlink
+  server:
+  - accellion
+  - ahsay
+  - alerta
+  - arcserve
+  - centreon
+  - certimate-go
+  - checkmk gmbh
+  - commvault
+  - conductor-oss
+  - control web panel
+  - coturn
+  - crushftp
+  - cwp
+  - cyberpanel
+  - dbmail
+  - eyesofnetwork
+  - facilemanager
+  - freeipmi
+  - gladinet
+  - glauth
+  - go-gitea
+  - goauthentik
+  - gobackup
+  - goshs-labs
+  - grafana
+  - grommunio
+  - hestiacp
+  - infoscale
+  - isc
+  - libraesva
+  - librenms
+  - mdaemon
+  - mikopbx
+  - musicplayerdaemon
+  - nagios
+  - nagios enterprises, llc.
+  - nakivo
+  - neutrinolabs
+  - nginxproxymanager
+  - nostromo
+  - opendcim
+  - openspug
+  - paessler
+  - proxmox server solutions gmbh
+  - pterodactyl
+  - pydio
+  - rabbitmq
+  - rconfig
+  - runatlantis
+  - saltstack
+  - sciencelogic
+  - screwdriver-cd
+  - seaweedfs
+  - simplehelp
+  - solace
+  - spacebar server
+  - universalmediaserver
+  - vates
+  - veeam
+  - veritas
+  - wazuh
+  - webmin
+  - webp-sh
+  - wing ftp server
+  - wing soft technology
+  - xlight
+  - xorux
+  - ylianst
+  - zeek
+  - zeslecp
+  - zitadel
+  web_app:
+  - 5 star plugins
+  - acmethemes
+  - admidio
+  - aimeos
+  - aitthemes
+  - akaunting
+  - amasty
+  - apitable
+  - apustheme
+  - asgaros
+  - astroidframe.work
+  - aureuserp
+  - avacms
+  - ayecode ltd
+  - azuracast
+  - bakkbone australia
+  - balbooa
+  - balbooa.com
+  - baldwin-agency
+  - barn2
+  - basepress
+  - baserproject
+  - bdthemes
+  - bepasty
+  - berqwp
+  - bestwebsoft
+  - bit apps
+  - bloofoxcms
+  - boldt-webservice.de
+  - bookster
+  - bubka
+  - calibre-web
+  - chamilo
+  - chatwoot
+  - cmsimple
+  - cockpit hq
+  - code atlantic llc
+  - codepeople
+  - codepeople2
+  - collectiveaccess
+  - combodo
+  - concretecms-community-store
+  - cozythemes
+  - craft cms
+  - craftcms
+  - creative themes
+  - creativeinteractivemedia
+  - cusmin
+  - cyberchimps
+  - cypht-org
+  - decaporg
+  - deothemes
+  - designinvento
+  - devitems
+  - devitemsllc
+  - digital-peak.com
+  - discourse
+  - dj-extensions.com
+  - djangocrm
+  - doccano
+  - documenso
+  - dolibarr
+  - dotcms
+  - dotnetnuke (dnn)
+  - e107inc
+  - e4j srl
+  - easysoft
+  - elementor
+  - emlog
+  - epiphyt
+  - ether
+  - ex-themes
+  - extensionsforjoomla.com
+  - fetch designs
+  - filerun
+  - flextype
+  - freescout-help-desk
+  - froiden
+  - fuel cms
+  - funnelkit
+  - g5theme
+  - getgrav
+  - getredash
+  - givanz
+  - glpi project / teclib
+  - glpi-project
+  - grokability
+  - growi, inc.
+  - halo-dev
+  - hieventsdev
+  - hikashop.com
+  - ht plugins
+  - htmega
+  - hubzilla
+  - huginn
+  - humhub
+  - icagenda
+  - icagenda.com
+  - inspirythemes
+  - intermesh
+  - inventree
+  - invoice ninja
+  - j2commerce.com
+  - jalios
+  - janis elsts
+  - jegstudio
+  - jegtheme
+  - jgwhite33
+  - joomboost.com
+  - joomcoder.com
+  - joomdonation.com
+  - joomla
+  - joomla project
+  - joomlack.fr
+  - joomlaeventmanager.net
+  - joomshaper.com
+  - joomshaper.net
+  - joomsky.com
+  - jose mortellaro
+  - kaizencoders
+  - kanboard
+  - katsushi kawamori
+  - kentico
+  - kimai
+  - kings plugins
+  - knit pay
+  - koha community
+  - krayin
+  - kutethemes
+  - leantime
+  - leapworx
+  - leedrss
+  - lektor
+  - liferay
+  - limesurvey
+  - liton arefin
+  - livehelperchat
+  - livemesh
+  - lomart.fr
+  - m3ue
+  - mailerpress team
+  - mainwp
+  - makeplane
+  - mamunur rashid
+  - mantisbt
+  - mantrabrain
+  - mapasculturais
+  - mattermost
+  - maxkb
+  - mealie-recipes
+  - metabase
+  - metagauss
+  - microweber
+  - mirasvit
+  - mittagqi
+  - mndpsingh287
+  - monsta limited of new zealand
+  - n8n
+  - nextendweb.com
+  - nodebb
+  - nopsolutions
+  - noptin newsletter team
+  - norrnext.com
+  - october cms
+  - open-webui
+  - openemr
+  - opensignlabs
+  - opf
+  - opnform
+  - orchardcms
+  - os4ed
+  - oxid-esales
+  - p-themes
+  - patrick posner
+  - payment plugins
+  - pepro dev. group
+  - ph7software
+  - pheditor
+  - phoca.cz
+  - phraseanet
+  - pickplugins
+  - pimcore
+  - pinry
+  - plainware
+  - playsms
+  - pluginandplay
+  - pluginsware
+  - podcastgenerator
+  - podlove org
+  - premmerce
+  - presstigers
+  - privatebin
+  - priyanshumittal
+  - processwire
+  - proper fraction
+  - property hive software ltd
+  - public knowledge project
+  - pyload
+  - qode interactive
+  - radiustheme
+  - realmag777
+  - relywp
+  - robosoft
+  - rolandd.com
+  - rometheme
+  - rsjoomla.com
+  - ruben garcia
+  - saturday drive
+  - seerr-team
+  - shahjada
+  - shelf-nu
+  - six apart ltd.
+  - sonaar
+  - sonicjs-org
+  - spabrice
+  - spicethemes
+  - stackideas.com
+  - stiofan
+  - strapi
+  - streamaserver
+  - studio wombat
+  - stylemix
+  - stylemixthemes
+  - suitecrm
+  - supsystic
+  - swingmx
+  - syammohanm
+  - synaptikcms
+  - tagdiv
+  - tainacan community
+  - teableio
+  - templaza.com
+  - testlinkopensourcetrms
+  - themearile
+  - themebeez
+  - themerex group
+  - themetechmount
+  - themeum
+  - themexpert.com
+  - thewebfosters
+  - thimpress
+  - transfem-org
+  - trilby media
+  - tryghost
+  - twentyhq
+  - tychesoftwares
+  - typemill
+  - typo3
+  - ultimate member
+  - umami-software
+  - unlimited elements
+  - unopim
+  - untheme
+  - vbulletin
+  - vcmb.fr
+  - very good plugins
+  - wagtail
+  - walinejs
+  - wappointment
+  - wealcoder
+  - web-tolk.ru
+  - webba plugins
+  - webgeniuslab
+  - websitebaker org e.v.
+  - wen solutions
+  - widget factory
+  - widget options
+  - wombat plugins
+  - wondercms
+  - wordpress
+  - wp desk
+  - wp directory kit
+  - wp mailster
+  - wp speedo
+  - wp store locator
+  - wp sunshine
+  - wp user manager
+  - wpbits
+  - wpchill
+  - wpclever
+  - wpfactory
+  - wpkoi wordpress themes
+  - wpmet
+  - wproyal
+  - wpserveur, nicolaskulka, wpformation
+  - wpswings
+  - wptravelengine
+  - wpxpo
+  - wwbn
+  - xfinitysoft
+  - xinhu
+  - xnau webdesign
+  - xtemos
+  - xwiki
+  - yith
+  - yootheme.com
+  - zammad gmbh

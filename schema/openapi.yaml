@@ -11,7 +11,7 @@
 openapi: 3.1.0
 info:
   title: vuln-sentinel · API pública
-  version: 1.1.0
+  version: 1.2.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -20,7 +20,8 @@ info:
     cursor, alertas vigentes, documento del día, resumen diario, métricas y claves públicas.
 
     `info.version` es la versión del contrato del feed, la misma que la cabecera `X-VS-Schema`.
-    Dentro de `1.x` los cambios solo añaden campos: nada se quita ni se renombra.
+    Dentro de `1.x` no se quitan ni se renombran campos. El feed 1.2.0 amplía `device_type` con
+    `web_app`, `library`, `iot_ot` y `os`; el flujo 1.3.0 los incluye también en `device_type_counts`.
 
     ## Reglas comunes
 
@@ -182,7 +183,11 @@ paths:
             X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
           content:
             application/json:
-              schema: { $ref: "alerts-latest-1.1.0.json" }
+              schema:
+                oneOf:
+                  - $ref: "alerts-latest-1.2.0.json"
+                  - $ref: "alerts-latest-1.1.0.json"
+                  - $ref: "feed-1.0.0.json#/$defs/alerts_latest"
         "304": { $ref: "#/components/responses/NotModified" }
   /v1/feed/alerts/latest.json.jws:
     get:
@@ -213,7 +218,7 @@ paths:
             X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
           content:
             application/json:
-              schema: { $ref: "feed-1.1.0.json" }
+              schema: { $ref: "feed-1.2.0.json" }
         "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
   /v1/vulns/{id}.json.jws:
@@ -286,7 +291,13 @@ paths:
             X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
           content:
             application/json:
-              schema: { $ref: "today-flow-1.2.0.json" }
+              # La versión de los bytes firmados, no la de la cabecera del feed. La primera, la vigente.
+              schema:
+                oneOf:
+                  - $ref: "today-flow-1.3.0.json"
+                  - $ref: "today-flow-1.2.0.json"
+                  - $ref: "today-flow-1.1.0.json"
+                  - $ref: "today-flow-1.0.0.json"
         "304": { $ref: "#/components/responses/NotModified" }
         "404": { $ref: "#/components/responses/NotFound" }
   /v1/today/flow.json.jws:
@@ -305,8 +316,8 @@ paths:
       summary: Documento de un día (solo hoy y ayer)
       description: |
         Solo se guardan el día UTC en curso y el anterior: cualquier otro día da `404`, igual que un
-        día sin documento publicado. Un documento se sirve tal cual se firmó: el del día anterior al
-        despliegue de 1.2.0 sigue en `schema_version` `1.1.0` (sin `cves[].withdrawn`).
+        día sin documento publicado. Se sirve el documento firmado sin modificar: `schema_version`
+        indica qué esquema usar. Por ejemplo, un día publicado en 1.2.0 conserva sus ocho contadores.
       parameters:
         - $ref: "#/components/parameters/Day"
       responses:
@@ -318,7 +329,12 @@ paths:
             X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
           content:
             application/json:
-              schema: { $ref: "today-flow-1.2.0.json" }
+              schema:
+                oneOf:
+                  - $ref: "today-flow-1.3.0.json"
+                  - $ref: "today-flow-1.2.0.json"
+                  - $ref: "today-flow-1.1.0.json"
+                  - $ref: "today-flow-1.0.0.json"
         "304": { $ref: "#/components/responses/NotModified" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -354,7 +370,7 @@ paths:
             X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
           content:
             application/json:
-              schema: { $ref: "feed-1.1.0.json#/$defs/jwks" }
+              schema: { $ref: "feed-1.2.0.json#/$defs/jwks" }
         "304": { $ref: "#/components/responses/NotModified" }
         "503":
           description: |
@@ -489,7 +505,7 @@ components:
     XVSSchema:
       description: Versión del contrato del feed (`info.version`).
       required: true
-      schema: { type: string, const: 1.1.0 }
+      schema: { type: string, const: 1.2.0 }
     CacheControlHead:
       description: Documento que cambia; TTL de 60 s.
       required: true
@@ -565,7 +581,7 @@ components:
         X-VS-Schema: { $ref: "#/components/headers/XVSSchema" }
       content:
         application/json:
-          schema: { $ref: "feed-1.1.0.json#/$defs/gone" }
+          schema: { $ref: "feed-1.2.0.json#/$defs/gone" }
     SigningUnavailable:
       description: |
         Este origen no tiene firma guardada de estos bytes (`error` = `signing_unavailable`). La API
@@ -598,7 +614,7 @@ components:
       description: Sin esquema versionado propio; contrato en `docs/feed/digest-1.x.md`.
       required: [schema_version, kind, feed, day, counts, entries]
       properties:
-        schema_version: { type: string, const: 1.1.0 }
+        schema_version: { type: string, const: 1.2.0 }
         kind: { type: string, const: digest }
         feed: { type: string, const: all }
         day: { type: string, format: date }
@@ -626,7 +642,7 @@ components:
       description: Sin esquema versionado propio (`docs/feed/digest-1.x.md`, «Versión de los agregados»).
       required: [schema_version, kind, from, to, rows]
       properties:
-        schema_version: { type: string, const: 1.1.0 }
+        schema_version: { type: string, const: 1.2.0 }
         kind: { type: string, const: metrics_daily }
         from: { type: string, format: date }
         to: { type: string, format: date }
@@ -645,7 +661,7 @@ components:
       description: Sin esquema versionado propio (`docs/feed/digest-1.x.md`, «Versión de los agregados»).
       required: [schema_version, kind, currency, from, to, months]
       properties:
-        schema_version: { type: string, const: 1.1.0 }
+        schema_version: { type: string, const: 1.2.0 }
         kind: { type: string, const: cost }
         currency: { type: string, const: EUR }
         from: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }

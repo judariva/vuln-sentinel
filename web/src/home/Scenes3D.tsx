@@ -60,7 +60,7 @@ export function HeroPlan3D({ plan }: { plan: Plan }) {
     const gridMat = lineMat(C.line, 0.55);
     s.root.add(grid(12, 7, gridMat));
     const items = plan.cells.map((cell, k) => {
-      const i = DEVICE_KINDS.indexOf(cell.type);
+      const i = plan.types.indexOf(cell.type);
       const m = lineMat(C["line-strong"]);
       const o = deviceObject(cell.type, m);
       const x = (i - 3) * 3;
@@ -90,7 +90,7 @@ export function HeroPlan3D({ plan }: { plan: Plan }) {
     s.root.add(scan);
 
     const ov = s.overlay;
-    const cols = ov ? DEVICE_KINDS.map((t) => addLabel(ov, DEVICE_KIND_LABEL[t], { className: "vs-collbl" })) : [];
+    const cols = ov ? plan.types.map((t) => addLabel(ov, DEVICE_KIND_LABEL[t], { className: "vs-collbl" })) : [];
     // Un rótulo por producto (D-9): si varias casillas tienen alertas del mismo producto, el rótulo
     // va en la más urgente con «×n»; las demás casillas llevan solo su anillo.
     const named = items.filter((it) => it.cell.alert).sort((p, q) => p.cell.alert!.level.localeCompare(q.cell.alert!.level));

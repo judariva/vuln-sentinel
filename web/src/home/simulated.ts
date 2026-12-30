@@ -47,7 +47,7 @@ export function simulatedDay(today: Date = new Date()): Day {
       no_exploit_evidence: 32,
       other: 0,
     },
-    devices: { server: 388, cloud: 251, endpoint: 203, firewall_vpn: 142, router: 118, database: 78, mobile: 0, unknown: 0 },
+    devices: { server: 388, cloud: 251, endpoint: 203, firewall_vpn: 142, router: 118, database: 78, mobile: 0, web_app: 0, library: 0, iot_ot: 0, os: 0, unknown: 0 },
     alerts: ALERTS.map((a, i) => ({
       ...a,
       vendor: t("home.sim.vendor", { n: String(a.vendor) }),

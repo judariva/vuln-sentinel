@@ -50,6 +50,7 @@ from vs.feed.osv import (
     build_record,
     canonical_bytes,
     product_names,
+    records_device_type,
     sha256_hex,
     ts,
 )
@@ -345,10 +346,10 @@ class FeedPublisher:
         published = (
             datetime.fromisoformat(prev.record["published"].replace("Z", "+00:00")) if prev else now
         )
-        vendors, products, cpes = product_names(allowed)
+        vendors, products, _ = product_names(allowed)
         device_type = None
         if self.devices is not None:
-            device_type = self.devices.classify(assessment.category, vendors, products, cpes)
+            device_type = records_device_type(allowed, self.devices, self.lists)
 
         def build(modified: datetime, changes: list[dict[str, Any]]) -> dict[str, Any]:
             return build_record(

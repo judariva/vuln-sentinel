@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -36,6 +37,7 @@ from vs.api.app import api_audience
 from vs.api.digest import DayNotClosedError, build_digest
 from vs.feed.changes import FEEDS, Gone
 from vs.feed.config import FeedConfig
+from vs.feed.day_devices import open_device_types
 from vs.feed.osv import alert_id, ts
 from vs.feed.publish import (
     HEAD,
@@ -190,13 +192,14 @@ def flow_documents(
     for day in days:
         start, end = day_bounds(day)
         rows = load_day(session, start, min(end, now), pub.lists)
+        types = open_device_types(session, (c.cve_id for c in rows.cves), devices, pub.lists)
         doc = build_today_flow(
             DayInputs(
                 day=day,
                 generated_at=now,
                 health=status.sources,
                 runs=rows.runs,
-                cves=rows.cves,
+                cves=[replace(c, classified_type=types[c.cve_id]) for c in rows.cves],
                 ai_calls=rows.ai_calls,
                 queued=rows.queued if settings.agent_enabled else (),
                 publish_runs=[r for r in runs if r[0].date() == day],

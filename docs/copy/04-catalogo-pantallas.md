@@ -109,6 +109,10 @@ llamada y compruebo la firma?»; el texto vigente es el de la fila de arriba.
 | `device.endpoint` | Equipo de usuario | 20 |
 | `device.mobile` | Móvil | 20 |
 | `device.cloud` | Nube | 20 |
+| `device.web_app` | Aplicación web | 20 |
+| `device.library` | Librería | 20 |
+| `device.iot_ot` | IoT e industrial | 20 |
+| `device.os` | Sistema operativo | 20 |
 | `device.unknown` | Sin clasificar | 20 |
 
 ### Estado de las fuentes
@@ -469,8 +473,8 @@ Claves de la web que no tenían fila. El texto es el de `web/src/i18n/`; **Conte
 | `guide.sync` | Guías · `sync` | Sincronizar por cambios | 30 | — |
 | `reference.changes` | Referencia de la API · `changes` | Cambios entre versiones | 30 | — |
 | `reference.changes.accept` | Referencia de la API · `changes` | Acepta cualquier schema_version 1.x, no una versión exacta. | 60 | — |
-| `reference.changes.ignore` | Referencia de la API · `changes` | Ignora los campos que no conoces. | 40 | — |
-| `reference.changes.lead` | Referencia de la API · `changes` | Dentro de 1.x solo se añaden campos: nada se quita ni se renombra. Para quien consume el feed significa: | 110 | — |
+| `reference.changes.ignore` | Referencia de la API · `changes` | Ignora los campos que no conoces y acepta tipos de equipo nuevos. | 70 | — |
+| `reference.changes.lead` | Referencia de la API · `changes` | Dentro de 1.x solo se añaden campos y tipos de equipo: nada se quita ni se renombra. Para quien consume el feed significa: | 130 | — |
 | `reference.changes.old` | Referencia de la API · `changes` | Lo ya sellado no se reescribe: una hora antigua puede seguir en 1.0.0, con sus bytes y su firma. | 110 | — |
 | `reference.changes.strict` | Referencia de la API · `changes` | No valides con un esquema cerrado de una versión anterior: el de 1.0.0 no admite campos nuevos. | 100 | — |
 | `reference.col.always` | Referencia de la API · `col` | Siempre presente | 20 | — |
@@ -513,6 +517,7 @@ Claves de la web que no tenían fila. El texto es el de `web/src/i18n/`; **Conte
 | `reference.lead` | Referencia de la API · `lead` | Rutas, códigos, cabeceras y campos de la API pública, versión {version} del contrato. Todo sale de la descripción OpenAPI y de los esquemas; lo que el esquema no describe lleva una descripción escrita a mano. | 240 | — |
 | `reference.no` | Referencia de la API · `no` | No | 10 | — |
 | `reference.older` | Referencia de la API · `older` | Las horas con solo entradas anteriores a 1.1.0 siguen el esquema {schema}. | 80 | — |
+| `reference.older.signed` | Referencia de la API · `older` | Un documento firmado antes de esta versión sigue su propio esquema; el anterior es {schema}. | 100 | — |
 | `reference.openapi` | Referencia de la API · `openapi` | Descargar el OpenAPI (YAML) | 30 | — |
 | `reference.params` | Referencia de la API · `params` | Parámetros | 10 | — |
 | `reference.params.caption` | Referencia de la API · `params` | Parámetros de {path} | 20 | — |
