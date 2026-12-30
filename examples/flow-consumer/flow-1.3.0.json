@@ -1,0 +1,411 @@
+{
+  "agent_day": {
+    "blocked_downgrades": 0,
+    "cap_usd": 1.5,
+    "cost_usd": 0.0031,
+    "investigations": 0
+  },
+  "complete": true,
+  "controls": [
+    {
+      "events": 0,
+      "evidence": "agent_disabled",
+      "id": "CTL-001",
+      "state": "planned"
+    }
+  ],
+  "counts": {
+    "A": 3,
+    "B": 2,
+    "C": 1,
+    "candidates": 6,
+    "eligible": 9,
+    "ingested": 10,
+    "none": 4
+  },
+  "cves": [
+    {
+      "agent": null,
+      "cvss_score": 9.8,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "web_app",
+      "discard_reason": "alerted",
+      "epss": 0.42,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1001",
+      "level_final": "A",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "exampled-cms",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": "E1",
+        "exposed": true,
+        "impact_class": "rce",
+        "level": "A",
+        "reason": [
+          "A.kev_cisa"
+        ],
+        "rules_version": "2"
+      },
+      "sha256": "0ae955b65f585d1dae069d3ffbe0a4330ae955b65f585d1dae069d3ffbe0a433",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": "examplesoft",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 8.1,
+      "cvss_version": "4.0",
+      "decided_by": "rules",
+      "device_type": "server",
+      "discard_reason": "alerted",
+      "epss": 0.18,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1002",
+      "level_final": "A",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "exampled-gateway",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": "E2",
+        "exposed": true,
+        "impact_class": "rce",
+        "level": "A",
+        "reason": [
+          "A.poc"
+        ],
+        "rules_version": "2"
+      },
+      "sha256": "b471db5b1dbe58db81bddec2ee008cc4b471db5b1dbe58db81bddec2ee008cc4",
+      "source": "ghsa",
+      "source_published_at": "2099-03-01T07:30:00Z",
+      "vendor": "examplesoft",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 7.5,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "library",
+      "discard_reason": "alerted",
+      "epss": 0.11,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1003",
+      "level_final": "A",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "examplelib",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": "E1",
+        "exposed": true,
+        "impact_class": "rce",
+        "level": "A",
+        "reason": [
+          "A.kev_cisa"
+        ],
+        "rules_version": "2"
+      },
+      "sha256": "890e0d6c0acc5916be83f036a30dfa4c890e0d6c0acc5916be83f036a30dfa4c",
+      "source": "osv",
+      "source_published_at": "2099-03-01T06:00:00Z",
+      "vendor": "exampleorg",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 6.1,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "firewall_vpn",
+      "discard_reason": "alerted",
+      "epss": 0.07,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1004",
+      "level_final": "B",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "examplegate",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": null,
+        "exposed": true,
+        "impact_class": "rce",
+        "level": "B",
+        "reason": [],
+        "rules_version": "2"
+      },
+      "sha256": "89feaa87e01d5f218bb8ca971013722289feaa87e01d5f218bb8ca9710137222",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": "examplecorp",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 5.3,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "iot_ot",
+      "discard_reason": "alerted",
+      "epss": 0.03,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1005",
+      "level_final": "B",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "examplecam",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": null,
+        "exposed": true,
+        "impact_class": "rce",
+        "level": "B",
+        "reason": [],
+        "rules_version": "2"
+      },
+      "sha256": "9f08bd4e32755aa5bd4dfa5d888523de9f08bd4e32755aa5bd4dfa5d888523de",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": "exampleiot",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 4.9,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "os",
+      "discard_reason": "alerted",
+      "epss": 0.01,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1006",
+      "level_final": "C",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "example-distro",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": null,
+        "exposed": true,
+        "impact_class": "arbitrary_rw",
+        "level": "C",
+        "reason": [],
+        "rules_version": "2"
+      },
+      "sha256": "683beb3a9c5d5067a03ecad620196655683beb3a9c5d5067a03ecad620196655",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": "exampleos",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 4.0,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "router",
+      "discard_reason": "not_eligible_baseline",
+      "epss": 0.005,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1007",
+      "level_final": "none",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "examplenet",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": false,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": null,
+        "exposed": true,
+        "impact_class": "other",
+        "level": "none",
+        "reason": [],
+        "rules_version": "2"
+      },
+      "sha256": "2b0c0611611a54b7b567413964f62e3b2b0c0611611a54b7b567413964f62e3b",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": "examplenet",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 3.7,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "endpoint",
+      "discard_reason": "not_eligible_old",
+      "epss": 0.002,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1008",
+      "level_final": "none",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "exampledesk",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": false,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": null,
+        "exposed": true,
+        "impact_class": "other",
+        "level": "none",
+        "reason": [],
+        "rules_version": "2"
+      },
+      "sha256": "7699f52d1c8857e890e4e54253e4cd3b7699f52d1c8857e890e4e54253e4cd3b",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": "examplesoft",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": 2.9,
+      "cvss_version": "3.1",
+      "decided_by": "rules",
+      "device_type": "mobile",
+      "discard_reason": "no_exploit_evidence",
+      "epss": 0.001,
+      "epss_date": "2099-03-01",
+      "id": "VS-CVE-2099-1009",
+      "level_final": "none",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": "examplephone",
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": null,
+        "exposed": true,
+        "impact_class": "other",
+        "level": "none",
+        "reason": [],
+        "rules_version": "2"
+      },
+      "sha256": "64b94600902857e393cb90e3c726129164b94600902857e393cb90e3c7261291",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": "examplemobile",
+      "withdrawn": false
+    },
+    {
+      "agent": null,
+      "cvss_score": null,
+      "cvss_version": null,
+      "decided_by": "rules",
+      "device_type": "unknown",
+      "discard_reason": "no_product",
+      "epss": null,
+      "epss_date": null,
+      "id": "VS-CVE-2099-1010",
+      "level_final": "none",
+      "observed_at": "2099-03-01T09:00:00Z",
+      "product": null,
+      "published_at": "2099-03-01T08:00:00Z",
+      "rules": {
+        "eligible": true,
+        "evaluated_at": "2099-03-01T10:00:00Z",
+        "exploit_rule": null,
+        "exposed": false,
+        "impact_class": "other",
+        "level": "none",
+        "reason": [],
+        "rules_version": "2"
+      },
+      "sha256": "12bdb98a3c5b5f93ac88ff9d772fccf412bdb98a3c5b5f93ac88ff9d772fccf4",
+      "source": "cvelistv5",
+      "source_published_at": "2099-03-01T07:00:00Z",
+      "vendor": null,
+      "withdrawn": false
+    }
+  ],
+  "day": "2099-03-01",
+  "device_type_counts": {
+    "firewall_vpn": 1,
+    "router": 1,
+    "server": 1,
+    "database": 0,
+    "endpoint": 1,
+    "mobile": 1,
+    "cloud": 0,
+    "web_app": 1,
+    "library": 1,
+    "iot_ot": 1,
+    "os": 1,
+    "unknown": 1
+  },
+  "discard_counts": {
+    "alerted": 6,
+    "no_exploit_evidence": 1,
+    "no_impact": 0,
+    "no_product": 1,
+    "not_eligible_baseline": 1,
+    "not_eligible_old": 1,
+    "not_exposed": 0,
+    "other": 0,
+    "rejected": 0
+  },
+  "generated_at": "2099-03-01T12:00:00Z",
+  "in_progress": [],
+  "kind": "today-flow",
+  "publish_runs": [
+    {
+      "at": "2099-03-01T12:00:00Z",
+      "documents": 3
+    }
+  ],
+  "schema_version": "1.3.0",
+  "source_runs": [
+    {
+      "error_class": null,
+      "finished_at": "2099-03-01T11:02:00Z",
+      "items_new": 7,
+      "items_seen": 240,
+      "source": "cvelistv5",
+      "started_at": "2099-03-01T11:00:00Z",
+      "status": "ok"
+    },
+    {
+      "error_class": "http",
+      "finished_at": "2099-03-01T11:01:00Z",
+      "items_new": 0,
+      "items_seen": 0,
+      "source": "ghsa",
+      "started_at": "2099-03-01T11:00:00Z",
+      "status": "unknown"
+    }
+  ],
+  "sources": [
+    {
+      "name": "cvelistv5",
+      "runs": 1,
+      "since": "2099-03-01T00:00:00Z",
+      "status": "ok",
+      "unknown_windows": []
+    },
+    {
+      "name": "ghsa",
+      "runs": 1,
+      "since": "2099-03-01T00:00:00Z",
+      "status": "partial",
+      "unknown_windows": [
+        [
+          "2099-03-01T11:00:00Z",
+          "2099-03-01T11:01:00Z"
+        ]
+      ]
+    }
+  ]
+}

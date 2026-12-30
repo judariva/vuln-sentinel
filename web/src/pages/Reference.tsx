@@ -158,7 +158,7 @@ function RouteSection({ route }: { route: Route }) {
                   {t("reference.fields", { name: docName(r.document) })}
                 </Link>
               ) : null}
-              {r.olderSchema ? <span>{t("reference.older", { schema: r.olderSchema })}</span> : null}
+              {r.olderSchema ? <span>{t(r.document === "changes" ? "reference.older" : "reference.older.signed", { schema: r.olderSchema })}</span> : null}
             </div>
           ) : (
             "—"

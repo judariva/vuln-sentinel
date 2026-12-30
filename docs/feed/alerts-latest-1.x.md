@@ -1,12 +1,15 @@
 # Contrato de `alerts/latest.json` 1.x y de la métrica V10 (VS-API-4)
 
 Para quien consume el feed de alertas y para el portal (página Alertas, ficha y Transparencia).
-Cubre la versión **1.1.0** de `/v1/feed/alerts/latest.json` (y su `.jws`), los dos campos nuevos
-del registro OSV y las métricas `kev_coherence.*` de `/v1/metrics/daily.json`.
+Cubre la versión **1.2.0** de `/v1/feed/alerts/latest.json` (y su `.jws`), que solo amplía la
+taxonomía de `device_type` a doce tipos (enmienda de la de §6 en
+[`today-flow-1.x.md`](today-flow-1.x.md#130-tipo-de-equipo-de-doce-tipos-6)), además de los dos
+campos del registro OSV y las métricas `kev_coherence.*` de `/v1/metrics/daily.json`.
 
 Decisión: enmienda de [ADR-0019](../architecture/adr/0019-feed-completo-y-feed-de-alertas.md).
-Esquemas: [`schema/alerts-latest-1.1.0.json`](../../schema/alerts-latest-1.1.0.json) y, para
-1.0.0 y el registro, [`schema/feed-1.0.0.json`](../../schema/feed-1.0.0.json).
+Esquemas: [`schema/alerts-latest-1.2.0.json`](../../schema/alerts-latest-1.2.0.json), el
+[`1.1.0`](../../schema/alerts-latest-1.1.0.json) (sin tocar) y, para 1.0.0 y el registro,
+[`schema/feed-1.0.0.json`](../../schema/feed-1.0.0.json).
 
 ## Reglas
 
@@ -22,11 +25,37 @@ Esquemas: [`schema/alerts-latest-1.1.0.json`](../../schema/alerts-latest-1.1.0.j
 
 ## Versión
 
-| | 1.0.0 | 1.1.0 |
-|---|---|---|
-| `schema_version` del documento | `"1.0.0"` | `"1.1.0"` |
-| Cabecera `X-VS-Schema` | `1.0.0` | `1.1.0` (registro extendido; ADR-0038) |
-| Campos por entrada | 4 | 13 |
+| | 1.0.0 | 1.1.0 | 1.2.0 |
+|---|---|---|---|
+| `schema_version` del documento | `"1.0.0"` | `"1.1.0"` | `"1.2.0"` |
+| Cabecera `X-VS-Schema` | `1.0.0` | `1.1.0` (registro extendido; ADR-0038) | `1.2.0` |
+| Campos por entrada | 4 | 13 | 13 (los mismos) |
+| Valores de `device_type` | — | 8 | **12** |
+
+### 1.2.0: `device_type` de ocho a doce tipos
+
+Cambio de versión menor compatible y **aditivo**: solo se amplía la enumeración de `device_type`. Ni
+un campo nuevo ni uno obligatorio más; `null` sigue siendo «no hay dato».
+
+| Versión | `device_type` admite |
+|---|---|
+| 1.1.0 | `firewall_vpn`, `router`, `server`, `database`, `endpoint`, `mobile`, `cloud`, `unknown` |
+| 1.2.0 | los ocho y `web_app`, `library`, `iot_ot`, `os` |
+
+- El valor sale del registro (`database_specific.vuln_sentinel.device_type`); la taxonomía, con su
+  semántica y el orden (`unknown` al final), está en
+  [`today-flow-1.x.md`](today-flow-1.x.md#130-tipo-de-equipo-de-doce-tipos-6). El motivo de la
+  clasificación no se publica.
+- **Sigue sin entrar en el nivel.** Es informativo, como en 1.1.0.
+- **Un cliente 1.1.0 sigue leyendo un 1.2.0** si valida `device_type` con su enumeración de ocho:
+  no puede, porque un 1.2.0 puede traer `os` donde él espera uno de los suyos. Es el único cambio
+  de versión menor de este documento que un lector estricto nota. Filtre con una lista propia o
+  trate cada valor que no conozca como `unknown`; no rechace la entrada. Los valores viejos no
+  cambian de nombre.
+- Las entradas publicadas antes de este cambio **conservan el suyo** (uno de los ocho) hasta que su
+  CVE vuelva a cambiar: publish solo republica lo tocado. Un `latest.json` 1.2.0 puede mezclar los
+  dos conjuntos de valores, y eso es correcto. Pruebas del esquema:
+  `tests/test_schema_latest12.py`.
 
 ## Campos nuevos de cada `alerts[]`
 
@@ -34,7 +63,7 @@ Esquemas: [`schema/alerts-latest-1.1.0.json`](../../schema/alerts-latest-1.1.0.j
 |---|---|---|---|---|
 | `vendor` | cadena o `null` | patrón `^[a-z0-9][a-z0-9 ._+&/,()'-]{0,63}$` | `database_specific.vuln_sentinel.vendor` | filtro por fabricante |
 | `product` | cadena o `null` | el mismo patrón | `database_specific.vuln_sentinel.product` | ficha, buscador |
-| `device_type` | enumeración o `null` | `firewall_vpn`, `router`, `server`, `database`, `endpoint`, `mobile`, `cloud`, `unknown` | `database_specific.vuln_sentinel.device_type` (`config/device-types.yaml`) | filtro por tipo |
+| `device_type` | enumeración o `null` | 1.1.0: `firewall_vpn`, `router`, `server`, `database`, `endpoint`, `mobile`, `cloud`, `unknown`. 1.2.0: también `web_app`, `library`, `iot_ot`, `os` | `database_specific.vuln_sentinel.device_type` (`config/device-types.yaml`) | filtro por tipo |
 | `cvss_score` | número 0–10 o `null` | un decimal | puntuación **base** del vector de `severity[0]` (`vs.feed.cvss`) | columna informativa |
 | `kev_due_date` | `AAAA-MM-DD` o `null` | | `signals.kev.due_date` (dueDate de CISA) | plazo en la ficha |
 | `first_alerted_at` | marca de tiempo o `null` | UTC, `Z` | primera entrada de `level_history` con nivel A, B o C | historia del nivel |

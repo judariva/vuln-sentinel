@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { riverDeck } from "@/charts/RiverFlow";
-import { isTodayFlow, type TodayFlow } from "@/engine/contract";
+import { FLOW_DEVICE_TYPES_13, isTodayFlow, type TodayFlow } from "@/engine/contract";
+import { deviceTypeCounts } from "@/lib/flow11";
 import { exampleFlow } from "@/fixtures/todayFlow";
 import { exampleFlow11 } from "@/fixtures/todayFlow11";
-import { heroPlan, PLAN_ROWS } from "@/home/plan";
+import { heroPlan, PLAN_COLS, PLAN_ROWS } from "@/home/plan";
 import { simulatedDay } from "@/home/simulated";
 import { DEVICE_KINDS, alertName, dayFromFlow, funnelSteps, riverFates } from "@/lib/day";
 import flow11 from "./fixtures/today-flow-1.1.0.json";
@@ -51,6 +52,18 @@ describe("documento del día 1.1.0", () => {
     for (const a of weird.alerts) expect(a).toMatchObject({ cvss: null, epss: null, vendor: null, device: null });
   });
 
+  it("tipos de 1.3.0: un 1.1.0 los lee a cero, uno nuevo con sus valores, y a medias no vale", () => {
+    const old = dayFromFlow(doc11).devices!;
+    for (const k of FLOW_DEVICE_TYPES_13) expect(old[k]).toBe(0);
+    const { unknown, ...rest } = doc11.device_type_counts!;
+    const next = { ...rest, unknown: 0, web_app: unknown!, library: 0, iot_ot: 0, os: 0 };
+    expect(dayFromFlow({ ...doc11, device_type_counts: next }).devices!.web_app).toBe(unknown);
+    expect(deviceTypeCounts(doc11)).toMatchObject({ web_app: 0, os: 0 });
+    const half = { ...rest, unknown: 0, web_app: unknown! };
+    expect(dayFromFlow({ ...doc11, device_type_counts: half }).devices).toBeNull();
+    expect(deviceTypeCounts({ ...doc11, device_type_counts: half })).toBeNull();
+  });
+
   it("un 1.0.0 no trae desgloses: el embudo y el río salen de `counts`", () => {
     const { doc } = exampleFlow();
     const d = dayFromFlow(doc);
@@ -90,7 +103,8 @@ describe("plano de equipos", () => {
   it("siete tipos × tres filas; cada alerta con tipo, en la casilla de su fabricante", () => {
     const d = simulatedDay();
     const p = heroPlan(d);
-    expect(p.cells).toHaveLength(DEVICE_KINDS.length * PLAN_ROWS);
+    expect(p.types).toHaveLength(PLAN_COLS);
+    expect(p.cells).toHaveLength(PLAN_COLS * PLAN_ROWS);
     expect(p.cells.filter((c) => c.alert)).toHaveLength(6);
     for (const c of p.cells.filter((x) => x.alert)) expect(c.alert!.device).toBe(c.type);
     expect(p.hidden).toBe(0);
@@ -103,6 +117,23 @@ describe("plano de equipos", () => {
     const fw = p.cells.filter((c) => c.type === "firewall_vpn" && c.alert);
     expect(fw[0].alert!.level).toBe("A");
     expect(fw.length + p.hidden).toBe(2);
+  });
+
+  it("con los once tipos, salen los siete con alertas más urgentes y ninguna alerta se pierde de la cuenta", () => {
+    const base = simulatedDay();
+    // Una alerta por tipo: las A, en los cuatro de 1.3.0; las C, en los otros siete.
+    const alerts = DEVICE_KINDS.map((device, i) => ({
+      ...base.alerts[0],
+      id: `x-${i}`,
+      device,
+      level: (FLOW_DEVICE_TYPES_13 as readonly string[]).includes(device) ? ("A" as const) : ("C" as const),
+    }));
+    const p = heroPlan({ ...base, alerts });
+    expect(p.types).toEqual(expect.arrayContaining([...FLOW_DEVICE_TYPES_13]));
+    expect(p.types).toEqual(DEVICE_KINDS.filter((k) => p.types.includes(k)));
+    expect(p.typed).toBe(11);
+    expect(p.cells.filter((c) => c.alert).length + p.hidden).toBe(11);
+    expect(p.hidden).toBe(4);
   });
 
   it("sin tipo de equipo (1.0.0) no hay de dónde sacar el plano", () => {

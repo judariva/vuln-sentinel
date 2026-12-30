@@ -1,37 +1,40 @@
 # Tipo de equipo de cada CVE (`device_type`, VS-API-2). Solo expone un dato para el portal (plano de
 # equipos y gráficos L, P y Q): NO entra en las reglas ni en el nivel (PLAN §5).
 #
-# Lo lee `vs.feed.devices`. Orden: 1) la categoría del producto expuesto (la misma lista que usan las
-# reglas, `exposed-products.yaml`); 2) las reglas de abajo, en orden, gana la primera que casa;
-# 3) si no casa nada, `unknown`, y se cuenta (`device_type_counts` en `/v1/today/flow.json`).
+# `vs.feed.devices` clasifica cada producto por categoría expuesta, par fabricante/producto,
+# CPE/purl/target_sw, familia del fabricante, término del nombre o fabricante, en ese orden.
+# Gana el tipo con más votos; en empate, el primero. `unknown` indica que no se pudo situar.
 #
-# Cada regla casa por cualquiera de sus criterios:
-#   cpe:       prefijo cpe:2.3:<part>:<vendor>:<product> (como en exposed-products.yaml)
-#   target_sw: el campo target_sw del CPE 2.3 (p. ej. un plugin de WordPress)
-#   pairs:     par fabricante/producto (se comparan normalizados)
-#   vendors:   el fabricante entero (solo los que hacen casi únicamente un tipo de equipo)
-#   terms:     palabras enteras en el nombre del producto (`router` casa «Edge Router», no «routers»)
-# `why` explica la regla; no se usa al clasificar.
-#
-# Lo que queda fuera a propósito (sale `unknown`): bibliotecas de un ecosistema (npm, PyPI…), que
-# corren en cualquier sitio, y el núcleo de Linux, que está en servidores, puestos, routers y
-# móviles. Ampliar la tabla es una decisión de Juan, por PR, con el porcentaje de `unknown` medido.
-#
-# Medición (VS-API-3): `uv run python scripts/measure_device_types.py <dir con CVE-*.json>`. Con
-# 16 006 CVE reales de ~30 días, `unknown` pasó de 77,2 % a 50,6 % (como lo clasifica producción).
-# Los pares de `tests/fixtures/device-types/regression.yaml` fijan el resultado de una muestra.
+# web_app: aplicaciones web autoalojadas, CMS y sus extensiones.
+# library: bibliotecas, frameworks, entornos de ejecución y herramientas de desarrollo.
+# iot_ot: dispositivos embebidos, cámaras, impresoras y equipos o programas industriales.
+# os: núcleos y distribuciones de propósito general, no sistemas de puesto o móvil.
 
-version: 1
+version: 2
 
-device_types: [firewall_vpn, router, server, database, endpoint, mobile, cloud, unknown]
+device_types: [firewall_vpn, router, server, database, endpoint, mobile, cloud, web_app, library, iot_ot, os, unknown]
 
-# Categoría de exposed-products.yaml → tipo. Los equipos de borde de red (VPN, cortafuegos y
-# balanceadores con pasarela) son `firewall_vpn`; el resto de la lista es software de servidor.
+# Colección de la que sale el paquete (`collectionURL` de CVE 5).
+collections:
+  web_app: ['https://wordpress.org/plugins', 'https://wordpress.org/themes', 'https://themeforest.net', 'https://codecanyon.net', 'https://www.drupal.org/project']
+  library: ['https://pypi.org', 'https://repo.hex.pm', 'https://www.npmjs.com', 'https://registry.npmjs.org', 'https://www.nuget.org/packages', 'https://packagist.org', 'https://rubygems.org', 'https://crates.io']
+
+# Nombre del producto, cuando ni las palabras ni el fabricante lo sitúan.
+names:
+  - {type: web_app, pattern: '(?:cms|erp|crm|(?<!d)lms|blog|forum|wiki)\b|(?:admin|shop|mall)$|\b(?:e-?commerce|booking|online|(?:management|information) system)\b'}
+  - {type: library, pattern: '(?:[.-]js|\bsdk|[-_](?:core|client|parser|utils?|py|rs|go))$|^(?:py|node|go|php)[-_]|^lib\w'}
+
+# Tipo de fallo, el último recurso: fallos propios de una página web.
+cwes:
+  web_app: [CWE-79, CWE-80, CWE-89, CWE-98, CWE-352, CWE-862]
+
+# Categorías de exposed-products.yaml: las pasarelas de acceso remoto se agrupan con las VPN;
+# correo, identidad, transferencia, proxy, CI/CD e hipervisores son infraestructura de servidor.
 categories:
   vpn: firewall_vpn
   firewall: firewall_vpn
   load-balancer: firewall_vpn
-  remote-access: server
+  remote-access: firewall_vpn
   identity: server
   file-transfer: server
   mail: server
@@ -39,13 +42,388 @@ categories:
   cicd: server
   hypervisor: server
 
+# En un solapamiento manda la primera familia. El destino de la app, el controlador
+# y la edición gestionada van antes que el nombre de la aplicación o del motor.
+families:
+  - &ms_dev {vendor: microsoft, pattern: '\b(?:jdbc|odbc|ole db) driver\b|^(?:microsoft )?(?:asp\.net|\.?net)(?:$| (?:core|framework|runtime|sdk|\d))'}
+  - &ms_online {vendor: microsoft, pattern: '^(?:microsoft )?(?:(?:exchange|sharepoint|office) online(?! server\b)|azure (?:managed instance|sql database|app service|functions|kubernetes service|monitor))\b'}
+  - &ms_server {vendor: microsoft, pattern: '^(?:microsoft )?(?:(?:windows|exchange|sharepoint|office online) server|active directory|system center)\b'}
+  - &ms_sql {vendor: microsoft, pattern: '^(?:microsoft )?sql server(?:$| \d{4}\b)'}
+  - &ms_mobile {vendor: microsoft, pattern: '\b(?:for (?:android|ios|ipados|iphone|ipad)|windows (?:phone|mobile))\b'}
+  - &ms_client {vendor: microsoft, pattern: '^(?:microsoft )?(?:windows (?:\d{1,2}|xp|vista)|win32k(?:full|base)?|csrss|client[- ]server run[- ]?time subsystem|internet explorer|edge|wordpad|onenote|outlook|excel|powerpoint|word|office(?: \d+| ltsc| for mac| outlook|$)|365 apps)\b'}
+  - &apple_server {vendor: apple, pattern: '\b(?:mac ?os(?: x)?|os x) server\b'}
+  - &apple_mobile {vendor: apple, pattern: '\b(?:ios|ipados|iphone|ipad|watchos)\b'}
+  - &apple_mac {vendor: apple, pattern: '^(?:apple )?(?:mac ?os|os x|safari|itunes)\b'}
+  - &google_dev {vendor: google, pattern: '\bandroid (?:studio|sdk|ndk)\b'}
+  - &google_mobile {vendor: google, pattern: '\b(?:android|for ios|pixel(?:$| (?:\d|fold|tablet|watch)))'}
+  - &google_chrome {vendor: google, pattern: '^(?:google )?(?:chrome(?:os)?|chromium)\b'}
+  - &android_mobile {vendor: android, pattern: '^(?:kernel|pixel|android)\b'}
+  - &mozilla_mobile {vendor: mozilla, pattern: '\bfor (?:android|ios)\b'}
+  - &mozilla_client {vendor: mozilla, pattern: '^(?:mozilla )?(?:firefox|thunderbird)\b'}
+  - &adobe_mobile {vendor: adobe, pattern: '\bfor (?:android|ios|ipad)\b'}
+  - &adobe_client {vendor: adobe, pattern: '^(?:adobe )?(?:flash player|acrobat(?: reader)?|reader|photoshop|illustrator|premiere|after effects)\b'}
+  - &samsung_mobile {vendor: samsung, pattern: '^(?:samsung )?(?:mobile devices|galaxy (?:s\d|a\d|z |tab|note))'}
+  - &exynos {vendor: samsung semiconductor, pattern: '^exynos \d{3,4}[a-z]?\b'}
+  - &snapdragon {vendor: qualcomm, pattern: '\bsnapdragon (?:[4678](?:\+|s)? gen \d|[24678]\d\d|8 elite)\b'}
+  - &dimensity {vendor: 'mediatek, inc.', pattern: '\b(?:dimensity \d|helio [agpx]\d)'}
+  - &mt_mobile {vendor: mediatek, pattern: '\b(?:dimensity \d|helio [agpx]\d)'}
+
+  # Las gamas de acceso y de conmutación conviven con cámaras, NAS y software de gestión.
+  - &cisco_fw {vendor: cisco, pattern: '^(?:cisco )?(?:adaptive security appliances?|asa(?=\b|\d)|pix\b|(?:firepower|secure firewall) threat defense|ftd\b|firepower \d|secure firewall \d)'}
+  - &ivanti_access {vendor: ivanti, pattern: '^(?:ivanti )?(?:(?:pulse )?(?:connect|policy) secure|neurons for zero trust access)\b'}
+  - &junos_fw {vendor: juniper, pattern: &srx '\b(?:v?srx(?:\b|\d)|screenos\b|netscreen\b)'}
+  - &juniper_fw {vendor: juniper networks, pattern: *srx}
+  - &zyxel_fw {vendor: zyxel, pattern: '^(?:zyxel )?(?:(?:multiple |atp |usg )?firewalls?\b|zywall\b|(?:usg|atp)(?=\b|\d))'}
+  - &forti_fw {vendor: fortinet, pattern: '^(?:fortinet )?forti(?:os|gate|web|adc|proxy)\b'}
+  - &forti_ems {vendor: fortinet, pattern: '^forticlient\s*(?:ems|enterprise management server|endpoint management server)\b'}
+  - &f5_adc {vendor: f5, pattern: &big_ip '^(?:f5 )?big[- ]?ip\b(?! edge client\b)'}
+  - &f5_inc_adc {vendor: 'f5, inc.', pattern: *big_ip}
+  - &palo_fw {vendor: palo alto networks, pattern: '^(?:palo alto networks )?(?:pan[- ]os\b|pa-\d|globalprotect gateway\b)'}
+  - &sonic_fw {vendor: sonicwall, pattern: '^(?:sonicwall )?(?:sonicos\b|secure mobile access\b|sma(?=\b|\d))'}
+  - &cisco_net {vendor: cisco, pattern: '^(?:cisco )?(?:ios\b|nx[- ]os\b|(?:catalyst|nexus|aironet|rv|asr|isr)[- ]?\d)'}
+  - &junos_net {vendor: juniper, pattern: &junos '^(?:juniper )?(?:junos(?: os)?(?:$| (?:evolved|\d|on)\b)|session smart (?:router|conductor)\b|(?:mx|ex|qfx|ptx|acx)[- ]?\d)'}
+  - &juniper_net {vendor: juniper networks, pattern: *junos}
+  - &forti_net {vendor: fortinet, pattern: '^(?:fortinet )?forti(?:switch(?:os)?|ap|extender)\b'}
+  - &dlink_net {vendor: d-link, pattern: '^(?:d-link )?(?:(?:dir|dap|dwr|dsl|dgs|des)[- ](?:[a-z]{0,3}\d)|multiple routers\b)'}
+  - &tplink_net {vendor: tp-link, pattern: '^(?:tp-link )?(?:archer (?:[acv]x?\d|be\d)|deco [a-z]{1,3}\d|(?:tl-(?:wr|sg|wa)|eap)\d)'}
+  - &netgear_net {vendor: netgear, pattern: '^(?:netgear )?(?:r(?:ax|xr|br|bs)?\d|w(?:ac|ax|ndr|gr)\d|[gm]s\d)'}
+  - &vigor_net {vendor: draytek, pattern: '^(?:draytek )?vigor(?:[- ]?\d|ap\b|ap\d|switch\b| routers?\b)'}
+  - &tenda_net {vendor: tenda, pattern: '^(?:tenda )?(?:ac|fh|f|n|rx|tx)\d+[a-z]?\b'}
+  - &totolink_net {vendor: totolink, pattern: '^(?:totolink )?[anx]\d{3,}[a-z]*\b'}
+  - &mikrotik_net {vendor: mikrotik, pattern: '^(?:mikrotik )?(?:router(?:os|board)\b|(?:ccr|crs|rb)\d|hap\b)'}
+  - &linksys_net {vendor: linksys, pattern: '^(?:linksys )?(?:velop\b|(?:ea|e|wrt|wag|mr|mx|whw)[- ]?\d)'}
+  - &wavlink_net {vendor: wavlink, pattern: '^(?:wavlink )?(?:wl[- ]wn(?:5[0-9]{2}|[0-9]{3}r)|.*\brouters?\b)'}
+  - &cudy_net {vendor: cudy, pattern: &cudy_model '^(?:cudy )?(?:wr|lt|ap|gs|tr|m)\d'}
+  - &cudy_full_net {vendor: 'shenzhen cudy technology co., ltd.', pattern: *cudy_model}
+  - &glinet_net {vendor: gl.inet, pattern: '^(?:gl\.inet )?gl-(?:mt|ar|ax|xe|x|b|axt|e)\d'}
+
+  # Vídeo, impresión, telefonía, domótica y control industrial. El fabricante solo no basta.
+  - &dlink_camera {vendor: d-link, pattern: '^(?:d-link )?dcs[- ]?\d'}
+  - &hik_video {vendor: hikvision, pattern: '^(?:hikvision )?(?:ds-(?:2(?:cd|de|ce)|7\d)|(?:(?:security|ip|network) cameras?|(?:network|digital) video recorders?|[nd]vrs?)\b)'}
+  - &dahua_video {vendor: dahua, pattern: '^(?:dahua )?(?:dh-)?(?:ipc-[a-z]*\d|[nxhd]vr[- ]?\d|(?:ip cameras?|(?:network|digital) video recorders?|[nd]vrs?)\b)'}
+  - &reolink_camera {vendor: reolink, pattern: '^rlc-\d'}
+  - &edimax_camera {vendor: edimax, pattern: '^ic-\d'}
+  - &ptz_camera {vendor: ptzoptics, pattern: '^pt\d+x-'}
+  - &nuuo_video {vendor: nuuo, pattern: '^nvr(?:mini|solo)(?=\b|\d)'}
+  - &amcrest_video {vendor: amcrest, pattern: '^(?:ip[248][a-z]-|(?:ip )?cameras?\b|(?:network video recorder|nvr)\b)'}
+  - &qnap_video {vendor: qnap, pattern: '^viostor\b'}
+  - &hp_print {vendor: hp, pattern: &jet '^(?:hp )?(?:color )?(?:laserjet|officejet|deskjet|designjet|pagewide)\b(?!.*\b(?:drivers?|software|utility)\b)'}
+  - &hp_inc_print {vendor: hp inc., pattern: *jet}
+  - &cisco_phone {vendor: cisco, pattern: '^(?:cisco )?(?:(?:unified |small business )?ip phones?\b|cp-\d{4}\b)'}
+  - &yealink_phone {vendor: yealink, pattern: '^(?:yealink )?sip-t\d'}
+  - &tapo_home {vendor: tp-link, pattern: '^(?:tp-link )?tapo [cpstl]\d'}
+  - &ha_core {vendor: home-assistant, pattern: '^home assistant (?:core|os|supervisor)\b'}
+  - &meteo {vendor: smartbedded, pattern: '^meteobridge\b'}
+  - &simatic {vendor: siemens, pattern: '^(?:siemens )?(?:simatic|wincc|sinumerik|sinamics|siprotec|siplus|tia portal)\b'}
+  - &schneider_ot {vendor: schneider electric, pattern: '^(?:schneider electric )?(?:modicon|zelio|altivar|somachine|ecostruxure (?:control expert|machine expert|operator terminal expert|geo scada expert))\b'}
+  - &danfoss_ot {vendor: danfoss, pattern: '^ak-sm[- ]?\d'}
+  - &wago_ot {vendor: wago, pattern: '^(?:cc\d{3}|pfc\d{3})\b'}
+  - &zephyr_os {vendor: zephyrproject, pattern: '^zephyr(?: rtos)?(?:$| \d)'}
+
+  # Almacenamiento y servicios de infraestructura. El software cliente no es el servidor.
+  - &qnap_nas {vendor: qnap, pattern: '^(?:qnap )?(?:network[- ]attached storage\b|nas\b|qts\b|quts hero\b|(?:ts|tvs)-[a-z]*\d)'}
+  - &syn_nas {vendor: synology, pattern: '^(?:synology )?(?:diskstation(?: manager)?\b|rackstation\b|dsm\b|(?:ds|rs)\d{3,4})'}
+  - &dell_storage {vendor: dell, pattern: '^(?:dell )?(?:powerstore|powerscale|powermax)\b'}
+  - &vm_host {vendor: vmware, pattern: &vm_infra '^(?:vmware )?(?:vcenter(?: server| appliance|$)|esxi|vsphere esxi|cloud foundation|sddc manager)\b'}
+  - &broadcom_host {vendor: broadcom, pattern: *vm_infra}
+  - &apache_server {vendor: apache, pattern: &apache_daemon '^(?:apache )?(?:tomcat(?! native\b)|http server|httpd|activemq(?: artemis)?)\b'}
+  - &asf_server {vendor: apache software foundation, pattern: *apache_daemon}
+  - &oracle_server {vendor: oracle, pattern: &weblogic '^(?:oracle )?weblogic server\b'}
+  - &oracle_corp_server {vendor: oracle corporation, pattern: *weblogic}
+  - &veeam_backup {vendor: veeam, pattern: '^(?:veeam )?backup (?:&|and) replication\b'}
+  - &openbsd_mail {vendor: openbsd, pattern: '^opensmtpd\b'}
+
+  # Un conector se carga en la aplicación. La edición gestionada tampoco es el motor local.
+  - &oracle_driver {vendor: oracle, pattern: &db_driver '\b(?:jdbc|odbc) driver\b|\bmysql connector[/ -]|^psqlodbc\b'}
+  - &oracle_corp_driver {vendor: oracle corporation, pattern: *db_driver}
+  - &pg_driver {vendor: postgresql, pattern: *db_driver}
+  - &mysql_driver {vendor: mysql, pattern: *db_driver}
+  - &oracle_managed {vendor: oracle, pattern: &oci_db '^(?:oracle )?(?:autonomous (?:transaction processing|data warehouse|database)|mysql heatwave database service)\b'}
+  - &oracle_corp_managed {vendor: oracle corporation, pattern: *oci_db}
+  - &aws_managed {vendor: amazon, pattern: &aws_service '^(?:amazon |aws )?(?:rds|relational database service|aurora|elastic kubernetes service|eks|opensearch service)(?:$| for \b| \d)'}
+  - &aws_full_managed {vendor: amazon web services, pattern: *aws_service}
+  - &gcp_managed {vendor: google, pattern: '^(?:google )?(?:cloud sql|kubernetes engine|cloud run)(?:$| for \b| \d)'}
+  - &mongo_managed {vendor: mongodb, pattern: '^(?:mongodb )?atlas(?:$| database\b| \d)'}
+  - &containers {vendor: canonical, pattern: '^(?:canonical )?(?:lxd|microk8s)(?:$| \d)'}
+  - &oracle_db {vendor: oracle, pattern: &oracle_engine '^(?:oracle )?(?:database(?: server)?|mysql(?: server| cluster)?)(?:$| \d| enterprise edition\b)'}
+  - &oracle_corp_db {vendor: oracle corporation, pattern: *oracle_engine}
+  - &pg_engine {vendor: postgresql, pattern: '^postgresql(?: server)?(?:$| \d)'}
+  - &mongo_engine {vendor: mongodb, pattern: '^mongodb(?: and mongodb)?(?: (?:community|enterprise))?(?: server)?(?:$| \d)'}
+  - &apache_db {vendor: apache, pattern: &asf_engine '^(?:apache )?(?:cassandra|couchdb)(?:$| \d)'}
+  - &asf_db {vendor: apache software foundation, pattern: *asf_engine}
+
+  # «Plugin», «tema» o «core» solo identifican un CMS dentro de su ecosistema.
+  - &wp_app {vendor: wordpress, pattern: '^(?:core|wordpress)(?:$| \d)|\b(?:plug-?ins?|themes?)\b'}
+  - &drupal_app {vendor: drupal, pattern: '^(?:core|drupal)(?:$| \d)|\b(?:modules?|themes?)\b'}
+  - &joomla_project {vendor: joomla project, pattern: &joomla_app '^(?:core|joomla|cms)\b|\b(?:extensions?|components?|templates?)\b'}
+  - &joomla {vendor: joomla, pattern: *joomla_app}
+  - &roundcube_app {vendor: roundcube, pattern: '^(?:roundcube )?webmail\b'}
+  - &elegant_themes {vendor: elegant themes, pattern: '\b(?:divi|themes?|plug-?ins?)\b'}
+  - &brainstorm_plugins {vendor: brainstorm force, pattern: '\b(?:themes?|plug-?ins?|addons?)\b'}
+  - &atlassian_hosted {vendor: atlassian, pattern: '^(?:atlassian )?(?:jira|confluence)\b.*\bcloud\b'}
+  - &atlassian_local {vendor: atlassian, pattern: '^(?:atlassian )?(?:jira|confluence)\b.*\b(?:server|data center)\b'}
+  - &wp_hosted {vendor: automattic, pattern: '^wordpress\.com(?:$| hosting\b)'}
+  - &grafana_app {vendor: grafana, pattern: &dashboard '^grafana(?: (?:oss|enterprise))?(?:$| \d)'}
+  - &grafana_labs_app {vendor: grafana labs, pattern: *dashboard}
+  - &youtrack_local {vendor: jetbrains, pattern: '^youtrack(?:$| server\b| \d)'}
+  - &adobe_shop {vendor: adobe, pattern: '^(?:adobe commerce|magento)(?:$| \d| open source\b)'}
+
+  # Entornos y herramientas: importa el producto, no el sistema donde se ejecuta.
+  - &oracle_java {vendor: oracle, pattern: &java_runtime '^(?:oracle )?(?:java(?:$| (?:se|development kit|runtime environment|\d)\b)|openjdk\b|jdk\b|jre\b|graalvm\b)'}
+  - &oracle_corp_java {vendor: oracle corporation, pattern: *java_runtime}
+  - &asf_dev {vendor: apache software foundation, pattern: &apache_dev '^(?:apache )?(?:commons\b|struts\b|maven\b|httpclient\b|log4j\b|tomcat native\b)'}
+  - &apache_tools {vendor: apache, pattern: *apache_dev}
+  - &gnu_compiler {vendor: gnu, pattern: '^(?:gnu )?(?:gcc|compiler collection|binutils)\b'}
+  - &llvm_compiler {vendor: llvm, pattern: '^(?:llvm|clang)(?:$|[- ]|\+\+)'}
+  - &openssl_dev {vendor: openssl, pattern: '^openssl(?:$| \d| fips (?:module|provider)\b)'}
+  - &node_dev {vendor: nodejs, pattern: '^node(?:\.?js)?(?:$| \d)'}
+  - &rails_dev {vendor: rails, pattern: '^(?:(?:ruby on )?rails|action ?(?:pack|view|cable|mailer)|active ?(?:record|support|storage))\b'}
+  - &php_runtime {vendor: php group, pattern: &php_dev '^php(?:$| \d| interpreter\b)'}
+  - &php_project {vendor: php, pattern: *php_dev}
+  - &ci_actions {vendor: actions, pattern: '^(?:actions/)?(?:setup-|upload-|download-|checkout\b)'}
+
+  # Una edición instalada, su agente y el servicio alojado no son intercambiables.
+  - &zcs {vendor: synacor, pattern: &zcs_name '^zimbra collaboration(?: suite)?(?: \(zcs\))?(?:$| \d)'}
+  - &zimbra_suite {vendor: zimbra, pattern: *zcs_name}
+  - &zimbra_desktop {vendor: synacor, pattern: '^zimbra desktop(?:$| \d)'}
+  - &ncentral {vendor: n-able, pattern: '^(?:n-able )?n-central(?:$| \d| (?:rmm|on-premises)$)'}
+  - &cisco_management {vendor: cisco, pattern: '^(?:cisco )?(?:identity services engine|unified communications manager)(?:$| \(\w+\)| software\b| \d)'}
+  - &ivanti_management {vendor: ivanti, pattern: '^(?:ivanti )?(?:cloud services appliance|endpoint manager(?: mobile)?|sentry)(?:$| \(\w+\)| \d)'}
+  - &progress_management {vendor: progress, pattern: '^(?:progress )?(?:whatsup gold|moveit (?:transfer|automation))(?:$| \d)'}
+  - &jfrog_registry {vendor: jfrog, pattern: '^(?:jfrog )?artifactory(?:$| (?:oss|pro|enterprise)\b| \d)'}
+  - &veeam_console {vendor: veeam, pattern: '^(?:veeam )?(?:service provider console|backup enterprise manager)(?:$| \d)'}
+  - &zyxel_storage {vendor: zyxel, pattern: '^(?:zyxel )?(?:(?:multiple )?network-attached storage\b|nas[- ]?\d{3}\b)'}
+  - &dlink_storage {vendor: d-link, pattern: '^(?:d-link )?dns[- ]\d{3}[a-z]?(?:$|\s)'}
+  - &citrix_access {vendor: citrix, pattern: '^(?:citrix )?(?:application delivery controller|netscaler (?:adc|gateway)|adc|gateway)(?:$| \(adc\)|,| \d)'}
+  - &citrix_client {vendor: citrix, pattern: '^(?:citrix )?(?:workspace app|receiver)(?:$| for (?:windows|mac|linux)\b| \d)'}
+  - &ms_tools {vendor: microsoft, pattern: '^(?:microsoft )?(?:powershell|visual studio(?: code)?)(?:$| \d)'}
+  - &foxit_client {vendor: foxit, pattern: '^(?:foxit )?(?:pdf (?:reader|editor)|phantompdf)(?:$| \d)'}
+  - &vm_client {vendor: vmware, pattern: '^(?:vmware )?(?:fusion|workstation)(?: (?:pro|player))?(?:$| \d)'}
+  - &ms_services {vendor: microsoft, pattern: '^(?:microsoft )?(?:power apps|copilot studio|365 copilot|planetary computer pro)(?:$| \d| \(geocatalog\)|\x27s business chat$)'}
+  - &argo_k8s {vendor: argoproj, pattern: '^argo[- ](?:workflows|events|rollouts)(?:$| \d)'}
+  - &ms_sdk {vendor: microsoft, pattern: '^(?:microsoft )?(?:authentication library|teams sdk|aspnet\.odata)(?:$| for \w+| \d)'}
+  - &gitlab_editions {vendor: gitlab, pattern: '^(?:gitlab )?(?:community(?: edition)? and enterprise editions?|(?:community|enterprise) edition)(?:$| \d)'}
+  - &gitlab_runner {vendor: gitlab, pattern: '^(?:gitlab )?runner(?:$| \d)'}
+  - &sap_as {vendor: sap, pattern: '^(?:sap )?netweaver application server (?:java|abap)(?:$| \d)'}
+  - &rockwell_plc {vendor: rockwell automation, pattern: '^(?:allen-bradley )?(?:control|compact)logix(?:$| \d)'}
+  - &zyxel_cpe {vendor: zyxel, pattern: '^(?:zyxel )?(?:dsl cpe devices?\b|(?:vmg|xmg)\d{4}[a-z0-9-]*(?:$|\s))'}
+  - &elecom_net {vendor: 'elecom co.,ltd.', pattern: '^(?:elecom )?wrc-[a-z]*\d{3,4}[a-z0-9-]*(?:$|\s)'}
+
+  # El nombre completo identifica la distribución: «para Linux» no identifica al producto.
+  - &linux_kernel {vendor: linux, pattern: '^(?:linux(?: kernel)?|kernel)(?: \d[\w.-]*)?$'}
+  - &rhel {vendor: red hat, pattern: &rhel_name '^(?:(?:red hat )?enterprise linux|rhel)(?: (?:server|workstation|desktop))?(?: \d[\d.]*)?$'}
+  - &redhat_os {vendor: redhat, pattern: *rhel_name}
+  - &debian_os {vendor: debian, pattern: '^debian(?: (?:gnu/)?linux)?(?: \d[\d.]*)?$'}
+  - &freebsd_os {vendor: freebsd, pattern: '^freebsd(?: kernel)?(?: \d[\w.-]*)?$'}
+  - &openbsd_os {vendor: openbsd, pattern: '^openbsd(?: kernel)?(?: \d[\w.-]*)?$'}
+  - &netbsd_os {vendor: netbsd, pattern: '^netbsd(?: kernel)?(?: \d[\w.-]*)?$'}
+  - &ubuntu_os {vendor: canonical, pattern: &ubuntu_name '^ubuntu(?: (?:linux|server|desktop))?(?: \d[\d.]*(?: lts)?)?$'}
+  - &ubuntu_project {vendor: ubuntu, pattern: *ubuntu_name}
+  - &suse_os {vendor: suse, pattern: '^(?:suse linux enterprise(?: (?:server|desktop))?|sles|sled)(?: \d[\d.]*(?: sp\d+)?)?$'}
+  - &oracle_os {vendor: oracle, pattern: '^oracle linux(?: \d[\d.]*)?$'}
+
 rules:
+  - device_type: os
+    cpe: ['cpe:2.3:o:linux:linux_kernel']
+    why: núcleos y distribuciones de propósito general
+    families: [*linux_kernel, *rhel, *redhat_os, *debian_os, *freebsd_os, *openbsd_os, *netbsd_os,
+               *ubuntu_os, *ubuntu_project, *suse_os, *oracle_os]
+  - device_type: cloud
+    families: [*atlassian_hosted, *wp_hosted]
+  - device_type: web_app
+    why: CMS, extensiones y ediciones autoalojadas de aplicaciones web
+    families: [*wp_app, *drupal_app, *joomla_project, *joomla, *roundcube_app, *elegant_themes,
+               *brainstorm_plugins, *atlassian_local, *grafana_app, *grafana_labs_app, *adobe_shop]
+    target_sw: [wordpress, drupal, joomla, "joomla!", magento, moodle, mediawiki, roundcube]
+    purls: ['pkg:wordpress/plugins', 'pkg:wordpress/themes', 'pkg:maven/org.xwiki.platform']
+    terms: [wordpress, drupal, joomla, cms, content management system, roundcube webmail,
+            woocommerce, elementor, magento, mediawiki, semanticmediawiki, moodle,
+            kanboard, dolibarr, mongo express, xwiki platform, oracle hyperion planning, media sync]
+  - device_type: iot_ot
+    terms: [ip camera, network printer, industrial plc]
+    families:
+      [*dlink_camera, *hik_video, *dahua_video, *reolink_camera, *edimax_camera, *ptz_camera,
+       *nuuo_video, *amcrest_video, *qnap_video, *hp_print, *hp_inc_print, *cisco_phone, *yealink_phone,
+       *tapo_home, *ha_core, *meteo, *simatic, *schneider_ot, *danfoss_ot, *wago_ot, *zephyr_os]
+  - device_type: firewall_vpn
+    families: [*cisco_fw, *ivanti_access, *junos_fw, *juniper_fw, *zyxel_fw, *forti_fw, *f5_adc, *f5_inc_adc, *palo_fw, *sonic_fw]
+  - device_type: router
+    families: [*cisco_net, *junos_net, *juniper_net, *forti_net, *dlink_net, *tplink_net, *netgear_net, *vigor_net, *tenda_net, *totolink_net, *mikrotik_net]
+  - device_type: library
+    why: paquetes de desarrollo, entornos de ejecución, compiladores y acciones de CI
+    families: [*ms_dev, *google_dev, *oracle_driver, *oracle_corp_driver, *pg_driver, *mysql_driver,
+               *oracle_java, *oracle_corp_java, *asf_dev, *apache_tools, *gnu_compiler, *llvm_compiler,
+               *openssl_dev, *node_dev, *rails_dev, *php_runtime, *php_project, *ci_actions]
+    # Sin barra final: el motor exige un límite de segmento tras cada prefijo.
+    purls: ['pkg:npm', 'pkg:pypi', 'pkg:nuget', 'pkg:maven', 'pkg:cargo', 'pkg:gem',
+            'pkg:golang', 'pkg:cpan', 'pkg:githubactions']
+    vendors: [npm package, pypi package]
+    terms: [github action, java development kit, java runtime environment, gnu compiler collection,
+            openssl, ffmpeg, exiftool, libical, freetype, spreadsheet parseexcel]
+    pairs: [{vendor: idunno, product: anticsrf}]
+  - device_type: cloud
+    families:
+      [*ms_online, *oracle_managed, *oracle_corp_managed, *aws_managed, *aws_full_managed,
+       *gcp_managed, *mongo_managed, *containers]
+  - device_type: server
+    families:
+      [*ms_server, *apple_server, *forti_ems, *qnap_nas, *syn_nas, *dell_storage, *vm_host,
+       *broadcom_host, *apache_server, *asf_server, *oracle_server, *oracle_corp_server,
+       *veeam_backup, *openbsd_mail]
+  - device_type: database
+    families: [*ms_sql, *oracle_db, *oracle_corp_db, *pg_engine, *mongo_engine, *apache_db, *asf_db]
+  - device_type: mobile
+    families: [*ms_mobile, *apple_mobile, *google_mobile, *android_mobile, *mozilla_mobile, *adobe_mobile, *samsung_mobile, *exynos, *snapdragon, *dimensity, *mt_mobile]
+  - device_type: endpoint
+    families: [*ms_client, *apple_mac, *google_chrome, *mozilla_client, *adobe_client]
+
+  - device_type: server
+    families: [*zcs, *zimbra_suite, *ncentral, *cisco_management, *ivanti_management,
+               *progress_management, *jfrog_registry, *veeam_console, *zyxel_storage,
+               *dlink_storage, *gitlab_runner, *sap_as]
+  - device_type: endpoint
+    families: [*zimbra_desktop, *citrix_client, *ms_tools, *foxit_client, *vm_client]
+  - device_type: router
+    families: [*zyxel_cpe, *elecom_net]
+  - device_type: firewall_vpn
+    families: [*citrix_access]
+  - device_type: cloud
+    families: [*ms_services, *argo_k8s]
+  - device_type: library
+    families: [*ms_sdk]
+  - device_type: web_app
+    families: [*gitlab_editions]
+  - device_type: iot_ot
+    families: [*rockwell_plc]
+
+  # Nombres que solo identifican el tipo en combinación con su fabricante.
+  - device_type: database
+    pairs:
+      - {vendor: arangodb, product: arangodb}
+  - device_type: router
+    pairs:
+      - {vendor: d-link corporation, product: dwr-m961}
+      - {vendor: planet technology corp., product: planet igs-5225-8p2t4s v1}
+      - {vendor: draytek corporation, product: vigorap 805}
+  - device_type: mobile
+    pairs:
+      - {vendor: zte, product: nx741j}
+      - {vendor: meta platforms, product: whatsapp}
+  - device_type: firewall_vpn
+    pairs:
+      - {vendor: strongswan, product: strongswan}
+      - {vendor: fosrl, product: pangolin}
+  - device_type: endpoint
+    pairs:
+      - {vendor: microsoft, product: microsoft visual studio 2017 version 15.9}
+      - {vendor: microsoft, product: microsoft visual studio 2019 version 16.11}
+      - {vendor: microsoft, product: microsoft defender for endpoint for mac}
+      - {vendor: microsoft, product: microsoft malware protection engine}
+      - {vendor: microsoft, product: microsoft pc manager}
+      - {vendor: microsoft, product: microsoft powertoys}
+      - {vendor: nextgen healthcare, product: mirth connect administrator launcher}
+      - {vendor: vim, product: vim}
+      - {vendor: idrix, product: veracrypt}
+      - {vendor: steipete, product: codexbar}
+      - {vendor: teraterm project, product: ttssh2}
+      - {vendor: foxit software inc., product: foxit pdf editor}
+  - device_type: cloud
+    pairs:
+      - {vendor: microsoft, product: microsoft aci confidential containers}
+      - {vendor: microsoft, product: microsoft dataverse}
+      - {vendor: microsoft, product: microsoft partner center}
+      - {vendor: microsoft, product: microsoft fabric}
+      - {vendor: microsoft, product: microsoft bing}
+      - {vendor: openstack, product: glance}
+      - {vendor: n-able, product: mailassure}
+  - device_type: library
+    pairs:
+      - {vendor: isaacs, product: node-tar}
+      - {vendor: isaacs, product: minimatch}
+      - {vendor: isaacs, product: node-glob}
+      - {vendor: nasa, product: cryptolib}
+      - {vendor: microsoft, product: chakracore}
+      - {vendor: qt, product: qt}
+      - {vendor: facebook, product: proxygen}
+      - {vendor: ash-project, product: ash}
+      - {vendor: voidzero-dev, product: vite-plus}
+      - {vendor: yahoo, product: serialize-javascript}
+      - {vendor: pydantic, product: httpx2}
+      - {vendor: websockets, product: ws}
+      - {vendor: musl-libc, product: musl}
+      - {vendor: open-telemetry, product: opentelemetry-go}
+      - {vendor: apache, product: log4j2}
+      - {vendor: pear, product: archive_tar}
+  - device_type: web_app
+    pairs:
+      - {vendor: open-webui, product: open-webui}
+      - {vendor: drytrix, product: timetracker}
+      - {vendor: openises, product: tickets}
+      - {vendor: nesquena, product: hermes-webui}
+      - {vendor: ph7software, product: ph7builder}
+      - {vendor: dataease, product: sqlbot}
+      - {vendor: devitems, product: shoplentor}
+      - {vendor: krayin, product: laravel-crm}
+      - {vendor: stylemixthemes, product: motors}
+      - {vendor: stylemixthemes, product: masterstudy lms}
+      - {vendor: huginn, product: huginn}
+      - {vendor: langgenius, product: dify}
+      - {vendor: pgyer, product: codefever}
+      - {vendor: podlove org, product: podlove podcast publisher}
+      - {vendor: qode interactive, product: qi blocks}
+      - {vendor: saturday drive, product: ninja forms}
+      - {vendor: very good plugins, product: wp fusion lite}
+      - {vendor: qnap, product: photo station}
+      - {vendor: alinto, product: sogo}
+      - {vendor: baserproject, product: basercms}
+      - {vendor: hunvreus, product: pagescms}
+      - {vendor: lookyloo, product: lookyloo}
+      - {vendor: themegrill, product: masteriyo - lms}
+      - {vendor: twentyhq, product: twenty}
+      - {vendor: apache, product: ofbiz}
+      - {vendor: liferay, product: portal and dxp}
+      - {vendor: six apart, product: movable type}
+      - {vendor: qlik, product: sense}
+      - {vendor: zabbix, product: frontend}
+      - {vendor: metabase, product: metabase}
+  - device_type: server
+    pairs:
+      - {vendor: polterguy, product: magic}
+      - {vendor: pexip, product: infinity}
+      - {vendor: mongodb, product: ops manager}
+      - {vendor: ubiquiti inc, product: cloud keys}
+      - {vendor: gfi software, product: gfi archiver}
+      - {vendor: microsoft, product: microsoft dynamics 365 (on-premises) version 9.1}
+      - {vendor: microsoft, product: microsoft identity manager}
+      - {vendor: microsoft, product: microsoft dynamics nav 2018}
+      - {vendor: microsoft, product: microsoft hpc pack 2019}
+      - {vendor: minio, product: aistor}
+      - {vendor: minio, product: minio}
+      - {vendor: 'nagios enterprises, llc.', product: nagios core}
+      - {vendor: nagios, product: nagios xi}
+      - {vendor: papercut, product: 'ng, mf'}
+      - {vendor: papercut, product: ng/mf}
+      - {vendor: rejetto, product: hfs}
+      - {vendor: xorcom, product: completepbx}
+      - {vendor: accellion, product: fta}
+      - {vendor: osgeo, product: geoserver}
+      - {vendor: rconfig, product: rconfig}
+      - {vendor: firstwave, product: nmis}
+      - {vendor: proftpd project, product: proftpd}
+      - {vendor: proftpd, product: proftpd}
+      - {vendor: exim, product: exim}
+      - {vendor: cisco, product: secure email gateway}
+      - {vendor: sangoma, product: freepbx}
+      - {vendor: mitel, product: mivoice connect}
+      - {vendor: samba, product: samba}
+  - device_type: iot_ot
+    pairs:
+      - {vendor: copa-data, product: zenon}
+      - {vendor: openplc, product: scadabr}
+
   # -- VS-API-3: pares exactos y nombres de producto que solo tienen un tipo -----------------------
   # Medido sobre 16 006 CVE reales (scripts/measure_device_types.py). Criterio: la regla entra solo
-  # si el tipo es cierto para ese producto o fabricante. «server» es también la aplicación web que
-  # se instala en un servidor propio (como ya lo eran WordPress, Jenkins o GitLab); la biblioteca o
-  # la herramienta que corre en cualquier sitio se queda en `unknown`. Van primero porque son
-  # exactos: ninguna regla de término de abajo los debe pisar.
+  # si el tipo es cierto para ese producto o fabricante. Un par exacto precede a los términos.
   - device_type: cloud
     why: servicios gestionados en la nube del fabricante y plataformas sobre Kubernetes
     pairs:
@@ -58,21 +436,8 @@ rules:
     terms: [openstack, kubeflow, kyverno, argo cd, argocd, istio]
 
   - device_type: mobile
-    why: fabricante solo de móviles y chips Exynos de móvil (los Exynos Auto no están aquí)
+    why: división de dispositivos móviles; los chips de Samsung Semiconductor van por familia
     vendors: [samsung mobile]
-    pairs:
-      - { vendor: samsung semiconductor, product: exynos 850 }
-      - { vendor: samsung semiconductor, product: exynos 980 }
-      - { vendor: samsung semiconductor, product: exynos 990 }
-      - { vendor: samsung semiconductor, product: exynos 1080 }
-      - { vendor: samsung semiconductor, product: exynos 1280 }
-      - { vendor: samsung semiconductor, product: exynos 1330 }
-      - { vendor: samsung semiconductor, product: exynos 1380 }
-      - { vendor: samsung semiconductor, product: exynos 1480 }
-      - { vendor: samsung semiconductor, product: exynos 1580 }
-      - { vendor: samsung semiconductor, product: exynos 2100 }
-      - { vendor: samsung semiconductor, product: exynos 2200 }
-      - { vendor: samsung semiconductor, product: exynos 2400 }
 
   - device_type: firewall_vpn
     why: cortafuegos, pasarelas y clientes de VPN con nombre propio
@@ -83,18 +448,13 @@ rules:
     terms: [netscaler, big ip, fireware, firebox, pfsense, opnsense, sonicos]
 
   - device_type: router
-    why: sistemas de switch y router, y fabricantes que solo hacen equipos de red
+    why: sistemas de switch y router y familias de equipos domésticos de red
+    families: [*linksys_net, *wavlink_net, *cudy_net, *cudy_full_net, *glinet_net]
     pairs:
       - { vendor: arista networks, product: eos }
       - { vendor: hewlett packard enterprise (hpe), product: arubaos (aos) }
       - { vendor: welotec, product: tk100 }
     terms: [fortiswitch, fortiap, fortiextender, enterprise sonic, smartfabric os10, arista eos]
-    vendors:
-      - shenzhen cudy technology co., ltd.
-      - cudy
-      - gl.inet
-      - wavlink
-      - linksys
 
   - device_type: endpoint
     why: aplicaciones de escritorio (ofimática, diseño, IDE, análisis de red) y agentes de puesto
@@ -155,39 +515,43 @@ rules:
 
   # -- A1 (29-11): alertas reales de producción que salían `unknown` (todas con fabricante y producto).
   # Cada par tiene un solo tipo: aplicaciones y equipos que se instalan en un servidor propio.
-  # Linux (núcleo) y ExifTool siguen en `unknown` a propósito (corren en cualquier equipo).
   - device_type: server
     why: alertas de producción del 29-11 sin regla; producto de servidor con un solo tipo
     pairs:
       - { vendor: fortinet, product: fortindr }
-      - { vendor: grafana, product: grafana }
-      - { vendor: grafana labs, product: grafana }
       - { vendor: papercut, product: ng }
       - { vendor: papercut, product: mf }
       - { vendor: papercut, product: papercut ng }
       - { vendor: papercut, product: papercut mf }
       - { vendor: mitel, product: micollab }
-      - { vendor: adobe, product: adobe commerce }
-      - { vendor: adobe, product: magento }
-      - { vendor: marimo-team, product: marimo }
       - { vendor: vmware, product: cloud foundation }
       - { vendor: vmware, product: vcenter server }
-      - { vendor: php group, product: php }
-      - { vendor: php, product: php }
 
   # -- VS-DATA-1 (30-11): alertas reales de producción que salían `unknown` ------------------------
   # Fabricante y producto de la CVE o, si vienen en `n/a`, de KEV (`vendorProject`, `product`).
-  # Se quedan en `unknown` a propósito, sin regla:
-  #   - linux / kernel (CVE-2016-5195): corre en cualquier tipo de equipo (decisión de A1).
-  #   - idunno / anticsrf: biblioteca de ASP.NET; las bibliotecas de un ecosistema no tienen tipo.
-  #   - danfoss / ak-sm800a: controlador industrial (OT/IoT). El tipo «IoT/embebido» está en
-  #     «Después» de la lista de cierre y la taxonomía es cerrada: no se fuerza a otro tipo.
   - device_type: server
-    why: alertas del 30-11; sshd y aplicaciones web que se instalan en un servidor propio
+    why: servicio SSH
     pairs:
       - { vendor: openbsd, product: openssh }
+
+  - device_type: web_app
+    why: aplicaciones autoalojadas; el par distingue la aplicación del cliente
+    pairs:
+      - { vendor: mattermost, product: mattermost }
+      - { vendor: marimo-team, product: marimo }
       - { vendor: ibm, product: langflow oss }
-    terms: [langflow]
+      - { vendor: adobe, product: adobe experience manager 6.5 }
+      - { vendor: frappe, product: erpnext }
+      - { vendor: frappe, product: hrms }
+      - { vendor: diced, product: zipline }
+      - { vendor: revive, product: adserver }
+      - { vendor: getgrav, product: grav }
+      - { vendor: givanz, product: vvveb }
+    terms: [langflow, youtrack server, openemr, nocodb, suitecrm, phpmyfaq, tooljet,
+            nukeviet, avideo, chamilo, azuracast, librechat, chartbrew, freescout,
+            admidio, jtl shop, oscommerce, akaunting, ever gauzy, vikunja, eusurvey,
+            misp, gitea, forgejo, flowintel, n8n, opencti]
+    families: [*youtrack_local]
 
   - device_type: endpoint
     why: >-
@@ -207,7 +571,6 @@ rules:
       - { vendor: ibm, product: sterling b2b integrator }
       - { vendor: ibm, product: sterling file gateway }
       - { vendor: ibm, product: contextforge mcp gateway }
-      - { vendor: adobe, product: adobe experience manager 6.5 }
       - { vendor: adobe, product: adobe connect }
       - { vendor: adobe, product: adobe campaign classic }
       - { vendor: dell, product: openmanage enterprise }
@@ -225,12 +588,6 @@ rules:
       - { vendor: zohocorp, product: adaudit plus }
       - { vendor: zohocorp, product: log360 }
       - { vendor: jetbrains, product: hub }
-      - { vendor: frappe, product: erpnext }
-      - { vendor: frappe, product: hrms }
-      - { vendor: diced, product: zipline }
-      - { vendor: revive, product: adserver }
-      - { vendor: getgrav, product: grav }
-      - { vendor: givanz, product: vvveb }
       - { vendor: kong inc., product: kong gateway enterprise }
       - { vendor: wso2, product: wso2 api manager }
       - { vendor: atlassian, product: bamboo data center }
@@ -242,10 +599,7 @@ rules:
       - { vendor: asustor inc., product: adm }
       - { vendor: vmware, product: sddc manager }
       # Pares y no términos: estos tienen también agente o aplicación de escritorio.
-      - { vendor: mattermost, product: mattermost }
       - { vendor: wazuh, product: wazuh }
-      - { vendor: grafana, product: grafana oss }
-      - { vendor: grafana, product: grafana enterprise }
       - { vendor: checkmk gmbh, product: checkmk }
       - { vendor: keycloak, product: keycloak }
     terms:
@@ -282,45 +636,16 @@ rules:
       - fortinac
       - fortisoar
       - fortiportal
-      - youtrack
       - teamcity
       - datalore
       - coldfusion
-      - mediawiki
-      - semanticmediawiki
-      - openemr
-      - nocodb
-      - misp
-      - gitea
-      - forgejo
-      - flowintel
-      - suitecrm
-      - phpmyfaq
-      - tooljet
       - freeswitch
-      - magento
-      - magento lts
       - openam
       - red hat build of keycloak
       - serv u
-      - n8n
-      - nukeviet
-      - avideo
-      - chamilo
-      - chamilo lms
       - dokploy
-      - azuracast
-      - librechat
-      - chartbrew
-      - freescout
-      - admidio
-      - jtl shop
-      - oscommerce
-      - opencti
       - glpi
       - nexus repository
-      - akaunting
-      - ever gauzy
       - webmin
       - usermin
       - virtualmin
@@ -335,19 +660,14 @@ rules:
       - quay
       - netatalk
       - esx
-      - cms
-      - vikunja
-      - moodle
-      - eusurvey
       - traefik
       - epyc
       - epyctm
-      - woocommerce
-      - elementor
 
-  - device_type: server
-    why: fabricantes que solo hacen plugins y temas de WordPress (como target_sw wordpress)
+  - device_type: web_app
+    why: editores especializados en extensiones para CMS
     vendors:
+      - drupal
       - wedevs
       - wpeverest
       - boldgrid
@@ -366,10 +686,52 @@ rules:
       - themefic
       - wp chill
       - mycred
+      - pluginsglpi
+      - magepeople inc.
+      - groundhogg
+      - villatheme
+      - themegrill
+      - bplugins
+      - hashthemes
+      - cool plugins
+      - themefusion
+      - storeapps
+      - 100plugins
+      - everest forms
+      - rymera web co
+      - raratheme
+      - ays pro
+      - themegoods
+      - cryout creations
+      - wp lab
+      - joomshaper
+      - joomlack
+
+  - device_type: web_app
+    why: proyectos dedicados a una aplicación web y sus extensiones
+    vendors: [spip, roundcube, flarum, tastyigniter, django-helpdesk, phplist, filegator,
+              mediacms, tiny file manager, projectsend, novi survey, cacti, gogs]
 
   - device_type: server
-    why: fabricantes que solo publican un servidor y sus módulos (Drupal, PowerDNS)
-    vendors: [drupal, powerdns]
+    why: proyectos de servicios DNS, SMTP, FTP e IRC
+    vendors: [powerdns, exim, proftpd, proftpd project, unrealircd]
+
+  - device_type: router
+    why: proyectos de firmware de encaminamiento
+    vendors: [dd-wrt, freshtomato]
+
+  - device_type: iot_ot
+    why: equipos de radiodifusión, radiocontrol y automatización industrial
+    vendors: [db elettronica telecomunicazioni spa, expresslrs, unitronics]
+
+  - device_type: database
+    why: proyectos de motores de base de datos y extensiones espaciales
+    vendors: [mariadb foundation, postgis]
+
+  - device_type: library
+    why: proyectos de bibliotecas y herramientas de desarrollo
+    vendors: [dompdf, libusb, libp2p, msgpack, go standard library, adodb, xstream, zk framework,
+              yiiframework, jquery, prettier]
 
   # -- reglas de VS-API-2 ----------------------------------------------------------------------------
   - device_type: mobile
@@ -480,17 +842,13 @@ rules:
       - workstation
 
   - device_type: server
-    why: servidores web, de aplicaciones, de correo y de copias; CMS y sus plugins; hipervisores
-    target_sw: [wordpress, drupal, joomla, "joomla!", magento]
+    why: servidores web, de aplicaciones y de correo; infraestructura e hipervisores
     terms:
       - nginx
       - apache
       - httpd
       - tomcat
       - iis
-      - wordpress
-      - drupal
-      - joomla
       - jenkins
       - confluence
       - jira
@@ -509,16 +867,3 @@ rules:
       - smtp
       - backup
       - web
-
-  - device_type: router
-    why: fabricantes que hacen casi solo equipos de red
-    vendors:
-      - juniper
-      - juniper networks
-      - mikrotik
-      - draytek
-      - tp-link
-      - netgear
-      - d-link
-      - tenda
-      - totolink

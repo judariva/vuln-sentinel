@@ -127,11 +127,11 @@ def test_fixture_passes(client, flow_now):
     assert names["métricas nuevas publicadas"].status == OK
     # El fixture firma las cabezas (firmante local): se verifican.
     assert names["cabeza /v1/feed/all/changes"].status == OK
-    # Lo que llegó con #50, #51 y #52: alertas 1.1.0, V10, /alertas y fuentes.
+    # Lo que llegó con #50, #51 y #52: alertas 1.1.0/1.2.0 (contrato §6), V10, /alertas y fuentes.
     for name in (
-        "alerts/latest.json es 1.1.0",
-        "cada alerta trae los 13 campos 1.1.0",
-        "valores de cada alerta según el contrato 1.1.0",
+        "alerts/latest.json es 1.1.0, 1.2.0",
+        "cada alerta trae los 13 campos de 1.1.0 en adelante",
+        "valores de cada alerta según el contrato 1.2.0",
         "alertas con tipo unknown ≤ 10",
         "vendor_null = 0",
         "V10: recuentos kev_coherence del último día",
@@ -321,7 +321,9 @@ def test_wrong_schema_and_missing_fields(flow_doc):
     flow_doc["schema_version"] = "1.0.0"
     del flow_doc["cves"][0]["device_type"]
     names = [c.name for c in check_flow(flow_doc, _fresh(flow_doc), FLOW_OPTS) if c.status == FAIL]
-    assert {"flow.json es 1.1.0 o 1.2.0", "cada CVE trae los campos de su versión"} <= set(names)
+    assert {"flow.json es 1.1.0, 1.2.0, 1.3.0", "cada CVE trae los campos de su versión"} <= set(
+        names
+    )
 
 
 def test_flow_1_1_without_withdrawn_still_passes(flow_doc):
@@ -332,8 +334,10 @@ def test_flow_1_1_without_withdrawn_still_passes(flow_doc):
     assert failed(check_flow(flow_doc, _fresh(flow_doc), FLOW_OPTS)) == []
 
 
-def test_flow_1_2_requires_withdrawn_as_boolean(flow_doc):
-    assert flow_doc["schema_version"] == "1.2.0"
+@pytest.mark.parametrize("version", ["1.2.0", "1.3.0"])
+def test_flow_1_2_and_1_3_require_withdrawn_as_boolean(flow_doc, version):
+    """`withdrawn` entra en 1.2.0 y sigue obligatorio en 1.3.0."""
+    flow_doc["schema_version"] = version
     del flow_doc["cves"][0]["withdrawn"]
     flow_doc["cves"][1]["withdrawn"] = "no"
     names = [c.name for c in check_flow(flow_doc, _fresh(flow_doc), FLOW_OPTS) if c.status == FAIL]
@@ -475,7 +479,7 @@ def test_latest_contract_passes():
 def test_latest_1_0_fails():
     doc = _latest(_alert("VS-CVE-2099-0001"))
     doc["schema_version"] = "1.0.0"
-    assert by_name(check_latest(doc))["alerts/latest.json es 1.1.0"].status == FAIL
+    assert by_name(check_latest(doc))["alerts/latest.json es 1.1.0, 1.2.0"].status == FAIL
 
 
 def test_latest_without_alerts_list_fails():
@@ -486,7 +490,7 @@ def test_latest_missing_field_fails():
     bad = _alert("VS-CVE-2099-0002")
     del bad["withdrawn_at"]
     c = by_name(check_latest(_latest(_alert("VS-CVE-2099-0001"), bad)))[
-        "cada alerta trae los 13 campos 1.1.0"
+        "cada alerta trae los 13 campos de 1.1.0 en adelante"
     ]
     assert c.status == FAIL and c.detail == {"faltan_en": ["VS-CVE-2099-0002"]}
 
@@ -504,7 +508,7 @@ def test_latest_missing_field_fails():
 )
 def test_latest_bad_values_fail(over):
     c = by_name(check_latest(_latest(_alert("VS-CVE-2099-0001", **over))))[
-        "valores de cada alerta según el contrato 1.1.0"
+        "valores de cada alerta según el contrato 1.2.0"
     ]
     assert c.status == FAIL and c.detail == {"ids": ["VS-CVE-2099-0001"]}
 

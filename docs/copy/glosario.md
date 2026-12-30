@@ -66,6 +66,10 @@ Etiqueta de la web: **Por qué no alerta** / **Why no alert**. El término inter
 | `endpoint` | Equipo de usuario | Endpoint |
 | `mobile` | Móvil | Mobile |
 | `cloud` | Nube | Cloud |
+| `web_app` | Aplicación web | Web app |
+| `library` | Librería | Library |
+| `iot_ot` | IoT e industrial | IoT & industrial |
+| `os` | Sistema operativo | Operating system |
 | `unknown` | Sin clasificar | Unclassified |
 
 ## Fuentes y estado

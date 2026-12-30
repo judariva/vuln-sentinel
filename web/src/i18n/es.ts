@@ -95,6 +95,10 @@ export default {
   "device.endpoint": "Equipo de usuario",
   "device.mobile": "Móvil",
   "device.cloud": "Nube",
+  "device.web_app": "Aplicación web",
+  "device.library": "Librería",
+  "device.iot_ot": "IoT e industrial",
+  "device.os": "Sistema operativo",
   "device.unknown": "Sin clasificar",
 
   // -- datos que no son reales -------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import type { FlowCve, TodayFlow } from "@/engine/contract";
+import { FLOW_DEVICE_TYPES, completeDeviceCounts, type FlowCve, type FlowDeviceType, type TodayFlow } from "@/engine/contract";
 
 /**
  * Campos de `/v1/today/flow.json` 1.1.0 (VS-API-2, `docs/feed/today-flow-1.x.md`) que usan En vivo y
@@ -23,8 +23,8 @@ export const DISCARD_REASONS = [
 ] as const;
 export type DiscardReason = (typeof DISCARD_REASONS)[number];
 
-export const DEVICE_TYPES = ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"] as const;
-export type DeviceType = (typeof DEVICE_TYPES)[number];
+export const DEVICE_TYPES = FLOW_DEVICE_TYPES;
+export type DeviceType = FlowDeviceType;
 
 export interface SourceRun {
   source: string;
@@ -57,9 +57,9 @@ export function discardCounts(doc: TodayFlow): Record<DiscardReason, number> | n
   return counts((doc as unknown as Record<string, unknown>).discard_counts, DISCARD_REASONS);
 }
 
-/** `device_type_counts`: una clave por tipo de equipo, todas presentes. Sin ellas, `null`. */
+/** `device_type_counts`: una clave por tipo de equipo (los de 1.3.0 valen 0 en uno anterior). Sin ellas, `null`. */
 export function deviceTypeCounts(doc: TodayFlow): Record<DeviceType, number> | null {
-  return counts((doc as unknown as Record<string, unknown>).device_type_counts, DEVICE_TYPES);
+  return counts(completeDeviceCounts((doc as unknown as Record<string, unknown>).device_type_counts), DEVICE_TYPES);
 }
 
 function isRun(r: unknown): r is SourceRun {

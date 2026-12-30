@@ -1,8 +1,8 @@
 {
  "text": {
   "info.description": {
-   "src": "b9b06360ca8c",
-   "en": "Read-only API of the vuln-sentinel feed: extended OSV records, a change index with a cursor, current alerts, the day document, the daily digest, metrics and public keys.\n\n`info.version` is the version of the feed contract, the same as the `X-VS-Schema` header. Within `1.x`, changes only add fields: nothing is removed or renamed.\n\n## Common rules\n\n- **`GET` only.** Any other method gets `405` with `Allow: GET`.\n- **No authentication.** Everything here is public.\n- Every response carries `X-VS-Schema` and `X-Content-Type-Options: nosniff`.\n- Errors carry `Cache-Control: no-store` and an `Error` body.\n- A JSON `200` carries an `ETag` (SHA-256 of the bytes served). With a matching `If-None-Match`, the response is `304` with no body. Signatures (`.jws`) carry no `ETag`.\n- Hosts depend on the deployment: `servers` is relative to the origin that serves this file.\n\n## Signature and verification\n\nEach JSON document that can be verified has its signature at the same path with `.jws`. It is a compact **detached** ES256 JWS (RFC 7797, `b64: false`) over the **exact bytes** of the document: `<header>..<signature>`. Keep the document exactly as you receive it; if you reformat it, the signature no longer matches.\n\nThe public keys are at `/.well-known/vuln-sentinel/keys.json` (JWKS, rotation by `kid`; the `kid` of the key in use is its RFC 7638 thumbprint, and it may be followed by the same key with an earlier `kid`, for what was already signed with it). That JWKS comes from the same origin as the feed, so it is not enough: pin the thumbprints published outside the origin (`docs/feed/keys.md` in the repository and the release notes), require freshness and remember the last `modified` you saw.\n\nHow to do it, with Python or with `openssl`: `examples/verify/` in the repository (`examples/verify/README.md`, `verify.py`, `verify.sh`).\n\nThe API does not hold the signing key: it serves the signatures stored by the publishing job. A signature is only served if it matches the bytes being served; if there is none, `503 signing_unavailable`. That is the normal case for the head of the index (`/v1/feed/{feed}/changes.jws`): what can be verified are the sealed hours.\n\n## Contracts\n\nSchemas in `schema/` and contracts in `docs/feed/` in the repository: `changes-1.x.md`, `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md` and `keys.md`."
+   "src": "168a12fe1b39",
+   "en": "Read-only API of the vuln-sentinel feed: extended OSV records, a change index with a cursor, current alerts, the day document, the daily digest, metrics and public keys.\n\n`info.version` is the version of the feed contract, the same as the `X-VS-Schema` header. Within `1.x`, no field is removed or renamed. Feed 1.2.0 extends `device_type` with `web_app`, `library`, `iot_ot` and `os`; flow 1.3.0 also has them in `device_type_counts`.\n\n## Common rules\n\n- **`GET` only.** Any other method gets `405` with `Allow: GET`.\n- **No authentication.** Everything here is public.\n- Every response carries `X-VS-Schema` and `X-Content-Type-Options: nosniff`.\n- Errors carry `Cache-Control: no-store` and an `Error` body.\n- A JSON `200` carries an `ETag` (SHA-256 of the bytes served). With a matching `If-None-Match`, the response is `304` with no body. Signatures (`.jws`) carry no `ETag`.\n- Hosts depend on the deployment: `servers` is relative to the origin that serves this file.\n\n## Signature and verification\n\nEach JSON document that can be verified has its signature at the same path with `.jws`. It is a compact **detached** ES256 JWS (RFC 7797, `b64: false`) over the **exact bytes** of the document: `<header>..<signature>`. Keep the document exactly as you receive it; if you reformat it, the signature no longer matches.\n\nThe public keys are at `/.well-known/vuln-sentinel/keys.json` (JWKS, rotation by `kid`; the `kid` of the key in use is its RFC 7638 thumbprint, and it may be followed by the same key with an earlier `kid`, for what was already signed with it). That JWKS comes from the same origin as the feed, so it is not enough: pin the thumbprints published outside the origin (`docs/feed/keys.md` in the repository and the release notes), require freshness and remember the last `modified` you saw.\n\nHow to do it, with Python or with `openssl`: `examples/verify/` in the repository (`examples/verify/README.md`, `verify.py`, `verify.sh`).\n\nThe API does not hold the signing key: it serves the signatures stored by the publishing job. A signature is only served if it matches the bytes being served; if there is none, `503 signing_unavailable`. That is the normal case for the head of the index (`/v1/feed/{feed}/changes.jws`): what can be verified are the sealed hours.\n\n## Contracts\n\nSchemas in `schema/` and contracts in `docs/feed/` in the repository: `changes-1.x.md`, `alerts-latest-1.x.md`, `record-1.x.md`, `today-flow-1.x.md`, `digest-1.x.md` and `keys.md`."
   },
   "tag.feed": {
    "src": "54a6c3d6d301",
@@ -245,8 +245,8 @@
    "en": "Document of one day (today and yesterday only)"
   },
   "op.getDayFlow.description": {
-   "src": "d25dd4be1ed2",
-   "en": "Only the current UTC day and the previous one are kept: any other day gives `404`, the same as a day with no published document. A document is served exactly as it was signed: the one for the day before 1.2.0 was deployed stays at `schema_version` `1.1.0` (no `cves[].withdrawn`)."
+   "src": "843f09e09bc5",
+   "en": "Only the current UTC day and the previous one are kept: any other day gives `404`, the same as a day with no published document. The signed document is served unchanged: `schema_version` says which schema to use. For example, a day published in 1.2.0 keeps its eight counters."
   },
   "op.getDayFlowSignature.summary": {
    "src": "d5486265047c",
@@ -293,8 +293,8 @@
    "en": "1.1.0. database_specific.vuln_sentinel.product of the record, with the same rule. null if there is none."
   },
   "field.alerts-latest/alerts[].device_type": {
-   "src": "76ada1953793",
-   "en": "1.1.0. database_specific.vuln_sentinel.device_type of the record (config/device-types.yaml). null if the record does not have it."
+   "src": "0934f4a0efef",
+   "en": "1.2.0. database_specific.vuln_sentinel.device_type of the record (config/device-types.yaml). 1.2.0 extends the taxonomy from 8 to 12 types (web_app, library, iot_ot, os). null if the record does not have it."
   },
   "field.alerts-latest/alerts[].cvss_score": {
    "src": "1c10559265ed",
@@ -321,8 +321,8 @@
    "en": "Optional (VS-API-2): first version with fixed from the first product record that had one."
   },
   "field.feed/database_specific.vuln_sentinel.device_type": {
-   "src": "7ac0bc125823",
-   "en": "Optional (VS-API-2): device type, from config/device-types.yaml. Only exposed: it does not affect the level."
+   "src": "3cae0eca7e38",
+   "en": "Optional (VS-API-2): device type, from config/device-types.yaml. Twelve since 1.2.0: the eight of 1.1.0 plus web_app, library, iot_ot and os (compatible minor extension). Only exposed: it does not affect the level."
   },
   "field.feed/database_specific.vuln_sentinel.vendor": {
    "src": "978117ac3d86",
@@ -399,10 +399,6 @@
   "field.today-flow/cves[].product": {
    "src": "ba97f4ab74da",
    "en": "1.1.0. Normalised product, the same as vendor."
-  },
-  "field.today-flow/cves[].device_type": {
-   "src": "cfa84e3d6575",
-   "en": "1.1.0. Device type (vs.feed.devices, config/device-types.yaml). Closed taxonomy."
   },
   "field.today-flow/cves[].withdrawn": {
    "src": "5e8be91a5ecd",
@@ -1090,6 +1086,22 @@
    "Nube.",
    "Cloud."
   ],
+  "today-flow/device_type_counts.web_app": [
+   "Aplicación web autoalojada, CMS y sus extensiones.",
+   "Self-hosted web application, CMS and its extensions."
+  ],
+  "today-flow/device_type_counts.library": [
+   "Biblioteca, entorno de ejecución o herramienta de desarrollo.",
+   "Library, runtime or development tool."
+  ],
+  "today-flow/device_type_counts.iot_ot": [
+   "IoT y equipo industrial.",
+   "IoT and industrial equipment."
+  ],
+  "today-flow/device_type_counts.os": [
+   "Sistema operativo de uso general.",
+   "General-purpose operating system."
+  ],
   "today-flow/device_type_counts.unknown": [
    "Sin clasificar.",
    "Unclassified."
@@ -1539,10 +1551,16 @@
    "en": "1.1.0. `signals.kev.due_date` of the record (`dueDate` of CISA KEV). `null` if it is not in KEV or CISA sets no due date."
   },
   "today-flow/device_type_counts": {
-   "src": "05fc218f588c",
+   "src": "78ff6d291533",
    "why": "El esquema escribe `unknown` sin marcar como valor literal: el portal lo pinta como estado crudo.",
-   "es": "1.1.0. CVE del día por `device_type`, del total; suman `counts.ingested`. `unknown` = lo que la tabla `config/device-types.yaml` no clasifica: se cuenta, no se adivina.",
-   "en": "1.1.0. CVEs of the day by `device_type`, out of the total; they add up to `counts.ingested`. `unknown` = what the `config/device-types.yaml` table does not classify: it is counted, not guessed."
+   "es": "1.1.0, ampliado en 1.3.0. CVE del día por `device_type`, del total; suman `counts.ingested`. En 1.3.0 están siempre los doce tipos; un 1.2.0 lleva ocho. `unknown` = lo que la tabla `config/device-types.yaml` no clasifica: se cuenta, no se adivina.",
+   "en": "1.1.0, extended in 1.3.0. CVEs of the day by `device_type`, out of the total; they add up to `counts.ingested`. In 1.3.0 all twelve types are always present; a 1.2.0 has eight. `unknown` = what the `config/device-types.yaml` table does not classify: it is counted, not guessed."
+  },
+  "today-flow/cves[].device_type": {
+   "src": "04e919ad971e",
+   "why": "El esquema escribe `unknown` sin marcar como valor literal: el portal lo pinta como estado crudo.",
+   "es": "1.1.0, ampliado en 1.3.0. Tipo de equipo (`vs.feed.devices`, `config/device-types.yaml`). Taxonomía cerrada de doce tipos en el orden de `DEVICE_TYPES`: los ocho de 1.2.0, los cuatro nuevos (`web_app`, `library`, `iot_ot`, `os`) y `unknown`.",
+   "en": "1.1.0, extended in 1.3.0. Device type (`vs.feed.devices`, `config/device-types.yaml`). Closed taxonomy of twelve types in the order of `DEVICE_TYPES`: the eight of 1.2.0, the four new ones (`web_app`, `library`, `iot_ot`, `os`) and `unknown`."
   }
  }
 }

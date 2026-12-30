@@ -77,9 +77,22 @@ export const DISCARD_REASONS = [
 ] as const;
 export type DiscardReason = (typeof DISCARD_REASONS)[number];
 
-/** Tipos de equipo de flow 1.1.0. `unknown` se cuenta, no se oculta. */
-export const FLOW_DEVICE_TYPES = ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown"] as const;
+/** Tipos que añade flow 1.3.0. Un documento 1.1.0 o 1.2.0 no trae ninguno. */
+export const FLOW_DEVICE_TYPES_13 = ["web_app", "library", "iot_ot", "os"] as const;
+
+/** Tipos de equipo (1.1.0, ampliados en 1.3.0). `unknown` se cuenta, no se oculta. */
+export const FLOW_DEVICE_TYPES = ["firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", ...FLOW_DEVICE_TYPES_13, "unknown"] as const;
 export type FlowDeviceType = (typeof FLOW_DEVICE_TYPES)[number];
+
+/**
+ * `device_type_counts` con las claves de 1.3.0. Un documento anterior no conoce los tipos nuevos: ahí
+ * valen 0, y su desglose sigue siendo bueno. Si trae unos sí y otros no, no se completa nada y quien
+ * lo lea lo da por ausente.
+ */
+export function completeDeviceCounts<T>(raw: T): T {
+  if (typeof raw !== "object" || raw === null || FLOW_DEVICE_TYPES_13.some((k) => k in raw)) return raw;
+  return { ...raw, ...Object.fromEntries(FLOW_DEVICE_TYPES_13.map((k) => [k, 0])) };
+}
 
 /** Lectura de una fuente (flow 1.1.0, `source_runs[]`). */
 export interface FlowSourceRun {

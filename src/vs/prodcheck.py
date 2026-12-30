@@ -3,18 +3,21 @@
 Sustituye al guion de validación que se ejecutaba a mano en el navegador. Recibe la URL base del
 origen y comprueba, solo con GET:
 
-- **Documento del día** (`/v1/today/flow.json`): esquema 1.1.0 o 1.2.0, día real (no de ejemplo),
-  frescura, `discard_counts` y `device_type_counts` suman `counts.ingested`, los niveles de `counts`
-  también, cada CVE trae los campos de su versión (1.2.0: también `withdrawn`), `alerted` ⇔ nivel
-  A/B/C, y el nivel publicado nunca está por debajo del de las reglas («la IA nunca baja un
-  nivel»), y fuentes: que estén las esperadas (8 por defecto) y en `ok` (si no, aviso).
-- **Alertas** (`alerts/latest.json`): contrato 1.1.0 (cabecera, los 13 campos y sus valores),
-  alertas con tipo `unknown` contadas contra un umbral (aviso) y `vendor_null`, las alertas sin
-  fabricante: aviso si pasa de 0, o fallo con `--vendor-null fail`.
+- **Documento del día** (`/v1/today/flow.json`): esquema 1.1.0, 1.2.0 o 1.3.0, día real (no de
+  ejemplo), frescura, `discard_counts` y `device_type_counts` suman `counts.ingested`, los niveles
+  de `counts` también, cada CVE trae los campos de su versión (1.2.0: también `withdrawn`; desde
+  1.3.0 el recuento lleva los doce tipos de la taxonomía), cada `device_type` es de la taxonomía y
+  el recuento de 1.3.0 no lleva claves fuera de ella, `alerted` ⇔ nivel A/B/C, y el nivel publicado
+  nunca está por debajo del de las reglas («la IA nunca baja un nivel»), y fuentes: que estén las
+  esperadas (8 por defecto) y en `ok` (si no, aviso).
+- **Alertas** (`alerts/latest.json`): contrato 1.1.0 o 1.2.0 (cabecera, los 13 campos y sus
+  valores), alertas con tipo `unknown` contadas contra un umbral (aviso) y `vendor_null`, las
+  alertas sin fabricante: aviso si pasa de 0, o fallo con `--vendor-null fail`.
 - **Firmas**: el documento del día, `alerts/latest.json`, una hora cerrada y una muestra de fichas
   se verifican con la clave publicada (`keys.json`). Además, cada documento verificado se vuelve a
   verificar con **un byte alterado**, que tiene que fallar: si no falla, el verificador no sirve.
-- **Hora cerrada** servida (`/v1/feed/all/changes/<hora>.json`).
+- **Hora cerrada** servida (`/v1/feed/all/changes/<hora>.json`), con una versión publicada (1.1.0;
+  las selladas antes, 1.0.0).
 - **Métricas nuevas** presentes en `/v1/metrics/daily.json`, y V10: los recuentos de
   `kev_coherence` en el último día, coherentes entre sí.
 - **Portal**: `/alertas` sirve el índice de la SPA.
@@ -61,13 +64,21 @@ METRICS_PATH = "/v1/metrics/daily.json"
 HEAD_PATHS = ("/v1/feed/all/changes", "/v1/feed/alerts/changes")
 PORTAL_PATHS = ("/alertas",)  # páginas de la SPA servidas por el mismo origen (VS-FRONT-IA-2)
 PORTAL_MARK = b'id="root"'  # el índice de la SPA; la página de login de Access no lo lleva
-# El que emite publish (`vs.feed.today.SCHEMA_VERSION`). 1.1.0 se sigue aceptando: el cron diario
-# corre contra producción también entre la fusión y el despliegue de 1.2.0.
-FLOW_SCHEMA = "1.2.0"
-FLOW_SCHEMAS = ("1.1.0", FLOW_SCHEMA)
-SCHEMA = "1.1.0"  # alerts/latest.json
+# El que emite publish (`vs.feed.today.SCHEMA_VERSION`). 1.1.0 y 1.2.0 se siguen aceptando: el cron
+# diario corre contra producción también entre la fusión y el despliegue de cada versión, y los
+# documentos ya firmados de esos días siguen ahí.
+FLOW_SCHEMA = "1.3.0"
+FLOW_SCHEMAS = ("1.1.0", "1.2.0", FLOW_SCHEMA)
+SCHEMA = "1.2.0"  # alerts/latest.json (`vs.feed.config.ALERTS_LATEST_SCHEMA_VERSION`)
+LATEST_SCHEMAS = ("1.1.0", SCHEMA)
+# La hora cerrada de changes no cambia de versión con la taxonomía: sigue en la que emite publish
+# (`vs.feed.config.CHANGES_SCHEMA_VERSION`) y las horas selladas antes siguen en 1.0.0.
+CHANGES_SCHEMA = "1.1.0"
+CHANGES_SCHEMAS = ("1.0.0", CHANGES_SCHEMA)
 CVE_FIELDS = ("discard_reason", "cvss_score", "epss", "vendor", "product", "device_type")
-CVE_FIELDS_1_2 = ("withdrawn",)  # D3-4: obligatorio en 1.2.0
+CVE_FIELDS_1_2 = (
+    "withdrawn",
+)  # D3-4: obligatorio desde 1.2.0 (todas las versiones de FLOW_SCHEMAS menos 1.1.0)
 NEW_METRICS = ("alerts.by_vendor", "alerts.by_device_type", "ingested.by_device_type")
 # V10 (docs/feed/alerts-latest-1.x.md): los recuentos salen siempre, también a 0.
 KEV_COUNTS = (
@@ -82,10 +93,15 @@ ALERT_FIELDS = (
     "id", "modified", "level", "sha256", "vendor", "product", "device_type", "cvss_score",
     "kev_due_date", "first_alerted_at", "level_changed_at", "withdrawn", "withdrawn_at",
 )  # fmt: skip
+# Taxonomía cerrada (`vs.feed.devices.DEVICE_TYPES`): los ocho de 1.1.0/1.2.0 y, desde 1.3.0,
+# web_app, library, iot_ot y os delante de `unknown`. Los documentos antiguos solo traen los ocho.
+NEW_DEVICE_TYPES = ("web_app", "library", "iot_ot", "os")
 DEVICE_TYPES = (
-    "firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud", "unknown",
+    "firewall_vpn", "router", "server", "database", "endpoint", "mobile", "cloud",
+    *NEW_DEVICE_TYPES, "unknown",
 )  # fmt: skip
 LEVELS = ("none", "C", "B", "A")  # de menos a más
+OLD_DEVICE_TYPES = tuple(t for t in DEVICE_TYPES if t not in NEW_DEVICE_TYPES)
 ALERT_LEVELS = ("A", "B", "C")
 EXAMPLE_YEAR = "2099"  # los datos de ejemplo y de los fixtures usan 2099
 
@@ -174,7 +190,7 @@ def check_flow(doc: Any, now: datetime, opts: Options = Options()) -> list[Check
         return [Check("flow.json es el documento del día", FAIL, "kind != today-flow")]
     out: list[Check] = []
     version = doc.get("schema_version")
-    out.append(_ok("flow.json es 1.1.0 o 1.2.0", version in FLOW_SCHEMAS, version))
+    out.append(_ok("flow.json es " + ", ".join(FLOW_SCHEMAS), version in FLOW_SCHEMAS, version))
 
     day = doc.get("day")
     example = isinstance(day, str) and day.startswith(EXAMPLE_YEAR)
@@ -202,10 +218,37 @@ def check_flow(doc: Any, now: datetime, opts: Options = Options()) -> list[Check
     if not isinstance(ingested, int) or isinstance(ingested, bool) or ingested < 0:
         out.append(Check("counts.ingested válido", FAIL, ingested))
         ingested = None
+    # Desde 1.3.0 el recuento lleva los doce tipos, todos obligatorios, y ninguna otra clave.
+    dt_keys = doc.get("device_type_counts")
+    dt_keys = set(dt_keys) if isinstance(dt_keys, Mapping) else set()
+    if version == FLOW_SCHEMA:
+        dt_complete = dt_keys == set(DEVICE_TYPES)
+    else:  # 1.1.0 y 1.2.0: los ocho de entonces
+        dt_complete = dt_keys == set(DEVICE_TYPES) - set(NEW_DEVICE_TYPES)
     for key in ("discard_counts", "device_type_counts"):
         total = _sum(doc.get(key))
-        out.append(_ok(f"{key} suma counts.ingested", ingested is not None and total == ingested,
+        complete = dt_complete if key == "device_type_counts" else True
+        out.append(_ok(f"{key} suma counts.ingested",
+                       ingested is not None and total == ingested and complete,
                        {"ingested": ingested, "suma": total}))  # fmt: skip
+    # Desde 1.3.0 el recuento lleva los doce tipos, todos obligatorios, y ninguna otra clave.
+    if version == FLOW_SCHEMA:
+        keys = doc.get("device_type_counts")
+        keys = set(keys) if isinstance(keys, Mapping) else set()
+        out.append(
+            _ok(
+                f"device_type_counts con los {len(DEVICE_TYPES)} tipos",
+                keys >= set(DEVICE_TYPES),
+                {"faltan": [t for t in DEVICE_TYPES if t not in keys]},
+            )
+        )
+        out.append(
+            _ok(
+                "device_type_counts sin claves fuera de la taxonomía",
+                keys <= set(DEVICE_TYPES),
+                {"sobran": sorted(keys - set(DEVICE_TYPES))},
+            )
+        )
     by_level = _sum({k: counts.get(k) for k in LEVELS})
     out.append(_ok("counts A+B+C+none suma counts.ingested",
                    ingested is not None and by_level == ingested,
@@ -261,12 +304,16 @@ def check_cves(
     out: list[Check] = []
     out.append(_ok("hay CVE si se ingirió algo", bool(cves) or not ingested,
                    {"cves": len(cves), "ingested": ingested}))  # fmt: skip
-    fields = CVE_FIELDS + (CVE_FIELDS_1_2 if version == FLOW_SCHEMA else ())
+    fields = CVE_FIELDS + (CVE_FIELDS_1_2 if version in FLOW_SCHEMAS[1:] else ())
     missing = [c.get("id") for c in cves if any(k not in c for k in fields)]
     out.append(_ok("cada CVE trae los campos de su versión", not missing,
                    {"version": version, "faltan_en": missing[:10]}))  # fmt: skip
     bad = [c.get("id") for c in cves if "withdrawn" in c and not isinstance(c["withdrawn"], bool)]
     out.append(_ok("withdrawn es booleano", not bad, {"ids": bad[:10]}))
+    types = DEVICE_TYPES if version == FLOW_SCHEMA else OLD_DEVICE_TYPES
+    bad_types = [c.get("id") for c in cves if c.get("device_type") not in types]
+    out.append(_ok("cada CVE trae un device_type de la taxonomía", not bad_types,
+                   {"ids": bad_types[:10]}))  # fmt: skip
     zero = [c.get("id") for c in cves if c.get("cvss_score") == 0 and not c.get("cvss_vector")]
     out.append(_ok("cvss_score nunca 0 por defecto", not zero, {"ids": zero[:10]}))
 
@@ -307,33 +354,41 @@ def check_cves(
 
 
 def check_latest(doc: Any, opts: Options = Options()) -> list[Check]:  # noqa: B008
-    """Contrato 1.1.0 de alerts/latest.json, alertas con tipo unknown (A1) y `vendor_null`."""
+    """Contrato 1.1.0 o 1.2.0 de alertas, alertas con tipo unknown (A1) y `vendor_null`."""
+    version_ok = "alerts/latest.json es " + ", ".join(LATEST_SCHEMAS)
     if not isinstance(doc, Mapping) or not isinstance(doc.get("alerts"), list):
-        return [Check("alerts/latest.json es 1.1.0", FAIL, "sin lista alerts")]
+        return [Check(version_ok, FAIL, "sin lista alerts")]
     alerts = [a for a in doc["alerts"] if isinstance(a, Mapping)]
     out: list[Check] = []
     head = {k: doc.get(k) for k in ("schema_version", "kind", "feed")}
-    out.append(_ok("alerts/latest.json es 1.1.0",
-                   head == {"schema_version": SCHEMA, "kind": "alerts_latest", "feed": "alerts"}
+    out.append(_ok(version_ok,
+                   head.get("schema_version") in LATEST_SCHEMAS
+                   and head.get("kind") == "alerts_latest" and head.get("feed") == "alerts"
                    and len(alerts) == len(doc["alerts"]), head))  # fmt: skip
 
     missing = [a.get("id") for a in alerts if any(k not in a for k in ALERT_FIELDS)]
     out.append(
-        _ok("cada alerta trae los 13 campos 1.1.0", not missing, {"faltan_en": missing[:10]})
+        _ok(
+            "cada alerta trae los 13 campos de 1.1.0 en adelante",
+            not missing,
+            {"faltan_en": missing[:10]},
+        )  # fmt: skip
     )
+
+    types = DEVICE_TYPES if head.get("schema_version") == SCHEMA else OLD_DEVICE_TYPES
 
     def bad_values(a: Mapping[str, Any]) -> bool:
         withdrawn = a.get("withdrawn")
         return (
             a.get("level") not in ALERT_LEVELS
-            or a.get("device_type") not in (*DEVICE_TYPES, None)
+            or a.get("device_type") not in (*types, None)
             or not isinstance(withdrawn, bool)
             or (a.get("withdrawn_at") is None) == withdrawn  # null si y solo si no está retirada
             or a.get("cvss_score") == 0  # nunca 0 por defecto
         )
 
     bad = [a.get("id") for a in alerts if a.get("id") not in missing and bad_values(a)]
-    out.append(_ok("valores de cada alerta según el contrato 1.1.0", not bad, {"ids": bad[:10]}))
+    out.append(_ok("valores de cada alerta según el contrato 1.2.0", not bad, {"ids": bad[:10]}))
 
     # A1: no toda alerta tiene tipo (el núcleo de Linux, por diseño). Se cuenta y se avisa.
     unknown = [a.get("id") for a in alerts if a.get("device_type") == "unknown"]
@@ -480,6 +535,23 @@ def sealed_hour(now: datetime) -> str:
     return when.strftime("%Y-%m-%dT%H")
 
 
+def check_sealed(doc: Any, hour: str) -> list[Check]:
+    """La hora cerrada lleva una versión que publish emite y el `kind` que le toca.
+
+    Una hora sellada antes de una versión nueva conserva la suya (los bytes y la firma de entonces):
+    se aceptan todas las publicadas.
+    """
+    name = "hora cerrada con una versión publicada"
+    ok = (
+        isinstance(doc, Mapping)
+        and doc.get("schema_version") in CHANGES_SCHEMAS
+        and isinstance(doc.get("kind"), str)
+        and doc.get("kind", "").startswith("changes")
+    )
+    version = doc.get("schema_version") if isinstance(doc, Mapping) else None
+    return [_ok(name, ok, {"hora": hour, "version": version})]
+
+
 def check_signatures(
     fetch: Fetcher, jwks: Mapping[str, Any], paths: Sequence[str], heads: Sequence[str]
 ) -> list[Check]:
@@ -569,10 +641,12 @@ def run(
 
     hour = sealed_hour(now)
     sealed = f"/v1/feed/all/changes/{hour}.json"
-    status, _ = fetch.get(sealed)
+    status, sealed_doc = fetch.json(sealed)
     out.append(
         _ok("hora cerrada servida", status == 200, {"hora": hour, "estado": _status_detail(status)})
     )
+    if status == 200:
+        out += check_sealed(sealed_doc, hour)
 
     if jwks:
         paths = [FLOW_PATH, LATEST_PATH]

@@ -21,7 +21,7 @@ export interface ChangesPage {
 }
 
 /** Tipo de equipo (`config/device-types.yaml`), taxonomía cerrada. */
-export type DeviceType = "firewall_vpn" | "router" | "server" | "database" | "endpoint" | "mobile" | "cloud" | "unknown";
+export type DeviceType = "firewall_vpn" | "router" | "server" | "database" | "endpoint" | "mobile" | "cloud" | "web_app" | "library" | "iot_ot" | "os" | "unknown";
 
 /**
  * Entrada de `latest.json`. Los campos marcados 1.1.0 (VS-API-4, `docs/feed/alerts-latest-1.x.md`)

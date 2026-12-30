@@ -601,7 +601,7 @@ def test_all_and_alerts_feeds():
     assert {e.id for e in alert_entries} == {"VS-CVE-2099-1001"}
     assert [e.level for e in alert_entries] == [Level.C, Level.B, Level.A]
     latest = json.loads(pub.alerts_latest(T3).body)
-    assert latest["schema_version"] == "1.1.0"
+    assert latest["schema_version"] == "1.2.0"
     # Los campos de 1.0.0, iguales; los de 1.1.0 los prueba `tests/test_alerts_latest.py`.
     keys_1_0 = ("id", "modified", "level", "sha256")
     old = {k: v for k, v in latest["alerts"][0].items() if k in keys_1_0}
@@ -634,7 +634,7 @@ def test_entry_hash_matches_record_bytes_and_etag():
         assert entry.sha256 == doc.sha256
         assert json.loads(doc.body)["modified"] == entry.to_json()["modified"]
         assert doc.headers["ETag"] == f'"{doc.sha256}"'
-        assert doc.headers["X-VS-Schema"] == "1.1.0"
+        assert doc.headers["X-VS-Schema"] == "1.2.0"
 
 
 def test_cursor_paging_is_stable_and_complete():

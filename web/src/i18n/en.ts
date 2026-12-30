@@ -92,6 +92,10 @@ export default {
   "device.endpoint": "Endpoint",
   "device.mobile": "Mobile",
   "device.cloud": "Cloud",
+  "device.web_app": "Web app",
+  "device.library": "Library",
+  "device.iot_ot": "IoT & industrial",
+  "device.os": "Operating system",
   "device.unknown": "Unclassified",
 
   // -- data that is not real ----------------------------------------------------------------------

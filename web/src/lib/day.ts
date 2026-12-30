@@ -1,6 +1,7 @@
 import {
   DISCARD_REASONS,
   FLOW_DEVICE_TYPES,
+  completeDeviceCounts,
   isSourceOk,
   type DiscardReason,
   type FlowCve,
@@ -33,7 +34,7 @@ import { withdrawnOfFlow } from "@/lib/today";
 export type AlertLevel = "A" | "B" | "C";
 export type DeviceKind = Exclude<FlowDeviceType, "unknown">;
 
-/** Los siete tipos de equipo, en el orden de las columnas del plano. */
+/** Los tipos de equipo conocidos, en el orden de las columnas del plano. */
 export const DEVICE_KINDS: readonly DeviceKind[] = FLOW_DEVICE_TYPES.filter((t): t is DeviceKind => t !== "unknown");
 
 export const DEVICE_KIND_LABEL: Record<FlowDeviceType, string> = labels({
@@ -44,6 +45,10 @@ export const DEVICE_KIND_LABEL: Record<FlowDeviceType, string> = labels({
   endpoint: "device.endpoint",
   mobile: "device.mobile",
   cloud: "device.cloud",
+  web_app: "device.web_app",
+  library: "device.library",
+  iot_ot: "device.iot_ot",
+  os: "device.os",
   unknown: "device.unknown",
 });
 
@@ -209,7 +214,7 @@ export function dayFromFlow(doc: TodayFlow): Day {
     alerted: discards ? discards.alerted : byLevel.A + byLevel.B + byLevel.C,
     byLevel,
     discards,
-    devices: counts(doc.device_type_counts, FLOW_DEVICE_TYPES, total),
+    devices: counts(completeDeviceCounts(doc.device_type_counts), FLOW_DEVICE_TYPES, total),
     alerts,
     withdrawn: w ? w.total : null,
     atMost: w ? !w.exact : false,

@@ -192,7 +192,9 @@ export function bumpOf(rows: MetricRow[], to: string): Bump {
  * Ejes del radar; el rótulo, en el idioma activo al leerlo. `unknown` («Sin clasificar») es un eje
  * más: el contrato pide contarlo, no ocultarlo, y sin él la suma por tipo no da el total (T6).
  */
-export const RADAR_AXES: { type: DeviceType; label: string }[] = (["server", "cloud", "endpoint", "firewall_vpn", "router", "database", "mobile", "unknown"] as const).map((type) => ({
+export const RADAR_AXES: { type: DeviceType; label: string }[] = (
+  ["server", "cloud", "endpoint", "firewall_vpn", "router", "database", "mobile", "web_app", "library", "iot_ot", "os", "unknown"] as const
+).map((type) => ({
   type,
   get label() {
     return DEVICE_KIND_LABEL[type];
@@ -218,9 +220,9 @@ export interface Radar {
 
 export const INGESTED_BY_DEVICE = "ingested.by_device_type";
 
-const DEMO_REV = [0.95, 0.62, 0.52, 0.38, 0.31, 0.2, 0.14, 0.9];
-const DEMO_AL30 = [0.7, 0.35, 0.5, 0.95, 0.6, 0.45, 0.1, 0.4];
-const DEMO_PREV = [0.55, 0.4, 0.35, 0.6, 0.7, 0.3, 0.2, 0.35];
+const DEMO_REV = [0.95, 0.62, 0.52, 0.38, 0.31, 0.2, 0.14, 0.85, 0.7, 0.25, 0.45, 0.3];
+const DEMO_AL30 = [0.7, 0.35, 0.5, 0.95, 0.6, 0.45, 0.1, 0.55, 0.3, 0.2, 0.35, 0.15];
+const DEMO_PREV = [0.55, 0.4, 0.35, 0.6, 0.7, 0.3, 0.2, 0.45, 0.35, 0.15, 0.4, 0.1];
 
 export function radarOf(rows: MetricRow[], to: string): Radar {
   const from30 = addDays(to, -29);

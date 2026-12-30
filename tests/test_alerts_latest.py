@@ -1,5 +1,5 @@
-"""`/v1/feed/alerts/latest.json` 1.1.0 (VS-API-4): campos nuevos, compatibilidad con 1.0.0, CVE
-retiradas y firma.
+"""`/v1/feed/alerts/latest.json`: emisión 1.2.0, compatibilidad histórica de 1.1.0 con 1.0.0,
+CVE retiradas y firma.
 
 Contrato: `docs/feed/alerts-latest-1.x.md`. Todos los CVE, fabricantes y productos son FICTICIOS
 (CVE-2099-*), con los registros sintéticos de `tests/test_feed.py`.
@@ -37,7 +37,8 @@ from vs.rules.levels import Level
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_1_1 = json.loads((ROOT / "schema" / "alerts-latest-1.1.0.json").read_text("utf-8"))
-STRICT_1_1 = Draft202012Validator(SCHEMA_1_1, format_checker=FormatChecker())
+SCHEMA_1_2 = json.loads((ROOT / "schema" / "alerts-latest-1.2.0.json").read_text("utf-8"))
+STRICT_1_2 = Draft202012Validator(SCHEMA_1_2, format_checker=FormatChecker())
 STRICT_1_0 = Draft202012Validator(
     {"$ref": "#/$defs/alerts_latest", "$defs": SCHEMA["$defs"]}, format_checker=FormatChecker()
 )
@@ -73,15 +74,15 @@ def tolerant_1_0_reader() -> Draft202012Validator:
     return Draft202012Validator({"$ref": "#/$defs/alerts_latest", "$defs": defs})
 
 
-# -- el documento 1.1.0 ---------------------------------------------------------------------------
+# -- el documento actual (1.2.0) ------------------------------------------------------------------
 
 
 def test_entry_carries_the_new_fields_from_the_record():
     """C a T1, B a T2, A a T3 (KEV): cada campo nuevo sale del registro firmado."""
     _, pub = run_day(devices=DEVICES)
     doc = latest(pub)
-    STRICT_1_1.validate(doc)
-    assert doc["schema_version"] == "1.1.0" and doc["kind"] == "alerts_latest"
+    STRICT_1_2.validate(doc)
+    assert doc["schema_version"] == "1.2.0" and doc["kind"] == "alerts_latest"
     [entry] = doc["alerts"]
     rec = pub.record("VS-CVE-2099-1001")
     assert entry == {
@@ -107,7 +108,7 @@ def test_without_device_table_device_type_is_null():
     _, pub = run_day()
     [entry] = latest(pub)["alerts"]
     assert entry["device_type"] is None
-    STRICT_1_1.validate(latest(pub))
+    STRICT_1_2.validate(latest(pub))
 
 
 def test_kev_due_date_and_kev_names_as_fallback():
@@ -133,7 +134,7 @@ def test_kev_due_date_and_kev_names_as_fallback():
     assert entry["vendor"] == "examplesoft" and entry["product"] == "exampled gateway"
     assert entry["kev_due_date"] == "2099-03-22"
     assert entry["first_alerted_at"] == entry["level_changed_at"] == "2099-03-01T13:05:00Z"
-    STRICT_1_1.validate(latest(pub, T1))
+    STRICT_1_2.validate(latest(pub, T1))
 
 
 def test_no_vector_gives_null_score_never_zero():
@@ -145,7 +146,7 @@ def test_no_vector_gives_null_score_never_zero():
     pub.publish_from_engine(engine, T1)
     [entry] = latest(pub, T1)["alerts"]
     assert entry["cvss_score"] is None
-    STRICT_1_1.validate(latest(pub, T1))
+    STRICT_1_2.validate(latest(pub, T1))
 
 
 def test_entries_are_the_same_after_restore():
@@ -199,7 +200,7 @@ def test_withdrawn_cve_keeps_its_level_and_is_marked():
     pub.publish_from_engine(engine, T2)
     assert engine.level(cve) is Level.A
     doc = latest(pub, T2)
-    STRICT_1_1.validate(doc)
+    STRICT_1_2.validate(doc)
     [entry] = doc["alerts"]
     assert entry["level"] == "A"
     assert entry["withdrawn"] is True
@@ -211,10 +212,11 @@ def test_withdrawn_cve_keeps_its_level_and_is_marked():
 def test_schema_ties_withdrawn_and_withdrawn_at():
     _, pub = run_day()
     doc = latest(pub)
+    STRICT_1_2.validate(doc)
     for withdrawn, at in ((True, None), (False, "2099-03-01T15:05:00Z")):
         bad = copy.deepcopy(doc)
         bad["alerts"][0].update(withdrawn=withdrawn, withdrawn_at=at)
-        assert not STRICT_1_1.is_valid(bad)
+        assert not STRICT_1_2.is_valid(bad)
 
 
 # -- compatibilidad con 1.0.0 ---------------------------------------------------------------------
@@ -246,8 +248,7 @@ def test_1_1_only_adds_fields_to_1_0():
 def test_1_0_client_still_validates_1_1_documents():
     """Un documento 1.1.0 tal cual lo valida un lector de 1.0.0 (cambio compatible)."""
     reader = tolerant_1_0_reader()
-    _, pub = run_day(devices=DEVICES)
-    doc = latest(pub)
+    doc = json.loads((ROOT / "tests/fixtures/alerts-1.1.0/latest.json").read_bytes())
     assert doc["schema_version"] == "1.1.0" and doc["alerts"]
     reader.validate(doc)
     # Control: el lector sigue exigiendo lo de 1.0.0.
@@ -284,5 +285,5 @@ def test_new_document_is_signed_over_its_exact_bytes(devices):
     assert tampered != doc.body
     with pytest.raises(SignatureError):
         verify_detached(jws.body.decode(), tampered, keys)
-    assert doc.headers["X-VS-Schema"] == "1.1.0"  # la cabecera es la del feed, no cambia
+    assert doc.headers["X-VS-Schema"] == "1.2.0"
     assert CVE_EXPOSED in doc.body.decode()

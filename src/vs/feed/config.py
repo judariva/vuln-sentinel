@@ -14,10 +14,14 @@ from urllib.parse import urlsplit
 
 import yaml
 
-FEED_SCHEMA_VERSION = "1.1.0"  # cabecera X-VS-Schema y schema/feed-1.1.0.json
+# Contrato §6: `device_type` se amplía de 8 a 12 tipos como versión menor compatible
+# (`schema/feed-1.2.0.json`). Un documento ya firmado con 1.0.0 o 1.1.0 sigue validando con su
+# esquema y su firma: la versión nueva solo la llevan los documentos nuevos.
+FEED_SCHEMA_VERSION = "1.2.0"  # cabecera X-VS-Schema y schema/feed-1.2.0.json
 # VS-API-4: `alerts/latest.json` 1.1.0, cambio compatible (schema/alerts-latest-1.1.0.json,
 # docs/feed/alerts-latest-1.x.md). La cabecera X-VS-Schema sigue siendo la del feed.
-ALERTS_LATEST_SCHEMA_VERSION = "1.1.0"
+# Contrato §6: 1.2.0 amplía `device_type` a 12 tipos (schema/alerts-latest-1.2.0.json).
+ALERTS_LATEST_SCHEMA_VERSION = "1.2.0"
 # VS-API-5: índice de cambios 1.1.0 (`types[]` por entrada), cambio compatible
 # (schema/changes-1.1.0.json, docs/feed/changes-1.x.md). Una hora sellada solo con entradas
 # anteriores sigue en 1.0.0, con sus bytes y su firma de entonces.
