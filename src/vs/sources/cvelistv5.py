@@ -168,17 +168,28 @@ class CveListV5Connector(Connector):
             raise SourceIncomplete(f"cvelistV5: el deltaLog no llega al cursor {since.isoformat()}")
         # La entrada más reciente gana: un registro actualizado dos veces se lee una sola, en el
         # grupo de su última entrada. Los grupos se leen por orden de `fetchTime`.
+        #
+        # Un grupo puede traer más de 6.000 CVE con la misma hora, y no cabe en una ejecución. Cada
+        # CVE tiene su sitio propio, un microsegundo por puesto justo antes de la hora del grupo
+        # (la última, la hora exacta): así el cursor avanza también a mitad de un grupo. El puesto
+        # sale de la entrada entera, que no cambia una vez publicada, y no de lo que quede por leer.
         links: dict[str, tuple[datetime, str]] = {}
+        times: set[datetime] = {t for t, _ in deltas}
         for t, d in sorted(deltas, key=lambda x: x[0]):
             if t <= since:
                 continue
-            for item in [*(d.get("new") or []), *(d.get("updated") or [])]:
+            items = [*(d.get("new") or []), *(d.get("updated") or [])]
+            place = {c: n for n, c in enumerate(sorted({str(i.get("cveId")) for i in items}))}
+            for item in items:
                 cve, link = item.get("cveId"), item.get("githubLink")
                 if not is_cve_id(cve):
                     raise SourceError(f"cvelistV5: cveId no válido: {cve!r}")
                 if not isinstance(link, str) or not link.startswith(base):
                     raise SourceError(f"cvelistV5: enlace fuera de {base}: {link!r}")
-                links[cve] = (t, link)
+                at = t - timedelta(microseconds=len(place) - 1 - place[cve])
+                times.add(at)
+                if at > since:  # lo anterior ya se leyó en otra ejecución
+                    links[cve] = (at, link)
         # Sin tope total: tras una caída la cola legítima pasa de 20.000 (picos de ~10.000 al día,
         # incidente 2026-12-08) y un tope que da UNKNOWN la deja atascada para siempre. Lo que acota
         # el trabajo es `max_fetch_per_run` y el presupuesto de tiempo; el resto queda pendiente.
@@ -187,7 +198,6 @@ class CveListV5Connector(Connector):
         per_run = int(self.config.get("max_fetch_per_run", DEFAULT_MAX_FETCH_PER_RUN))
         headers = self._auth_headers(base)
         deadline = self._clock() + budget
-        times = sorted({t for t, _ in deltas})
         for n, (cve, (t, link)) in enumerate(todo):
             stop = None
             if n >= per_run:
@@ -201,7 +211,7 @@ class CveListV5Connector(Connector):
                 except RateLimited as exc:
                     stop = str(exc)
             if stop is not None:
-                # Todo lo anterior al grupo de `t` está leído: el cursor no pasa de ahí.
+                # Todo lo anterior al puesto `t` está leído: el cursor no pasa de ahí.
                 mark = max((u for u in times if u < t), default=since)
                 if mark <= since:
                     raise SourceIncomplete(f"cvelistV5: sin avance, {stop}")
