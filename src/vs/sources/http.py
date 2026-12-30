@@ -17,7 +17,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping
+import zlib
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -27,6 +30,9 @@ DEFAULT_MAX_BYTES = 64 * 1024 * 1024
 DEFAULT_RETRIES = 2
 DEFAULT_BACKOFF_S = (1.0, 4.0)
 RETRY_STATUS = frozenset({502, 503, 504})
+# Lecturas a la vez de una cola de registros sueltos, y desde cuántos compensa.
+DEFAULT_WORKERS = 8
+PARALLEL_FROM = 32
 # Genérico a propósito: sin hosts ni datos de contacto (ADR-0016).
 USER_AGENT = "vuln-sentinel"
 
@@ -181,6 +187,46 @@ def get_json(transport: Transport, url: str, **kwargs: Any) -> Any:
     return parse_json(get_ok(transport, url, **kwargs).body, url)
 
 
+def read_in_order[T, R](
+    items: Iterable[T],
+    read: Callable[[T], R],
+    *,
+    workers: int = DEFAULT_WORKERS,
+    admit: Callable[[], bool] = lambda: True,
+) -> Iterator[R]:
+    """`read(item)` de cada elemento, en su orden, con hasta `workers` lecturas a la vez.
+
+    Una cola de miles de registros sueltos, leída de uno en uno, pasa casi todo el tiempo esperando
+    a la red. Con menos de `PARALLEL_FROM` elementos va de uno en uno. Antes de cada lectura
+    pregunta a `admit`: si dice que no, no pide nada más, entrega lo ya pedido y termina. Un error
+    sale en el lugar de su elemento, y lo que quede por pedir ya no se pide. Al dejar de consumir
+    espera a las lecturas en curso, que como mucho son `workers`.
+    """
+    queue = list(items)
+    if workers < 2 or len(queue) < PARALLEL_FROM:
+        for item in queue:
+            if not admit():
+                return
+            yield read(item)
+        return
+    pending: deque[Future[R]] = deque()
+    rest = iter(queue)
+    pool = ThreadPoolExecutor(workers, thread_name_prefix="vs-read")
+    try:
+        while True:
+            while len(pending) < workers and admit():
+                try:
+                    item = next(rest)
+                except StopIteration:
+                    break
+                pending.append(pool.submit(read, item))
+            if not pending:
+                return
+            yield pending.popleft().result()
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
 def maybe_gunzip(body: bytes, url: str, *, max_bytes: int = DEFAULT_MAX_BYTES) -> bytes:
     if body[:2] != b"\x1f\x8b":
         return body
@@ -192,6 +238,32 @@ def maybe_gunzip(body: bytes, url: str, *, max_bytes: int = DEFAULT_MAX_BYTES) -
     if len(data) > max_bytes:
         raise SourceError(f"contenido descomprimido de más de {max_bytes} bytes: {url}")
     return data
+
+
+def iter_lines(body: bytes, url: str, *, max_bytes: int = DEFAULT_MAX_BYTES) -> Iterator[str]:
+    """Líneas de un texto UTF-8 (con o sin gzip), una a una y con su fin de línea.
+
+    Descomprime y decodifica según se lee: nunca tiene el texto entero en memoria. Mantiene el tope
+    de `maybe_gunzip` sobre lo descomprimido. Un error a mitad es `SourceError` igual que al
+    principio: quien consume (`vs.sources.run`) descarta entonces todo lo leído.
+    """
+    raw = io.BytesIO(body)
+    stream = gzip.GzipFile(fileobj=raw) if body[:2] == b"\x1f\x8b" else raw
+    read = 0
+    while True:
+        try:
+            line = stream.readline(max_bytes - read + 1)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise SourceError(f"gzip no válido en {url}: {exc}") from exc
+        if not line:
+            return
+        read += len(line)
+        if read > max_bytes:
+            raise SourceError(f"contenido descomprimido de más de {max_bytes} bytes: {url}")
+        try:
+            yield line.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise SourceError(f"el texto no es UTF-8 en {url}: {exc}") from exc
 
 
 def parse_ts(value: Any, what: str) -> datetime:

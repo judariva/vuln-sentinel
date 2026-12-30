@@ -65,6 +65,7 @@ protección de prod la da el contrato de retirada de la plataforma y lo que deci
 | `key_vault_id`, `signing_key_id`, `log_analytics_workspace_id` | Vault, clave de firma (key_id sin versión, en ese vault) y workspace |
 | `image_registry` (`acr` por defecto), `registry_server`, `acr_id`, `image_repository`, `image_digest` | Imagen por digest; `ghcr` solo para terceros |
 | `crons`, `investigate_enabled` | Programación (UTC) y agente |
+| `jobs` | Opcional: CPU y memoria por job, p. ej. `{ ingest = { cpu = 0.5, memory = "1Gi" } }`. Por defecto, 0,25 vCPU y 0,5 Gi |
 | `cloudflared`, `secret_ids` | Opcionales; secretos solo como ids de Key Vault sin versión |
 | `heartbeat` | Opcional: `{ ingestion_endpoint, dcr_id, dcr_immutable_id, stream_name }` de la DCR de la plataforma. Los cuatro obligatorios y **sin valor por defecto**: el nombre de la tabla y del stream lo da la plataforma (`Custom-<tabla>_CL`, validado) |
 | `application_insights_id`, `application_insights_connection_string`, `foundry_account_id` | Opcionales |

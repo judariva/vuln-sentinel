@@ -6,7 +6,8 @@ Une las piezas que ya existen en memoria (`vs.sources.run`, `vs.rules.engine`,
 - **Idempotente.** Cada hecho se identifica por la huella de `Record.key()` en `fact_seen`. Volver a
   leer lo mismo no guarda nada ni evalúa nada.
 - **Una ejecución, una transacción.** La fila de `source_run`, sus hechos, las evaluaciones y los
-  cambios de nivel se guardan juntos o no se guarda nada.
+  cambios de nivel se guardan juntos o no se guarda nada. Dentro de ella, los hechos van por lotes
+  (`INGEST_BATCH`) para que la memoria no crezca con la fuente.
 - **Carga inicial sin alertas (ADR-0012).** Un hecho visto durante la carga inicial de su fuente
   conserva esa marca aunque su CVE llegue después a `vulnerability`: nunca alerta como nuevo.
 - **CVE que aún no conocemos.** Las señales y los productos de una CVE que no está en
@@ -22,9 +23,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from itertools import batched
 from typing import Any
 
 from sqlalchemy import Engine, delete, func, select, text, update
@@ -79,6 +81,9 @@ LEVEL_KINDS = frozenset({*A_KINDS, EXPLOIT_KIND, "ssvc"})
 VOLATILE_FIELDS: Mapping[str, frozenset[str]] = {"cisa_kev": frozenset({"catalog_version"})}
 DEFAULT_FETCH_LIMIT = 50
 MARK_BATCH = 5000
+INGEST_BATCH = 5000
+# Fuentes que emiten retiradas: cada (source, range_source) es un aviso completo (R2).
+WITHDRAWABLE = frozenset({"ghsa", "osv"})
 ALERT_STATUS = "active"
 
 
@@ -368,6 +373,58 @@ class IngestStats:
         }
 
 
+def ingest_batches(
+    records: Sequence[Record], size: int = INGEST_BATCH, *, whole_cves: bool = True
+) -> Iterator[list[Record]]:
+    """Lotes de unos `size` registros que dan lo mismo que guardarlos todos de una vez.
+
+    Ni una CVE ni un aviso de `WITHDRAWABLE` se parten entre dos lotes. Una CVE partida guardaría
+    sus señales antes que su fila (clave foránea) y se evaluaría dos veces; un aviso partido
+    borraría en el segundo lote (R2) lo que guardó el primero. Por eso un lote puede pasar de
+    `size`: retiene cada grupo hasta su último registro. `whole_cves=False` ahorra ese índice a las
+    fuentes que solo enriquecen.
+    """
+    if len(records) <= size:
+        if records:
+            yield list(records)
+        return
+    if not whole_cves:
+        for chunk in batched(records, size, strict=False):
+            yield list(chunk)
+        return
+
+    # Grupos de CVE unidas por un aviso común (union-find), y dónde sale el último de cada grupo.
+    parent: dict[str, str] = {}
+
+    def group(key: str) -> str:
+        parent.setdefault(key, key)
+        while parent[key] != key:
+            parent[key] = parent[parent[key]]
+            key = parent[key]
+        return key
+
+    for r in records:
+        cve = group(r.cve_id)
+        advisory = r.value.get("range_source") if r.source in WITHDRAWABLE else None
+        if advisory:
+            parent[group(f"{r.source} {advisory}")] = cve
+    last = {group(r.cve_id): i for i, r in enumerate(records)}
+
+    pending: list[Record] = []
+    limit = size
+    for i, r in enumerate(records):
+        pending.append(r)
+        if len(pending) < limit:
+            continue
+        ready = [p for p in pending if last[group(p.cve_id)] <= i]
+        pending = [p for p in pending if last[group(p.cve_id)] > i]
+        limit = len(pending) + size
+        if ready:
+            yield ready
+    if pending:
+        yield pending
+
+
 class Ingestor:
     """Guarda una ejecución de un conector y pasa sus hechos nuevos por las reglas."""
 
@@ -379,6 +436,7 @@ class Ingestor:
         lists: RuleLists = EMPTY_LISTS,
         fetch_cve: CveFetcher | None = None,
         fetch_limit: int = DEFAULT_FETCH_LIMIT,
+        batch_size: int = INGEST_BATCH,
     ) -> None:
         self.engine = engine
         self.instance = instance
@@ -386,6 +444,7 @@ class Ingestor:
         self.lists = lists
         self.fetch_cve = fetch_cve
         self.fetch_limit = fetch_limit
+        self.batch_size = batch_size
 
     # -- pasos --------------------------------------------------------------------------------
 
@@ -476,14 +535,20 @@ class Ingestor:
             run_id = self._insert_run(session, result)
             if result.status not in (RunStatus.OK, RunStatus.PARTIAL):
                 return run_id, stats
-            records = []
-            for r in result.records:
-                if r.share_alike:
-                    stats.share_alike_dropped += 1
-                else:
-                    records.append(r)
-            audit(self.instance, records)  # la instancia pública nunca guarda `restricted`
-            batch = self._ingest(session, result, run_id, records, stats)
+            whole_cves = result.source not in ENRICHMENT_ONLY
+            for chunk in ingest_batches(result.records, self.batch_size, whole_cves=whole_cves):
+                records = [r for r in chunk if not r.share_alike]
+                stats.share_alike_dropped += len(chunk) - len(records)
+                audit(self.instance, records)  # la instancia pública nunca guarda `restricted`
+                batch = self._ingest(session, result, run_id, records, stats)
+                if batch is not None:
+                    stats.evaluations += len(batch.evaluations)
+                    stats.alerts += [
+                        (c.cve_id, c.level_from.label, c.level_to.label) for c in batch.alerts
+                    ]
+                # Las huellas se escriben sin pasar por el ORM: sin esto, el lote siguiente podría
+                # leer una copia vieja, y las filas leídas se quedarían en memoria.
+                session.expunge_all()
             session.execute(
                 update(SourceRun)
                 .where(SourceRun.id == run_id)
@@ -495,11 +560,6 @@ class Ingestor:
                     .where(Source.name == result.source, Source.baseline_completed_at.is_(None))
                     .values(baseline_completed_at=result.finished_at)
                 )
-            if batch is not None:
-                stats.evaluations = len(batch.evaluations)
-                stats.alerts = [
-                    (c.cve_id, c.level_from.label, c.level_to.label) for c in batch.alerts
-                ]
         return run_id, stats
 
     def _ingest(
@@ -594,11 +654,10 @@ class Ingestor:
         # R2: sustitución atómica de AffectedProduct para fuentes que emiten retiradas.
         # Cada par (source, range_source) es el conjunto completo de un aviso; la
         # retirada se representa con ranges=[] y se traduce en un conjunto vacío.
-        _WITHDRAWABLE = frozenset({"ghsa", "osv"})
         replaced: set[tuple[str, str]] = set()
         dropped: list[Record] = []
         for r in to_store:
-            if r.entity is not Entity.AFFECTED_PRODUCT or r.source not in _WITHDRAWABLE:
+            if r.entity is not Entity.AFFECTED_PRODUCT or r.source not in WITHDRAWABLE:
                 continue
             rs = r.value.get("range_source", "")
             if not rs:

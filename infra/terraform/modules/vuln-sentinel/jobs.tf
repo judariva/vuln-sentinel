@@ -57,8 +57,8 @@ resource "azurerm_container_app_job" "this" {
       name   = each.key
       image  = local.image
       args   = each.value.args
-      cpu    = 0.25
-      memory = "0.5Gi"
+      cpu    = try(var.jobs[each.key].cpu, 0.25)
+      memory = try(var.jobs[each.key].memory, "0.5Gi")
 
       env {
         # Para DefaultAzureCredential / ManagedIdentityCredential con identidad de usuario.

@@ -248,6 +248,27 @@ variable "crons" {
   }
 }
 
+variable "jobs" {
+  type = map(object({
+    cpu    = optional(number, 0.25)
+    memory = optional(string, "0.5Gi")
+  }))
+  description = "CPU y memoria por job (ingest, investigate, publish, daily, migrate). El que no se nombra se queda en 0,25 vCPU y 0,5 Gi."
+  default     = {}
+  validation {
+    condition     = alltrue([for k in keys(var.jobs) : contains(["ingest", "investigate", "publish", "daily", "migrate"], k)])
+    error_message = "jobs: solo ingest, investigate, publish, daily y migrate."
+  }
+  validation {
+    # Perfil Consumption: de 0,25 a 4 vCPU en pasos de 0,25, y siempre 2 Gi por vCPU.
+    condition = alltrue([
+      for j in values(var.jobs) :
+      j.cpu >= 0.25 && j.cpu <= 4 && floor(j.cpu * 4) == j.cpu * 4 && j.memory == "${j.cpu * 2}Gi"
+    ])
+    error_message = "jobs: cpu de 0.25 a 4 en pasos de 0.25 y memory = 2 Gi por vCPU (0.25/0.5Gi, 0.5/1Gi...)."
+  }
+}
+
 variable "investigate_enabled" {
   type        = bool
   description = "Agente investigador (ADR-0009). Apagado: el job existe, solo manual y con VS_AGENT_ENABLED=0."
