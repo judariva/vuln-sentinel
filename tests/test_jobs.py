@@ -279,11 +279,7 @@ def test_restauracion_api_separa_nivel_inicial_de_alerta(fresh_db_url):
                 {k: v.entries() for k, v in pub.logs.items()},
                 T1 - timedelta(days=1),
             )
-        db_feed = DbFeed(
-            engine, PUBLIC, CONFIG, LocalDevSigner.generate(CONFIG.key_id), LISTS, clock=lambda: T1
-        )
-        with Session(engine) as session:
-            restored = db_feed._load(session, {})
+        restored = DbFeed(engine, PUBLIC, CONFIG, LocalDevSigner.generate(CONFIG.key_id), LISTS)
         latest = json.loads(restored.alerts_latest(T1).body)
         assert [a["id"] for a in latest["alerts"]] == [alert_id(alerted)]
         assert latest["alerts"][0]["level"] == "B"
@@ -782,7 +778,7 @@ def test_change_types_through_the_database(fresh_db_url, tmp_path, monkeypatch):
 
 @pytest.mark.db
 def test_api_feed_retention_follows_the_injected_clock(fresh_db_url, tmp_path):
-    """El reloj inyectado en `build_app` llega también a la carga del feed (`DbFeed`).
+    """El reloj inyectado en `build_app` llega también a la lectura del feed (`DbFeed`).
 
     Datos fijos de 2026-11-26 y tres relojes de la API: +30 min, +29 días y +39 días desde la
     publicación (26/11 a las 15:00). Dos relojes constantes separados —publicación y consulta— fijan
@@ -899,26 +895,26 @@ def test_api_and_feed_retention_share_the_injected_clock(fresh_db_url, tmp_path,
     pages = tmp_path / "feed" / "v1/feed/all/changes"
     published = json.loads((pages / "2026-11-26T09.json").read_bytes())
 
-    load_entries = serve.load_feed_entries
+    load_after = serve.load_changes_after
     horizons = []
 
-    def record_horizon(session, horizon):
-        horizons.append(horizon)
-        return load_entries(session, horizon)
+    def record_horizon(session, feed, key, limit):
+        horizons.append(key[0])
+        return load_after(session, feed, key, limit)
 
-    monkeypatch.setattr(serve, "load_feed_entries", record_horizon)
+    monkeypatch.setattr(serve, "load_changes_after", record_horizon)
 
     def check(clock: datetime, *, entries: int) -> None:
         horizons.clear()
         with TestClient(serve.build_app(s, clock=lambda: clock)) as client:
             page = client.get("/v1/feed/all/changes/2026-11-26T09.json")
-            assert set(horizons) == {clock - timedelta(days=s.feed_config().retention_days)}
             if entries:
                 assert page.status_code == 200, (clock, page.text)
                 assert json.loads(page.content) == published, clock
             else:
                 assert page.status_code == 410, (clock, page.text)
             head = client.get("/v1/feed/all/changes")
+            assert horizons == [clock - timedelta(days=s.feed_config().retention_days)]
             assert head.status_code == 200, (clock, head.text)
             assert len(head.json()["entries"]) == entries, (clock, head.text)
 

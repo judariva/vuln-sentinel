@@ -36,12 +36,11 @@ def build_digest(log: ChangeLog, day: date, now: datetime) -> dict[str, Any]:
         raise log.gone(now, "resumen")
     last: dict[str, ChangeEntry] = {}
     types: dict[str, list[str]] = {}
-    for entry in log.entries():
-        if start <= entry.modified < end:
-            last[entry.id] = entry
-            seen = types.setdefault(entry.id, [])
-            if entry.type not in seen:
-                seen.append(entry.type)
+    for entry in log.between(start, end):
+        last[entry.id] = entry
+        seen = types.setdefault(entry.id, [])
+        if entry.type not in seen:
+            seen.append(entry.type)
     counts = {lvl.label: 0 for lvl in sorted(Level, reverse=True)}
     for entry in last.values():
         counts[entry.level.label] += 1

@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import batched
 from typing import Any
 
-from sqlalchemy import Engine, delete, func, select, text, update
+from sqlalchemy import Engine, Select, delete, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -913,6 +913,27 @@ def load_feed_entries(session: Session, horizon: datetime) -> dict[str, list[Cha
     return out
 
 
+def _changes(stmt: Select, session: Session) -> list[ChangeEntry]:
+    rows = session.scalars(stmt.order_by(FeedChange.modified, FeedChange.id))
+    return [decode_change(r.id, r.modified, r.level, r.type, r.types, r.sha256) for r in rows]
+
+
+def load_changes_after(
+    session: Session, feed: str, key: tuple[datetime, str], limit: int
+) -> list[ChangeEntry]:
+    """Las primeras `limit` entradas del índice posteriores a `(modified, id)`."""
+    later = tuple_(FeedChange.modified, FeedChange.id) > tuple_(*key)
+    return _changes(select(FeedChange).where(FeedChange.feed == feed, later).limit(limit), session)
+
+
+def load_changes_between(
+    session: Session, feed: str, start: datetime, end: datetime
+) -> list[ChangeEntry]:
+    """Entradas del índice con `start <= modified < end`."""
+    inside = (FeedChange.modified >= start, FeedChange.modified < end)
+    return _changes(select(FeedChange).where(FeedChange.feed == feed, *inside), session)
+
+
 def last_feed_modified(session: Session) -> datetime | None:
     return session.scalar(select(func.max(FeedChange.modified)))
 
@@ -963,21 +984,17 @@ def save_feed(
 VULN_PATH_PREFIX = "/v1/vulns/"
 
 
-def load_signatures(session: Session) -> list[StoredSignature]:
-    """Firmas que dejó el job de publicación (ADR-0026), para la API."""
-    rows = session.execute(
+def load_signature(session: Session, path: str) -> StoredSignature | None:
+    """La firma que dejó el job de publicación para esa ruta (ADR-0026), para la API."""
+    row = session.execute(
         select(
-            FeedSignature.path,
-            FeedSignature.sha256,
-            FeedSignature.jws,
-            FeedSignature.kid,
-            FeedSignature.body,
-        )
-    )
-    return [
-        StoredSignature(p, sha, jws, kid, None if body is None else bytes(body))
-        for p, sha, jws, kid, body in rows
-    ]
+            FeedSignature.sha256, FeedSignature.jws, FeedSignature.kid, FeedSignature.body
+        ).where(FeedSignature.path == path)
+    ).first()
+    if row is None:
+        return None
+    body = None if row.body is None else bytes(row.body)
+    return StoredSignature(path, row.sha256, row.jws, row.kid, body)
 
 
 def signature_hashes(session: Session) -> dict[str, str]:

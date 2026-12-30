@@ -488,9 +488,21 @@ class FeedPublisher:
         for s in stored:
             self._stored[s.path] = s
 
+    # De dónde salen una firma y un registro: aquí, de la memoria; en la API, de la base de datos.
+
+    def _stored_signature(self, path: str) -> StoredSignature | None:
+        return self._stored.get(path)
+
+    def _feed_status(self) -> FeedStatus | None:
+        return self.status
+
+    def _published(self, ident: str) -> _Published:
+        """Lanza `KeyError` si no está en el feed."""
+        return self._records[ident]
+
     def stored_document(self, path: str, cache: str | None = HEAD) -> Document | None:
         """Documento guardado tal cual lo publicó el job (`alerts/latest.json`, `keys.json`)."""
-        s = self._stored.get(path)
+        s = self._stored_signature(path)
         if s is None or s.body is None:
             return None
         return self._json_bytes(path, s.body, cache)
@@ -501,7 +513,7 @@ class FeedPublisher:
         Usa la firma guardada si es de estos mismos bytes; si no, firma con el firmante, que en un
         proceso sin clave lanza `SigningUnavailable`.
         """
-        s = self._stored.get(doc.path)
+        s = self._stored_signature(doc.path)
         if s is not None and s.jws and s.sha256 == doc.sha256:
             jws = s.jws.encode("ascii")
         else:
@@ -515,11 +527,11 @@ class FeedPublisher:
         return doc, self.signature(doc)
 
     def record(self, ident: str) -> dict[str, Any]:
-        return self._records[ident].record
+        return self._published(ident).record
 
     def vuln(self, ident: str) -> Document:
         """`/v1/vulns/{id}.json`: el registro OSV completo, con ETag igual a su hash."""
-        pub = self._records[ident]
+        pub = self._published(ident)
         headers = {
             "Content-Type": JSON,
             "X-VS-Schema": FEED_SCHEMA_VERSION,
@@ -542,6 +554,8 @@ class FeedPublisher:
         """
         log = self._log(feed)
         limit = self.config.page_limit if limit is None else limit
+        # Antes que las entradas: nunca anuncia una publicación que la página no lleva todavía.
+        status = self._feed_status()
         entries, nxt, more = log.page(since, limit, self.config.max_page_limit, now)
         doc = {
             "schema_version": CHANGES_SCHEMA_VERSION,
@@ -553,9 +567,9 @@ class FeedPublisher:
             "next": nxt,
             "has_more": more,
         }
-        if self.status is not None:
+        if status is not None:
             # `modified` y `sources` los lee el vigilante externo (PLAN §11, `vs.watchdog`).
-            doc.update(self.status.to_json())
+            doc.update(status.to_json())
         return self._json(f"/v1/feed/{feed}/changes", doc, HEAD)
 
     def sealed_page(
