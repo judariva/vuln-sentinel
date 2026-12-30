@@ -3,9 +3,9 @@
     python -m vs.api.serve            # escucha en VS_API_HOST:VS_API_PORT (0.0.0.0:8080)
 
 La aplicación es la de `create_app` (T6). El feed lo lee de lo que guardó el job de publicación
-(`feed_record`, `feed_change`, `feed_signature`, `job_state`): `DbFeed` lo carga entero y lo
-recarga cuando cambia, como mucho cada `VS_API_REFRESH` segundos (15). Las métricas salen de
-`metric_daily`. En Azure no hay clave (ADR-0026): las firmas son las de `feed_signature`.
+(`feed_record`, `feed_change`, `feed_signature`, `job_state`): `DbFeed` consulta en cada petición
+solo lo que sirve, así la memoria no crece con el feed. Las métricas salen de `metric_daily`. En
+Azure no hay clave (ADR-0026): las firmas son las de `feed_signature`.
 
 Con `VS_WEB_DIST` sirve además el build del portal en el **mismo origen** (como la prueba de humo
 de T8a): cualquier ruta que no sea de la API devuelve el fichero o, si no existe, `index.html`.
@@ -13,11 +13,10 @@ de T8a): cualquier ruta que no sea de la API devuelve el fichero o, si no existe
 
 from __future__ import annotations
 
+import json
 import os
-import threading
-import time
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,8 +27,16 @@ from sqlalchemy.orm import Session
 
 from vs.api.access import AccessConfig, AccessVerifier
 from vs.api.app import ApiConfig, api_audience, create_app, error
+from vs.feed.changes import ChangeEntry, ChangeLog
 from vs.feed.config import FeedConfig
-from vs.feed.publish import FeedPublisher, FeedStatus
+from vs.feed.osv import sha256_hex
+from vs.feed.publish import (
+    Document,
+    FeedPublisher,
+    FeedStatus,
+    StoredSignature,
+    _Published,
+)
 from vs.feed.sign import Signer
 from vs.jobs.settings import Settings, SettingsError, log
 from vs.metrics.store import SqlMetricsReader
@@ -37,7 +44,14 @@ from vs.model.schema import JobState
 from vs.rules.lists import RuleLists
 from vs.sources.health import SourceHealth
 from vs.sources.run import RunStatus
-from vs.store import alerting_ids, connect, load_feed_entries, load_feed_records, load_signatures
+from vs.store import (
+    alerting_ids,
+    connect,
+    load_changes_after,
+    load_changes_between,
+    load_feed_records,
+    load_signature,
+)
 
 PUBLISH_STATE = "publish"
 API_PREFIXES = ("v1/", ".well-known/", "admin/")
@@ -59,8 +73,31 @@ def status_from_state(value: dict[str, Any]) -> FeedStatus | None:
     return FeedStatus(_parse_ts(value["modified"]), sources)
 
 
-class DbFeed:
-    """El feed publicado, leído de la base de datos. Se comporta como un `FeedPublisher`."""
+class DbChangeLog(ChangeLog):
+    """Índice de cambios leído de `feed_change` por tramos, nunca entero."""
+
+    def __init__(self, engine: Engine, log: ChangeLog) -> None:
+        super().__init__(log.feed, log.retention, log._snapshot_url)
+        self.engine = engine
+
+    def after(self, key: tuple[datetime, str], limit: int) -> list[ChangeEntry]:
+        with Session(self.engine) as session:
+            return load_changes_after(session, self.feed, key, limit)
+
+    def between(self, start: datetime, end: datetime) -> list[ChangeEntry]:
+        with Session(self.engine) as session:
+            return load_changes_between(session, self.feed, start, end)
+
+    def entries(self) -> tuple[ChangeEntry, ...]:
+        raise TypeError("el índice de la API no se lee entero: usa `after` o `between`")
+
+
+class DbFeed(FeedPublisher):
+    """El feed publicado, de solo lectura: cada petición lee de la base solo lo que sirve.
+
+    No guarda nada entre peticiones. Hasta 2026-12-30 cargaba el feed entero en memoria y, con
+    decenas de miles de registros, la primera lectura acababa con el proceso (512 MB).
+    """
 
     def __init__(
         self,
@@ -69,60 +106,36 @@ class DbFeed:
         config: FeedConfig,
         signer: Signer,
         lists: RuleLists,
-        refresh_seconds: float = 15.0,
-        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        super().__init__(audience, config, signer, lists)
         self.engine = engine
-        self.audience = audience
-        self.config = config
-        self.signer = signer
-        self.lists = lists
-        self.refresh_seconds = refresh_seconds
-        self.clock = clock
-        self._lock = threading.Lock()
-        self._checked = -1e18
-        self._version: Any = None
-        self._pub = self._empty()
+        self.logs = {feed: DbChangeLog(engine, log) for feed, log in self.logs.items()}
 
-    def _empty(self) -> FeedPublisher:
-        return FeedPublisher(self.audience, self.config, self.signer, self.lists)
+    def _stored_signature(self, path: str) -> StoredSignature | None:
+        with Session(self.engine) as session:
+            return load_signature(session, path)
 
-    def _load(self, session: Session, state: dict[str, Any]) -> FeedPublisher:
-        pub = self._empty()
-        horizon = self.clock() - timedelta(days=self.config.retention_days)
-        pub.restore(
-            load_feed_records(session),
-            load_feed_entries(session, horizon),
-            alerting_ids=alerting_ids(session),
-        )
-        pub.load_signatures(load_signatures(session))  # ADR-0026: lo que firmó publish
-        status = status_from_state(state)
-        if status is not None:
-            pub.set_status(status)
-        return pub
+    def _published(self, ident: str) -> _Published:
+        with Session(self.engine) as session:
+            rows = load_feed_records(session, [ident])
+        if not rows:
+            raise KeyError(ident)
+        _, body, level = rows[0]
+        return _Published(json.loads(body), body, sha256_hex(body), level)
 
-    def current(self) -> FeedPublisher:
-        with self._lock:
-            now = time.monotonic()
-            if now - self._checked < self.refresh_seconds:
-                return self._pub
-            self._checked = now
-            with Session(self.engine) as session:
-                row = session.execute(
-                    select(JobState.value, JobState.updated_at).where(
-                        JobState.name == PUBLISH_STATE
-                    )
-                ).first()
-                version = row.updated_at if row else None
-                if version != self._version:
-                    self._pub = self._load(session, dict(row.value) if row else {})
-                    self._version = version
-                    log("feed_loaded", records=len(self._pub.published_records()))
-                session.rollback()
-            return self._pub
+    def _feed_status(self) -> FeedStatus | None:
+        with Session(self.engine) as session:
+            state = session.scalar(select(JobState.value).where(JobState.name == PUBLISH_STATE))
+        return status_from_state(dict(state or {}))
 
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.current(), name)
+    def alerts_latest(self, now: datetime) -> Document:
+        """Solo si publish aún no ha dejado el suyo: se monta con los registros en alerta."""
+        with Session(self.engine) as session:
+            ids = alerting_ids(session)
+            records = load_feed_records(session, ids)
+        pub = FeedPublisher(self.audience, self.config, self.signer, self.lists)
+        pub.restore(records, alerting_ids=ids)
+        return pub.alerts_latest(now)
 
 
 def is_api_path(path: str) -> bool:
@@ -180,23 +193,21 @@ def build_app(
     engine = engine or connect(settings.require_db())
     audience = api_audience(instance)
     if clock is None:
-        clock = lambda: datetime.now(UTC)  # noqa: E731 - mismo valor por defecto que `DbFeed`
+        clock = lambda: datetime.now(UTC)  # noqa: E731
     feed = DbFeed(
         engine,
         audience,
         feed_cfg,
         settings.signer(feed_cfg, required=False),
         settings.lists(),
-        refresh_seconds=float(os.environ.get("VS_API_REFRESH", "15")),
-        clock=clock,  # un reloj con valor booleano falso también es un reloj
     )
     cfg = ApiConfig(
         instance=instance,
-        publisher=feed,  # type: ignore[arg-type] - mismo interfaz que FeedPublisher
+        publisher=feed,
         metrics=SqlMetricsReader(engine),
         access=AccessVerifier(access),
         donations_enabled=False,
-        clock=clock,  # la API y la carga comparten el reloj: retención y días fijos
+        clock=clock,  # retención y días fijos
     )
     app = create_app(cfg)
     if settings.web_dist is not None:

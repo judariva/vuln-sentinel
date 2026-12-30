@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -142,7 +142,11 @@ def hour_start(hour: str) -> datetime:
 
 
 class ChangeLog:
-    """Índice de un feed (`all` o `alerts`). En memoria; la persistencia la pone quien lo use."""
+    """Índice de un feed (`all` o `alerts`). En memoria; la persistencia la pone quien lo use.
+
+    Todo lo que se sirve sale de `after` y `between`: la API los lee de la base de datos
+    (`vs.api.serve`) y no necesita el índice entero.
+    """
 
     def __init__(
         self, feed: str, retention: timedelta, snapshot_url: Callable[[datetime], str]
@@ -160,6 +164,16 @@ class ChangeLog:
 
     def entries(self) -> tuple[ChangeEntry, ...]:
         return tuple(self._entries)
+
+    def after(self, key: tuple[datetime, str], limit: int) -> list[ChangeEntry]:
+        """Las primeras `limit` entradas estrictamente posteriores a `(modified, id)`."""
+        start = bisect_right(self._keys, key)
+        return self._entries[start : start + limit]
+
+    def between(self, start: datetime, end: datetime) -> list[ChangeEntry]:
+        """Entradas con `start <= modified < end`, en orden."""
+        lo = bisect_left(self._keys, (start, ""))
+        return self._entries[lo : bisect_left(self._keys, (end, ""))]
 
     @property
     def last_modified(self) -> datetime | None:
@@ -205,16 +219,15 @@ class ChangeLog:
                 raise self.gone(now, "cursor")
         else:
             key = (horizon, "")  # sin cursor se empieza en el horizonte de la retención
-        start = bisect_right(self._keys, key)
-        chunk = self._entries[start : start + limit]
-        has_more = start + limit < len(self._entries)
-        return chunk, (chunk[-1].cursor if chunk else since), has_more
+        found = self.after(key, limit + 1)  # una de más: dice si hay otra página
+        chunk = found[:limit]
+        return chunk, (chunk[-1].cursor if chunk else since), len(found) > limit
 
     def sealed_hours(self, now: datetime) -> list[str]:
         """Horas cerradas con entradas, dentro de la retención."""
         current = hour_of(now)
         horizon_hour = hour_of(self.horizon(now))
-        hours = sorted({hour_of(e.modified) for e in self._entries})
+        hours = sorted({hour_of(e.modified) for e in self.entries()})
         return [h for h in hours if horizon_hour <= h < current]
 
     def hour_entries(self, hour: str, now: datetime) -> list[ChangeEntry]:
@@ -224,7 +237,4 @@ class ChangeLog:
             raise NotSealedError(f"la hora {hour} aún no está cerrada")
         if start + timedelta(hours=1) <= self.horizon(now):
             raise self.gone(now, "página")
-        end = start + timedelta(hours=1)
-        lo = bisect_right(self._keys, (start, ""))
-        hi = bisect_right(self._keys, (end, ""))
-        return [e for e in self._entries[lo:hi] if start <= e.modified < end]
+        return self.between(start, start + timedelta(hours=1))
