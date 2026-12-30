@@ -25,6 +25,11 @@ Cuatro Container Apps Jobs con cron. El trabajo pendiente se reparte con
 
 Reintentos y estado en un solo sitio, comprobables con tests. Si el volumen crece, se revisa.
 
+Revisión del 2026-12-30: el job sale cada 5 min, pero ya no lee todas las fuentes en cada ciclo. Cada
+conector declara su cadencia (EPSS, una lectura por publicación) y el job reparte un presupuesto de
+tiempo (`VS_INGEST_BUDGET_SECONDS`, 240 s). La fuente que no cabe se aplaza y va antes en el ciclo
+siguiente.
+
 ## Evidencia
 
 - https://azure.microsoft.com/en-us/pricing/details/container-apps/ (2026-11-25): concesión mensual de 180.000 vCPU·s.
