@@ -420,6 +420,7 @@ def run_batch(
                     recent_runs(session, now - HEALTH_WINDOW),
                     expected=expected_sources(settings, instance),
                     now=now,
+                    deferred=get_state(session, "ingest:deferred"),
                 )
             ),
         )

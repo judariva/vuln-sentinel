@@ -184,6 +184,13 @@ class Record:
         return row
 
 
+# Cada cuánto merece la pena volver a leer una fuente cuya última ejecución fue correcta. Lo
+# declara el conector; quien decide si hay que reintentar es el ejecutor, no este módulo.
+DEFAULT_CADENCE = timedelta(minutes=5)
+# Fuentes que publican como mucho una vez al día: basta una lectura diaria.
+DAILY_CADENCES: Mapping[str, timedelta] = {"epss": timedelta(days=1)}
+
+
 class Connector(ABC):
     """Base de todos los conectores.
 
@@ -199,6 +206,9 @@ class Connector(ABC):
     # Antigüedad máxima del dato antes de dar la fuente por UNKNOWN (fail-closed). Se puede
     # cambiar por instancia con `freshness_hours` en la configuración del conector.
     freshness_threshold: ClassVar[timedelta | None] = None
+    # Cada cuánto merece la pena leer la fuente cuando la última lectura fue correcta. Si el
+    # conector no lo declara, se usa el de su nombre en `DAILY_CADENCES` o `DEFAULT_CADENCE`.
+    cadence: ClassVar[timedelta | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -244,6 +254,12 @@ class Connector(ABC):
         if hours is not None:
             return timedelta(hours=float(hours))
         return self.freshness_threshold
+
+    def cadencia(self) -> timedelta:
+        """Cada cuánto merece la pena leer esta fuente si la última lectura fue correcta."""
+        if self.cadence is not None:
+            return self.cadence
+        return DAILY_CADENCES.get(self.name, DEFAULT_CADENCE)
 
     def count(self, stat: str, n: int = 1) -> None:
         self.stats[stat] = self.stats.get(stat, 0) + n

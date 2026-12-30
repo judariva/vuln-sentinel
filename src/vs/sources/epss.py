@@ -12,7 +12,6 @@ solo los saltos es trabajo de las reglas, no del conector.
 from __future__ import annotations
 
 import csv
-import math
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta
 from typing import Any
@@ -42,7 +41,7 @@ def _prob(value: str, what: str) -> float:
         x = float(value)
     except ValueError as exc:
         raise SourceError(f"EPSS: {what} no numérico: {value!r}") from exc
-    if math.isnan(x) or not 0.0 <= x <= 1.0:
+    if not 0.0 <= x <= 1.0:
         raise SourceError(f"EPSS: {what} fuera de [0, 1]: {value!r}")
     return x
 
@@ -64,13 +63,29 @@ class EpssConnector(Connector):
         header = _parse_header(first)
         score_date = parse_ts(header["score_date"], "EPSS score_date")
         self.data_as_of = score_date
-        reader = csv.DictReader(lines)
-        if reader.fieldnames != ["cve", "epss", "percentile"]:
-            raise SourceError(f"EPSS: columnas inesperadas: {reader.fieldnames}")
+        reader = csv.reader(lines)
+        columns = next(reader, None)
+        if columns != ["cve", "epss", "percentile"]:
+            raise SourceError(f"EPSS: columnas inesperadas: {columns}")
+        model = header["model_version"]
         had_rows = False
         for row in reader:
+            if not row:
+                continue
             had_rows = True
-            yield {**row, "_score_date": score_date, "_model": header["model_version"]}
+            # DictReader rellenaba los campos ausentes con None y agrupaba los de más.
+            if len(row) < 3:
+                row.extend([None] * (3 - len(row)))
+            raw = {
+                "cve": row[0],
+                "epss": row[1],
+                "percentile": row[2],
+                "_score_date": score_date,
+                "_model": model,
+            }
+            if len(row) > 3:
+                raw[None] = row[3:]
+            yield raw
         if not had_rows:
             raise SourceError("EPSS: el CSV no contiene filas de datos")
 
