@@ -179,6 +179,8 @@ def build_app(
     access = access_config_from_env(os.environ if env is None else env)
     engine = engine or connect(settings.require_db())
     audience = api_audience(instance)
+    if clock is None:
+        clock = lambda: datetime.now(UTC)  # noqa: E731 - mismo valor por defecto que `DbFeed`
     feed = DbFeed(
         engine,
         audience,
@@ -186,6 +188,7 @@ def build_app(
         settings.signer(feed_cfg, required=False),
         settings.lists(),
         refresh_seconds=float(os.environ.get("VS_API_REFRESH", "15")),
+        clock=clock,  # un reloj con valor booleano falso también es un reloj
     )
     cfg = ApiConfig(
         instance=instance,
@@ -193,9 +196,8 @@ def build_app(
         metrics=SqlMetricsReader(engine),
         access=AccessVerifier(access),
         donations_enabled=False,
+        clock=clock,  # la API y la carga comparten el reloj: retención y días fijos
     )
-    if clock is not None:  # tests: retención de /v1/days/{día} con días fijos
-        cfg.clock = clock
     app = create_app(cfg)
     if settings.web_dist is not None:
         mount_portal(app, settings.web_dist)
