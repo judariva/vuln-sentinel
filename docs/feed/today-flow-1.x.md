@@ -222,7 +222,9 @@ Linux, `unknown`.
 
 Medida con los datos de los tests: 18 de 48 productos (37,5 %) quedan en `unknown`
 (`tests/test_devices.py::test_unknown_share_on_test_data_is_at_most_60_percent`). Sobre datos
-reales (30-12-2026), con la tabla fijada antes de mirar el resultado:
+reales (30-12-2026), con una tabla que no incluía los productos de las dos muestras etiquetadas. Los
+patrones de nombre se ajustaron con otro conjunto, pero conociendo ya esas muestras: el acierto es
+algo optimista.
 
 | Muestra | `unknown` | Acierto cuando da un tipo |
 |---|---|---|
