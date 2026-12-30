@@ -14,7 +14,9 @@ OSV agrega bases con licencias distintas (https://google.github.io/osv.dev/data/
 
 Lectura incremental con `modified_id.csv` («<iso modified date>,<ecosystem_dir>/<id>», del más
 reciente al más antiguo). Se pide solo el principio del fichero (cabecera `Range`). Si la ventana
-leída no llega al cursor, la ejecución es UNKNOWN (fail-closed).
+leída no llega al cursor, la ejecución es UNKNOWN (fail-closed). Los registros se leen varios a la
+vez, con presupuesto de tiempo (`time_budget_s`) y tope (`max_records`): lo que no cabe queda
+pendiente con un cursor parcial.
 
 Carga inicial: sin cursor, se leen solo los registros modificados en las últimas
 `baseline_lookback_hours` (24 por defecto). La carga completa desde `all.zip` queda pendiente.
@@ -22,14 +24,23 @@ Carga inicial: sin cursor, se leen solo los registros modificados en las última
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+import time
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import closing
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 from urllib.parse import quote
 
 from vs.sources.base import Connector, Entity, LicenseClass, Record, is_cve_id, register
-from vs.sources.http import SourceError, SourceIncomplete, get_json, get_ok, parse_ts
+from vs.sources.http import (
+    SourceError,
+    SourceIncomplete,
+    get_json,
+    get_ok,
+    parse_ts,
+    read_in_order,
+)
 
 DEFAULT_MODIFIED_URL = "https://osv-vulnerabilities.storage.googleapis.com/modified_id.csv"
 DEFAULT_RECORD_BASE_URL = "https://osv-vulnerabilities.storage.googleapis.com/"
@@ -37,6 +48,8 @@ OSV_VULN = "https://osv.dev/vulnerability/"
 DEFAULT_HEAD_BYTES = 2 * 1024 * 1024
 DEFAULT_MAX_RECORDS = 5000
 DEFAULT_LOOKBACK_HOURS = 24
+# El job `ingest` muere a los 280 s (infra) y cvelistV5 puede gastar 120: OSV no pasa de 60 s.
+DEFAULT_TIME_BUDGET_S = 60.0
 
 
 class OsvPolicy(StrEnum):
@@ -92,6 +105,8 @@ class OsvConnector(Connector):
     license_class = LicenseClass.OPEN
     # `modified_id.csv` cambia varias veces por hora.
     freshness_threshold = timedelta(hours=6)
+    # Inyectable en los tests.
+    _clock: Callable[[], float] = staticmethod(time.monotonic)
 
     def _window(self) -> list[tuple[datetime, str, str]]:
         url = self.config.get("modified_url", DEFAULT_MODIFIED_URL)
@@ -133,7 +148,7 @@ class OsvConnector(Connector):
         if since is None:  # carga inicial: solo la ventana reciente (ver docstring del módulo)
             hours = float(self.config.get("baseline_lookback_hours", DEFAULT_LOOKBACK_HOURS))
             since = self.data_as_of - timedelta(hours=hours)
-        todo: list[tuple[str, str, OsvPolicy]] = []
+        todo: list[tuple[datetime, str, str, OsvPolicy]] = []
         for ts, eco, osv_id in window:
             if ts <= since:
                 continue
@@ -144,15 +159,41 @@ class OsvConnector(Connector):
             if policy is OsvPolicy.EXCLUDED:
                 self.count("excluidos")
                 continue
-            todo.append((eco, osv_id, policy))
-        if len(todo) > limit:
-            raise SourceError(f"OSV: {len(todo)} registros, más que max_records={limit}")
-        for eco, osv_id, policy in todo:
+            todo.append((ts, eco, osv_id, policy))
+        # Del más antiguo al más reciente: si no cabe todo, el cursor avanza hasta lo leído y el
+        # resto queda para la ejecución siguiente (igual que cvelistV5).
+        todo.sort(key=lambda x: x[0])
+        budget = float(self.config.get("time_budget_s", DEFAULT_TIME_BUDGET_S))
+        deadline = self._clock() + budget
+
+        def read(entry: tuple[datetime, str, str, OsvPolicy]) -> dict[str, Any]:
+            _, eco, osv_id, policy = entry
             url = f"{base}{quote(eco)}/{quote(osv_id)}.json"
             rec = get_json(self.transport, url)
             if not isinstance(rec, dict) or rec.get("id") != osv_id:
                 raise SourceError(f"OSV: {url} no contiene {osv_id}")
-            yield {**rec, "_policy": policy}
+            return {**rec, "_policy": policy}
+
+        done = 0
+        with closing(
+            read_in_order(todo[:limit], read, admit=lambda: self._clock() < deadline)
+        ) as records:
+            for rec in records:
+                done += 1
+                yield rec
+        if done < len(todo):
+            stop = (
+                f"tope de {limit} registros por ejecución"
+                if done >= limit
+                else f"presupuesto de {budget:g} s agotado"
+            )
+            # Lo anterior al primero sin leer está leído entero: el cursor no pasa de ahí.
+            mark = max((t for t, _, _ in window if t < todo[done][0]), default=since)
+            if mark <= since:
+                raise SourceIncomplete(f"OSV: sin avance, {stop}")
+            self.data_as_of = mark
+            self.incomplete = f"OSV: parada tras {done} de {len(todo)} registros, {stop}"
+            self.count("pending_records", len(todo) - done)
 
     def normalize(self, raw: dict[str, Any]) -> Iterable[Record]:
         osv_id = raw.get("id") or ""
