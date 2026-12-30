@@ -87,7 +87,9 @@ class FakeIdentity:
 
 
 def credential(fake, clock=lambda: 1_000_000.0):
-    return ManagedIdentityCredential.from_env(ENTRA_ENV, transport=fake, clock=clock)
+    return ManagedIdentityCredential.from_env(
+        ENTRA_ENV, transport=fake, clock=clock, sleep=lambda _s: None
+    )
 
 
 def test_identity_request_uses_resource_client_id_and_header():
@@ -123,6 +125,50 @@ def test_identity_http_error_hides_secrets(status):
     with pytest.raises(IdentityError) as exc:
         credential(FakeIdentity(status=status)).token(POSTGRES_SCOPE)
     assert HEADER not in str(exc.value) and str(status) in str(exc.value)
+
+
+class FlakyIdentity(FakeIdentity):
+    """Falla con `failures` (excepción o código HTTP) y después responde bien."""
+
+    def __init__(self, *failures):
+        super().__init__()
+        self.failures = list(failures)
+
+    def get(self, url, *, headers, timeout):
+        good = super().get(url, headers=headers, timeout=timeout)
+        failure = self.failures.pop(0) if self.failures else None
+        if isinstance(failure, BaseException):
+            raise failure
+        return good if failure is None else (failure, b"")
+
+
+@pytest.mark.parametrize(
+    "failures", [(TimeoutError(),), (ConnectionRefusedError(), 503), (429, TimeoutError())]
+)
+def test_identity_retries_a_passing_failure(failures):
+    fake, waits = FlakyIdentity(*failures), []
+    cred = ManagedIdentityCredential.from_env(
+        ENTRA_ENV, transport=fake, clock=lambda: 1_000_000.0, sleep=waits.append
+    )
+    assert cred.token(POSTGRES_SCOPE).startswith("tok-")
+    assert len(fake.calls) == len(failures) + 1
+    assert waits == [0.5, 1.5][: len(failures)]
+
+
+def test_identity_gives_up_after_three_attempts_without_secrets():
+    fake = FlakyIdentity(*[TimeoutError(HEADER)] * 9)
+    with pytest.raises(IdentityError) as exc:
+        credential(fake).token(POSTGRES_SCOPE)
+    assert len(fake.calls) == 3
+    assert HEADER not in str(exc.value) and "TimeoutError" in str(exc.value)
+
+
+@pytest.mark.parametrize("status", [400, 401, 403])
+def test_identity_does_not_retry_a_rejection(status):
+    fake = FakeIdentity(status=status)
+    with pytest.raises(IdentityError):
+        credential(fake).token(POSTGRES_SCOPE)
+    assert len(fake.calls) == 1
 
 
 @pytest.mark.parametrize(
